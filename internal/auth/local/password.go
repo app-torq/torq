@@ -3,6 +3,7 @@
 package local
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
@@ -33,10 +34,16 @@ var errMalformedHash = errors.New("malformed argon2id hash")
 // a burst of logins would otherwise exhaust a small host's RAM.
 var hashSlots = make(chan struct{}, max(runtime.NumCPU(), 2))
 
-func idKey(password string, salt []byte, iterations, memory uint32, parallelism uint8, keyLen uint32) []byte {
-	hashSlots <- struct{}{}
+// idKey waits for a hash slot, giving up when ctx ends: a request whose client
+// has gone must not keep its place in the queue.
+func idKey(ctx context.Context, password string, salt []byte, iterations, memory uint32, parallelism uint8, keyLen uint32) ([]byte, error) {
+	select {
+	case hashSlots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	defer func() { <-hashSlots }()
-	return argon2.IDKey([]byte(password), salt, iterations, memory, parallelism, keyLen)
+	return argon2.IDKey([]byte(password), salt, iterations, memory, parallelism, keyLen), nil
 }
 
 type params struct {
@@ -53,7 +60,10 @@ func Hash(password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	key := idKey(password, salt, iterations, memoryKiB, parallelism, keyLen)
+	key, err := idKey(context.Background(), password, salt, iterations, memoryKiB, parallelism, keyLen)
+	if err != nil {
+		return "", err
+	}
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, memoryKiB, iterations, parallelism,
 		base64.RawStdEncoding.EncodeToString(salt),
@@ -61,7 +71,8 @@ func Hash(password string) (string, error) {
 }
 
 // Verify reports whether password matches hash, comparing in constant time.
-func Verify(hash, password string) (bool, error) {
+// It returns ctx's error when ctx ends while waiting for a hash slot.
+func Verify(ctx context.Context, hash, password string) (bool, error) {
 	p, err := decode(hash)
 	if err != nil {
 		return false, err
@@ -69,7 +80,10 @@ func Verify(hash, password string) (bool, error) {
 	if len(password) > MaxPasswordBytes {
 		return false, nil
 	}
-	key := idKey(password, p.salt, p.iterations, p.memory, p.parallelism, uint32(len(p.key))) //nolint:gosec // key length comes from our own 32-byte hashes
+	key, err := idKey(ctx, password, p.salt, p.iterations, p.memory, p.parallelism, uint32(len(p.key))) //nolint:gosec // key length comes from our own 32-byte hashes
+	if err != nil {
+		return false, err
+	}
 	return subtle.ConstantTimeCompare(key, p.key) == 1, nil
 }
 

@@ -107,6 +107,8 @@ type Server struct {
 	// a stranger can't easily lock someone out.
 	throttle     *auth.Throttle
 	userThrottle *auth.Throttle
+	// loginGate bounds the password checks one IP runs at once.
+	loginGate *auth.Gate
 	// shareThrottle slows down an IP that keeps opening invalid share links.
 	shareThrottle *auth.Throttle
 	// sharingThrottle slows down a user whose attempts to share a vehicle
@@ -155,6 +157,7 @@ func NewServer(d Deps) *Server {
 	s.password = &local.Provider{DB: d.DB, Clock: d.Clock}
 	s.throttle = auth.NewThrottle(d.Clock.Now, 5)
 	s.userThrottle = auth.NewThrottle(d.Clock.Now, 50)
+	s.loginGate = auth.NewGate(loginsPerIP)
 	s.shareThrottle = auth.NewThrottle(d.Clock.Now, 10)
 	s.sharingThrottle = auth.NewThrottle(d.Clock.Now, 10)
 	s.vehicles = &vehicles.Service{DB: d.DB, Clock: d.Clock}

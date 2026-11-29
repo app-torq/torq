@@ -154,6 +154,8 @@ func (f *Fetcher) fz6(ctx context.Context) ([]byte, string, error) {
 	return xlsx, fmt.Sprintf("%d-01-01", year), nil
 }
 
+var commitSHA = regexp.MustCompile(`^[0-9a-fA-F]{7,40}$`)
+
 // gor3aCommit returns the head commit of the gor3a default branch, so the
 // data file and its attribution name the same commit.
 func (f *Fetcher) gor3aCommit(ctx context.Context) (string, error) {
@@ -164,7 +166,8 @@ func (f *Fetcher) gor3aCommit(ctx context.Context) (string, error) {
 	var c struct {
 		SHA string `json:"sha"`
 	}
-	if err := json.Unmarshal(b, &c); err != nil || len(c.SHA) < 7 {
+	// The SHA becomes part of a URL path, so it must be a plain commit hash.
+	if err := json.Unmarshal(b, &c); err != nil || !commitSHA.MatchString(c.SHA) {
 		return "", fmt.Errorf("catalog update: unexpected GitHub commit response: %v", err)
 	}
 	return c.SHA, nil

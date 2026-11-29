@@ -313,7 +313,21 @@ func (s *Server) guardAttachment(r *http.Request, id int64, write bool) error {
 	}
 	// The vehicle photo is part of the profile; other attachments can be
 	// hidden by the role (#49).
-	if !row.AvatarVehicleID.Valid && !currentUser(r).Access.Can(auth.PermAttachmentsView) {
+	access := currentUser(r).Access
+	if !row.AvatarVehicleID.Valid && !access.Can(auth.PermAttachmentsView) {
+		return apperr.Forbidden("auth.forbidden")
+	}
+	// A file is as hidden as the record it belongs to.
+	var area auth.Permission
+	switch {
+	case row.ServiceLogID.Valid:
+		area = auth.PermServiceLogsView
+	case row.RepairLogID.Valid:
+		area = auth.PermRepairsView
+	case row.AccessoryID.Valid:
+		area = auth.PermAccessoriesView
+	}
+	if area != "" && !access.Can(area) {
 		return apperr.Forbidden("auth.forbidden")
 	}
 	return nil

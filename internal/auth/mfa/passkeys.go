@@ -254,13 +254,14 @@ func (s *Service) BeginChallengePasskey(ctx context.Context, challengeID string)
 	if err != nil {
 		return nil, err
 	}
-	ch.passkey = &ceremony{userID: ch.UserID, session: *session}
+	ch.setPasskey(&ceremony{userID: ch.UserID, session: *session})
 	return opts, nil
 }
 
 // VerifyChallengePasskey checks the passkey answer of a sign-in challenge.
 func (s *Service) VerifyChallengePasskey(ctx context.Context, ch *Challenge, credential json.RawMessage) (bool, error) {
-	if s.Passkeys == nil || ch.passkey == nil {
+	pk := ch.passkeyCeremony()
+	if s.Passkeys == nil || pk == nil {
 		return false, nil
 	}
 	parsed, err := protocol.ParseCredentialRequestResponseBytes(credential)
@@ -271,7 +272,7 @@ func (s *Service) VerifyChallengePasskey(ctx context.Context, ch *Challenge, cre
 	if err != nil {
 		return false, err
 	}
-	cred, err := s.Passkeys.wa.ValidateLogin(wu, ch.passkey.session, parsed)
+	cred, err := s.Passkeys.wa.ValidateLogin(wu, pk.session, parsed)
 	if err != nil {
 		return false, nil
 	}

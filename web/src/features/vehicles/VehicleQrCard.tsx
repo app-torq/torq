@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Copy, Download, Printer, RefreshCw } from 'lucide-react'
-import { api } from '../../lib/api'
+import { api, ApiError } from '../../lib/api'
 import { useErrorText } from '../../lib/errors'
 import { useFormat } from '../../lib/useFormat'
 import { queryKeys } from '../../lib/queryKeys'
@@ -41,6 +41,11 @@ function fileName(v: Vehicle, publicCode: boolean): string {
 export function VehicleQrCard({ vehicle }: { vehicle: Vehicle }) {
   const { t } = useTranslation('vehicles')
   const { instance } = useSession()
+  // A link always shows services and reminders; who doesn't see them can't
+  // manage it, and the server refuses its token when it shows hidden data.
+  const seesServices = useCan('service_logs.view')
+  const seesReminders = useCan('reminders.view')
+  const seesLinkData = seesServices && seesReminders
   const share = useQuery({
     queryKey: queryKeys.share(vehicle.id),
     queryFn: () => api.get<{ share: Share | null }>(`/vehicles/${String(vehicle.id)}/share`),
@@ -106,9 +111,9 @@ export function VehicleQrCard({ vehicle }: { vehicle: Vehicle }) {
         </div>
       </div>
       {instance.public_links && share.data && (
-        <PublicLink vehicle={vehicle} link={link} demo={instance.demo_mode} canManage={canOn(vehicle, 'shares.manage')} onOff={() => { setCode('app') }} />
+        <PublicLink vehicle={vehicle} link={link} demo={instance.demo_mode} canManage={seesLinkData && canOn(vehicle, 'shares.manage')} onOff={() => { setCode('app') }} />
       )}
-      {share.isError && <ErrorBanner message={t('share.loadFailed')} />}
+      {share.isError && !(share.error instanceof ApiError && share.error.status === 403) && <ErrorBanner message={t('share.loadFailed')} />}
     </Card>
   )
 }

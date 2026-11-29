@@ -269,6 +269,9 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, userID int
 	return "", nil
 }
 
+// loginsPerIP is how many password checks one IP may run at the same time.
+const loginsPerIP = 2
+
 func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Username string `json:"username"`
@@ -292,11 +295,19 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	if wait := max(s.throttle.RetryAfter(ipKeys...), s.userThrottle.RetryAfter(userKeys...)); wait > 0 {
 		return apperr.Throttled(int(math.Ceil(wait.Seconds())))
 	}
+	// Concurrent attempts would all pass the throttle before the first one
+	// fails, so each IP gets only a few password checks at a time.
+	if !s.loginGate.Enter(ip) {
+		return apperr.Throttled(1)
+	}
+	defer s.loginGate.Leave(ip)
 	userID, err := int64(0), local.ErrInvalidCredentials
 	if !tooLong {
 		userID, err = s.password.AuthenticatePassword(r.Context(), username, in.Password)
 	}
-	if errors.Is(err, local.ErrInvalidCredentials) {
+	// A client that gives up while waiting for a hash slot still counts as a
+	// failure, or cancelled bursts would never be throttled.
+	if errors.Is(err, local.ErrInvalidCredentials) || r.Context().Err() != nil {
 		s.throttle.Fail(ipKeys...)
 		s.userThrottle.Fail(userKeys...)
 		return &apperr.Error{Status: http.StatusUnauthorized, Code: "auth.invalid_credentials"}

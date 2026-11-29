@@ -78,6 +78,14 @@ func TestPendingMigrationCreatesBackup(t *testing.T) {
 	if len(entries) != 1 {
 		t.Fatalf("expected 1 backup, got %d", len(entries))
 	}
+	// Only the server's user may read a backup, whatever the umask.
+	info, err := entries[0].Info()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := info.Mode().Perm(); mode != 0o600 {
+		t.Fatalf("backup mode %o, want 600", mode)
+	}
 }
 
 func TestPruneBackupsKeepsNewest(t *testing.T) {

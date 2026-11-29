@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { vehiclePermissions } from '../../lib/permissions'
@@ -91,5 +91,37 @@ describe('VehicleQrCard', () => {
     renderCard({ ...testSession, instance: { ...testSession.instance, demo_mode: true } })
     expect(await screen.findByRole('button', { name: 'Turn on' })).toBeDisabled()
     expect(screen.getByText('Public links cannot be changed in the demo.')).toBeInTheDocument()
+  })
+
+  it('offers nothing to turn on to a role that does not see services', async () => {
+    const res = new Response(JSON.stringify({ share: null }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    const read = vi.spyOn(res, 'json')
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(res)
+    const user = { ...testSession.user, role: 'member' as const, permissions: (testSession.user.permissions ?? []).filter((p) => p !== 'service_logs.view') }
+    renderCard({ ...testSession, user })
+    await vi.waitFor(() => { expect(read).toHaveBeenCalled() })
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+    expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull()
+  })
+
+  it('shows no error when the role may not see the link, but does for other failures', async () => {
+    const fail = (status: number) => {
+      const res = new Response(JSON.stringify({ error: { code: status === 403 ? 'auth.forbidden' : 'internal' } }), { status, headers: { 'Content-Type': 'application/json' } })
+      const read = vi.spyOn(res, 'json')
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(res)
+      return read
+    }
+    const read = fail(403)
+    const { unmount } = renderCard()
+    await vi.waitFor(() => { expect(read).toHaveBeenCalled() })
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+    expect(screen.queryByText('The public link could not be loaded.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull()
+    unmount()
+    vi.restoreAllMocks()
+
+    fail(500)
+    renderCard()
+    expect(await screen.findByText('The public link could not be loaded.')).toBeInTheDocument()
   })
 })
