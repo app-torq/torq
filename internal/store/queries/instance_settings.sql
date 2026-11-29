@@ -50,3 +50,12 @@ DELETE FROM instance_logo WHERE id = 1;
 
 -- name: SetPublicLinksEnabled :one
 UPDATE instance_settings SET public_links_enabled = ? WHERE id = 1 RETURNING *;
+
+-- name: UpdateInstanceLegal :one
+UPDATE instance_settings
+SET legal_enabled      = ?,
+    legal_notice_url   = ?,
+    privacy_policy_url = ?,
+    legal_extra_links  = ?
+WHERE id = 1
+RETURNING *;

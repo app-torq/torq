@@ -4,6 +4,7 @@ import { LogOut } from 'lucide-react'
 import { api } from '../lib/api'
 import { queryKeys } from '../lib/queryKeys'
 import { Button } from '../components/Button'
+import { LegalLinks } from '../components/LegalLinks'
 import { Logo } from '../components/Logo'
 import { SecurityPage } from '../features/settings/SecurityPage'
 
@@ -29,6 +30,7 @@ export function MfaSetupGate() {
         </Button>
       </div>
       <SecurityPage />
+      <LegalLinks className="mt-8" />
     </div>
   )
 }

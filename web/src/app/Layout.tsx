@@ -8,6 +8,7 @@ import { QUICK_ACTIONS_HOTKEY } from '../lib/brand'
 import { queryKeys } from '../lib/queryKeys'
 import { IconButton } from '../components/Button'
 import { HomeLink } from '../components/Logo'
+import { LegalLinks } from '../components/LegalLinks'
 import { userCan } from '../lib/permissions'
 import { mainNav } from './nav'
 import { QuickActions, useQuickActionsHotkey } from './QuickActions'
@@ -133,6 +134,9 @@ export function Layout() {
         <main key={location.pathname.split('/')[1]} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-8">
           <Outlet />
         </main>
+        <footer className="px-4 pb-6 empty:hidden md:px-8">
+          <LegalLinks />
+        </footer>
       </div>
 
       <QuickActions open={quickOpen} onClose={() => { setQuickOpen(false) }} />

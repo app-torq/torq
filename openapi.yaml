@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "13"
+  version: "14"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -4404,6 +4404,8 @@ paths:
                   $ref: "#/components/schemas/FormatsInput"
                 public_links_enabled:
                   type: boolean
+                legal:
+                  $ref: "#/components/schemas/LegalSettings"
                 monthly_digest_day:
                   type: integer
                 monthly_digest_hour:
@@ -4415,9 +4417,12 @@ paths:
               additionalProperties: false
       x-torq-error-codes:
         - demo.branding_locked
+        - demo.legal_locked
         - validation.failed
         - validation.length
         - validation.range
+        - validation.required
+        - validation.url
       responses:
         "200":
           description: Success.
@@ -5568,6 +5573,11 @@ components:
         passkeys:
           type: boolean
           description: "Passkeys work on this server (it needs TORQ_BASE_URL). API level 11."
+        legal:
+          description: "Legal notice and privacy links to show on every page, including before sign-in; null when the administrator hasn't turned them on or set none. API level 14."
+          oneOf:
+            - $ref: "#/components/schemas/LegalLinks"
+            - type: "null"
         spec_autofill:
           type: boolean
           description: The optional spec-sheet auto-fill is configured on this server.
@@ -5610,6 +5620,9 @@ components:
         public_links_enabled:
           type: boolean
           description: The switch for public vehicle links; off stops every link.
+        legal:
+          $ref: "#/components/schemas/LegalSettings"
+          description: "The legal links as entered, also while switched off; the demo always returns its fixed links. API level 14."
         time_zone:
           type: string
         version:
@@ -5619,6 +5632,62 @@ components:
           type: integer
         weekly_digest_weekday:
           type: integer
+    LegalLink:
+      type: object
+      required:
+        - label
+        - url
+      properties:
+        label:
+          type: string
+          description: Shown as entered, 1–40 characters.
+        url:
+          type: string
+          description: Full http(s) address, at most 500 characters.
+    LegalLinks:
+      type: object
+      required:
+        - legal_notice_url
+        - privacy_policy_url
+        - links
+      properties:
+        legal_notice_url:
+          type:
+            - string
+            - "null"
+          description: "The legal notice (Impressum); clients label it themselves."
+        privacy_policy_url:
+          type:
+            - string
+            - "null"
+          description: The privacy policy; clients label it themselves.
+        links:
+          type: array
+          description: Extra footer links in the order entered, at most five.
+          items:
+            $ref: "#/components/schemas/LegalLink"
+    LegalSettings:
+      type: object
+      required:
+        - enabled
+        - legal_notice_url
+        - privacy_policy_url
+        - links
+      properties:
+        enabled:
+          type: boolean
+          description: Off by default; off keeps the values.
+        legal_notice_url:
+          type: string
+          description: "Empty when not set; otherwise a full http(s) address."
+        privacy_policy_url:
+          type: string
+          description: "Empty when not set; otherwise a full http(s) address."
+        links:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/LegalLink"
     KbaVariant:
       type: object
       required:

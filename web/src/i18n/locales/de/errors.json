@@ -32,7 +32,8 @@
     "webhooks_locked": "Webhooks sind in der Demo abgeschaltet.",
     "uploads_locked": "Uploads sind in der Demo abgeschaltet.",
     "branding_locked": "Name und Logo können in der Demo nicht geändert werden.",
-    "shares_locked": "Öffentliche Links können in der Demo nicht geändert werden."
+    "shares_locked": "Öffentliche Links können in der Demo nicht geändert werden.",
+    "legal_locked": "Die rechtlichen Links können in der Demo nicht geändert werden."
   },
   "user": {
     "last_admin": "Mindestens ein aktiver Administrator ist erforderlich.",

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"database/sql"
+	"encoding/json"
 	"net/http"
 
 	"github.com/app-torq/torq/internal/apperr"
@@ -233,6 +234,8 @@ type instanceSettingsJSON struct {
 	Branding brandingJSON `json:"branding"`
 	// PublicLinksEnabled is the instance switch for vehicle share links.
 	PublicLinksEnabled bool `json:"public_links_enabled"`
+	// Legal holds the legal notice and privacy links (#59).
+	Legal legalSettingsJSON `json:"legal"`
 }
 
 func (s *Server) writeInstanceSettings(w http.ResponseWriter, r *http.Request, c store.InstanceSetting) error {
@@ -246,6 +249,7 @@ func (s *Server) writeInstanceSettings(w http.ResponseWriter, r *http.Request, c
 		BaseURLConfigured: s.Config.BaseURL != "", TimeZone: s.Clock.Now().Location().String(),
 		MaxUploadMB: s.Config.MaxUploadMB, Version: s.Version, Defaults: toFormatsJSON(auth.DefaultsFromStore(c)),
 		Branding: brandingJSON{Name: c.BrandName, LogoURL: logo, Contact: contactOf(c)}, PublicLinksEnabled: c.PublicLinksEnabled == 1,
+		Legal: s.legalSettings(c),
 	})
 	return nil
 }
@@ -264,14 +268,15 @@ func (s *Server) patchInstanceSettings(w http.ResponseWriter, r *http.Request) e
 		return err
 	}
 	in := struct {
-		WeeklyDigestWeekday int64        `json:"weekly_digest_weekday"`
-		WeeklyDigestHour    int64        `json:"weekly_digest_hour"`
-		MonthlyDigestDay    int64        `json:"monthly_digest_day"`
-		MonthlyDigestHour   int64        `json:"monthly_digest_hour"`
-		Defaults            *formatsJSON `json:"defaults"`
-		Branding            *brandingIn  `json:"branding"`
-		PublicLinksEnabled  *bool        `json:"public_links_enabled"`
-	}{cur.WeeklyDigestWeekday, cur.WeeklyDigestHour, cur.MonthlyDigestDay, cur.MonthlyDigestHour, nil, nil, nil}
+		WeeklyDigestWeekday int64              `json:"weekly_digest_weekday"`
+		WeeklyDigestHour    int64              `json:"weekly_digest_hour"`
+		MonthlyDigestDay    int64              `json:"monthly_digest_day"`
+		MonthlyDigestHour   int64              `json:"monthly_digest_hour"`
+		Defaults            *formatsJSON       `json:"defaults"`
+		Branding            *brandingIn        `json:"branding"`
+		PublicLinksEnabled  *bool              `json:"public_links_enabled"`
+		Legal               *legalSettingsJSON `json:"legal"`
+	}{cur.WeeklyDigestWeekday, cur.WeeklyDigestHour, cur.MonthlyDigestDay, cur.MonthlyDigestHour, nil, nil, nil, nil}
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
@@ -279,9 +284,16 @@ func (s *Server) patchInstanceSettings(w http.ResponseWriter, r *http.Request) e
 	if in.Branding != nil && s.Config.DemoMode {
 		return apperr.Forbidden(brandingLocked)
 	}
+	// The demo always shows the project's own legal links.
+	if in.Legal != nil && s.Config.DemoMode {
+		return apperr.Forbidden(legalLocked)
+	}
 	var v apperr.Validation
 	if in.Branding != nil {
 		in.Branding.validate(&v)
+	}
+	if in.Legal != nil {
+		in.Legal.validate(&v)
 	}
 	v.Check(in.WeeklyDigestWeekday < 1 || in.WeeklyDigestWeekday > 7, "weekly_digest_weekday", "validation.range")
 	v.Check(in.WeeklyDigestHour < 0 || in.WeeklyDigestHour > 23, "weekly_digest_hour", "validation.range")
@@ -315,6 +327,22 @@ func (s *Server) patchInstanceSettings(w http.ResponseWriter, r *http.Request) e
 				enabled = 1
 			}
 			if c, err = q.SetPublicLinksEnabled(r.Context(), enabled); err != nil {
+				return err
+			}
+		}
+		if in.Legal != nil {
+			l := in.Legal
+			extra, err := json.Marshal(l.Links)
+			if err != nil {
+				return err
+			}
+			enabled := int64(0)
+			if l.Enabled {
+				enabled = 1
+			}
+			if c, err = q.UpdateInstanceLegal(r.Context(), store.UpdateInstanceLegalParams{
+				LegalEnabled: enabled, LegalNoticeUrl: l.LegalNoticeURL, PrivacyPolicyUrl: l.PrivacyPolicyURL, LegalExtraLinks: string(extra),
+			}); err != nil {
 				return err
 			}
 		}

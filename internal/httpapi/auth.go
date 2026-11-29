@@ -166,6 +166,9 @@ type instanceInfo struct {
 	// Passkeys tells clients whether passkeys work on this server (it needs
 	// TORQ_BASE_URL).
 	Passkeys bool `json:"passkeys"`
+	// Legal holds the legal notice and privacy links to show on every page,
+	// or null when the administrator hasn't turned them on (#59).
+	Legal *legalInfoJSON `json:"legal"`
 }
 
 // instanceInfo includes the contact details only for signed-in users.
@@ -182,6 +185,7 @@ func (s *Server) instanceInfo(ctx context.Context, signedIn bool) (instanceInfo,
 		APIVersion: APIVersion, MaxUploadMB: s.Config.MaxUploadMB, Version: s.Version,
 		DemoMode: s.Config.DemoMode, TokenAuth: true, SpecAutofill: s.specfill != nil, Branding: b,
 		PublicLinks: c.PublicLinksEnabled == 1, Passkeys: s.mfa.Passkeys != nil,
+		Legal: s.legalInfo(c),
 	}, nil
 }
 

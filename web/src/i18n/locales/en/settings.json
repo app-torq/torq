@@ -202,6 +202,18 @@
       "email": "Email",
       "website": "Website"
     },
+    "legal": {
+      "title": "Legal notice and privacy",
+      "intro": "Links to your legal notice and privacy policy on your own website. When on, they appear on the sign-in page, at the bottom of every page and on public vehicle pages.",
+      "enabled": "Show the links",
+      "extra": "More links",
+      "extraHint": "Optional, for example terms or contact; up to {{max}}. The label is shown as entered.",
+      "label": "Label",
+      "url": "Address",
+      "add": "Add link",
+      "remove": "Remove link {{label}}",
+      "tooMany": "At most {{max}} extra links."
+    },
     "publicLinks": {
       "title": "Public links",
       "intro": "Members can share a read-only page of a vehicle with people who have no account, e.g. a workshop or a buyer. The links are listed here.",

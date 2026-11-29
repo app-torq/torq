@@ -180,6 +180,7 @@ const (
 	uploadsLocked  = "demo.uploads_locked"
 	brandingLocked = "demo.branding_locked"
 	sharesLocked   = "demo.shares_locked"
+	legalLocked    = "demo.legal_locked"
 )
 
 // demoLocked refuses fn with code in demo mode. Accounts are locked so nobody

@@ -125,5 +125,10 @@
     "httpsNote": "Installing and the offline start need torq to be reached over HTTPS. On plain HTTP, adding it to the home screen still works as a shortcut.",
     "install": "Install",
     "dismiss": "Dismiss"
+  },
+  "legal": {
+    "nav": "Legal",
+    "notice": "Legal notice",
+    "privacy": "Privacy policy"
   }
 }
