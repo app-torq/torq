@@ -398,7 +398,7 @@ func (u *Users) ChangeOwnPassword(ctx context.Context, userID, keepSessionID int
 	if err != nil {
 		return err
 	}
-	ok, err := local.Verify(identity.PasswordHash.String, current)
+	ok, err := local.Verify(ctx, identity.PasswordHash.String, current)
 	if err != nil {
 		return err
 	}

@@ -213,7 +213,9 @@ func (c *Client) lookup(ctx context.Context, v Vehicle) (map[string]Value, error
 			more = true
 			r := rs[rank]
 			u := strings.TrimSpace(r.URL)
-			if _, err := url.ParseRequestURI(u); err != nil || seen[u] || strings.TrimSpace(r.Content) == "" {
+			// Only web addresses: the edit dialog offers sources as links.
+			pu, err := url.ParseRequestURI(u)
+			if err != nil || (pu.Scheme != "http" && pu.Scheme != "https") || seen[u] || strings.TrimSpace(r.Content) == "" {
 				continue
 			}
 			seen[u] = true

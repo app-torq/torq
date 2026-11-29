@@ -2,6 +2,7 @@ package catalogsync
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -117,5 +118,21 @@ func TestFetcherUpdate(t *testing.T) {
 	// Unchanged sources: nothing to import.
 	if res, err := f.Update(ctx, d, now.Add(time.Hour)); err != nil || res.Imported {
 		t.Fatalf("second update %+v %v", res, err)
+	}
+}
+
+// TestGor3aCommitMustBeAHash: the commit goes into a download URL, so
+// anything but a hex commit hash is refused.
+func TestGor3aCommitMustBeAHash(t *testing.T) {
+	for _, sha := range []string{"../../../evil/x", "abc", "abcdef0?x=1", "abcdef0123456789abcdef0123456789abcdef0123"} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_ = json.NewEncoder(w).Encode(map[string]string{"sha": sha})
+		}))
+		f := NewFetcher("torq/test")
+		f.GitHubAPI = srv.URL
+		if got, err := f.gor3aCommit(context.Background()); err == nil {
+			t.Errorf("sha %q accepted as %q", sha, got)
+		}
+		srv.Close()
 	}
 }

@@ -66,6 +66,10 @@ func backup(ctx context.Context, d *DB, dataDir string, fromVersion int64) error
 	if _, err := d.Writer.ExecContext(ctx, stmt); err != nil {
 		return err
 	}
+	// A backup holds everything the database does; don't leave it to the umask.
+	if err := os.Chmod(target, 0o600); err != nil {
+		return err
+	}
 	return pruneBackups(dir)
 }
 

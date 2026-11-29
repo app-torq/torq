@@ -169,3 +169,66 @@ func TestSavingKeepsHiddenFields(t *testing.T) {
 		}
 	}
 }
+
+// TestAttachmentFilesFollowTheirArea: a role that sees attachments but not an
+// area can't open that area's files; files of other areas still open.
+func TestAttachmentFilesFollowTheirArea(t *testing.T) {
+	e, adm, _, _, _, a, _ := accessUsers(t)
+	files := map[auth.Permission]int64{
+		auth.PermServiceLogsView: a.logFile, auth.PermRepairsView: a.repairFile, auth.PermAccessoriesView: a.accessoryFile,
+	}
+	for hidden := range files {
+		c := roleUser(t, e, adm, "No"+strings.ReplaceAll(string(hidden), ".", ""), without(hidden))
+		for p, f := range files {
+			want := http.StatusOK
+			if p == hidden {
+				want = http.StatusForbidden
+			}
+			if rec := c.do(http.MethodGet, "/attachments/"+itoa(f), nil); rec.Code != want {
+				t.Errorf("without %s: file of %s %d, want %d", hidden, p, rec.Code, want)
+			}
+		}
+		if rec := c.do(http.MethodGet, "/attachments/"+itoa(a.entryFile), nil); rec.Code != http.StatusOK {
+			t.Errorf("without %s: spec entry file %d", hidden, rec.Code)
+		}
+	}
+}
+
+// TestShareLinkNeedsEverythingItShows: the token of a public link is as good
+// as what it shows, so only a role that sees all of that may get, create,
+// change or renew it.
+func TestShareLinkNeedsEverythingItShows(t *testing.T) {
+	e, adm, _, _, _, a, b := accessUsers(t)
+	shared, unshared := "/vehicles/"+itoa(a.vehicle)+"/share", "/vehicles/"+itoa(b.vehicle)+"/share"
+	adm.call(http.MethodPut, shared, map[string]any{"include_costs": true, "include_vin": true, "include_accessories": true}, http.StatusOK, nil)
+	adm.call(http.MethodDelete, unshared, nil, http.StatusNoContent, nil)
+
+	for _, hidden := range []auth.Permission{auth.PermServiceLogsView, auth.PermRemindersView, auth.PermCostsView, auth.PermVehicleIDsView, auth.PermAccessoriesView} {
+		c := roleUser(t, e, adm, "No"+strings.ReplaceAll(string(hidden), ".", ""), without(hidden))
+		for _, r := range []struct{ method, path string }{
+			{http.MethodGet, shared}, {http.MethodPut, shared}, {http.MethodPost, shared + "/renew"},
+		} {
+			if rec := c.do(r.method, r.path, map[string]any{}); rec.Code != http.StatusForbidden {
+				t.Errorf("without %s: %s %s %d, want 403", hidden, r.method, r.path, rec.Code)
+			}
+		}
+		// A new link always shows services and reminders.
+		want := http.StatusCreated
+		if hidden == auth.PermServiceLogsView || hidden == auth.PermRemindersView {
+			want = http.StatusForbidden
+		}
+		if rec := c.do(http.MethodPut, unshared, map[string]any{}); rec.Code != want {
+			t.Errorf("without %s: new link %d, want %d", hidden, rec.Code, want)
+		}
+		adm.call(http.MethodDelete, unshared, nil, http.StatusNoContent, nil)
+	}
+
+	// Who sees everything still can.
+	c := roleUser(t, e, adm, "Everything", auth.AllPermissions())
+	var got shareResp
+	c.call(http.MethodGet, shared, nil, http.StatusOK, &got)
+	if got.Share == nil || got.Share.Token == "" {
+		t.Fatalf("share %+v", got.Share)
+	}
+	c.call(http.MethodPost, shared+"/renew", nil, http.StatusOK, nil)
+}

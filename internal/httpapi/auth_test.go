@@ -109,6 +109,27 @@ func TestLoginThrottle(t *testing.T) {
 	e.login("marek", testPassword)
 }
 
+// TestLoginGateTurnsAwayConcurrentAttempts: while an IP already runs its
+// share of password checks, a further login is throttled without hashing,
+// and other IPs aren't affected.
+func TestLoginGateTurnsAwayConcurrentAttempts(t *testing.T) {
+	e := newEnv(t)
+	e.admin()
+	busy := "ip:198.51.100.20"
+	for range loginsPerIP {
+		if !e.srv.loginGate.Enter(busy) {
+			t.Fatal("gate full too early")
+		}
+	}
+	body := map[string]string{"username": "marek", "password": testPassword}
+	if code := e.clientFrom("198.51.100.20").errorCode(http.MethodPost, "/auth/login", body, http.StatusTooManyRequests); code != "auth.throttled" {
+		t.Fatalf("code %q", code)
+	}
+	e.clientFrom("203.0.113.6").call(http.MethodPost, "/auth/login", body, http.StatusOK, nil)
+	e.srv.loginGate.Leave(busy)
+	e.clientFrom("198.51.100.20").call(http.MethodPost, "/auth/login", body, http.StatusOK, nil)
+}
+
 func TestLoginThrottleDoesNotLockOutOtherIPs(t *testing.T) {
 	e := newEnv(t)
 	e.admin()

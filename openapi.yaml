@@ -197,7 +197,7 @@ paths:
                 username:
                   type: string
               additionalProperties: false
-      description: "For users with a second factor, a correct password returns 401 auth.mfa_required with params.challenge (valid 5 minutes, 5 attempts) and params.methods (totp, recovery_code, passkey) instead of a session; complete it with POST /auth/mfa."
+      description: "Only a few password checks per client IP run at once; further concurrent attempts get 429 auth.throttled. For users with a second factor, a correct password returns 401 auth.mfa_required with params.challenge (valid 5 minutes, 5 attempts) and params.methods (totp, recovery_code, passkey) instead of a session; complete it with POST /auth/mfa."
       x-torq-error-codes:
         - auth.invalid_credentials
         - auth.throttled
@@ -3972,6 +3972,7 @@ paths:
     get:
       operationId: getShare
       summary: The vehicle's public link
+      description: "A link always shows the vehicle's services and reminders, plus the options turned on. A user whose role doesn't see all of that (service_logs.view, reminders.view, and costs.view, vehicle_ids.view or accessories.view for the options) gets 403 auth.forbidden when the vehicle has a link."
       x-torq-access: member
       security:
         - cookieAuth: []
@@ -3997,7 +3998,7 @@ paths:
     put:
       operationId: putShare
       summary: Turn the public link on, or change its options
-      description: "Creates the link (201) or changes the options of the existing one (200); the token stays the same. Omitted options keep their value (off for a new link)."
+      description: "Creates the link (201) or changes the options of the existing one (200); the token stays the same. Omitted options keep their value (off for a new link). Needs service_logs.view and reminders.view, and the view permission of every option the link ends up with (see getShare); otherwise 403 auth.forbidden."
       x-torq-access: member
       x-torq-permission: shares.manage
       security:
@@ -4071,7 +4072,7 @@ paths:
     post:
       operationId: renewShare
       summary: Give the public link a new token
-      description: "The old address stops working at once."
+      description: "The old address stops working at once. Needs the same view permissions as getShare; otherwise 403 auth.forbidden."
       x-torq-access: member
       x-torq-permission: shares.manage
       security:
@@ -4156,6 +4157,7 @@ paths:
     get:
       operationId: getAttachment
       summary: Download an attachment
+      description: "Needs attachments.view (except for the vehicle photo) and the view permission of the record the file belongs to: service_logs.view, repairs.view or accessories.view. Otherwise 403 auth.forbidden."
       x-torq-access: member
       security:
         - cookieAuth: []

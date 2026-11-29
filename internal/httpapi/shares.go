@@ -38,6 +38,20 @@ func toShareJSON(sh store.VehicleShare) shareJSON {
 	}
 }
 
+// seesShare reports whether the role sees everything a link with opts shows:
+// the link's token is as good as the data, so only they may get it.
+func (v visibility) seesShare(opts vehicles.ShareOptions) bool {
+	return v.serviceLogs && v.reminders && (!opts.IncludeCosts || v.costs) &&
+		(!opts.IncludeVIN && !opts.IncludeLicensePlate || v.vehicleIDs) && (!opts.IncludeAccessories || v.accessories)
+}
+
+func shareOptions(sh store.VehicleShare) vehicles.ShareOptions {
+	return vehicles.ShareOptions{
+		IncludeCosts: sh.IncludeCosts == 1, IncludeLicensePlate: sh.IncludeLicensePlate == 1, IncludeVIN: sh.IncludeVin == 1,
+		IncludeAccessories: sh.IncludeAccessories == 1,
+	}
+}
+
 func (s *Server) getShare(w http.ResponseWriter, r *http.Request) error {
 	id, err := s.pathVehicle(r)
 	if err != nil {
@@ -53,6 +67,9 @@ func (s *Server) getShare(w http.ResponseWriter, r *http.Request) error {
 	}
 	if err != nil {
 		return err
+	}
+	if !visibilityOf(r.Context()).seesShare(shareOptions(sh)) {
+		return apperr.Forbidden("auth.forbidden")
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"share": toShareJSON(sh)})
 	return nil
@@ -82,10 +99,7 @@ func (s *Server) putShare(w http.ResponseWriter, r *http.Request) error {
 	// Omitted options keep their current value (off for a new link).
 	var opts vehicles.ShareOptions
 	if cur, err := s.vehicles.Share(r.Context(), id); err == nil {
-		opts = vehicles.ShareOptions{
-			IncludeCosts: cur.IncludeCosts == 1, IncludeLicensePlate: cur.IncludeLicensePlate == 1, IncludeVIN: cur.IncludeVin == 1,
-			IncludeAccessories: cur.IncludeAccessories == 1,
-		}
+		opts = shareOptions(cur)
 	}
 	for _, o := range []struct {
 		in  *bool
@@ -97,6 +111,11 @@ func (s *Server) putShare(w http.ResponseWriter, r *http.Request) error {
 		if o.in != nil {
 			*o.out = *o.in
 		}
+	}
+	// The link always shows services and reminders, and the options kept
+	// from before must be visible too.
+	if !v.seesShare(opts) {
+		return apperr.Forbidden("auth.forbidden")
 	}
 	sh, created, err := s.vehicles.EnableShare(r.Context(), id, opts, currentUser(r).ID)
 	if err != nil {
@@ -114,6 +133,10 @@ func (s *Server) renewShare(w http.ResponseWriter, r *http.Request) error {
 	id, err := s.pathVehicle(r)
 	if err != nil {
 		return err
+	}
+	// A missing link is RenewShare's to report, after the instance switch.
+	if cur, err := s.vehicles.Share(r.Context(), id); err == nil && !visibilityOf(r.Context()).seesShare(shareOptions(cur)) {
+		return apperr.Forbidden("auth.forbidden")
 	}
 	sh, err := s.vehicles.RenewShare(r.Context(), id, currentUser(r).ID)
 	if err != nil {

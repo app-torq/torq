@@ -135,6 +135,31 @@ func expiry(t *testing.T, q store.DBTX, id int64) string {
 	return e
 }
 
+func TestGateLimitsConcurrentAttempts(t *testing.T) {
+	g := NewGate(2)
+	for range 2 {
+		if !g.Enter("ip:a") {
+			t.Fatal("gate refused within its limit")
+		}
+	}
+	if g.Enter("ip:a") {
+		t.Fatal("gate let a third attempt in")
+	}
+	if !g.Enter("ip:b") {
+		t.Fatal("one key blocked another")
+	}
+	g.Leave("ip:a")
+	if !g.Enter("ip:a") {
+		t.Fatal("gate stayed full after Leave")
+	}
+	g.Leave("ip:a")
+	g.Leave("ip:a")
+	g.Leave("ip:b")
+	if len(g.running) != 0 {
+		t.Fatalf("entries left: %v", g.running)
+	}
+}
+
 func TestThrottleBackoff(t *testing.T) {
 	now := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 	th := NewThrottle(func() time.Time { return now }, 5)

@@ -96,6 +96,8 @@ func TestLookupExtractsOnlyStatedValuesFromSearchResults(t *testing.T) {
 			"Motoröl": {
 				{Title: "W203 Ölwechsel", URL: "https://www.carwiki.de/mercedes/w203/oel", Content: "OM646: 6,5 Liter Motoröl SAE 5W30 nach MB-Freigabe 229.51. Bremsflüssigkeit DOT 4 plus."},
 				{Title: "Kühlmittel", URL: "https://example.org/kuehlmittel", Content: "Kühlmittel nach MB 325.0, Füllmenge 8,5 l."},
+				// Only web addresses become sources.
+				{Title: "Trap", URL: "javascript:alert(1)//oel", Content: "Motoröl 0W-20"},
 			},
 			"Reifendruck": {
 				{Title: "Reifendruck C-Klasse", URL: "https://www.adac.de/reifendruck/c-klasse/", Content: "Vorne 2,3 bar, hinten 2,5 bar. Radschrauben mit 110 Nm anziehen."},
@@ -176,7 +178,8 @@ func TestLookupExtractsOnlyStatedValuesFromSearchResults(t *testing.T) {
 	}
 	prompt := string(contents)
 	if !strings.Contains(prompt, "URL: https://www.carwiki.de/mercedes/w203/oel") || !strings.Contains(prompt, "Radschrauben mit 110 Nm") ||
-		strings.Count(prompt, "URL: https://www.carwiki.de/mercedes/w203/oel") != 1 || !strings.Contains(prompt, "0710/472") {
+		strings.Count(prompt, "URL: https://www.carwiki.de/mercedes/w203/oel") != 1 || !strings.Contains(prompt, "0710/472") ||
+		strings.Contains(prompt, "javascript:") {
 		t.Errorf("prompt %s", prompt)
 	}
 }

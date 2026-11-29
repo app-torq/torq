@@ -94,6 +94,41 @@ func (t *Throttle) Succeed(keys ...string) {
 	}
 }
 
+// Gate limits how many attempts per key may run at the same time, so a burst
+// of concurrent logins from one client can't pass the throttle together
+// before any of them has failed.
+type Gate struct {
+	mu      sync.Mutex
+	limit   int
+	running map[string]int
+}
+
+// NewGate creates a gate that lets limit attempts per key run at once.
+func NewGate(limit int) *Gate {
+	return &Gate{limit: limit, running: map[string]int{}}
+}
+
+// Enter reports whether another attempt for key may start now. Every true
+// must be followed by Leave.
+func (g *Gate) Enter(key string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.running[key] >= g.limit {
+		return false
+	}
+	g.running[key]++
+	return true
+}
+
+// Leave ends an attempt started with Enter.
+func (g *Gate) Leave(key string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.running[key]--; g.running[key] <= 0 {
+		delete(g.running, key)
+	}
+}
+
 // ClientIP returns the client address, honoring X-Forwarded-For only when the
 // direct peer is a trusted proxy. It walks the header right to left and returns
 // the first address that is not itself a trusted proxy.

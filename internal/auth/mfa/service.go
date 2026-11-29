@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"sync"
 
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/clock"
@@ -25,8 +26,23 @@ type Challenge struct {
 	// Token and DeviceName are the sign-in options of the password step.
 	Token      bool
 	DeviceName string
+	// mu guards passkey: the challenge is shared by every request that
+	// holds its id.
+	mu sync.Mutex
 	// passkey is the WebAuthn ceremony started for this challenge, if any.
 	passkey *ceremony
+}
+
+func (ch *Challenge) setPasskey(c *ceremony) {
+	ch.mu.Lock()
+	defer ch.mu.Unlock()
+	ch.passkey = c
+}
+
+func (ch *Challenge) passkeyCeremony() *ceremony {
+	ch.mu.Lock()
+	defer ch.mu.Unlock()
+	return ch.passkey
 }
 
 // Service manages a user's second factors and sign-in challenges.

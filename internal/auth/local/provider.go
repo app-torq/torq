@@ -50,13 +50,15 @@ func (p *Provider) AuthenticatePassword(ctx context.Context, username, password 
 	q := store.New(p.DB.Reader)
 	row, err := q.GetLocalIdentityByUsername(ctx, Subject(username))
 	if errors.Is(err, sql.ErrNoRows) {
-		_, _ = Verify(dummy(), password)
+		if _, err := Verify(ctx, dummy(), password); err != nil {
+			return 0, err
+		}
 		return 0, ErrInvalidCredentials
 	}
 	if err != nil {
 		return 0, err
 	}
-	ok, err := Verify(row.PasswordHash.String, password)
+	ok, err := Verify(ctx, row.PasswordHash.String, password)
 	if err != nil {
 		return 0, err
 	}
