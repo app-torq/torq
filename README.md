@@ -16,8 +16,9 @@ Self-hosted · one small Docker container · your data stays on your server
 [![License: MIT](https://img.shields.io/github/license/app-torq/torq)](LICENSE)
 [![Languages](https://img.shields.io/badge/i18n-English%20%7C%20Deutsch-informational)](#)
 [![Demo](https://img.shields.io/badge/Demo-Available-green)](https://demo.torq-app.tech)
+[![Docs](https://img.shields.io/badge/Docs-docs.torq--app.tech-blue)](https://docs.torq-app.tech)
 
-[Quick start](#quick-start) · [Features](#features) · [On your phone](#use-torq-on-your-phone) · [Configuration](#configuration) · [Wiki](https://github.com/app-torq/torq/wiki) · [Demo](https://demo.torq-app.tech)
+[Quick start](#quick-start) · [Features](#features) · [On your phone](#use-torq-on-your-phone) · [Configuration](#configuration) · [Documentation](https://docs.torq-app.tech) · [Demo](https://demo.torq-app.tech)
 
 </div>
 
@@ -86,25 +87,27 @@ All settings are optional environment variables. The most common ones:
 | `TAVILY_API_KEY`, `GEMINI_API_KEY` | *(empty)* | Both together enable the optional spec-sheet auto-fill |
 | `TORQ_SMTP_HOST`, `TORQ_SMTP_PORT`, `TORQ_SMTP_SECURITY`, `TORQ_SMTP_USERNAME`, `TORQ_SMTP_PASSWORD` (or `TORQ_SMTP_PASSWORD_FILE`), `TORQ_SMTP_FROM`, `TORQ_SMTP_FROM_NAME` | *(empty)* | Set the mail server for notification emails instead of **Settings → Email server** (security `starttls` by default, or `tls`/`none`) |
 
-The full list, including logging, cookies, the Gemini model and catalog updates, is in the wiki under [Configuration](https://github.com/app-torq/torq/wiki/Configuration).
+The full list, including logging, cookies, the Gemini model and catalog updates, is in the documentation under [Configuration](https://docs.torq-app.tech/docs/getting-started/configuration).
 
 Apps and scripts use the same REST API as the web app. A mobile app is in development. [docs/api.md](docs/api.md) explains sign-in with tokens and the compatibility promise; the contract is [`openapi.yaml`](openapi.yaml).
 
 > [!NOTE]
-> Apart from webhooks and email, which go where you point them, the spec-sheet auto-fill is the only feature that sends data to third parties: the vehicle's make, model, chassis code, year, engine and HSN/TSN go to [Tavily](https://tavily.com) and Google Gemini. It is off unless both keys are set. Both services have free tiers. See [Spec sheet auto-fill](https://github.com/app-torq/torq/wiki/Spec-Sheet-Auto-Fill).
+> Apart from webhooks and email, which go where you point them, the spec-sheet auto-fill is the only feature that sends data to third parties: the vehicle's make, model, chassis code, year, engine and HSN/TSN go to [Tavily](https://tavily.com) and Google Gemini. It is off unless both keys are set. Both services have free tiers. See [Spec sheet auto-fill](https://docs.torq-app.tech/docs/garage/spec-sheet-auto-fill).
 
 ## Data and backups
 
 Everything lives in the data directory (`/data` in the container): the SQLite database, uploaded photos and PDFs, `secret.key` (it encrypts the authenticator-app secrets for two-factor sign-in) and automatic copies taken before each schema upgrade. Back up the whole directory: without `secret.key`, authenticator codes stop working and users sign in with a recovery code.
 
 > [!WARNING]
-> Back up `/data` regularly. Copying it while torq is running can catch the database mid-write: stop the container first, or use the [online backup command](https://github.com/app-torq/torq/wiki/Data-and-Backups#backups) from the wiki.
+> Back up `/data` regularly. Copying it while torq is running can catch the database mid-write: stop the container first, or use the [online backup command](https://docs.torq-app.tech/docs/operations/data-and-backups#creating-backups) from the documentation.
 
-Schema migrations only move forward and run automatically at startup. More in [Data and backups](https://github.com/app-torq/torq/wiki/Data-and-Backups).
+Schema migrations only move forward and run automatically at startup. More in [Data and backups](https://docs.torq-app.tech/docs/operations/data-and-backups).
 
 ## Documentation
 
-The [wiki](https://github.com/app-torq/torq/wiki) covers installation, all settings, notifications and webhook payloads, the vehicle catalog, the spec-sheet auto-fill, backups, deployment and development.
+The documentation at **[docs.torq-app.tech](https://docs.torq-app.tech)** covers installation, all settings, every feature, notifications and webhook payloads, the vehicle catalog, the spec-sheet auto-fill, backups, deployment and troubleshooting. It has a search and starts with an [overview](https://docs.torq-app.tech/docs/intro).
+
+Notes for contributors (building, testing, the catalog tooling) remain in the [Development](https://github.com/app-torq/torq/wiki/Development) page of the GitHub wiki.
 
 ## Vehicle data & licenses
 
