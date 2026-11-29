@@ -891,3 +891,52 @@ func TestAccessoriesMigration(t *testing.T) {
 		t.Fatalf("rows survived their vehicle: %d %v", left, err)
 	}
 }
+
+func TestEmailMigration(t *testing.T) {
+	ctx := context.Background()
+	d, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 26); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Writer.ExecContext(ctx, `INSERT INTO users (id, username, display_name, role, created_at, updated_at) VALUES (5, 'anna', 'Anna', 'member', 'x', 'x'), (6, 'ben', 'Ben', 'member', 'x', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Existing installs send nothing: email off, no addresses, no opt-ins.
+	var enabled, port int
+	var security string
+	if err := d.Writer.QueryRowContext(ctx, `SELECT email_enabled, smtp_port, smtp_security FROM instance_settings WHERE id = 1`).Scan(&enabled, &port, &security); err != nil {
+		t.Fatal(err)
+	}
+	if enabled != 0 || port != 587 || security != "starttls" {
+		t.Fatalf("instance %d %d %s", enabled, port, security)
+	}
+	var withMail int
+	if err := d.Writer.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE email <> '' OR email_due_soon + email_overdue + email_weekly + email_monthly > 0`).Scan(&withMail); err != nil {
+		t.Fatal(err)
+	}
+	if withMail != 0 {
+		t.Fatalf("%d users with mail", withMail)
+	}
+	// Addresses are unique regardless of case; empty ones don't collide.
+	if _, err := d.Writer.ExecContext(ctx, `UPDATE users SET email = 'Anna@example.test' WHERE id = 5`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Writer.ExecContext(ctx, `UPDATE users SET email = 'anna@EXAMPLE.test' WHERE id = 6`); err == nil {
+		t.Fatal("duplicate address accepted")
+	}
+}

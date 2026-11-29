@@ -31,6 +31,7 @@ export interface SettingsNavItem {
 
 export const settingsNav: SettingsNavItem[] = [
   { to: '/settings/preferences', labelKey: 'nav.preferences' },
+  { to: '/settings/notifications', labelKey: 'nav.notifications' },
   { to: '/settings/security', labelKey: 'nav.security' },
   { to: '/settings/devices', labelKey: 'nav.devices' },
   { to: '/settings/categories', labelKey: 'nav.categories', permission: 'categories.manage' },
@@ -39,6 +40,7 @@ export const settingsNav: SettingsNavItem[] = [
   { to: '/settings/users', labelKey: 'nav.users', adminOnly: true },
   { to: '/settings/roles', labelKey: 'nav.roles', adminOnly: true },
   { to: '/settings/webhooks', labelKey: 'nav.webhooks', adminOnly: true },
+  { to: '/settings/email', labelKey: 'nav.emailServer', adminOnly: true },
   { to: '/settings/instance', labelKey: 'nav.instance', adminOnly: true },
   { to: '/settings/about', labelKey: 'nav.about' },
 ]

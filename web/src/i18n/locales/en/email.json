@@ -1,0 +1,79 @@
+{
+  "server": {
+    "title": "Email server",
+    "intro": "Send reminder emails through a mail server you already have (SMTP). Users choose the emails they get under Email notifications.",
+    "settings": "Mail server",
+    "enabled": "Send email",
+    "enabledHint": "Independent of webhooks. While off, no email is sent.",
+    "fromEnv": "The server is set by the TORQ_SMTP_* environment variables and can't be changed here. You can still switch email on and off and send test emails.",
+    "host": "SMTP server",
+    "port": "Port",
+    "security": "Encryption",
+    "username": "Username",
+    "password": "Password",
+    "passwordSet": "Password set",
+    "passwordChange": "Change",
+    "passwordRemove": "Remove",
+    "passwordWillRemove": "The password is removed when you save.",
+    "fromAddress": "Sender address",
+    "fromName": "Sender name",
+    "fromNameHint": "Empty uses the shop name.",
+    "lastSuccess": "Last email sent {{time}}.",
+    "lastError": "Last error {{time}}: {{error}}"
+  },
+  "security": {
+    "starttls": "STARTTLS (usually port 587)",
+    "tls": "SSL/TLS (usually port 465)",
+    "none": "None (local network only)"
+  },
+  "securityHint": {
+    "starttls": "Connects unencrypted and switches to TLS. The server's certificate is checked.",
+    "tls": "Encrypted from the start. The server's certificate is checked.",
+    "none": "Unencrypted. Only for a server in your own network; sign-in isn't possible."
+  },
+  "test": {
+    "title": "Test email",
+    "intro": "Sends an email right away with the saved settings. Save changes first.",
+    "introOff": "Sends an email right away with the saved settings, also while email is switched off. Save changes first.",
+    "to": "Recipient",
+    "send": "Send test email",
+    "sending": "Sending…",
+    "ok": "The mail server accepted the email. Check the inbox (and the spam folder)."
+  },
+  "log": {
+    "title": "Recent emails",
+    "empty": "No emails sent yet.",
+    "time": "Time",
+    "recipient": "Recipient",
+    "kind": "Email",
+    "result": "Result",
+    "attempts": "Attempts"
+  },
+  "kinds": {
+    "reminder_due_soon": "Reminder due soon",
+    "reminder_overdue": "Reminder overdue",
+    "digest_weekly": "Weekly summary",
+    "digest_monthly": "Monthly summary",
+    "test": "Test"
+  },
+  "status": {
+    "pending": "Queued",
+    "succeeded": "Sent",
+    "failed": "Failed"
+  },
+  "mine": {
+    "title": "Email notifications",
+    "intro": "Get reminders by email. Only you choose which emails you get.",
+    "unavailable": "Email isn't set up on this server yet. An administrator can set it up under Settings → Email server.",
+    "address": "Email address",
+    "send": "Send me an email when",
+    "kinds": {
+      "due_soon": "a reminder becomes due soon",
+      "overdue": "a reminder becomes overdue",
+      "weekly": "weekly: a summary of due reminders",
+      "monthly": "monthly: a summary of due reminders"
+    },
+    "visibility": "Emails only cover vehicles and details you can see in torq. Summaries are skipped when nothing is due.",
+    "test": "Send me a test email"
+  }
+}

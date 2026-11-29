@@ -3,11 +3,16 @@ package config
 
 import (
 	"fmt"
+	"maps"
 	"net/netip"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/app-torq/torq/internal/apperr"
+	"github.com/app-torq/torq/internal/mail"
 )
 
 // CookieSecure controls the Secure flag on the session cookie.
@@ -45,6 +50,9 @@ type Config struct {
 	// to arbitrary URLs. It also sets MaxUploadMB to 0: the demo stores no
 	// uploads.
 	DemoMode bool
+	// SMTP is the mail server set by TORQ_SMTP_*, nil when TORQ_SMTP_HOST is
+	// unset (then administrators configure it in the app).
+	SMTP *mail.Config
 }
 
 // MaxUploadBytes returns the per-file upload limit in bytes.
@@ -137,6 +145,12 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("TORQ_DEMO_MODE must be true or false, got %q", v)
 	}
 
+	smtp, err := loadSMTP(getenv, get)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.SMTP = smtp
+
 	switch cfg.LogLevel {
 	case "debug", "info", "warn", "error":
 	default:
@@ -148,4 +162,49 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("TORQ_LOG_FORMAT must be json or text, got %q", cfg.LogFormat)
 	}
 	return cfg, nil
+}
+
+// envNames maps mail.Config validation fields to their variables.
+var envNames = map[string]string{ //nolint:gosec // variable names, not credentials
+	"host": "TORQ_SMTP_HOST", "port": "TORQ_SMTP_PORT", "security": "TORQ_SMTP_SECURITY",
+	"username": "TORQ_SMTP_USERNAME", "password": "TORQ_SMTP_PASSWORD",
+	"from_address": "TORQ_SMTP_FROM", "from_name": "TORQ_SMTP_FROM_NAME",
+}
+
+func loadSMTP(getenv func(string) string, get func(key, def string) string) (*mail.Config, error) {
+	host := get("TORQ_SMTP_HOST", "")
+	if host == "" {
+		return nil, nil
+	}
+	c := &mail.Config{
+		Host: host, Security: strings.ToLower(get("TORQ_SMTP_SECURITY", mail.SecurityStartTLS)),
+		Username: get("TORQ_SMTP_USERNAME", ""), Password: getenv("TORQ_SMTP_PASSWORD"),
+		FromAddress: get("TORQ_SMTP_FROM", ""), FromName: get("TORQ_SMTP_FROM_NAME", ""),
+	}
+	if file := get("TORQ_SMTP_PASSWORD_FILE", ""); file != "" {
+		if c.Password != "" {
+			return nil, fmt.Errorf("set TORQ_SMTP_PASSWORD or TORQ_SMTP_PASSWORD_FILE, not both")
+		}
+		b, err := os.ReadFile(file) //nolint:gosec // path chosen by the operator
+		if err != nil {
+			return nil, fmt.Errorf("TORQ_SMTP_PASSWORD_FILE: %w", err)
+		}
+		c.Password = strings.TrimRight(string(b), "\r\n")
+	}
+	c.Port = mail.DefaultPort(c.Security)
+	if raw := get("TORQ_SMTP_PORT", ""); raw != "" {
+		p, err := strconv.Atoi(raw)
+		if err != nil {
+			return nil, fmt.Errorf("TORQ_SMTP_PORT must be a number, got %q", raw)
+		}
+		c.Port = p
+	}
+	var v apperr.Validation
+	c.Validate(&v)
+	if e, ok := apperr.As(v.Err()); ok {
+		for _, f := range slices.Sorted(maps.Keys(e.Fields)) {
+			return nil, fmt.Errorf("%s is invalid (%s)", envNames[f], e.Fields[f])
+		}
+	}
+	return c, nil
 }

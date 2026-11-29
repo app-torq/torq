@@ -33,13 +33,15 @@
     "uploads_locked": "Uploads are turned off in the demo.",
     "branding_locked": "The name and logo cannot be changed in the demo.",
     "shares_locked": "Public links cannot be changed in the demo.",
-    "legal_locked": "The legal links cannot be changed in the demo."
+    "legal_locked": "The legal links cannot be changed in the demo.",
+    "email_locked": "Email is turned off in the demo."
   },
   "user": {
     "last_admin": "At least one active administrator is required.",
     "cannot_delete_self": "You cannot delete your own account.",
     "cannot_disable_self": "You cannot disable your own account.",
-    "username_taken": "This username is already taken."
+    "username_taken": "This username is already taken.",
+    "email_taken": "Another account already uses this email address."
   },
   "validation": {
     "failed": "Please check the highlighted fields.",
@@ -60,7 +62,9 @@
     "vin": "1–32 letters, digits or hyphens.",
     "header_name": "Not an allowed header name.",
     "duplicate": "Duplicate entry.",
-    "header_value": "Header values must not contain line breaks."
+    "header_value": "Header values must not contain line breaks.",
+    "email": "Enter an email address like name@example.com (no name, no special characters).",
+    "requires_tls": "Signing in needs SSL/TLS or STARTTLS."
   },
   "vehicle": {
     "confirm_name_mismatch": "The name does not match.",
@@ -167,5 +171,15 @@
   },
   "sharing": {
     "refused": "This vehicle can’t be shared with this user. Check the username."
+  },
+  "email": {
+    "auth_failed": "The mail server refused the username or password.",
+    "unreachable": "The mail server can't be reached. Check the server name and port.",
+    "tls_failed": "No secure connection to the mail server (certificate or encryption setting).",
+    "rejected": "The mail server refused the email or the address.",
+    "temporary": "The mail server is busy or deferred the email; it is tried again later.",
+    "failed": "Sending failed.",
+    "not_configured": "Email isn't set up or is switched off.",
+    "managed_by_environment": "The mail server is set by environment variables."
   }
 }

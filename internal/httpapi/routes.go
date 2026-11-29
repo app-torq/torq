@@ -27,6 +27,9 @@ func (s *Server) routes() {
 	s.route("POST /auth/password", self, s.demoLocked(accountsLocked, s.changePassword))
 	s.route("PATCH /me/preferences", self, s.updatePreferences)
 	s.route("GET /me/mfa", self, s.getMFA)
+	s.route("GET /me/email", member, s.getMyEmail)
+	s.route("PUT /me/email", member, s.demoLocked(emailLocked, s.putMyEmail))
+	s.route("POST /me/email/test", member, s.demoLocked(emailLocked, s.testMyEmail))
 	s.route("POST /me/totp", self, s.demoLocked(accountsLocked, s.beginTOTP))
 	s.route("POST /me/totp/confirm", self, s.demoLocked(accountsLocked, s.confirmTOTP))
 	s.route("DELETE /me/totp", self, s.demoLocked(accountsLocked, s.deleteTOTP))
@@ -170,6 +173,10 @@ func (s *Server) routes() {
 	s.route("POST /webhooks/{id}/test", admin, s.demoLocked(webhooksLocked, s.testWebhook))
 	s.route("GET /webhooks/{id}/deliveries", admin, s.listDeliveries)
 	s.route("GET /shares", admin, s.listShares)
+	s.route("GET /settings/email", admin, s.getEmailSettings)
+	s.route("PUT /settings/email", admin, s.demoLocked(emailLocked, s.putEmailSettings))
+	s.route("POST /settings/email/test", admin, s.demoLocked(emailLocked, s.testEmailSettings))
+	s.route("GET /settings/email/deliveries", admin, s.listEmailDeliveries)
 	s.route("GET /settings/instance", admin, s.getInstanceSettings)
 	s.route("PATCH /settings/instance", admin, s.patchInstanceSettings)
 	s.route("PUT /settings/instance/logo", admin, s.demoLocked(brandingLocked, s.putLogo))
@@ -189,6 +196,7 @@ const (
 	brandingLocked = "demo.branding_locked"
 	sharesLocked   = "demo.shares_locked"
 	legalLocked    = "demo.legal_locked"
+	emailLocked    = "demo.email_locked"
 )
 
 // demoLocked refuses fn with code in demo mode. Accounts are locked so nobody

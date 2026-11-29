@@ -152,6 +152,8 @@ export interface User extends Formats {
   /** Tags a project card shows before "+ n more"; 0 shows all. */
   card_tag_limit: number
   disabled: boolean
+  /** Address for notification mail, empty when unset (#55, API level 16). */
+  email: string
 }
 
 export interface InstanceInfo {
@@ -171,6 +173,8 @@ export interface InstanceInfo {
   passkeys: boolean
   /** Legal links to show on every page; null when off (#59, API level 14). */
   legal: LegalLinks | null
+  /** Users can get notification mail: a mail server is set up and switched on (#55, API level 16). */
+  email_available: boolean
 }
 
 /** One extra footer link, label as entered. */
@@ -926,4 +930,62 @@ export interface Accessory {
   attachments?: Attachment[]
   created_at: string
   updated_at: string
+}
+
+export type EmailSecurity = 'tls' | 'starttls' | 'none'
+
+/** Mail server settings without the password (#55). */
+export interface EmailSettings {
+  enabled: boolean
+  /** environment: set by TORQ_SMTP_*, only `enabled` can change. */
+  source: 'database' | 'environment'
+  host: string
+  port: number
+  security: EmailSecurity
+  username: string
+  password_set: boolean
+  from_address: string
+  from_name: string
+  status: { last_success_at: string | null; last_error: string | null; last_error_at: string | null }
+}
+
+export interface EmailSettingsInput {
+  enabled: boolean
+  host: string
+  port: number
+  security: EmailSecurity
+  username: string
+  /** Omitted keeps the stored password, "" removes it. */
+  password?: string
+  from_address: string
+  from_name: string
+}
+
+export interface EmailResult {
+  ok: boolean
+  error: string | null
+  detail: string
+}
+
+export type EmailKind = 'reminder_due_soon' | 'reminder_overdue' | 'digest_weekly' | 'digest_monthly' | 'test'
+
+export interface EmailDelivery {
+  id: number
+  address: string
+  kind: EmailKind
+  status: 'pending' | 'succeeded' | 'failed'
+  attempt_count: number
+  last_error: string | null
+  last_detail: string
+  created_at: string
+  completed_at: string | null
+}
+
+/** The signed-in user's address and mail opt-ins. */
+export interface MyEmail {
+  email: string
+  due_soon: boolean
+  overdue: boolean
+  weekly: boolean
+  monthly: boolean
 }

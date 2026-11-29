@@ -46,7 +46,7 @@ func (q *Queries) GetInstanceLogoUpdatedAt(ctx context.Context) (string, error) 
 }
 
 const getInstanceSettings = `-- name: GetInstanceSettings :one
-SELECT id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links FROM instance_settings WHERE id = 1
+SELECT id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at FROM instance_settings WHERE id = 1
 `
 
 func (q *Queries) GetInstanceSettings(ctx context.Context) (InstanceSetting, error) {
@@ -78,6 +78,17 @@ func (q *Queries) GetInstanceSettings(ctx context.Context) (InstanceSetting, err
 		&i.LegalNoticeUrl,
 		&i.PrivacyPolicyUrl,
 		&i.LegalExtraLinks,
+		&i.EmailEnabled,
+		&i.SmtpHost,
+		&i.SmtpPort,
+		&i.SmtpSecurity,
+		&i.SmtpUsername,
+		&i.SmtpPassword,
+		&i.EmailFromAddress,
+		&i.EmailFromName,
+		&i.EmailLastSuccessAt,
+		&i.EmailLastError,
+		&i.EmailLastErrorAt,
 	)
 	return i, err
 }
@@ -99,7 +110,7 @@ func (q *Queries) PutInstanceLogo(ctx context.Context, arg PutInstanceLogoParams
 }
 
 const setPublicLinksEnabled = `-- name: SetPublicLinksEnabled :one
-UPDATE instance_settings SET public_links_enabled = ? WHERE id = 1 RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links
+UPDATE instance_settings SET public_links_enabled = ? WHERE id = 1 RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at
 `
 
 func (q *Queries) SetPublicLinksEnabled(ctx context.Context, publicLinksEnabled int64) (InstanceSetting, error) {
@@ -131,6 +142,17 @@ func (q *Queries) SetPublicLinksEnabled(ctx context.Context, publicLinksEnabled 
 		&i.LegalNoticeUrl,
 		&i.PrivacyPolicyUrl,
 		&i.LegalExtraLinks,
+		&i.EmailEnabled,
+		&i.SmtpHost,
+		&i.SmtpPort,
+		&i.SmtpSecurity,
+		&i.SmtpUsername,
+		&i.SmtpPassword,
+		&i.EmailFromAddress,
+		&i.EmailFromName,
+		&i.EmailLastSuccessAt,
+		&i.EmailLastError,
+		&i.EmailLastErrorAt,
 	)
 	return i, err
 }
@@ -143,7 +165,7 @@ SET brand_name    = ?,
     brand_email   = ?,
     brand_website = ?
 WHERE id = 1
-RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links
+RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at
 `
 
 type UpdateInstanceBrandingParams struct {
@@ -189,6 +211,17 @@ func (q *Queries) UpdateInstanceBranding(ctx context.Context, arg UpdateInstance
 		&i.LegalNoticeUrl,
 		&i.PrivacyPolicyUrl,
 		&i.LegalExtraLinks,
+		&i.EmailEnabled,
+		&i.SmtpHost,
+		&i.SmtpPort,
+		&i.SmtpSecurity,
+		&i.SmtpUsername,
+		&i.SmtpPassword,
+		&i.EmailFromAddress,
+		&i.EmailFromName,
+		&i.EmailLastSuccessAt,
+		&i.EmailLastError,
+		&i.EmailLastErrorAt,
 	)
 	return i, err
 }
@@ -206,7 +239,7 @@ SET default_date_format       = ?,
     default_pressure_unit     = ?,
     default_displacement_unit = ?
 WHERE id = 1
-RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links
+RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at
 `
 
 type UpdateInstanceDefaultsParams struct {
@@ -262,6 +295,17 @@ func (q *Queries) UpdateInstanceDefaults(ctx context.Context, arg UpdateInstance
 		&i.LegalNoticeUrl,
 		&i.PrivacyPolicyUrl,
 		&i.LegalExtraLinks,
+		&i.EmailEnabled,
+		&i.SmtpHost,
+		&i.SmtpPort,
+		&i.SmtpSecurity,
+		&i.SmtpUsername,
+		&i.SmtpPassword,
+		&i.EmailFromAddress,
+		&i.EmailFromName,
+		&i.EmailLastSuccessAt,
+		&i.EmailLastError,
+		&i.EmailLastErrorAt,
 	)
 	return i, err
 }
@@ -273,7 +317,7 @@ SET legal_enabled      = ?,
     privacy_policy_url = ?,
     legal_extra_links  = ?
 WHERE id = 1
-RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links
+RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at
 `
 
 type UpdateInstanceLegalParams struct {
@@ -317,6 +361,17 @@ func (q *Queries) UpdateInstanceLegal(ctx context.Context, arg UpdateInstanceLeg
 		&i.LegalNoticeUrl,
 		&i.PrivacyPolicyUrl,
 		&i.LegalExtraLinks,
+		&i.EmailEnabled,
+		&i.SmtpHost,
+		&i.SmtpPort,
+		&i.SmtpSecurity,
+		&i.SmtpUsername,
+		&i.SmtpPassword,
+		&i.EmailFromAddress,
+		&i.EmailFromName,
+		&i.EmailLastSuccessAt,
+		&i.EmailLastError,
+		&i.EmailLastErrorAt,
 	)
 	return i, err
 }
@@ -328,7 +383,7 @@ SET weekly_digest_weekday = ?,
     monthly_digest_day    = ?,
     monthly_digest_hour   = ?
 WHERE id = 1
-RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links
+RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at
 `
 
 type UpdateInstanceSettingsParams struct {
@@ -372,6 +427,17 @@ func (q *Queries) UpdateInstanceSettings(ctx context.Context, arg UpdateInstance
 		&i.LegalNoticeUrl,
 		&i.PrivacyPolicyUrl,
 		&i.LegalExtraLinks,
+		&i.EmailEnabled,
+		&i.SmtpHost,
+		&i.SmtpPort,
+		&i.SmtpSecurity,
+		&i.SmtpUsername,
+		&i.SmtpPassword,
+		&i.EmailFromAddress,
+		&i.EmailFromName,
+		&i.EmailLastSuccessAt,
+		&i.EmailLastError,
+		&i.EmailLastErrorAt,
 	)
 	return i, err
 }

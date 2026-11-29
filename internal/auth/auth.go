@@ -57,7 +57,9 @@ type User struct {
 	// MFARequired is set when an administrator requires a second factor for
 	// this user (roles can require it too, see Access).
 	MFARequired bool
-	Prefs       Preferences
+	// Email is the address for notification mail, empty when unset (#55).
+	Email string
+	Prefs Preferences
 	// Access is loaded with the session; it is empty for users read
 	// elsewhere.
 	Access Access
@@ -111,6 +113,7 @@ func FromStore(u store.User) User {
 		RoleID:      u.RoleID.Int64,
 		Disabled:    u.DisabledAt.Valid,
 		MFARequired: u.MfaRequired == 1,
+		Email:       u.Email,
 		Prefs: Preferences{
 			Locale:          u.Locale,
 			CurrencySymbol:  u.CurrencySymbol.String,

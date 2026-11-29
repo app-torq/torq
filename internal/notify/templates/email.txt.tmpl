@@ -1,0 +1,17 @@
+{{.Heading}}
+{{if .Intro}}
+{{.Intro}}
+{{end}}{{range .Fields}}
+{{.Name}}: {{.Value}}{{end}}{{range .Groups}}
+
+{{.Title}}
+{{range .Items}}
+- {{.Title}}: {{.Line}}{{if .URL}}
+  {{.URL}}{{end}}{{end}}{{end}}
+{{if .URL}}
+{{.Button}}: {{.URL}}
+{{end}}
+--
+{{if .Instance}}{{.Instance}}
+{{end}}{{.Footer}}{{if .SettingsURL}}
+{{.SettingsLabel}}: {{.SettingsURL}}{{end}}

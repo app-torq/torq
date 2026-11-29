@@ -1,5 +1,5 @@
 // Package notify delivers reminder notifications through outbound webhooks
-// only (FR-035). Deliveries are written to an outbox table in the same
+// and, when an administrator sets up a mail server, email (#55). Deliveries are written to an outbox table in the same
 // transaction as the reminder transition and sent by a single worker
 // (research R10).
 package notify
@@ -15,6 +15,7 @@ import (
 	"github.com/app-torq/torq/internal/clock"
 	"github.com/app-torq/torq/internal/db"
 	"github.com/app-torq/torq/internal/i18n"
+	"github.com/app-torq/torq/internal/mail"
 	"github.com/app-torq/torq/internal/notify/presets"
 	"github.com/app-torq/torq/internal/reminders/engine"
 	"github.com/app-torq/torq/internal/store"
@@ -41,6 +42,18 @@ type Service struct {
 	wake    chan struct{}
 	// RetryDelays are the waits before retries 1..3.
 	RetryDelays []time.Duration
+
+	// Box seals the SMTP password.
+	Box SecretBox
+	// SMTPEnv is the mail server set by TORQ_SMTP_*, nil otherwise.
+	SMTPEnv *mail.Config
+	// Demo stops all mail.
+	Demo bool
+	// SendMail sends one mail; mail.Send when nil (tests replace it).
+	SendMail func(context.Context, mail.Config, mail.Message) error
+	// MailRetryDelays are the waits before mail retries 1..3; mail servers
+	// often defer first deliveries (greylisting).
+	MailRetryDelays []time.Duration
 }
 
 // New creates the service with the delivery HTTP client (10 s timeout, no redirects).
@@ -51,8 +64,9 @@ func New(d *db.DB, clk clock.Clock, baseURL, version string, log *slog.Logger) *
 			Timeout:       10 * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-		wake:        make(chan struct{}, 1),
-		RetryDelays: []time.Duration{30 * time.Second, 2 * time.Minute, 10 * time.Minute},
+		wake:            make(chan struct{}, 1),
+		RetryDelays:     []time.Duration{30 * time.Second, 2 * time.Minute, 10 * time.Minute},
+		MailRetryDelays: []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute},
 	}
 }
 

@@ -56,8 +56,12 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) error {
 		Password    string `json:"password"`
 		Role        string `json:"role"`
 		RoleID      int64  `json:"role_id"`
+		Email       string `json:"email"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	if err := s.notify.CheckUserAddress(r.Context(), 0, in.Email); err != nil {
 		return err
 	}
 	user, err := s.users.Create(r.Context(), auth.NewUser{
@@ -66,6 +70,14 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) error {
 	})
 	if err != nil {
 		return err
+	}
+	if in.Email != "" {
+		if err := s.notify.SetUserAddress(r.Context(), user.ID, in.Email); err != nil {
+			return err
+		}
+		if user, err = s.users.Get(r.Context(), user.ID); err != nil {
+			return err
+		}
 	}
 	out, err := s.userOut(r, user)
 	if err != nil {
@@ -86,9 +98,15 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) error {
 		RoleID      *int64  `json:"role_id"`
 		Disabled    *bool   `json:"disabled"`
 		MFARequired *bool   `json:"mfa_required"`
+		Email       *string `json:"email"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
+	}
+	if in.Email != nil {
+		if err := s.notify.SetUserAddress(r.Context(), id, *in.Email); err != nil {
+			return err
+		}
 	}
 	patch := auth.UserPatch{DisplayName: in.DisplayName, RoleID: in.RoleID, Disabled: in.Disabled, MFARequired: in.MFARequired}
 	if in.Role != nil {

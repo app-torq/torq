@@ -11,6 +11,8 @@ import { UsersPage } from '../features/settings/UsersPage'
 import { RolesPage } from '../features/settings/RolesPage'
 import { DevicesPage } from '../features/settings/DevicesPage'
 import { WebhooksPage } from '../features/settings/WebhooksPage'
+import { EmailServerPage } from '../features/settings/EmailServerPage'
+import { EmailNotificationsPage } from '../features/settings/EmailNotificationsPage'
 import { InstanceSettingsPage } from '../features/settings/InstanceSettingsPage'
 import { AboutPage } from '../features/settings/AboutPage'
 import { SecurityPage } from '../features/settings/SecurityPage'
@@ -71,6 +73,7 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to="preferences" replace /> },
           { path: 'preferences', element: <PreferencesPage /> },
+          { path: 'notifications', element: <EmailNotificationsPage /> },
           { path: 'security', element: <SecurityPage /> },
           { path: 'password', element: <Navigate to="../security" replace /> },
           { path: 'devices', element: <DevicesPage /> },
@@ -80,6 +83,7 @@ const router = createBrowserRouter([
           { path: 'users', element: <RequireAdmin><UsersPage /></RequireAdmin> },
           { path: 'roles', element: <RequireAdmin><RolesPage /></RequireAdmin> },
           { path: 'webhooks', element: <RequireAdmin><WebhooksPage /></RequireAdmin> },
+          { path: 'email', element: <RequireAdmin><EmailServerPage /></RequireAdmin> },
           { path: 'instance', element: <RequireAdmin><InstanceSettingsPage /></RequireAdmin> },
           { path: 'about', element: <AboutPage /> },
         ],
