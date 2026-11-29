@@ -168,6 +168,29 @@ export interface InstanceInfo {
   public_links: boolean
   /** Passkeys work on this server (it needs TORQ_BASE_URL). */
   passkeys: boolean
+  /** Legal links to show on every page; null when off (#59, API level 14). */
+  legal: LegalLinks | null
+}
+
+/** One extra footer link, label as entered. */
+export interface LegalLink {
+  label: string
+  url: string
+}
+
+/** The legal notice and privacy links every visitor sees. */
+export interface LegalLinks {
+  legal_notice_url: string | null
+  privacy_policy_url: string | null
+  links: LegalLink[]
+}
+
+/** The legal links as the administrator entered them; '' when unset. */
+export interface LegalSettings {
+  enabled: boolean
+  legal_notice_url: string
+  privacy_policy_url: string
+  links: LegalLink[]
 }
 
 /** A vehicle's public read-only link (#38). */
@@ -768,6 +791,7 @@ export interface InstanceSettings {
   branding: Branding & { contact: Contact }
   /** The switch for public vehicle links. */
   public_links_enabled: boolean
+  legal: LegalSettings
 }
 
 export interface Costs {

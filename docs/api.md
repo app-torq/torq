@@ -278,6 +278,21 @@ vehicle themselves. No role has it after the update; administrators grant it in 
   level they change becomes `admin`; unchanged ones keep their origin. Vehicles carry `shared_by` for the
   user they were shared with.
 
+### Legal links (API level 14)
+
+Operators can link their legal notice and privacy policy; torq hosts no texts.
+
+- **Showing them:** `GET /instance` (no sign-in) and the `instance` object returned with `/auth/me`, sign-in
+  and setup carry `legal`: `null` when the administrator hasn't turned the links on or set none, otherwise
+  `{"legal_notice_url": "…" | null, "privacy_policy_url": "…" | null, "links": [{"label": "…", "url": "…"}]}`.
+  Clients label the two standard links in their own language and show extra links with the label as entered,
+  as plain text. Every URL is a full http(s) address.
+- **Setting them:** administrators send `legal` with `PATCH /settings/instance`:
+  `{"enabled": true, "legal_notice_url": "…", "privacy_policy_url": "…", "links": [...]}` (empty strings for
+  unset addresses, at most five links, labels up to 40 characters). It replaces all four values; turning the
+  links off keeps them. `GET /settings/instance` returns the same object. The demo always shows its fixed links
+  and answers changes with `403 demo.legal_locked`.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

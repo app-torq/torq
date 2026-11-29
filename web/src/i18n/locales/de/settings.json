@@ -202,6 +202,18 @@
       "email": "E-Mail",
       "website": "Website"
     },
+    "legal": {
+      "title": "Impressum und Datenschutz",
+      "intro": "Links zu Impressum und Datenschutzerklärung auf deiner eigenen Website. Eingeschaltet erscheinen sie auf der Anmeldeseite, unten auf jeder Seite und auf öffentlichen Fahrzeugseiten.",
+      "enabled": "Links anzeigen",
+      "extra": "Weitere Links",
+      "extraHint": "Optional, zum Beispiel AGB oder Kontakt; bis zu {{max}}. Die Bezeichnung erscheint wie eingegeben.",
+      "label": "Bezeichnung",
+      "url": "Adresse",
+      "add": "Link hinzufügen",
+      "remove": "Link {{label}} entfernen",
+      "tooMany": "Höchstens {{max}} weitere Links."
+    },
     "publicLinks": {
       "title": "Öffentliche Links",
       "intro": "Mitglieder können eine nur lesbare Seite eines Fahrzeugs mit Personen ohne Konto teilen, z. B. einer Werkstatt oder Kaufinteressenten. Die Links stehen hier.",

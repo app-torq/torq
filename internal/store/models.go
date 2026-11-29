@@ -125,6 +125,10 @@ type InstanceSetting struct {
 	BrandEmail              string
 	BrandWebsite            string
 	PublicLinksEnabled      int64
+	LegalEnabled            int64
+	LegalNoticeUrl          string
+	PrivacyPolicyUrl        string
+	LegalExtraLinks         string
 }
 
 type OdometerReading struct {

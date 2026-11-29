@@ -1,9 +1,10 @@
 import type { SubmitEvent, ReactNode } from 'react'
 import { Logo } from '../../components/Logo'
+import { LegalLinks } from '../../components/LegalLinks'
 
 export function AuthCard({ title, intro, onSubmit, children }: { title: ReactNode; intro?: ReactNode; onSubmit: (e: SubmitEvent) => void; children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh items-center justify-center p-4">
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-4">
       <form onSubmit={onSubmit} className="w-full max-w-sm space-y-5 rounded-lg border border-zinc-800 bg-zinc-900 p-6 shadow-xl" noValidate>
         <div>
           <div className="mb-5"><Logo className="h-10" /></div>
@@ -12,6 +13,7 @@ export function AuthCard({ title, intro, onSubmit, children }: { title: ReactNod
         </div>
         {children}
       </form>
+      <LegalLinks className="max-w-sm" />
     </div>
   )
 }

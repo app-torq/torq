@@ -9,6 +9,7 @@ import { queryKeys } from '../../lib/queryKeys'
 import type { PublicVehicleRecord } from '../../lib/types'
 import { Badge, Loading } from '../../components/ui'
 import { TorqLogo } from '../../components/Logo'
+import { LegalLinks } from '../../components/LegalLinks'
 import { useErrorText } from '../../lib/errors'
 import { dueText, remainingText, stateTone } from '../reminders/dueText'
 import { entryReading } from '../vehicles/readings'
@@ -50,6 +51,9 @@ export function SharePage({ token }: { token: string }) {
         </div>
       )}
       {record.data && <Record record={record.data} />}
+      <footer className="mt-10 empty:hidden print:hidden">
+        <LegalLinks />
+      </footer>
     </div>
   )
 }

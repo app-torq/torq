@@ -2,14 +2,14 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Trash2, Upload } from 'lucide-react'
+import { Plus, Trash2, Upload } from 'lucide-react'
 import { api } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { fieldErrors, useErrorText } from '../../lib/errors'
-import type { Branding, Contact, Formats, InstanceSettings, ShareListItem } from '../../lib/types'
+import type { Branding, Contact, Formats, InstanceSettings, LegalLink, LegalSettings, ShareListItem } from '../../lib/types'
 import { useFormat } from '../../lib/useFormat'
 import { useSession } from '../../app/session'
-import { Button } from '../../components/Button'
+import { Button, IconButton } from '../../components/Button'
 import { ConfirmDialog } from '../../components/Dialog'
 import { Checkbox, SelectField, TextAreaField, TextField } from '../../components/Field'
 import { Badge, Card, DefinitionList, ErrorBanner, Loading, Notice, PageHeader, Table } from '../../components/ui'
@@ -56,6 +56,7 @@ function InstanceForm({ settings }: { settings: InstanceSettings }) {
     <div className="max-w-2xl space-y-6">
       <PageHeader title={t('instance.title')} subtitle={t('instance.intro')} />
       <BrandingCard branding={settings.branding} />
+      <LegalCard legal={settings.legal} />
       <Card title={t('instance.digests')}>
         <div className="space-y-4">
           {save.isSuccess && <Notice tone="emerald">{t('common:state.saved')}</Notice>}
@@ -187,6 +188,79 @@ function BrandingCard({ branding }: { branding: InstanceSettings['branding'] }) 
           <TextField label={t('instance.branding.website')} value={contact.website} onChange={(v) => { patchContact({ website: v }) }} maxLength={200} optional error={fe['branding.website']} className="sm:col-span-2" disabled={locked} />
         </div>
         <Button variant="primary" onClick={() => { save.mutate() }} disabled={locked || save.isPending}>{t('common:actions.save')}</Button>
+      </div>
+    </Card>
+  )
+}
+
+/** Must match maxLegalExtra in internal/httpapi/legal.go. */
+const MAX_LEGAL_LINKS = 5
+
+/** Legal notice, privacy policy and extra footer links shown on every page (#59). */
+function LegalCard({ legal }: { legal: LegalSettings }) {
+  const { t } = useTranslation('settings')
+  const qc = useQueryClient()
+  const errorText = useErrorText()
+  const { instance } = useSession()
+  const [value, setValue] = useState<LegalSettings>(legal)
+  const patch = (p: Partial<LegalSettings>) => { setValue((prev) => ({ ...prev, ...p })) }
+  const patchLink = (i: number, p: Partial<LegalLink>) => {
+    setValue((prev) => ({ ...prev, links: prev.links.map((l, j) => (j === i ? { ...l, ...p } : l)) }))
+  }
+  const save = useMutation({
+    mutationFn: () => api.patch<InstanceSettings>('/settings/instance', { legal: value }),
+    onSuccess: (data) => {
+      setValue(data.legal)
+      qc.setQueryData<InstanceSettings>(queryKeys.instance, (prev) => (prev ? { ...prev, legal: data.legal } : prev))
+      // The footer and sign-in page read the links from the session and GET /instance.
+      void qc.invalidateQueries({ queryKey: queryKeys.me })
+      void qc.invalidateQueries({ queryKey: queryKeys.serverInfo })
+    },
+  })
+  const fe = fieldErrors(save.error)
+  const locked = instance.demo_mode
+  return (
+    <Card title={t('instance.legal.title')}>
+      <div className="space-y-4">
+        <p className="text-sm text-zinc-400">{t('instance.legal.intro')}</p>
+        {locked && <Notice tone="amber">{t('errors:demo.legal_locked')}</Notice>}
+        {save.isSuccess && <Notice tone="emerald">{t('common:state.saved')}</Notice>}
+        {save.isError && Object.keys(fe).length === 0 && <ErrorBanner message={errorText(save.error)} />}
+        <Checkbox label={t('instance.legal.enabled')} checked={value.enabled} disabled={locked} onChange={(v) => { patch({ enabled: v }) }} />
+        <div className="form-grid grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <TextField label={t('common:legal.notice')} value={value.legal_notice_url} onChange={(v) => { patch({ legal_notice_url: v }) }} type="url" maxLength={500} optional placeholder="https://" error={fe['legal.legal_notice_url']} disabled={locked} />
+          <TextField label={t('common:legal.privacy')} value={value.privacy_policy_url} onChange={(v) => { patch({ privacy_policy_url: v }) }} type="url" maxLength={500} optional placeholder="https://" error={fe['legal.privacy_policy_url']} disabled={locked} />
+        </div>
+        <div>
+          <h3 className="text-sm font-medium text-zinc-300">{t('instance.legal.extra')}</h3>
+          <p className="text-xs text-zinc-400">{t('instance.legal.extraHint', { max: MAX_LEGAL_LINKS })}</p>
+        </div>
+        {fe['legal.links'] && <ErrorBanner message={t('instance.legal.tooMany', { max: MAX_LEGAL_LINKS })} />}
+        {value.links.map((l, i) => (
+          <div key={i} className="flex items-start gap-2">
+            <div className="form-grid grid flex-1 grid-cols-1 gap-4 sm:grid-cols-[2fr_3fr]">
+              <TextField label={t('instance.legal.label')} value={l.label} onChange={(v) => { patchLink(i, { label: v }) }} maxLength={40} error={fe[`legal.links.${String(i)}.label`]} disabled={locked} />
+              <TextField label={t('instance.legal.url')} value={l.url} onChange={(v) => { patchLink(i, { url: v }) }} type="url" maxLength={500} placeholder="https://" error={fe[`legal.links.${String(i)}.url`]} disabled={locked} />
+            </div>
+            <IconButton
+              className="mt-6"
+              aria-label={t('instance.legal.remove', { label: l.label || String(i + 1) })}
+              onClick={() => { patch({ links: value.links.filter((_, j) => j !== i) }) }}
+              disabled={locked}
+            >
+              <Trash2 size={16} />
+            </IconButton>
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          {value.links.length < MAX_LEGAL_LINKS && (
+            <Button variant="ghost" onClick={() => { patch({ links: [...value.links, { label: '', url: '' }] }) }} disabled={locked}>
+              <Plus size={15} />
+              {t('instance.legal.add')}
+            </Button>
+          )}
+          <Button variant="primary" onClick={() => { save.mutate() }} disabled={locked || save.isPending}>{t('common:actions.save')}</Button>
+        </div>
       </div>
     </Card>
   )
