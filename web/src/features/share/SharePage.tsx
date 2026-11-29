@@ -59,7 +59,7 @@ export function SharePage({ token }: { token: string }) {
 }
 
 function Record({ record }: { record: PublicVehicleRecord }) {
-  const { t } = useTranslation(['share', 'common', 'vehicles', 'specs'])
+  const { t } = useTranslation(['share', 'common', 'vehicles', 'specs', 'accessories'])
   const f = record.formats
   const fmt = useMemo(
     () =>
@@ -183,6 +183,28 @@ function Record({ record }: { record: PublicVehicleRecord }) {
           ))}
         </div>
       </section>
+
+      {record.accessories.length > 0 && (
+        <section aria-labelledby="share-accessories">
+          <h2 id="share-accessories" className="mb-2 text-base font-semibold text-zinc-100 print:text-black">{t('accessories')}</h2>
+          <ul className="space-y-2">
+            {record.accessories.map((a, i) => (
+              <li key={i} className="break-inside-avoid border-b border-zinc-800 pb-2 print:border-gray-400">
+                <div className="font-medium text-zinc-100 print:text-black">
+                  {[a.name, [a.manufacturer, a.model].filter(Boolean).join(' '), a.part_number].filter(Boolean).join(' · ')}
+                </div>
+                <p className="tabular-nums text-zinc-400 print:text-black">
+                  {[
+                    a.removed_on ? t('accessories:installedToRemoved', { from: fmt.date(a.installed_on), to: fmt.date(a.removed_on) }) : t('accessories:installedOn', { date: fmt.date(a.installed_on) }),
+                    entryReading(fmt, unit, a.installed_odometer_km, a.installed_odometer_km !== null, a.installed_hours ? [a.installed_hours] : []),
+                    a.warranty_until ? t('accessories:warrantyUntil', { date: fmt.date(a.warranty_until) }) : null,
+                  ].filter(Boolean).join(' · ')}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section aria-labelledby="share-specs">
         <h2 id="share-specs" className="mb-2 text-base font-semibold text-zinc-100 print:text-black">{t('specs')}</h2>

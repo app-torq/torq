@@ -1,0 +1,154 @@
+import { useState, type SubmitEvent } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { api } from '../../lib/api'
+import { queryKeys } from '../../lib/queryKeys'
+import { distanceField, hoursToInput, parseHours, parseMoneyToCents, readDistance, toInputValue } from '../../lib/format'
+import { fieldErrors, useErrorText } from '../../lib/errors'
+import { useCan } from '../../lib/permissions'
+import type { Accessory, Vehicle } from '../../lib/types'
+import { useSession } from '../../app/session'
+import { Button } from '../../components/Button'
+import { TextAreaField, TextField } from '../../components/Field'
+import { NumberField } from '../../components/NumberField'
+import { Card, ErrorBanner, Loading, PageHeader } from '../../components/ui'
+import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
+
+export function AccessoryFormPage() {
+  const { accessoryId } = useParams()
+  const vehicle = useVehicleContext()
+  const errorText = useErrorText()
+  const accessory = useQuery({
+    queryKey: queryKeys.accessory(Number(accessoryId)),
+    queryFn: () => api.get<{ accessory: Accessory }>(`/accessories/${accessoryId ?? ''}`).then((r) => r.accessory),
+    enabled: accessoryId !== undefined,
+  })
+  if (accessoryId === undefined) return <AccessoryForm vehicle={vehicle} />
+  if (accessory.isPending) return <Loading />
+  if (accessory.isError) return <ErrorBanner message={errorText(accessory.error)} />
+  return <AccessoryForm vehicle={vehicle} accessory={accessory.data} />
+}
+
+/** Body of POST/PUT; exported for tests. */
+export type AccessoryBody = Record<string, unknown>
+
+export function AccessoryForm({ vehicle, accessory }: { vehicle: Vehicle; accessory?: Accessory }) {
+  const { t } = useTranslation('accessories')
+  const { user } = useSession()
+  const nf = user.number_format
+  const seesCosts = useCan('costs.view')
+  const seesNotes = useCan('notes.view')
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const errorText = useErrorText()
+  const unit = vehicle.odometer_unit
+  const meter = vehicle.hour_meters[0]
+  const money = (c: number | null | undefined) => (c === null || c === undefined ? '' : toInputValue(c / 100, nf, 2))
+
+  const [name, setName] = useState(accessory?.name ?? '')
+  const [manufacturer, setManufacturer] = useState(accessory?.manufacturer ?? '')
+  const [model, setModel] = useState(accessory?.model ?? '')
+  const [partNumber, setPartNumber] = useState(accessory?.part_number ?? '')
+  const [supplier, setSupplier] = useState(accessory?.supplier ?? '')
+  const [purchasedOn, setPurchasedOn] = useState(accessory?.purchased_on ?? '')
+  const [installedOn, setInstalledOn] = useState(accessory?.installed_on ?? new Date().toISOString().slice(0, 10))
+  const [removedOn, setRemovedOn] = useState(accessory?.removed_on ?? '')
+  const [warrantyUntil, setWarrantyUntil] = useState(accessory?.warranty_until ?? '')
+  const [initialOdometer] = useState(() => distanceField(accessory?.installed_odometer_km, unit, nf))
+  const [odometer, setOdometer] = useState(initialOdometer.text)
+  const [hours, setHours] = useState(() => hoursToInput(accessory?.installed_hours?.hours, nf))
+  const [partCost, setPartCost] = useState(money(accessory?.part_cost_cents))
+  const [installationCost, setInstallationCost] = useState(money(accessory?.installation_cost_cents))
+  const [notes, setNotes] = useState(accessory?.notes ?? '')
+  const [local, setLocal] = useState<Record<string, string>>({})
+
+  const save = useMutation({
+    mutationFn: (body: AccessoryBody) =>
+      accessory
+        ? api.put<{ accessory: Accessory }>(`/accessories/${accessory.id}`, body)
+        : api.post<{ accessory: Accessory }>(`/vehicles/${vehicle.id}/accessories`, body),
+    onSuccess: async (res) => {
+      qc.setQueryData(queryKeys.accessory(res.accessory.id), res.accessory)
+      await qc.invalidateQueries({ queryKey: queryKeys.accessories(vehicle.id) })
+      void navigate(`/vehicles/${vehicle.id}/accessories/${res.accessory.id}`, { replace: accessory !== undefined })
+    },
+  })
+  const fe = { ...fieldErrors(save.error), ...local }
+
+  const submit = (e: SubmitEvent) => {
+    e.preventDefault()
+    const errs: Record<string, string> = {}
+    const cents = (raw: string, field: string) => {
+      if (raw.trim() === '') return null
+      const c = parseMoneyToCents(raw, nf)
+      if (c === null) errs[field] = 'validation.number'
+      return c
+    }
+    let km: number | null = null
+    if (vehicle.has_odometer && odometer.trim() !== '') {
+      km = readDistance(odometer, initialOdometer, unit, nf)
+      if (km === null) errs.installed_odometer_km = 'validation.number'
+    }
+    const h = meter ? parseHours(hours, nf) : null
+    if (h === undefined) errs.installed_hours = 'validation.number'
+    const body: AccessoryBody = {
+      name, manufacturer, model, part_number: partNumber, supplier,
+      purchased_on: purchasedOn || null, installed_on: installedOn, removed_on: removedOn || null, warranty_until: warrantyUntil || null,
+      installed_odometer_km: km,
+      installed_hours: meter && h != null ? { hour_meter_id: meter.id, hours: h } : null,
+      part_cost_cents: cents(partCost, 'part_cost_cents'),
+      installation_cost_cents: cents(installationCost, 'installation_cost_cents'),
+      notes,
+    }
+    setLocal(errs)
+    if (Object.keys(errs).length > 0) return
+    save.mutate(body)
+  }
+  const generalError = save.isError && Object.keys(fieldErrors(save.error)).length === 0 ? errorText(save.error) : undefined
+
+  return (
+    <div className="max-w-3xl">
+      <PageHeader title={accessory ? t('edit') : t('add')} />
+      <form onSubmit={submit} className="space-y-6" noValidate>
+        {generalError && <ErrorBanner message={generalError} />}
+        <Card>
+          <div className="form-grid grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TextField label={t('fields.name')} value={name} onChange={setName} maxLength={120} hint={t('fields.nameHint')} error={fe.name} className="sm:col-span-2" />
+            <TextField label={t('fields.manufacturer')} value={manufacturer} onChange={setManufacturer} maxLength={120} error={fe.manufacturer} optional />
+            <TextField label={t('fields.model')} value={model} onChange={setModel} maxLength={120} error={fe.model} optional />
+            <TextField label={t('fields.partNumber')} value={partNumber} onChange={setPartNumber} maxLength={64} error={fe.part_number} optional />
+            <TextField label={t('fields.supplier')} value={supplier} onChange={setSupplier} maxLength={120} error={fe.supplier} optional />
+          </div>
+        </Card>
+        <Card>
+          <div className="form-grid grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TextField label={t('fields.purchasedOn')} type="date" value={purchasedOn} onChange={setPurchasedOn} error={fe.purchased_on} optional />
+            <TextField label={t('fields.installedOn')} type="date" value={installedOn} onChange={setInstalledOn} error={fe.installed_on} />
+            {vehicle.has_odometer && <NumberField label={t('fields.odometer')} unit={t(`common:units.${unit}`)} decimal={false} value={odometer} onChange={setOdometer} error={fe.installed_odometer_km} optional />}
+            {meter && <NumberField label={t('fields.hours', { name: meter.name })} unit={t('common:units.h')} value={hours} onChange={setHours} error={fe.installed_hours} optional />}
+            <TextField label={t('fields.warrantyUntil')} type="date" value={warrantyUntil} onChange={setWarrantyUntil} error={fe.warranty_until} optional />
+            <TextField label={t('fields.removedOn')} type="date" value={removedOn} onChange={setRemovedOn} hint={t('fields.removedHint')} error={fe.removed_on} optional />
+          </div>
+        </Card>
+        {(seesCosts || seesNotes) && (
+          <Card>
+            <div className="form-grid grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {seesCosts && <>
+                <NumberField label={t('fields.partCost')} value={partCost} onChange={setPartCost} error={fe.part_cost_cents} optional />
+                <NumberField label={t('fields.installationCost')} value={installationCost} onChange={setInstallationCost} error={fe.installation_cost_cents} optional />
+              </>}
+              {seesNotes && <TextAreaField label={t('fields.notes')} value={notes} onChange={setNotes} error={fe.notes} className="sm:col-span-2" optional />}
+            </div>
+          </Card>
+        )}
+        <div className="flex gap-2">
+          <Button type="submit" variant="primary" disabled={save.isPending}>
+            {save.isPending ? t('common:actions.saving') : t('common:actions.save')}
+          </Button>
+          <Button onClick={() => void navigate(-1)}>{t('common:actions.cancel')}</Button>
+        </div>
+      </form>
+    </div>
+  )
+}

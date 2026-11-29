@@ -22,6 +22,7 @@ export const namespaces = [
   'specs',
   'service',
   'repairs',
+  'accessories',
   'reminders',
   'reports',
   'settings',

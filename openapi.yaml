@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "14"
+  version: "15"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -3936,6 +3936,9 @@ paths:
                   type: boolean
                 include_vin:
                   type: boolean
+                include_accessories:
+                  type: boolean
+                  description: "Show the vehicle's accessories (without costs, supplier, notes or files). Needs accessories.view. API level 15."
               additionalProperties: false
       x-torq-error-codes:
         - demo.shares_locked
@@ -4141,6 +4144,189 @@ paths:
       responses:
         "204":
           description: "Done; no body."
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/accessories":
+    get:
+      operationId: listAccessories
+      summary: List a vehicle's accessories
+      description: "Fitted and removed accessories, newest installation first (API level 15). Attachments are only in the single-accessory responses."
+      x-torq-access: member
+      x-torq-see: accessories.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - total_cents
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Accessory"
+                  total_cents:
+                    type: integer
+                    description: Part and installation costs of every accessory, removed ones included; 0 without costs.view.
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createAccessory
+      summary: Add an accessory to a vehicle
+      x-torq-access: member
+      x-torq-see: accessories.view
+      x-torq-permission: accessories.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessoryInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - accessory
+                properties:
+                  accessory:
+                    $ref: "#/components/schemas/Accessory"
+        default:
+          $ref: "#/components/responses/Error"
+  "/accessories/{id}":
+    get:
+      operationId: getAccessory
+      summary: Get an accessory
+      x-torq-access: member
+      x-torq-see: accessories.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - accessory
+                properties:
+                  accessory:
+                    $ref: "#/components/schemas/Accessory"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: replaceAccessory
+      summary: Replace an accessory
+      description: "Costs and notes the caller's role doesn't see keep their stored values."
+      x-torq-access: member
+      x-torq-see: accessories.view
+      x-torq-permission: accessories.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessoryInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - accessory
+                properties:
+                  accessory:
+                    $ref: "#/components/schemas/Accessory"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteAccessory
+      summary: Delete an accessory and its attachments
+      x-torq-access: member
+      x-torq-see: accessories.view
+      x-torq-permission: accessories.delete
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
+  "/accessories/{id}/attachments":
+    post:
+      operationId: uploadAccessoryAttachment
+      summary: Attach a photo or PDF to an accessory
+      x-torq-access: member
+      x-torq-see: accessories.view
+      x-torq-permission: accessories.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                caption:
+                  type: string
+                file:
+                  type: string
+                  description: "JPEG, PNG, WebP, HEIC or PDF; at most max_upload_mb."
+                  contentMediaType: application/octet-stream
+      x-torq-error-codes:
+        - demo.uploads_locked
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - attachment
+                properties:
+                  attachment:
+                    $ref: "#/components/schemas/Attachment"
         default:
           $ref: "#/components/responses/Error"
   /webhooks:
@@ -4656,6 +4842,165 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    Accessory:
+      type: object
+      description: A part or extension fitted to a vehicle after purchase (API level 15).
+      required:
+        - id
+        - vehicle_id
+        - name
+        - manufacturer
+        - model
+        - part_number
+        - supplier
+        - purchased_on
+        - installed_on
+        - removed_on
+        - warranty_until
+        - warranty_expired
+        - installed_odometer_km
+        - installed_hours
+        - part_cost_cents
+        - installation_cost_cents
+        - total_cents
+        - notes
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+        vehicle_id:
+          type: integer
+        name:
+          type: string
+        manufacturer:
+          type: string
+        model:
+          type: string
+        part_number:
+          type: string
+        supplier:
+          type: string
+          description: Dealer or supplier.
+        purchased_on:
+          type:
+            - string
+            - "null"
+          format: date
+        installed_on:
+          type: string
+          format: date
+        removed_on:
+          type:
+            - string
+            - "null"
+          format: date
+          description: Set when the accessory was removed again; it stays in the history.
+        warranty_until:
+          type:
+            - string
+            - "null"
+          format: date
+        warranty_expired:
+          type: boolean
+          description: The warranty ended before today (server time zone).
+        installed_odometer_km:
+          type:
+            - integer
+            - "null"
+          description: Odometer at installation; always null for vehicles without an odometer.
+        installed_hours:
+          description: Hour meter reading at installation; null without one or after the meter was deleted.
+          oneOf:
+            - $ref: "#/components/schemas/MeterReading"
+            - type: "null"
+        part_cost_cents:
+          type:
+            - integer
+            - "null"
+        installation_cost_cents:
+          type:
+            - integer
+            - "null"
+        total_cents:
+          type: integer
+          description: Part plus installation cost; 0 without costs.view.
+        notes:
+          type: string
+        attachments:
+          type: array
+          description: Only in single-accessory responses.
+          items:
+            $ref: "#/components/schemas/Attachment"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AccessoryInput:
+      type: object
+      required:
+        - name
+        - installed_on
+      properties:
+        name:
+          type: string
+          description: 1–120 characters.
+        manufacturer:
+          type: string
+          description: Up to 120 characters.
+        model:
+          type: string
+          description: Up to 120 characters.
+        part_number:
+          type: string
+          description: Up to 64 characters.
+        supplier:
+          type: string
+          description: Up to 120 characters.
+        purchased_on:
+          type:
+            - string
+            - "null"
+          format: date
+          description: Not after installed_on.
+        installed_on:
+          type: string
+          format: date
+          description: Not in the future.
+        removed_on:
+          type:
+            - string
+            - "null"
+          format: date
+          description: Not before installed_on, not in the future.
+        warranty_until:
+          type:
+            - string
+            - "null"
+          format: date
+        installed_odometer_km:
+          type:
+            - integer
+            - "null"
+          description: Ignored for vehicles without an odometer.
+        installed_hours:
+          oneOf:
+            - $ref: "#/components/schemas/MeterReading"
+            - type: "null"
+        part_cost_cents:
+          type:
+            - integer
+            - "null"
+        installation_cost_cents:
+          type:
+            - integer
+            - "null"
+        notes:
+          type: string
+          description: Up to 10000 characters.
+      additionalProperties: false
     Attachment:
       type: object
       required:
@@ -4968,6 +5313,7 @@ components:
             type: integer
         by_source:
           type: object
+          description: "routine_service_cents, self_repair_cents and, since API level 15, accessories_cents."
           additionalProperties:
             type: integer
         by_vehicle:
@@ -5064,6 +5410,7 @@ components:
     History:
       type: object
       required:
+        - accessories
         - instance
         - repairs
         - schema
@@ -5072,6 +5419,11 @@ components:
         - specs
         - vehicle
       properties:
+        accessories:
+          type: array
+          description: Accessories fitted to the vehicle, removed ones included (API level 15).
+          items:
+            $ref: "#/components/schemas/HistoryAccessory"
         instance:
           $ref: "#/components/schemas/HistoryInstance"
         repairs:
@@ -5093,6 +5445,78 @@ components:
           additionalProperties: {}
         vehicle:
           $ref: "#/components/schemas/HistoryVehicle"
+    HistoryAccessory:
+      type: object
+      required:
+        - id
+        - name
+        - manufacturer
+        - model
+        - part_number
+        - supplier
+        - purchased_on
+        - installed_on
+        - removed_on
+        - warranty_until
+        - installed_odometer_km
+        - installed_meter_readings
+        - attachments
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        manufacturer:
+          type: string
+        model:
+          type: string
+        part_number:
+          type: string
+        supplier:
+          type: string
+        purchased_on:
+          type:
+            - string
+            - "null"
+        installed_on:
+          type: string
+        removed_on:
+          type:
+            - string
+            - "null"
+        warranty_until:
+          type:
+            - string
+            - "null"
+        installed_odometer_km:
+          type:
+            - integer
+            - "null"
+        installed_meter_readings:
+          type: array
+          description: The hour meter reading at installation, if any.
+          items:
+            $ref: "#/components/schemas/MeterReading"
+        part_cost_cents:
+          type:
+            - integer
+            - "null"
+          description: Only when costs are included.
+        installation_cost_cents:
+          type:
+            - integer
+            - "null"
+          description: Only when costs are included.
+        total_cents:
+          type: integer
+          description: Only when costs are included.
+        notes:
+          type: string
+          description: Only when notes are included.
+        attachments:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryAttachment"
     HistoryAttachment:
       type: object
       required:
@@ -6114,10 +6538,53 @@ components:
             - string
             - "null"
           description: Null unless the owner included it.
+    PublicAccessory:
+      type: object
+      required:
+        - name
+        - manufacturer
+        - model
+        - part_number
+        - installed_on
+        - removed_on
+        - warranty_until
+        - installed_odometer_km
+        - installed_hours
+      properties:
+        name:
+          type: string
+        manufacturer:
+          type: string
+        model:
+          type: string
+        part_number:
+          type: string
+        installed_on:
+          type: string
+          format: date
+        removed_on:
+          type:
+            - string
+            - "null"
+          format: date
+        warranty_until:
+          type:
+            - string
+            - "null"
+          format: date
+        installed_odometer_km:
+          type:
+            - integer
+            - "null"
+        installed_hours:
+          oneOf:
+            - $ref: "#/components/schemas/MeterReading"
+            - type: "null"
     PublicVehicleRecord:
       type: object
       description: "The read-only record a share link shows. It never contains notes, attachments, repairs or user data."
       required:
+        - accessories
         - branding
         - formats
         - reminders
@@ -6138,6 +6605,11 @@ components:
                 - "null"
             name:
               type: string
+        accessories:
+          type: array
+          description: "Empty unless the owner included accessories; never costs, supplier, notes or files. API level 15."
+          items:
+            $ref: "#/components/schemas/PublicAccessory"
         formats:
           $ref: "#/components/schemas/Formats"
           description: The instance defaults, for showing values to a visitor.
@@ -7211,6 +7683,7 @@ components:
         - include_costs
         - include_license_plate
         - include_vin
+        - include_accessories
         - last_opened_at
         - path
         - token
@@ -7223,6 +7696,9 @@ components:
           type: boolean
         include_vin:
           type: boolean
+        include_accessories:
+          type: boolean
+          description: Accessories are shown on the link (API level 15).
         last_opened_at:
           type:
             - string

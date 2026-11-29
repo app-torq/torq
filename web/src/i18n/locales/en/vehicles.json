@@ -50,6 +50,7 @@
     "service": "Service",
     "reminders": "Reminders",
     "repairs": "Repairs",
+    "accessories": "Accessories",
     "history": "History"
   },
   "actions": {
@@ -201,7 +202,7 @@
     "title": "Public link",
     "intro": "A read-only page with this vehicle's service history, upcoming maintenance and specifications, e.g. for a workshop or a buyer. Anyone with the link can open it without signing in. Notes, attachments, repair projects and user names are never shown.",
     "turnOn": "Turn on",
-    "on": "Anyone with this link can see the maintenance record. Notes, attachments, repair projects and user names are never shown.",
+    "on": "Anyone with this link can see the maintenance record. Notes, attachments, repair projects and user names are never shown. Accessories, when shown, appear without costs or dealer.",
     "archived": "The vehicle is archived, so the link is paused. Restoring the vehicle turns it back on.",
     "copy": "Copy",
     "copied": "Copied",
@@ -209,7 +210,8 @@
     "options": {
       "include_costs": "Costs",
       "include_license_plate": "License plate",
-      "include_vin": "VIN"
+      "include_vin": "VIN",
+      "include_accessories": "Accessories"
     },
     "lastOpened": "Last opened {{date}}",
     "neverOpened": "Not opened yet",

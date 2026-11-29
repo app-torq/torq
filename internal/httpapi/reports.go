@@ -25,7 +25,7 @@ type costsJSON struct {
 func toCostsJSON(c reports.Costs) costsJSON {
 	return costsJSON{
 		TotalCents: c.TotalCents,
-		BySource:   map[string]int64{"routine_service_cents": c.RoutineServiceCents, "self_repair_cents": c.SelfRepairCents},
+		BySource:   map[string]int64{"routine_service_cents": c.RoutineServiceCents, "self_repair_cents": c.SelfRepairCents, "accessories_cents": c.AccessoriesCents},
 		ByCostType: map[string]int64{"parts_cents": c.PartsCents, "fluids_cents": c.FluidsCents, "other_cents": c.OtherCents},
 		DistanceKm: c.DistanceKm, CostPerKmCents: c.CostPerKmCents(),
 		Hours: hoursOf(c.HoursTenths), CostPerHourCents: c.CostPerHourCents(),
@@ -147,7 +147,8 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) error {
 	h, err := s.reports.History(r.Context(), id, reports.ExportOptions{
 		IncludeCosts: costs && v.costs, IncludeNotes: notes && v.notes,
 		OmitServices: !v.serviceLogs, OmitRepairs: !v.repairs, OmitAttachments: !v.attachments, OmitVehicleIDs: !v.vehicleIDs,
-		Locale: i18n.Locale{Lang: u.Prefs.Locale, DateFormat: u.Prefs.DateFormat, NumberFormat: u.Prefs.NumberFormat},
+		OmitAccessories: !v.accessories,
+		Locale:          i18n.Locale{Lang: u.Prefs.Locale, DateFormat: u.Prefs.DateFormat, NumberFormat: u.Prefs.NumberFormat},
 	})
 	if err != nil {
 		return err

@@ -41,6 +41,7 @@ Self-hosted · one small Docker container · your data stays on your server
 - 🚗 **Vehicle catalog that works offline**: enter the HSN/TSN from the German registration certificate, or pick make → model → chassis code (W203, E46, Golf IV) → engine to fill in the technical data. Motorcycles go make → model → version.
 - 📋 **Spec sheet** with oil and fluid specs, capacities, lug torque and tyre pressure, filled in from the web on request, with a source link for every value.
 - 🏷️ **QR code and public link per vehicle**: stick a label on the vehicle that opens it in torq, or turn on a read-only link (off by default) so a workshop or a buyer can see the service history and upcoming maintenance without an account. Costs, license plate and VIN only when you include them; renew or turn it off at any time.
+- 🧰 **Accessories**: record what was fitted after purchase (tow bar, lights, wheels) with dates, reading, costs, warranty, invoices and photos; included in the cost report, the printed history and, if you like, the public link.
 - ⚖️ **Legal notice and privacy policy**: link your own pages (off by default); they appear on the sign-in page, at the bottom of every page and on public vehicle pages.
 - 🔔 **Notifications** via webhooks to Discord, ntfy, Gotify, Home Assistant or any JSON endpoint.
 - 📊 **Reports**: costs per vehicle, service vs. repair, cost per km, a timeline and a printable history with JSON/CSV export.

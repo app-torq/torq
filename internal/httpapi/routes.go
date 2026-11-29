@@ -143,10 +143,18 @@ func (s *Server) routes() {
 	s.route("DELETE /repair-tags/{id}", garage(auth.PermRepairListsManage).seeing(auth.PermRepairsView), s.deleteTag)
 	s.route("DELETE /repair-parts/{id}", onVehicle(auth.PermRepairsWrite).seeing(auth.PermRepairsView), s.deletePart)
 
+	// Accessories (#56)
+	s.route("GET /vehicles/{id}/accessories", onVehicle("").seeing(auth.PermAccessoriesView), s.listAccessories)
+	s.route("POST /vehicles/{id}/accessories", onVehicle(auth.PermAccessoriesWrite).seeing(auth.PermAccessoriesView), s.createAccessory)
+	s.route("GET /accessories/{id}", onVehicle("").seeing(auth.PermAccessoriesView), s.getAccessory)
+	s.route("PUT /accessories/{id}", onVehicle(auth.PermAccessoriesWrite).seeing(auth.PermAccessoriesView), s.replaceAccessory)
+	s.route("DELETE /accessories/{id}", onVehicle(auth.PermAccessoriesDelete).seeing(auth.PermAccessoriesView), s.deleteAccessory)
+
 	// Attachments
 	s.route("POST /service-logs/{id}/attachments", onVehicle(auth.PermServiceLogsWrite).seeing(auth.PermServiceLogsView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{ServiceLogID: id} })))
 	s.route("POST /repairs/{id}/attachments", onVehicle(auth.PermRepairsWrite).seeing(auth.PermRepairsView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{RepairLogID: id} })))
 	s.route("POST /spec-entries/{id}/attachments", onVehicle(auth.PermSpecsEdit).seeing(auth.PermAttachmentsView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{SpecEntryID: id} })))
+	s.route("POST /accessories/{id}/attachments", onVehicle(auth.PermAccessoriesWrite).seeing(auth.PermAccessoriesView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{AccessoryID: id} })))
 	s.route("PUT /vehicles/{id}/avatar", onVehicle(auth.PermVehiclesEdit), s.demoLocked(uploadsLocked, s.putAvatar))
 	s.route("DELETE /vehicles/{id}/avatar", onVehicle(auth.PermVehiclesEdit), s.deleteAvatar)
 	s.route("GET /attachments/{id}", onVehicle(""), s.getAttachment)

@@ -656,7 +656,8 @@ func TestRolesMigration(t *testing.T) {
 		(SELECT count(*) FROM vehicle_access)`).Scan(&member, &viewer, &admin, &access); err != nil {
 		t.Fatal(err)
 	}
-	if member != 13 || viewer != 0 || admin != 0 || access != 0 {
+	// 13 from this migration plus accessories.write and .delete (00026).
+	if member != 15 || viewer != 0 || admin != 0 || access != 0 {
 		t.Fatalf("permissions: member %d, viewer %d, admin %d; access rows %d", member, viewer, admin, access)
 	}
 
@@ -797,7 +798,8 @@ func TestViewPermissionsMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	want := map[string]int{"admin": 0, "member": 8, "viewer": 8, "Customer": 8}
+	// Eight from this migration plus accessories.view (00026).
+	want := map[string]int{"admin": 0, "member": 9, "viewer": 9, "Customer": 9}
 	for rows.Next() {
 		var name string
 		var n int
@@ -807,5 +809,85 @@ func TestViewPermissionsMigration(t *testing.T) {
 		if n != want[name] {
 			t.Errorf("%s has %d view permissions, want %d", name, n, want[name])
 		}
+	}
+}
+
+// TestAccessoriesMigration covers migration 00026: roles get the accessory
+// permissions matching their service logbook permissions, and attachments
+// survive the table rebuild.
+func TestAccessoriesMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 25); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO roles (id, custom_name, all_vehicles, created_at, updated_at) VALUES (10, 'Looker', 0, 'x', 'x')`,
+		`INSERT INTO role_permissions (role_id, permission) VALUES (10, 'service_logs.view')`,
+		`INSERT INTO roles (id, custom_name, all_vehicles, created_at, updated_at) VALUES (11, 'Nothing', 0, 'x', 'x')`,
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (1, 'BMW', '330d', 4000, 'x', 'x')`,
+		`INSERT INTO service_logs (id, vehicle_id, service_date, odometer_km, created_at, updated_at) VALUES (1, 1, '2026-01-01', 4000, 'x', 'x')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, service_log_id, caption, created_at)
+			VALUES (7, 'k1', 'invoice.pdf', 'application/pdf', 10, 1, 'Invoice', 'x')`,
+	} {
+		if _, err := d.Writer.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+	perms := func(role string) string {
+		var out string
+		if err := d.Reader.QueryRowContext(ctx, `SELECT COALESCE(group_concat(permission, ','), '') FROM (
+			SELECT permission FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
+			WHERE COALESCE(r.builtin_key, r.custom_name) = ? AND permission LIKE 'accessories.%' ORDER BY permission)`, role).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for role, want := range map[string]string{
+		"member": "accessories.delete,accessories.view,accessories.write", "viewer": "accessories.view",
+		"Looker": "accessories.view", "Nothing": "", "admin": "",
+	} {
+		if got := perms(role); got != want {
+			t.Errorf("%s: %q, want %q", role, got, want)
+		}
+	}
+	var caption string
+	if err := d.Reader.QueryRowContext(ctx, `SELECT caption FROM attachments WHERE id = 7 AND service_log_id = 1 AND accessory_id IS NULL`).Scan(&caption); err != nil || caption != "Invoice" {
+		t.Fatalf("attachment after rebuild: %q %v", caption, err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO accessories (id, vehicle_id, name, installed_on, created_at, updated_at) VALUES (1, 1, 'Tow bar', '2026-02-01', 'x', 'x')`,
+		`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, accessory_id, created_at) VALUES ('k2', 'a.pdf', 'application/pdf', 1, 1, 'x')`,
+	} {
+		if _, err := d.Writer.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := d.Writer.ExecContext(ctx, `INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, accessory_id, service_log_id, created_at)
+		VALUES ('k3', 'b.pdf', 'application/pdf', 1, 1, 1, 'x')`); err == nil {
+		t.Error("attachment with two owners accepted")
+	}
+	if _, err := d.Writer.ExecContext(ctx, "DELETE FROM vehicles WHERE id = 1"); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := d.Reader.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM accessories) + (SELECT count(*) FROM attachments)`).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("rows survived their vehicle: %d %v", left, err)
 	}
 }

@@ -11,7 +11,7 @@ import (
 // never depends on the app: values that can be null become null, numbers
 // that can't become 0, texts "" and lists empty.
 type visibility struct {
-	costs, notes, attachments, vehicleIDs, reminders, repairs, serviceLogs, reports bool
+	costs, notes, attachments, vehicleIDs, reminders, repairs, serviceLogs, reports, accessories bool
 }
 
 // visibilityOf reads the role from the request context. Without a signed-in
@@ -19,7 +19,7 @@ type visibility struct {
 func visibilityOf(ctx context.Context) visibility {
 	u, ok := auth.UserFrom(ctx)
 	if !ok {
-		return visibility{true, true, true, true, true, true, true, true}
+		return visibility{true, true, true, true, true, true, true, true, true}
 	}
 	return visibilityFor(u.Access)
 }
@@ -30,6 +30,7 @@ func visibilityFor(a auth.Access) visibility {
 		costs: a.Can(auth.PermCostsView), notes: a.Can(auth.PermNotesView), attachments: a.Can(auth.PermAttachmentsView),
 		vehicleIDs: a.Can(auth.PermVehicleIDsView), reminders: a.Can(auth.PermRemindersView), repairs: a.Can(auth.PermRepairsView),
 		serviceLogs: a.Can(auth.PermServiceLogsView), reports: a.Can(auth.PermReportsView),
+		accessories: a.Can(auth.PermAccessoriesView),
 	}
 }
 
@@ -45,6 +46,18 @@ func (v visibility) serviceLog(j *serviceLogJSON) {
 	}
 	if !v.attachments {
 		j.Attachments = nil
+	}
+}
+
+func (v visibility) accessory(j *accessoryJSON) {
+	if !v.costs {
+		j.PartCostCents, j.InstallationCostCents, j.TotalCents = nil, nil, 0
+	}
+	if !v.notes {
+		j.Notes = ""
+	}
+	if !v.attachments && j.Attachments != nil {
+		j.Attachments = []attachmentJSON{}
 	}
 }
 

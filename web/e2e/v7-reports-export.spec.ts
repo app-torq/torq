@@ -12,7 +12,7 @@ test('V7: cost report, cost per km and exports', async ({ page }) => {
 
   const report = await (await page.request.get(`/api/v1/reports/costs?vehicle_id=${vid}&from=2026-01-01&to=2026-12-31`)).json()
   expect(report.total_cents).toBe(160000)
-  expect(report.by_source).toEqual({ routine_service_cents: 42000, self_repair_cents: 118000 })
+  expect(report.by_source).toEqual({ routine_service_cents: 42000, self_repair_cents: 118000, accessories_cents: 0 })
 
   await page.goto('/reports')
   const main = page.getByRole('main')

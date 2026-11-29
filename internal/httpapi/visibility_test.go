@@ -86,7 +86,7 @@ func TestHiddenFieldsNeverLeave(t *testing.T) {
 // allowed" for every route of them, and no area data on the dashboard.
 func TestHiddenAreasAreRefused(t *testing.T) {
 	e, adm, _, _, _, a, _ := accessUsers(t)
-	c := roleUser(t, e, adm, "ProfileOnly", without(auth.PermServiceLogsView, auth.PermRepairsView, auth.PermRemindersView, auth.PermReportsView))
+	c := roleUser(t, e, adm, "ProfileOnly", without(auth.PermServiceLogsView, auth.PermRepairsView, auth.PermRemindersView, auth.PermReportsView, auth.PermAccessoriesView))
 	for _, p := range e.srv.patterns {
 		acc := e.srv.routeAccess[p]
 		if acc.see == "" || acc.see == auth.PermAttachmentsView {

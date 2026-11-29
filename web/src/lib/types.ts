@@ -18,9 +18,10 @@ export type LegacyRole = 'admin' | 'member'
  */
 export type Permission =
   | 'vehicles.edit' | 'vehicles.delete' | 'specs.edit' | 'service_logs.write' | 'service_logs.delete'
-  | 'reminders.write' | 'repairs.write' | 'repairs.delete' | 'shares.manage' | 'vehicle_access.share' | 'history.export'
+  | 'reminders.write' | 'repairs.write' | 'repairs.delete' | 'accessories.write' | 'accessories.delete'
+  | 'shares.manage' | 'vehicle_access.share' | 'history.export'
   | 'vehicles.create' | 'categories.manage' | 'repair_lists.manage' | 'catalog.update'
-  | 'costs.view' | 'service_logs.view' | 'repairs.view' | 'reminders.view' | 'reports.view'
+  | 'costs.view' | 'service_logs.view' | 'repairs.view' | 'accessories.view' | 'reminders.view' | 'reports.view'
   | 'attachments.view' | 'notes.view' | 'vehicle_ids.view'
 
 export type RoleBuiltinKey = 'admin' | 'member' | 'viewer'
@@ -201,6 +202,8 @@ export interface Share {
   include_costs: boolean
   include_license_plate: boolean
   include_vin: boolean
+  /** Accessories are shown on the link, without costs (#56). */
+  include_accessories: boolean
   created_at: string
   last_opened_at: string | null
 }
@@ -241,6 +244,18 @@ export interface PublicVehicleRecord {
     license_plate: string | null
     vin: string | null
   }
+  /** Empty unless the owner included accessories. */
+  accessories: {
+    name: string
+    manufacturer: string
+    model: string
+    part_number: string
+    installed_on: string
+    removed_on: string | null
+    warranty_until: string | null
+    installed_odometer_km: number | null
+    installed_hours: MeterReading | null
+  }[]
   service_logs: {
     service_date: string
     odometer_km: number
@@ -796,7 +811,7 @@ export interface InstanceSettings {
 
 export interface Costs {
   total_cents: number
-  by_source: { routine_service_cents: number; self_repair_cents: number }
+  by_source: { routine_service_cents: number; self_repair_cents: number; accessories_cents?: number }
   by_cost_type: { parts_cents: number; fluids_cents: number; other_cents: number }
   distance_km: number | null
   cost_per_km_cents: number | null
@@ -864,4 +879,51 @@ export interface VehicleHistory {
     parts: { name: string; oem_part_number: string; aftermarket_brand: string; aftermarket_part_number: string; quantity: number; unit_cost_cents?: number | null; cost_type: CostType; status: PartStatus }[]
     parts_total_cents?: number
   }[]
+  accessories?: {
+    id: number
+    name: string
+    manufacturer: string
+    model: string
+    part_number: string
+    supplier: string
+    purchased_on: string | null
+    installed_on: string
+    removed_on: string | null
+    warranty_until: string | null
+    installed_odometer_km: number | null
+    installed_meter_readings: MeterReading[]
+    part_cost_cents?: number | null
+    installation_cost_cents?: number | null
+    total_cents?: number
+    notes?: string
+  }[]
+}
+
+/** A part or extension fitted to a vehicle after purchase (#56). */
+export interface Accessory {
+  id: number
+  vehicle_id: number
+  name: string
+  manufacturer: string
+  model: string
+  part_number: string
+  supplier: string
+  purchased_on: string | null
+  installed_on: string
+  removed_on: string | null
+  warranty_until: string | null
+  /** The warranty ended before today (server time zone). */
+  warranty_expired: boolean
+  installed_odometer_km: number | null
+  installed_hours: MeterReading | null
+  /** Null when not entered or hidden by the role. */
+  part_cost_cents: number | null
+  installation_cost_cents: number | null
+  /** 0 when the role doesn't see costs. */
+  total_cents: number
+  notes: string
+  /** Only on single-accessory responses. */
+  attachments?: Attachment[]
+  created_at: string
+  updated_at: string
 }

@@ -113,7 +113,7 @@ export function VehicleQrCard({ vehicle }: { vehicle: Vehicle }) {
   )
 }
 
-type Options = Pick<Share, 'include_costs' | 'include_license_plate' | 'include_vin'>
+type Options = Pick<Share, 'include_costs' | 'include_license_plate' | 'include_vin' | 'include_accessories'>
 
 /** Turns a vehicle's public read-only link on and off, and sets what it shows. */
 function PublicLink({ vehicle, link, demo, canManage, onOff }: { vehicle: Vehicle; link: Share | null; demo: boolean; canManage: boolean; onOff: () => void }) {
@@ -124,10 +124,12 @@ function PublicLink({ vehicle, link, demo, canManage, onOff }: { vehicle: Vehicl
   const path = `/vehicles/${String(vehicle.id)}/share`
   const [confirm, setConfirm] = useState<'renew' | 'off' | null>(null)
   const [copied, setCopied] = useState(false)
-  // Only who sees costs, VIN and plate may publish them.
+  // Only who sees costs, VIN and plate, or accessories may publish them.
   const seesCosts = useCan('costs.view')
   const seesIds = useCan('vehicle_ids.view')
-  const options = (['include_costs', 'include_license_plate', 'include_vin'] as const).filter((k) => (k === 'include_costs' ? seesCosts : seesIds))
+  const seesAccessories = useCan('accessories.view')
+  const options = (['include_costs', 'include_license_plate', 'include_vin', 'include_accessories'] as const).filter((k) =>
+    k === 'include_costs' ? seesCosts : k === 'include_accessories' ? seesAccessories : seesIds)
   const saved = (data: { share: Share | null }) => {
     qc.setQueryData(queryKeys.share(vehicle.id), data)
     void qc.invalidateQueries({ queryKey: queryKeys.shares })

@@ -30,10 +30,11 @@
     "costPerDistanceOrHour": "Kosten pro Strecke bzw. Stunde"
   },
   "breakdown": {
-    "bySource": "Wartung vs. Reparaturprojekte",
+    "bySource": "Wartung, Projekte und Zubehör",
     "byType": "Teile vs. Flüssigkeiten",
     "service": "Regelwartung",
     "repairs": "Reparaturprojekte",
+    "accessories": "Zubehör",
     "parts": "Teile",
     "fluids": "Flüssigkeiten & Verbrauchsmaterial",
     "other": "Sonstiges"

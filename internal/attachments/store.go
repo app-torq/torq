@@ -50,6 +50,7 @@ type Owner struct {
 	ServiceLogID int64
 	RepairLogID  int64
 	SpecEntryID  int64
+	AccessoryID  int64
 }
 
 func nullID(id int64) sql.NullInt64 { return sql.NullInt64{Int64: id, Valid: id > 0} }
@@ -186,7 +187,7 @@ func (s *Store) Save(ctx context.Context, r io.Reader, originalName string, owne
 		out, err = q.CreateAttachment(ctx, store.CreateAttachmentParams{
 			StorageKey: key, OriginalName: SanitizeName(originalName), MimeType: mt, SizeBytes: written,
 			Purpose: purpose, VehicleID: nullID(owner.VehicleID), ServiceLogID: nullID(owner.ServiceLogID),
-			RepairLogID: nullID(owner.RepairLogID), SpecEntryID: nullID(owner.SpecEntryID),
+			RepairLogID: nullID(owner.RepairLogID), SpecEntryID: nullID(owner.SpecEntryID), AccessoryID: nullID(owner.AccessoryID),
 			Caption: strings.TrimSpace(caption), UploadedBy: nullID(uploadedBy), CreatedAt: clock.Timestamp(now),
 		})
 		return err
@@ -281,6 +282,10 @@ func (s *Store) KeysForServiceLog(ctx context.Context, tx *sql.Tx, id int64) ([]
 
 func (s *Store) KeysForRepair(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
 	return store.New(tx).StorageKeysForRepair(ctx, nullID(id))
+}
+
+func (s *Store) KeysForAccessory(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
+	return store.New(tx).StorageKeysForAccessory(ctx, nullID(id))
 }
 
 func (s *Store) KeysForSpecEntry(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {

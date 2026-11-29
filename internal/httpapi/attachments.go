@@ -265,6 +265,12 @@ func (s *Server) guardOwner(r *http.Request, o attachments.Owner) error {
 		return s.guard(r, l.VehicleID)
 	case o.RepairLogID > 0:
 		return s.guardRepair(r, o.RepairLogID)
+	case o.AccessoryID > 0:
+		a, err := s.accessories.Get(ctx, o.AccessoryID)
+		if err != nil {
+			return err
+		}
+		return s.guard(r, a.VehicleID)
 	case o.SpecEntryID > 0:
 		e, err := s.vehicles.GetSpecEntry(ctx, o.SpecEntryID)
 		if err != nil {
@@ -277,7 +283,8 @@ func (s *Server) guardOwner(r *http.Request, o attachments.Owner) error {
 
 // guardAttachment checks the attachment's vehicle. Changes need the
 // permission that covers its owner: the vehicle photo is part of the vehicle,
-// the others belong to a service entry, a project or a spec entry.
+// the others belong to a service entry, a project, a spec entry or an
+// accessory.
 func (s *Server) guardAttachment(r *http.Request, id int64, write bool) error {
 	row, err := store.New(s.DB.Reader).GetAttachmentVehicle(r.Context(), id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -295,6 +302,8 @@ func (s *Server) guardAttachment(r *http.Request, id int64, write bool) error {
 			p = auth.PermRepairsWrite
 		case row.SpecEntryID.Valid:
 			p = auth.PermSpecsEdit
+		case row.AccessoryID.Valid:
+			p = auth.PermAccessoriesWrite
 		default:
 			p = auth.PermVehiclesEdit
 		}

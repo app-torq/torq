@@ -50,6 +50,7 @@
     "service": "Wartung",
     "reminders": "Erinnerungen",
     "repairs": "Reparaturen",
+    "accessories": "Zubehör",
     "history": "Historie"
   },
   "actions": {
@@ -201,7 +202,7 @@
     "title": "Öffentlicher Link",
     "intro": "Eine nur lesbare Seite mit Wartungshistorie, anstehender Wartung und technischen Daten dieses Fahrzeugs, z. B. für eine Werkstatt oder Kaufinteressenten. Jeder mit dem Link kann sie ohne Anmeldung öffnen. Notizen, Anhänge, Reparaturprojekte und Benutzernamen werden nie gezeigt.",
     "turnOn": "Einschalten",
-    "on": "Jeder mit diesem Link sieht den Wartungsnachweis. Notizen, Anhänge, Reparaturprojekte und Benutzernamen werden nie gezeigt.",
+    "on": "Jeder mit diesem Link sieht den Wartungsnachweis. Notizen, Anhänge, Reparaturprojekte und Benutzernamen werden nie gezeigt. Zubehör erscheint, wenn eingeschaltet, ohne Kosten und Händler.",
     "archived": "Das Fahrzeug ist archiviert, der Link ist deshalb pausiert. Wird es wiederhergestellt, funktioniert er wieder.",
     "copy": "Kopieren",
     "copied": "Kopiert",
@@ -209,7 +210,8 @@
     "options": {
       "include_costs": "Kosten",
       "include_license_plate": "Kennzeichen",
-      "include_vin": "FIN"
+      "include_vin": "FIN",
+      "include_accessories": "Zubehör"
     },
     "lastOpened": "Zuletzt geöffnet {{date}}",
     "neverOpened": "Noch nicht geöffnet",

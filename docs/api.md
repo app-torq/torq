@@ -293,6 +293,27 @@ Operators can link their legal notice and privacy policy; torq hosts no texts.
   links off keeps them. `GET /settings/instance` returns the same object. The demo always shows its fixed links
   and answers changes with `403 demo.legal_locked`.
 
+### Accessories (API level 15)
+
+Parts and extensions fitted to a vehicle after purchase (a tow bar, a winch, wheels), kept apart from the service
+logbook and projects.
+
+- **Routes:** `GET` and `POST /vehicles/{id}/accessories` (the list comes with `total_cents`, part and installation
+  costs of all accessories, removed ones included), `GET`, `PUT` (replaces) and `DELETE /accessories/{id}`, and
+  `POST /accessories/{id}/attachments` for invoices, manuals, approval documents and photos.
+- **Fields:** `name` and `installed_on` are required; `manufacturer`, `model`, `part_number`, `supplier`, `notes`,
+  `purchased_on` (not after `installed_on`), `removed_on` (not before it; removed accessories stay listed),
+  `warranty_until`, `installed_odometer_km` (ignored for vehicles without an odometer), `installed_hours`
+  (`{"hour_meter_id", "hours"}`), `part_cost_cents`, `installation_cost_cents`. Responses add `warranty_expired`
+  and `total_cents`; attachments come only with single-accessory responses.
+- **Permissions:** `accessories.view` (a "see" permission), `accessories.write` and `accessories.delete` (per
+  vehicle). The update gives them to every role that has the matching service logbook permission. Costs follow
+  `costs.view`, notes `notes.view`, files `attachments.view`; `PUT` keeps what the caller can't see.
+- **Elsewhere:** the cost report has `by_source.accessories_cents` (dated by purchase, else installation; part costs
+  count as `parts_cents`, installation costs as `other_cents`), the history export has `accessories` (CSV rows with
+  `record_type` `accessory`), and public links have `include_accessories` (off by default); the public record's
+  `accessories` never contains costs, supplier, notes or files.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

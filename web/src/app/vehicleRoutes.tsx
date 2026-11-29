@@ -7,6 +7,9 @@ import { ReminderListPage } from '../features/reminders/ReminderListPage'
 import { RepairBoardPage } from '../features/repairs/RepairBoardPage'
 import { TimelinePage } from '../features/reports/TimelinePage'
 import { RequirePermission } from './RequireAdmin'
+import { AccessoriesTab } from '../features/accessories/AccessoriesTab'
+import { AccessoryDetailPage } from '../features/accessories/AccessoryDetailPage'
+import { AccessoryFormPage } from '../features/accessories/AccessoryFormPage'
 
 function VehicleServiceTab() {
   return <ServiceLogListPage vehicleId={useVehicleContext().id} />
@@ -27,5 +30,9 @@ export const vehicleChildRoutes: RouteObject[] = [
   { path: 'service', element: <RequirePermission permission="service_logs.view"><VehicleServiceTab /></RequirePermission> },
   { path: 'reminders', element: <RequirePermission permission="reminders.view"><VehicleRemindersTab /></RequirePermission> },
   { path: 'repairs', element: <RequirePermission permission="repairs.view"><VehicleRepairsTab /></RequirePermission> },
+  { path: 'accessories', element: <RequirePermission permission="accessories.view"><AccessoriesTab /></RequirePermission> },
+  { path: 'accessories/new', element: <RequirePermission permission="accessories.view"><AccessoryFormPage /></RequirePermission> },
+  { path: 'accessories/:accessoryId', element: <RequirePermission permission="accessories.view"><AccessoryDetailPage /></RequirePermission> },
+  { path: 'accessories/:accessoryId/edit', element: <RequirePermission permission="accessories.view"><AccessoryFormPage /></RequirePermission> },
   { path: 'history', element: <RequirePermission permission="reports.view"><TimelinePage /></RequirePermission> },
 ]

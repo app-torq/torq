@@ -25,6 +25,8 @@ export const queryKeys = {
   serviceLogs: ['service-logs'] as const,
   serviceLogList: (filters: object) => ['service-logs', 'list', filters] as const,
   serviceLog: (id: number) => ['service-logs', 'detail', id] as const,
+  accessories: (vehicleId: number) => ['accessories', 'vehicle', vehicleId] as const,
+  accessory: (id: number) => ['accessories', 'detail', id] as const,
   repairs: ['repairs'] as const,
   priorities: ['repair-priorities'] as const,
   tags: ['repair-tags'] as const,

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 
+	"github.com/app-torq/torq/internal/accessories"
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/db"
 	"github.com/app-torq/torq/internal/repairs"
@@ -22,6 +23,8 @@ type Service struct {
 	Vehicles   *vehicles.Service
 	ServiceLog *servicelog.Service
 	Repairs    *repairs.Service
+	// Accessories are read for the cost report and the history (#56).
+	Accessories *accessories.Service
 }
 
 // Range bounds; empty means open-ended.
@@ -60,9 +63,11 @@ type Costs struct {
 	TotalCents          int64
 	RoutineServiceCents int64
 	SelfRepairCents     int64
-	PartsCents          int64
-	FluidsCents         int64
-	OtherCents          int64
+	// AccessoriesCents is the part and installation cost of accessories (#56).
+	AccessoriesCents int64
+	PartsCents       int64
+	FluidsCents      int64
+	OtherCents       int64
 	// DistanceKm is nil when fewer than two readings exist or the distance is zero.
 	DistanceKm *int64
 	// HoursTenths is the operating hours of a vehicle tracked by hours only,
@@ -101,8 +106,9 @@ type CostReport struct {
 	ByVehicle []VehicleCosts // garage-wide only
 }
 
-// CostReport sums Routine Service (items + extra costs) and completed
-// Self-Repair projects (quantity × unit cost) in [from, to]. vehicleID 0 means
+// CostReport sums Routine Service (items + extra costs), completed
+// Self-Repair projects (quantity × unit cost) and accessories (part and
+// installation cost, dated by purchase or installation) in [from, to]. vehicleID 0 means
 // the whole garage, limited to visible vehicles (nil = all); its distance is
 // the sum of per-vehicle distances.
 func (s *Service) CostReport(ctx context.Context, vehicleID int64, from, to string, visible []int64) (CostReport, error) {
@@ -158,6 +164,16 @@ func (s *Service) CostReport(ctx context.Context, vehicleID int64, from, to stri
 		c.SelfRepairCents += r.Cents
 		addType(c, r.CostType, r.Cents)
 	}
+	acc, err := q.AccessoryCosts(ctx, store.AccessoryCostsParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
+	if err != nil {
+		return CostReport{}, err
+	}
+	for _, r := range acc {
+		c := get(r.VehicleID)
+		c.AccessoriesCents += r.PartCents + r.InstallationCents
+		c.PartsCents += r.PartCents
+		c.OtherCents += r.InstallationCents
+	}
 	ranges, err := q.ReadingRange(ctx, store.ReadingRangeParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
 	if err != nil {
 		return CostReport{}, err
@@ -192,10 +208,11 @@ func (s *Service) CostReport(ctx context.Context, vehicleID int64, from, to stri
 	hasDistance := false
 	for _, id := range ids {
 		c := per[id]
-		c.TotalCents = c.RoutineServiceCents + c.SelfRepairCents
+		c.TotalCents = c.RoutineServiceCents + c.SelfRepairCents + c.AccessoriesCents
 		out.TotalCents += c.TotalCents
 		out.RoutineServiceCents += c.RoutineServiceCents
 		out.SelfRepairCents += c.SelfRepairCents
+		out.AccessoriesCents += c.AccessoriesCents
 		out.PartsCents += c.PartsCents
 		out.FluidsCents += c.FluidsCents
 		out.OtherCents += c.OtherCents
