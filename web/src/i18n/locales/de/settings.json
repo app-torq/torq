@@ -139,7 +139,8 @@
     "email": "E-Mail",
     "emailOf": "E-Mail-Adresse von {{name}}",
     "emailNone": "Hinzufügen",
-    "emailHint": "Für Benachrichtigungen per E-Mail. Welche E-Mails, wählt der Benutzer selbst."
+    "emailHint": "Für Benachrichtigungen und das Zurücksetzen des Passworts. Adressen, die du für andere setzt, gelten als bestätigt; welche Benachrichtigungen, wählt der Benutzer selbst.",
+    "emailUnconfirmed": "Nicht bestätigt"
   },
   "devices": {
     "title": "Geräte",

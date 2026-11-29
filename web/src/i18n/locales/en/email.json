@@ -19,7 +19,11 @@
     "fromName": "Sender name",
     "fromNameHint": "Empty uses the shop name.",
     "lastSuccess": "Last email sent {{time}}.",
-    "lastError": "Last error {{time}}: {{error}}"
+    "lastError": "Last error {{time}}: {{error}}",
+    "reset": "Allow password reset by email",
+    "resetHint": "Users with a confirmed address can choose a new password with a link sent to them. Accounts without one still need an administrator.",
+    "resetNeedsEmail": "Available once email is set up and switched on.",
+    "resetNeedsBaseUrl": "Needs the public address of this server (TORQ_BASE_URL) for the links in the emails."
   },
   "security": {
     "starttls": "STARTTLS (usually port 587)",
@@ -54,7 +58,11 @@
     "reminder_overdue": "Reminder overdue",
     "digest_weekly": "Weekly summary",
     "digest_monthly": "Monthly summary",
-    "test": "Test"
+    "test": "Test",
+    "password_reset": "Password reset",
+    "email_confirm": "Address confirmation",
+    "password_changed": "Password changed",
+    "email_changed": "Address changed"
   },
   "status": {
     "pending": "Queued",
@@ -74,6 +82,11 @@
       "monthly": "monthly: a summary of due reminders"
     },
     "visibility": "Emails only cover vehicles and details you can see in torq. Summaries are skipped when nothing is due.",
-    "test": "Send me a test email"
+    "test": "Send me a test email",
+    "confirmed": "Confirmed",
+    "unconfirmed": "Not confirmed",
+    "confirmHint": "Confirm your address with the link we sent to it, so you can use it to reset a forgotten password.",
+    "resend": "Send confirmation email",
+    "resent": "Confirmation email sent. Check your inbox."
   }
 }

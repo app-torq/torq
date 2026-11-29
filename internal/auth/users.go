@@ -387,6 +387,9 @@ func (u *Users) ResetPassword(ctx context.Context, id int64, password string) er
 		if err := q.UpdatePasswordHash(ctx, store.UpdatePasswordHashParams{PasswordHash: sql.NullString{String: hash, Valid: true}, UserID: id}); err != nil {
 			return err
 		}
+		if err := q.DeleteUserAccountTokens(ctx, store.DeleteUserAccountTokensParams{UserID: id, Purpose: PurposePasswordReset}); err != nil {
+			return err
+		}
 		return q.DeleteUserSessions(ctx, id)
 	})
 }
@@ -419,6 +422,9 @@ func (u *Users) ChangeOwnPassword(ctx context.Context, userID, keepSessionID int
 	return u.DB.WithTx(ctx, func(tx *sql.Tx) error {
 		q := store.New(tx)
 		if err := q.UpdatePasswordHash(ctx, store.UpdatePasswordHashParams{PasswordHash: sql.NullString{String: hash, Valid: true}, UserID: userID}); err != nil {
+			return err
+		}
+		if err := q.DeleteUserAccountTokens(ctx, store.DeleteUserAccountTokensParams{UserID: userID, Purpose: PurposePasswordReset}); err != nil {
 			return err
 		}
 		return q.DeleteUserSessionsExcept(ctx, store.DeleteUserSessionsExceptParams{UserID: userID, ID: keepSessionID})
@@ -492,4 +498,80 @@ func (u *Users) UpdatePreferences(ctx context.Context, userID int64, p Preferenc
 		return User{}, err
 	}
 	return FromStore(row), nil
+}
+
+// FindForReset returns the account a reset request names by address or
+// username (#60), or false when none may get a reset mail: unknown, disabled,
+// without a password, or without a confirmed address. An input with "@" is
+// tried as an address first, since usernames may contain "@" too.
+func (u *Users) FindForReset(ctx context.Context, login string) (User, bool, error) {
+	login = strings.TrimSpace(login)
+	if login == "" || len(login) > 254 {
+		return User{}, false, nil
+	}
+	q := store.New(u.DB.Reader)
+	var row store.User
+	err := sql.ErrNoRows
+	if strings.Contains(login, "@") {
+		row, err = q.GetUserByEmail(ctx, login)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		row, err = q.GetUserByUsername(ctx, login)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return User{}, false, nil
+	}
+	if err != nil {
+		return User{}, false, err
+	}
+	if row.DisabledAt.Valid || row.Email == "" || !row.EmailConfirmedAt.Valid {
+		return User{}, false, nil
+	}
+	identity, err := q.GetLocalIdentityByUser(ctx, row.ID)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !identity.PasswordHash.Valid) {
+		return User{}, false, nil
+	}
+	if err != nil {
+		return User{}, false, err
+	}
+	return FromStore(row), true, nil
+}
+
+// ResetWithToken sets a new password through a reset link (#60): the link
+// is used up, every session of the account ends, and nobody is signed in.
+// The link must still match the account's confirmed address.
+func (u *Users) ResetWithToken(ctx context.Context, tokens *AccountTokens, raw, password string) (User, error) {
+	if code := passwordError(password); code != "" {
+		var v apperr.Validation
+		v.Add("new_password", code)
+		return User{}, v.Err()
+	}
+	hash, err := local.Hash(password)
+	if err != nil {
+		return User{}, err
+	}
+	var out User
+	err = u.DB.WithTx(ctx, func(tx *sql.Tx) error {
+		q := store.New(tx)
+		tok, err := tokens.Take(ctx, q, PurposePasswordReset, raw)
+		if err != nil {
+			return err
+		}
+		row, err := q.GetUser(ctx, tok.UserID)
+		if err != nil {
+			return err
+		}
+		if row.DisabledAt.Valid || !row.EmailConfirmedAt.Valid || !strings.EqualFold(row.Email, tok.Address) {
+			return ErrLinkInvalid
+		}
+		if err := q.UpdatePasswordHash(ctx, store.UpdatePasswordHashParams{PasswordHash: sql.NullString{String: hash, Valid: true}, UserID: row.ID}); err != nil {
+			return err
+		}
+		if err := q.DeleteUserSessions(ctx, row.ID); err != nil {
+			return err
+		}
+		out = FromStore(row)
+		return q.DeleteUserAccountTokens(ctx, store.DeleteUserAccountTokensParams{UserID: row.ID, Purpose: PurposePasswordReset})
+	})
+	return out, err
 }

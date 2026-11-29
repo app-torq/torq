@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/app-torq/torq/internal/accessories"
 	"github.com/app-torq/torq/internal/attachments"
@@ -91,7 +92,7 @@ func onVehicle(p auth.Permission) access { return access{level: levelMember, per
 // info.version in openapi.yaml. Within /api/v1 changes are additive only, and
 // every release that adds operations, fields or capabilities raises it by one
 // so clients can detect features (research M7).
-const APIVersion = 16
+const APIVersion = 17
 
 // Server holds the handler dependencies, domain services and the route table.
 type Server struct {
@@ -114,14 +115,19 @@ type Server struct {
 	// sharingThrottle slows down a user whose attempts to share a vehicle
 	// keep being refused, so usernames can't be guessed in bulk (#50).
 	sharingThrottle *auth.Throttle
-	vehicles        *vehicles.Service
-	servicelog      *servicelog.Service
-	reminders       *reminders.Service
-	repairs         *repairs.Service
-	accessories     *accessories.Service
-	files           *attachments.Store
-	notify          *notify.Service
-	reports         *reports.Service
+	// tokens issues reset and confirmation links; reset holds their limits
+	// and resetJobs tracks reset requests still being processed (#60).
+	tokens      *auth.AccountTokens
+	reset       resetLimits
+	resetJobs   sync.WaitGroup
+	vehicles    *vehicles.Service
+	servicelog  *servicelog.Service
+	reminders   *reminders.Service
+	repairs     *repairs.Service
+	accessories *accessories.Service
+	files       *attachments.Store
+	notify      *notify.Service
+	reports     *reports.Service
 	// catalogUpdate runs admin-triggered online catalog updates.
 	catalogUpdate *catalogUpdater
 	// specfill looks up spec sheets on the web; nil unless GEMINI_API_KEY and
@@ -160,6 +166,8 @@ func NewServer(d Deps) *Server {
 	s.loginGate = auth.NewGate(loginsPerIP)
 	s.shareThrottle = auth.NewThrottle(d.Clock.Now, 10)
 	s.sharingThrottle = auth.NewThrottle(d.Clock.Now, 10)
+	s.tokens = &auth.AccountTokens{DB: d.DB, Clock: d.Clock}
+	s.reset = newResetLimits(d.Clock.Now)
 	s.vehicles = &vehicles.Service{DB: d.DB, Clock: d.Clock}
 	s.notify = notify.New(d.DB, d.Clock, d.Config.BaseURL, d.Version, d.Log)
 	s.notify.Box, s.notify.SMTPEnv, s.notify.Demo = box, d.Config.SMTP, d.Config.DemoMode
@@ -212,6 +220,9 @@ func (s *Server) Handler() http.Handler {
 
 // Sessions exposes session maintenance for the scheduler.
 func (s *Server) Sessions() *auth.Sessions { return s.sessions }
+
+// AccountTokens returns the reset and confirmation links (#60).
+func (s *Server) AccountTokens() *auth.AccountTokens { return s.tokens }
 
 // Notify exposes the webhook worker and digests for main and the scheduler.
 func (s *Server) Notify() *notify.Service { return s.notify }

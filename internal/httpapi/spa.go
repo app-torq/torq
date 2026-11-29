@@ -51,8 +51,9 @@ func spaHandler(dist fs.FS) http.Handler {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-cache")
-		// Shared pages (#38) stay out of caches, search engines and referrers.
-		if strings.HasPrefix(r.URL.Path, "/s/") {
+		// Shared pages (#38) and the pages of reset and confirmation links
+		// (#60) stay out of caches, search engines and referrers.
+		if strings.HasPrefix(r.URL.Path, "/s/") || r.URL.Path == "/reset-password" || r.URL.Path == "/confirm-email" {
 			setShareHeaders(w.Header())
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

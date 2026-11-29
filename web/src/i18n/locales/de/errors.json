@@ -22,7 +22,8 @@
     "mfa_required": "Dieses Konto nutzt die Zwei-Faktor-Anmeldung. Aktualisiere die App, um dich anzumelden.",
     "mfa_invalid": "Dieser Code hat nicht funktioniert.",
     "mfa_challenge_expired": "Die Anmeldung ist abgelaufen. Bitte melde dich erneut an.",
-    "mfa_setup_required": "Richte zuerst die Zwei-Faktor-Anmeldung ein."
+    "mfa_setup_required": "Richte zuerst die Zwei-Faktor-Anmeldung ein.",
+    "link_invalid": "Dieser Link ist nicht mehr gültig. Links funktionieren einmal und laufen nach einer Weile ab."
   },
   "setup": {
     "already_completed": "Diese Instanz ist bereits eingerichtet."
@@ -180,6 +181,8 @@
     "temporary": "Der Mailserver ist ausgelastet oder hat die E-Mail zurückgestellt; sie wird später erneut versucht.",
     "failed": "Senden fehlgeschlagen.",
     "not_configured": "E-Mail ist nicht eingerichtet oder ausgeschaltet.",
-    "managed_by_environment": "Der Mailserver ist über Umgebungsvariablen festgelegt."
+    "managed_by_environment": "Der Mailserver ist über Umgebungsvariablen festgelegt.",
+    "reset_unavailable": "Passwort zurücksetzen per E-Mail ist auf diesem Server nicht verfügbar.",
+    "link_expired": "Der Link ist abgelaufen, bevor die E-Mail gesendet werden konnte."
   }
 }

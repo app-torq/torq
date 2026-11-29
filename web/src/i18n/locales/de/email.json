@@ -19,7 +19,11 @@
     "fromName": "Absendername",
     "fromNameHint": "Leer verwendet den Werkstattnamen.",
     "lastSuccess": "Letzte E-Mail gesendet {{time}}.",
-    "lastError": "Letzter Fehler {{time}}: {{error}}"
+    "lastError": "Letzter Fehler {{time}}: {{error}}",
+    "reset": "Passwort zurücksetzen per E-Mail erlauben",
+    "resetHint": "Wer eine bestätigte Adresse hat, kann mit einem zugesandten Link ein neues Passwort wählen. Konten ohne bestätigte Adresse brauchen weiterhin einen Administrator.",
+    "resetNeedsEmail": "Verfügbar, sobald E-Mail eingerichtet und eingeschaltet ist.",
+    "resetNeedsBaseUrl": "Braucht die öffentliche Adresse dieses Servers (TORQ_BASE_URL) für die Links in den E-Mails."
   },
   "security": {
     "starttls": "STARTTLS (meist Port 587)",
@@ -54,7 +58,11 @@
     "reminder_overdue": "Erinnerung überfällig",
     "digest_weekly": "Wöchentliche Übersicht",
     "digest_monthly": "Monatliche Übersicht",
-    "test": "Test"
+    "test": "Test",
+    "password_reset": "Passwort zurücksetzen",
+    "email_confirm": "Adressbestätigung",
+    "password_changed": "Passwort geändert",
+    "email_changed": "Adresse geändert"
   },
   "status": {
     "pending": "In Warteschlange",
@@ -74,6 +82,11 @@
       "monthly": "monatlich: eine Übersicht fälliger Erinnerungen"
     },
     "visibility": "E-Mails enthalten nur Fahrzeuge und Angaben, die du in torq sehen kannst. Übersichten entfallen, wenn nichts fällig ist.",
-    "test": "Test-E-Mail an mich senden"
+    "test": "Test-E-Mail an mich senden",
+    "confirmed": "Bestätigt",
+    "unconfirmed": "Nicht bestätigt",
+    "confirmHint": "Bestätige deine Adresse mit dem Link, den wir dir geschickt haben, damit du damit ein vergessenes Passwort zurücksetzen kannst.",
+    "resend": "Bestätigungs-E-Mail senden",
+    "resent": "Bestätigungs-E-Mail gesendet. Sieh in deinem Posteingang nach."
   }
 }

@@ -14,6 +14,7 @@ const saved: EmailSettings = {
   enabled: true, source: 'database', host: 'smtp.example.com', port: 587, security: 'starttls', username: 'torq',
   password_set: true, from_address: 'torq@example.com', from_name: '',
   status: { last_success_at: null, last_error: 'email.auth_failed: 535 nope', last_error_at: '2026-10-30T10:00:00Z' },
+  password_reset_enabled: true, password_reset_available: true, base_url_configured: true,
 }
 
 function serverFetch(settings: EmailSettings, test = { ok: true, error: null as string | null, detail: '' }) {
@@ -89,5 +90,15 @@ describe('EmailNotificationsPage', () => {
     await screen.findByText('Saved')
     const put = fetchSpy.mock.calls.find(([, i]) => i?.method === 'PUT')
     expect(JSON.parse(put?.[1]?.body as string)).toEqual({ email: 'anna@example.com', due_soon: false, overdue: true, weekly: true, monthly: false })
+  })
+
+  it('shows an unconfirmed address and sends the confirmation again', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) =>
+      typeof url === 'string' && url.endsWith('/me/email/confirmation') ? json(202, {}) : json(200, { ...mine, email: 'anna@example.com', confirmed: false }))
+    renderWithApp(<EmailNotificationsPage />, { ...testSession, instance: { ...testSession.instance, email_available: true, password_reset: true } })
+    expect(await screen.findByText('Not confirmed')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Send confirmation email' }))
+    expect(await screen.findByText(/Confirmation email sent/)).toBeInTheDocument()
+    expect(fetchSpy.mock.calls.some(([u, i]) => u === '/api/v1/me/email/confirmation' && i?.method === 'POST')).toBe(true)
   })
 })

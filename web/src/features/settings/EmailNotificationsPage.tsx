@@ -9,7 +9,7 @@ import type { EmailResult, MyEmail } from '../../lib/types'
 import { useSession } from '../../app/session'
 import { Button } from '../../components/Button'
 import { Checkbox, TextField } from '../../components/Field'
-import { Card, ErrorBanner, Loading, Notice, PageHeader } from '../../components/ui'
+import { Badge, Card, ErrorBanner, Loading, Notice, PageHeader } from '../../components/ui'
 import { TestResult } from './EmailServerPage'
 
 const kinds = ['due_soon', 'overdue', 'weekly', 'monthly'] as const
@@ -36,11 +36,13 @@ function MyEmailForm({ value }: { value: MyEmail }) {
   const { instance } = useSession()
   const [v, setV] = useState(value)
   const [base, setBase] = useState(value)
+  const resend = useMutation({ mutationFn: () => api.post('/me/email/confirmation') })
   const save = useMutation({
     mutationFn: () => api.put<MyEmail>('/me/email', v),
     onSuccess: (data) => {
       setBase(data)
       setV(data)
+      resend.reset()
       qc.setQueryData(queryKeys.myEmail, data)
       void qc.invalidateQueries({ queryKey: queryKeys.me })
     },
@@ -68,6 +70,19 @@ function MyEmailForm({ value }: { value: MyEmail }) {
           error={fe.email}
           disabled={locked}
         />
+        {instance.password_reset && base.email !== '' && !dirty && (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={base.confirmed ? 'emerald' : 'amber'}>{base.confirmed ? t('mine.confirmed') : t('mine.unconfirmed')}</Badge>
+              {!base.confirmed && (
+                <Button size="sm" onClick={() => { resend.mutate() }} disabled={resend.isPending || resend.isSuccess}>{t('mine.resend')}</Button>
+              )}
+            </div>
+            {!base.confirmed && <p className="text-xs text-zinc-400">{t('mine.confirmHint')}</p>}
+            {resend.isSuccess && <Notice tone="emerald">{t('mine.resent')}</Notice>}
+            {resend.isError && <ErrorBanner message={errorText(resend.error)} />}
+          </div>
+        )}
         <fieldset className="space-y-2">
           <legend className="mb-1 text-sm font-medium text-zinc-300">{t('mine.send')}</legend>
           {kinds.map((k) => (

@@ -61,6 +61,9 @@ type userJSON struct {
 	RoleBuiltinKey *string `json:"role_builtin_key"`
 	// Email is the address for notification mail (#55), empty when unset.
 	Email string `json:"email"`
+	// EmailConfirmed is set when the address may be used for password reset
+	// (#60).
+	EmailConfirmed bool `json:"email_confirmed"`
 	// VehicleCount is the number of assigned vehicles (admin user list).
 	VehicleCount *int64 `json:"vehicle_count,omitempty"`
 	// Permissions and AllVehicles describe the signed-in user's own access
@@ -83,7 +86,7 @@ func toUserJSON(u auth.User, role store.Role, locale string) userJSON {
 		ID: u.ID, Username: u.Username, DisplayName: u.DisplayName, Role: string(u.Role),
 		Locale: u.Prefs.Locale, PriorityDisplay: u.Prefs.PriorityDisplay, CardTagLimit: u.Prefs.CardTagLimit, Disabled: u.Disabled,
 		RoleID: u.RoleID, RoleName: auth.RoleName(role, locale), RoleBuiltinKey: strPtr(role.BuiltinKey), MFARequired: u.MFARequired,
-		Email:       u.Email,
+		Email: u.Email, EmailConfirmed: u.EmailConfirmed,
 		formatsJSON: toFormatsJSON(u.Prefs.Formats),
 	}
 	if u.Prefs.CurrencySymbol != "" {
@@ -175,6 +178,9 @@ type instanceInfo struct {
 	// EmailAvailable tells clients whether users can get notification mail:
 	// an administrator set up a mail server and switched email on (#55).
 	EmailAvailable bool `json:"email_available"`
+	// PasswordReset tells clients whether "Forgot password?" works: email
+	// ready, TORQ_BASE_URL set and the administrator's switch on (#60).
+	PasswordReset bool `json:"password_reset"`
 }
 
 // instanceInfo includes the contact details only for signed-in users.
@@ -192,6 +198,7 @@ func (s *Server) instanceInfo(ctx context.Context, signedIn bool) (instanceInfo,
 		DemoMode: s.Config.DemoMode, TokenAuth: true, SpecAutofill: s.specfill != nil, Branding: b,
 		PublicLinks: c.PublicLinksEnabled == 1, Passkeys: s.mfa.Passkeys != nil,
 		Legal: s.legalInfo(c), EmailAvailable: s.notify.EmailAvailableFrom(c),
+		PasswordReset: s.notify.PasswordResetAvailableFrom(c),
 	}, nil
 }
 
@@ -381,6 +388,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) error {
 	if err := s.users.ChangeOwnPassword(r.Context(), currentUser(r).ID, sessionID, in.CurrentPassword, in.NewPassword); err != nil {
 		return err
 	}
+	s.notifyPasswordChanged(r.Context(), currentUser(r).ID)
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

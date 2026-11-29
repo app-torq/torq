@@ -67,6 +67,11 @@ export function LoginPage() {
       <Button type="submit" variant="primary" className="w-full" disabled={login.isPending || !username || !password}>
         {t('login.submit')}
       </Button>
+      {info.data?.password_reset && (
+        <div className="text-right">
+          <a href="/forgot-password" className="focus-ring text-sm text-sky-300 hover:underline">{t('login.forgot')}</a>
+        </div>
+      )}
       {info.data?.passkeys && passkeysSupported() && (
         <Button className="w-full" disabled={passkey.isPending} onClick={() => { passkey.mutate() }}>
           <KeyRound size={16} />

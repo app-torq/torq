@@ -59,7 +59,7 @@ INSERT INTO users (username, display_name, role, role_id, locale, date_format, n
                    power_unit, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit,
                    created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on
+RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at
 `
 
 type CreateUserParams struct {
@@ -134,6 +134,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.EmailMonthly,
 		&i.EmailWeeklySentOn,
 		&i.EmailMonthlySentOn,
+		&i.EmailConfirmedAt,
 	)
 	return i, err
 }
@@ -188,7 +189,7 @@ func (q *Queries) GetLocalIdentityByUsername(ctx context.Context, subject string
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on FROM users WHERE id = ?
+SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at FROM users WHERE id = ?
 `
 
 func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
@@ -225,12 +226,13 @@ func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
 		&i.EmailMonthly,
 		&i.EmailWeeklySentOn,
 		&i.EmailMonthlySentOn,
+		&i.EmailConfirmedAt,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on FROM users WHERE username = ?
+SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at FROM users WHERE username = ?
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -267,12 +269,13 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.EmailMonthly,
 		&i.EmailWeeklySentOn,
 		&i.EmailMonthlySentOn,
+		&i.EmailConfirmedAt,
 	)
 	return i, err
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on FROM users ORDER BY username COLLATE NOCASE
+SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at FROM users ORDER BY username COLLATE NOCASE
 `
 
 func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
@@ -315,6 +318,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 			&i.EmailMonthly,
 			&i.EmailWeeklySentOn,
 			&i.EmailMonthlySentOn,
+			&i.EmailConfirmedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -330,7 +334,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 }
 
 const setUserDisabled = `-- name: SetUserDisabled :one
-UPDATE users SET disabled_at = ?, updated_at = ? WHERE id = ? RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on
+UPDATE users SET disabled_at = ?, updated_at = ? WHERE id = ? RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at
 `
 
 type SetUserDisabledParams struct {
@@ -373,12 +377,13 @@ func (q *Queries) SetUserDisabled(ctx context.Context, arg SetUserDisabledParams
 		&i.EmailMonthly,
 		&i.EmailWeeklySentOn,
 		&i.EmailMonthlySentOn,
+		&i.EmailConfirmedAt,
 	)
 	return i, err
 }
 
 const setUserRole = `-- name: SetUserRole :one
-UPDATE users SET role = ?, role_id = ?, updated_at = ? WHERE id = ? RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on
+UPDATE users SET role = ?, role_id = ?, updated_at = ? WHERE id = ? RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at
 `
 
 type SetUserRoleParams struct {
@@ -427,6 +432,7 @@ func (q *Queries) SetUserRole(ctx context.Context, arg SetUserRoleParams) (User,
 		&i.EmailMonthly,
 		&i.EmailWeeklySentOn,
 		&i.EmailMonthlySentOn,
+		&i.EmailConfirmedAt,
 	)
 	return i, err
 }
@@ -480,7 +486,7 @@ SET display_name = ?, locale = ?, date_format = ?, number_format = ?, time_forma
     torque_unit = ?, pressure_unit = ?, displacement_unit = ?, priority_display = ?,
     card_tag_limit = ?, updated_at = ?
 WHERE id = ?
-RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on
+RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at
 `
 
 type UpdateUserPreferencesParams struct {
@@ -555,12 +561,13 @@ func (q *Queries) UpdateUserPreferences(ctx context.Context, arg UpdateUserPrefe
 		&i.EmailMonthly,
 		&i.EmailWeeklySentOn,
 		&i.EmailMonthlySentOn,
+		&i.EmailConfirmedAt,
 	)
 	return i, err
 }
 
 const updateUserProfile = `-- name: UpdateUserProfile :one
-UPDATE users SET username = ?, display_name = ?, updated_at = ? WHERE id = ? RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on
+UPDATE users SET username = ?, display_name = ?, updated_at = ? WHERE id = ? RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at
 `
 
 type UpdateUserProfileParams struct {
@@ -609,6 +616,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.EmailMonthly,
 		&i.EmailWeeklySentOn,
 		&i.EmailMonthlySentOn,
+		&i.EmailConfirmedAt,
 	)
 	return i, err
 }

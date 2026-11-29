@@ -104,6 +104,10 @@ func run() error {
 				}
 				return err
 			}},
+			{Name: "prune-account-tokens", Run: func(ctx context.Context) error {
+				_, err := server.AccountTokens().PruneExpired(ctx)
+				return err
+			}},
 		},
 	}
 	go sched.Run(ctx)

@@ -57,13 +57,13 @@ SELECT * FROM users WHERE email <> '' AND disabled_at IS NULL ORDER BY id;
 
 -- name: UpdateUserEmail :one
 UPDATE users
-SET email = ?, email_due_soon = ?, email_overdue = ?, email_weekly = ?, email_monthly = ?,
+SET email = ?, email_confirmed_at = ?, email_due_soon = ?, email_overdue = ?, email_weekly = ?, email_monthly = ?,
     email_weekly_sent_on = ?, email_monthly_sent_on = ?, updated_at = ?
 WHERE id = ?
 RETURNING *;
 
 -- name: SetUserEmailAddress :one
-UPDATE users SET email = ?, updated_at = ? WHERE id = ? RETURNING *;
+UPDATE users SET email = ?, email_confirmed_at = ?, updated_at = ? WHERE id = ? RETURNING *;
 
 -- name: SetUserEmailWeeklySent :exec
 UPDATE users SET email_weekly_sent_on = ? WHERE id = ?;
@@ -73,3 +73,12 @@ UPDATE users SET email_monthly_sent_on = ? WHERE id = ?;
 
 -- name: EmailInUse :one
 SELECT COUNT(*) FROM users WHERE email <> '' AND lower(email) = lower(CAST(sqlc.arg(email) AS TEXT)) AND id <> sqlc.arg(id);
+
+-- name: SetUserEmailConfirmed :exec
+UPDATE users SET email_confirmed_at = ? WHERE id = ?;
+
+-- name: GetUserByEmail :one
+SELECT * FROM users WHERE email <> '' AND lower(email) = lower(CAST(sqlc.arg(email) AS TEXT));
+
+-- name: SetPasswordResetEnabled :exec
+UPDATE instance_settings SET password_reset_enabled = ? WHERE id = 1;

@@ -154,6 +154,8 @@ export interface User extends Formats {
   disabled: boolean
   /** Address for notification mail, empty when unset (#55, API level 16). */
   email: string
+  /** The address may be used for password reset (#60, API level 17). */
+  email_confirmed: boolean
 }
 
 export interface InstanceInfo {
@@ -175,6 +177,8 @@ export interface InstanceInfo {
   legal: LegalLinks | null
   /** Users can get notification mail: a mail server is set up and switched on (#55, API level 16). */
   email_available: boolean
+  /** "Forgot password?" works: email on, TORQ_BASE_URL set, allowed (#60, API level 17). */
+  password_reset: boolean
 }
 
 /** One extra footer link, label as entered. */
@@ -947,6 +951,10 @@ export interface EmailSettings {
   from_address: string
   from_name: string
   status: { last_success_at: string | null; last_error: string | null; last_error_at: string | null }
+  /** Password reset by email (#60). */
+  password_reset_enabled: boolean
+  password_reset_available: boolean
+  base_url_configured: boolean
 }
 
 export interface EmailSettingsInput {
@@ -959,6 +967,8 @@ export interface EmailSettingsInput {
   password?: string
   from_address: string
   from_name: string
+  /** Omitted keeps the switch. */
+  password_reset_enabled?: boolean
 }
 
 export interface EmailResult {
@@ -967,7 +977,16 @@ export interface EmailResult {
   detail: string
 }
 
-export type EmailKind = 'reminder_due_soon' | 'reminder_overdue' | 'digest_weekly' | 'digest_monthly' | 'test'
+export type EmailKind =
+  | 'reminder_due_soon'
+  | 'reminder_overdue'
+  | 'digest_weekly'
+  | 'digest_monthly'
+  | 'test'
+  | 'password_reset'
+  | 'email_confirm'
+  | 'password_changed'
+  | 'email_changed'
 
 export interface EmailDelivery {
   id: number
@@ -988,4 +1007,6 @@ export interface MyEmail {
   overdue: boolean
   weekly: boolean
   monthly: boolean
+  /** Read only: confirmed addresses can be used for password reset (#60). */
+  confirmed?: boolean
 }

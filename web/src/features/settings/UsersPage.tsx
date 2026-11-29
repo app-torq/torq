@@ -16,7 +16,7 @@ import { Badge, ErrorBanner, Loading, Notice, PageHeader, Table } from '../../co
 
 export function UsersPage() {
   const { t } = useTranslation(['settings', 'common'])
-  const { user: me } = useSession()
+  const { user: me, instance } = useSession()
   const qc = useQueryClient()
   const errorText = useErrorText()
   const users = useQuery({ queryKey: queryKeys.users, queryFn: () => api.get<{ items: User[] }>('/users') })
@@ -95,6 +95,9 @@ export function UsersPage() {
                   >
                     {u.email || t('users.emailNone')}
                   </button>
+                  {instance.password_reset && u.email && !u.email_confirmed && (
+                    <span className="ml-2"><Badge tone="amber">{t('users.emailUnconfirmed')}</Badge></span>
+                  )}
                 </td>
                 <td>
                   <select

@@ -35,6 +35,7 @@ import { HistoryPrintPage } from '../features/reports/HistoryPrintPage'
 import { VehicleQrPrintPage } from '../features/vehicles/VehicleQrPrintPage'
 import { markClean } from './pwa/dirty'
 import { SharePage, shareToken } from '../features/share/SharePage'
+import { AccountLinkPage, isAccountLinkPath } from '../features/auth/AccountLinkPages'
 
 const queryClient = new QueryClient({
   // A successful save leaves nothing unsaved, so updates may apply again.
@@ -100,6 +101,14 @@ export function App() {
     return (
       <QueryClientProvider client={queryClient}>
         <SharePage token={shareToken(path)} />
+      </QueryClientProvider>
+    )
+  }
+  // Password reset and address confirmation links work signed out (#60).
+  if (isAccountLinkPath(path)) {
+    return (
+      <QueryClientProvider client={queryClient}>
+        <AccountLinkPage path={path} />
       </QueryClientProvider>
     )
   }
