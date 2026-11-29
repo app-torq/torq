@@ -72,7 +72,7 @@ The image is a ~29 MB static binary on a distroless base. It runs as non-root, n
 
 ## Use torq on your phone
 
-torq installs as an app from the browser, no app store needed: in Safari tap **Share → Add to Home Screen**, in Chrome **⋮ → Install app**. It then opens in its own window and starts instantly. Your data stays on your server; the phone keeps only the app itself. Details, including what needs HTTPS, are in [`docs/install-on-phone.md`](docs/install-on-phone.md).
+torq installs as an app from the browser, no app store needed: in Safari tap **Share → Add to Home Screen**, in Chrome **⋮ → Install app**. It then opens in its own window and starts instantly. Your data stays on your server; the phone keeps only the app itself. Details, including what needs HTTPS, are in [Using torq on your phone](https://docs.torq-app.tech/docs/notifications-and-apps/phone-app).
 
 ## Configuration
 
@@ -107,7 +107,7 @@ Schema migrations only move forward and run automatically at startup. More in [D
 
 The documentation at **[docs.torq-app.tech](https://docs.torq-app.tech)** covers installation, all settings, every feature, notifications and webhook payloads, the vehicle catalog, the spec-sheet auto-fill, backups, deployment and troubleshooting. It has a search and starts with an [overview](https://docs.torq-app.tech/docs/intro).
 
-Notes for contributors (building, testing, the catalog tooling) remain in the [Development](https://github.com/app-torq/torq/wiki/Development) page of the GitHub wiki.
+Notes for contributors (building, testing, the catalog tooling) are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Vehicle data & licenses
 
@@ -130,7 +130,7 @@ make test    # go test + vitest
 make e2e     # Playwright suite against bin/torq
 ```
 
-Requirements: Go 1.26+, Node.js 22, golangci-lint v2, and sqlc (only after editing `internal/store/queries`). More in [Development](https://github.com/app-torq/torq/wiki/Development).
+Requirements: Go 1.26+, Node.js 22, golangci-lint v2, and sqlc (only after editing `internal/store/queries`). More in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 Contributions are welcome, from bug reports to corrections of the chassis-code table (`internal/catalog/catalogsync/chassis.txt`).
 
