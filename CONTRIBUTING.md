@@ -73,3 +73,7 @@ The report lists how many generations got a chassis code per make, the top motor
 ## Documentation
 
 User and operator documentation lives at [docs.torq-app.tech](https://docs.torq-app.tech), built from the separate [torq-wiki](https://github.com/app-torq/torq-wiki) repository. A change that users or operators notice (a feature, a setting, a changed screen) also needs an update there, merged no later than the release that ships it. Developer documentation, such as this file, [`docs/api.md`](docs/api.md) and [`docs/deployment.md`](docs/deployment.md), stays in this repository.
+
+## Release announcements
+
+Feature releases (`v1.x.0`), and patch releases that fix a security issue, are also announced on the [torq blog](https://docs.torq-app.tech/blog), which has RSS and Atom feeds. The post goes into the same torq-wiki pull request as the docs for the release and is merged right after the release is published. It sums up the highlights with links to their docs pages; the GitHub release notes stay the full changelog and link to the post. The details are in the torq-wiki [README](https://github.com/app-torq/torq-wiki#blog).
