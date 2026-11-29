@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
 func env(m map[string]string) func(string) string {
 	return func(k string) string { return m[k] }
@@ -69,5 +72,43 @@ func TestLoadDemoModeDisablesUploads(t *testing.T) {
 	}
 	if !cfg.DemoMode || cfg.MaxUploadMB != 0 {
 		t.Fatalf("got %+v", cfg)
+	}
+}
+
+func TestLoadSMTP(t *testing.T) {
+	cfg, err := Load(env(nil))
+	if err != nil || cfg.SMTP != nil {
+		t.Fatalf("no SMTP by default: %+v %v", cfg.SMTP, err)
+	}
+	cfg, err = Load(env(map[string]string{"TORQ_SMTP_HOST": "smtp.example.test", "TORQ_SMTP_FROM": "torq@example.test", "TORQ_SMTP_USERNAME": "u", "TORQ_SMTP_PASSWORD": " secret "}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := cfg.SMTP; s.Port != 587 || s.Security != "starttls" || s.Password != " secret " || s.Username != "u" {
+		t.Fatalf("got %+v", s)
+	}
+	cfg, err = Load(env(map[string]string{"TORQ_SMTP_HOST": "smtp.example.test", "TORQ_SMTP_FROM": "torq@example.test", "TORQ_SMTP_SECURITY": "TLS"}))
+	if err != nil || cfg.SMTP.Port != 465 {
+		t.Fatalf("tls default port: %+v %v", cfg.SMTP, err)
+	}
+	file := t.TempDir() + "/pw"
+	if err := os.WriteFile(file, []byte("from-file\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = Load(env(map[string]string{"TORQ_SMTP_HOST": "h.example.test", "TORQ_SMTP_FROM": "t@example.test", "TORQ_SMTP_USERNAME": "u", "TORQ_SMTP_PASSWORD_FILE": file}))
+	if err != nil || cfg.SMTP.Password != "from-file" {
+		t.Fatalf("password file: %+v %v", cfg.SMTP, err)
+	}
+	for name, e := range map[string]map[string]string{
+		"bad port":      {"TORQ_SMTP_HOST": "h.example.test", "TORQ_SMTP_FROM": "t@example.test", "TORQ_SMTP_PORT": "x"},
+		"port range":    {"TORQ_SMTP_HOST": "h.example.test", "TORQ_SMTP_FROM": "t@example.test", "TORQ_SMTP_PORT": "70000"},
+		"bad security":  {"TORQ_SMTP_HOST": "h.example.test", "TORQ_SMTP_FROM": "t@example.test", "TORQ_SMTP_SECURITY": "ssl"},
+		"no from":       {"TORQ_SMTP_HOST": "h.example.test"},
+		"login in none": {"TORQ_SMTP_HOST": "h.example.test", "TORQ_SMTP_FROM": "t@example.test", "TORQ_SMTP_SECURITY": "none", "TORQ_SMTP_USERNAME": "u"},
+		"both secrets":  {"TORQ_SMTP_HOST": "h.example.test", "TORQ_SMTP_FROM": "t@example.test", "TORQ_SMTP_PASSWORD": "a", "TORQ_SMTP_PASSWORD_FILE": file},
+	} {
+		if _, err := Load(env(e)); err == nil {
+			t.Errorf("%s: want error", name)
+		}
 	}
 }

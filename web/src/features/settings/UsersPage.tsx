@@ -27,6 +27,7 @@ export function UsersPage() {
   const [resetting, setResetting] = useState<User | null>(null)
   const [deleting, setDeleting] = useState<User | null>(null)
   const [resettingMfa, setResettingMfa] = useState<User | null>(null)
+  const [editingEmail, setEditingEmail] = useState<User | null>(null)
   const [actionError, setActionError] = useState<unknown>(null)
 
   const invalidate = () => qc.invalidateQueries({ queryKey: queryKeys.users })
@@ -69,6 +70,7 @@ export function UsersPage() {
             <tr>
               <th>{t('auth:fields.displayName')}</th>
               <th>{t('auth:fields.username')}</th>
+              <th>{t('users.email')}</th>
               <th>{t('users.role')}</th>
               <th>{t('users.vehicles')}</th>
               <th>{t('users.mfa')}</th>
@@ -84,6 +86,16 @@ export function UsersPage() {
                   {u.id === me.id && <span className="ml-2 text-xs text-zinc-400">({t('users.you')})</span>}
                 </td>
                 <td className="text-zinc-400">{u.username}</td>
+                <td className="text-sm">
+                  <button
+                    type="button"
+                    className="focus-ring text-left text-sky-300 hover:underline"
+                    aria-label={t('users.emailOf', { name: u.display_name })}
+                    onClick={() => { setEditingEmail(u) }}
+                  >
+                    {u.email || t('users.emailNone')}
+                  </button>
+                </td>
                 <td>
                   <select
                     aria-label={t('users.roleOf', { name: u.display_name })}
@@ -145,6 +157,7 @@ export function UsersPage() {
 
       <CreateUserDialog open={creating} onClose={() => { setCreating(false) }} onCreated={() => { setCreating(false); void invalidate() }} />
       <ResetPasswordDialog user={resetting} onClose={() => { setResetting(null) }} />
+      {editingEmail && <EmailDialog user={editingEmail} onClose={() => { setEditingEmail(null) }} onSaved={() => { setEditingEmail(null); void invalidate() }} />}
       {assigning && <VehicleAccessDialog user={assigning} onClose={() => { setAssigning(null) }} />}
       <ConfirmDialog
         open={resettingMfa !== null}
@@ -178,14 +191,15 @@ function CreateUserDialog({ open, onClose, onCreated }: { open: boolean; onClose
   const [username, setUsername] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
+  const [email, setEmail] = useState('')
   const roles = useRoles()
   const member = roles.data?.items.find((r) => r.builtin_key === 'member')
   const [roleId, setRoleId] = useState('')
   const role = roleId || String(member?.id ?? '')
   const create = useMutation({
-    mutationFn: () => api.post('/users', { username, display_name: displayName, password, ...(role ? { role_id: Number(role) } : {}) }),
+    mutationFn: () => api.post('/users', { username, display_name: displayName, password, email: email.trim(), ...(role ? { role_id: Number(role) } : {}) }),
     onSuccess: () => {
-      setUsername(''); setDisplayName(''); setPassword(''); setRoleId('')
+      setUsername(''); setDisplayName(''); setPassword(''); setRoleId(''); setEmail('')
       onCreated()
     },
   })
@@ -209,6 +223,7 @@ function CreateUserDialog({ open, onClose, onCreated }: { open: boolean; onClose
         <TextField label={t('auth:fields.username')} value={username} onChange={setUsername} error={fe.username} autoComplete="off" />
         <TextField label={t('auth:fields.displayName')} value={displayName} onChange={setDisplayName} error={fe.display_name} />
         <TextField label={t('auth:fields.password')} type="password" value={password} onChange={setPassword} error={fe.password} hint={t('auth:fields.passwordHint')} autoComplete="new-password" />
+        <TextField label={t('users.email')} type="email" value={email} onChange={setEmail} error={fe.email} optional maxLength={254} hint={t('users.emailHint')} autoComplete="off" />
         <SelectField
           label={t('users.role')}
           value={role}
@@ -250,6 +265,38 @@ function ResetPasswordDialog({ user, onClose }: { user: User | null; onClose: ()
         {reset.isSuccess && <Notice tone="emerald">{t('users.passwordReset')}</Notice>}
         {reset.isError && Object.keys(fe).length === 0 && <ErrorBanner message={errorText(reset.error)} />}
         <TextField label={t('auth:fields.newPassword')} type="password" value={password} onChange={setPassword} error={fe.new_password} hint={t('auth:fields.passwordHint')} autoComplete="new-password" />
+      </div>
+    </Dialog>
+  )
+}
+
+/** Sets a user's address for notification mail (#55); the user picks the mails. */
+function EmailDialog({ user, onClose, onSaved }: { user: User; onClose: () => void; onSaved: () => void }) {
+  const { t } = useTranslation(['settings', 'common'])
+  const errorText = useErrorText()
+  const [email, setEmail] = useState(user.email)
+  const save = useMutation({
+    mutationFn: () => api.patch(`/users/${user.id}`, { email: email.trim() }),
+    onSuccess: onSaved,
+  })
+  const fe = fieldErrors(save.error)
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('users.emailOf', { name: user.display_name })}
+      footer={
+        <>
+          <Button onClick={onClose}>{t('common:actions.cancel')}</Button>
+          <Button variant="primary" disabled={save.isPending} onClick={() => { save.mutate() }}>
+            {t('common:actions.save')}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {save.isError && Object.keys(fe).length === 0 && <ErrorBanner message={errorText(save.error)} />}
+        <TextField label={t('users.email')} type="email" value={email} onChange={setEmail} error={fe.email} optional maxLength={254} hint={t('users.emailHint')} autoComplete="off" />
       </div>
     </Dialog>
   )

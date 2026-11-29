@@ -53,6 +53,11 @@ func (s *Service) EnqueueDigests(ctx context.Context) error {
 			{EventDigestWeekly, lastWeeklySlot(now, int(cfg.WeeklyDigestWeekday), int(cfg.WeeklyDigestHour))},
 			{EventDigestMonthly, lastMonthlySlot(now, int(cfg.MonthlyDigestDay), int(cfg.MonthlyDigestHour))},
 		} {
+			mailed, err := s.enqueueDigestEmails(ctx, q, cfg, kind.event, kind.slot)
+			if err != nil {
+				return err
+			}
+			enqueued = enqueued || mailed
 			hooks, err := q.ListSubscribedWebhooks(ctx, kind.event)
 			if err != nil {
 				return err

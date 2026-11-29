@@ -314,6 +314,32 @@ logbook and projects.
   `record_type` `accessory`), and public links have `include_accessories` (off by default); the public record's
   `accessories` never contains costs, supplier, notes or files.
 
+### Email (API level 16)
+
+Notification mail through an SMTP server the operator provides. Off until an administrator sets it up; every user
+chooses the mails they get.
+
+- **Availability:** the `instance` object (`GET /instance`, `/auth/me`, sign-in, setup) has `email_available`: true
+  when a server is configured and switched on (never in the demo).
+- **Your address and mails:** `GET` and `PUT /me/email` with
+  `{"email": "…", "due_soon": bool, "overdue": bool, "weekly": bool, "monthly": bool}` (all off by default; `PUT`
+  replaces all five). Addresses are ASCII (an international domain in its `xn--` form), at most 254 characters,
+  without a display name, and unique across accounts regardless of case (`409 user.email_taken`). A summary turned
+  on starts with the next scheduled summary. `POST /me/email/test` sends a test mail to the saved address
+  (`409 email.not_configured` while mail isn't available). The signed-in user also carries `email`.
+- **What is sent:** one mail when a reminder becomes due soon or overdue, and weekly or monthly summaries on the
+  instance's summary schedule (empty summaries are skipped). Mails cover only vehicles the user sees and need
+  `reminders.view`; the license plate needs `vehicle_ids.view`. They use the user's language and formats.
+- **Administrators:** `GET` and `PUT /settings/email` (`enabled`, `host`, `port`, `security` `tls`/`starttls`/`none`,
+  `username`, `password`, `from_address`, `from_name`; the password is never returned, `password_set` tells whether
+  one is stored; omitting it keeps it, `""` removes it; credentials need `tls` or `starttls`). With `source`
+  `environment` the server comes from `TORQ_SMTP_*` and only `enabled` can change (`409 email.managed_by_environment`).
+  `POST /settings/email/test` (`{"to": "…"}`) sends right away, also while switched off, and answers
+  `{"result": {"ok", "error", "detail"}}` with `error` one of `email.auth_failed`, `email.unreachable`,
+  `email.tls_failed`, `email.rejected`, `email.temporary`, `email.failed`. `GET /settings/email/deliveries` is the
+  delivery log. `GET /users`, `POST /users` and `PATCH /users/{id}` carry `email`. The demo answers changes with
+  `403 demo.email_locked`.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

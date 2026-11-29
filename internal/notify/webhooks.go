@@ -242,8 +242,13 @@ func (s *Service) Deliveries(ctx context.Context, id, limit, offset int64) ([]st
 	return rows, total, err
 }
 
-// Prune trims finished deliveries to the newest 100 per endpoint.
+// Prune trims finished deliveries to the newest 100 per endpoint and
+// finished mail to the newest 500.
 func (s *Service) Prune(ctx context.Context) error {
-	_, err := store.New(s.DB.Writer).PruneDeliveries(ctx)
+	q := store.New(s.DB.Writer)
+	if _, err := q.PruneDeliveries(ctx); err != nil {
+		return err
+	}
+	_, err := q.PruneEmailDeliveries(ctx)
 	return err
 }

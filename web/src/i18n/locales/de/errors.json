@@ -33,13 +33,15 @@
     "uploads_locked": "Uploads sind in der Demo abgeschaltet.",
     "branding_locked": "Name und Logo können in der Demo nicht geändert werden.",
     "shares_locked": "Öffentliche Links können in der Demo nicht geändert werden.",
-    "legal_locked": "Die rechtlichen Links können in der Demo nicht geändert werden."
+    "legal_locked": "Die rechtlichen Links können in der Demo nicht geändert werden.",
+    "email_locked": "E-Mail ist in der Demo ausgeschaltet."
   },
   "user": {
     "last_admin": "Mindestens ein aktiver Administrator ist erforderlich.",
     "cannot_delete_self": "Du kannst dein eigenes Konto nicht löschen.",
     "cannot_disable_self": "Du kannst dein eigenes Konto nicht deaktivieren.",
-    "username_taken": "Dieser Benutzername ist bereits vergeben."
+    "username_taken": "Dieser Benutzername ist bereits vergeben.",
+    "email_taken": "Ein anderes Konto verwendet diese E-Mail-Adresse bereits."
   },
   "validation": {
     "failed": "Bitte prüfe die markierten Felder.",
@@ -60,7 +62,9 @@
     "vin": "1–32 Buchstaben, Ziffern oder Bindestriche.",
     "header_name": "Kein erlaubter Header-Name.",
     "duplicate": "Doppelter Eintrag.",
-    "header_value": "Header-Werte dürfen keine Zeilenumbrüche enthalten."
+    "header_value": "Header-Werte dürfen keine Zeilenumbrüche enthalten.",
+    "email": "Gib eine E-Mail-Adresse wie name@example.com ein (ohne Namen, ohne Sonderzeichen).",
+    "requires_tls": "Eine Anmeldung braucht SSL/TLS oder STARTTLS."
   },
   "vehicle": {
     "confirm_name_mismatch": "Der Name stimmt nicht überein.",
@@ -167,5 +171,15 @@
   },
   "sharing": {
     "refused": "Dieses Fahrzeug kann nicht mit diesem Benutzer geteilt werden. Prüfe den Benutzernamen."
+  },
+  "email": {
+    "auth_failed": "Der Mailserver hat Benutzername oder Passwort abgelehnt.",
+    "unreachable": "Der Mailserver ist nicht erreichbar. Prüfe Servername und Port.",
+    "tls_failed": "Keine sichere Verbindung zum Mailserver (Zertifikat oder Verschlüsselungseinstellung).",
+    "rejected": "Der Mailserver hat die E-Mail oder die Adresse abgelehnt.",
+    "temporary": "Der Mailserver ist ausgelastet oder hat die E-Mail zurückgestellt; sie wird später erneut versucht.",
+    "failed": "Senden fehlgeschlagen.",
+    "not_configured": "E-Mail ist nicht eingerichtet oder ausgeschaltet.",
+    "managed_by_environment": "Der Mailserver ist über Umgebungsvariablen festgelegt."
   }
 }

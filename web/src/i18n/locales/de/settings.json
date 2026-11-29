@@ -135,7 +135,11 @@
     "mfaRequire": "2FA verlangen",
     "mfaNotRequire": "2FA nicht verlangen",
     "mfaReset": "Zwei-Faktor-Anmeldung zurücksetzen",
-    "mfaResetBody": "Authenticator-App, Passkeys und Wiederherstellungscodes von {{name}} entfernen und überall abmelden? Danach meldet sich die Person mit ihrem Passwort an (und richtet eine neue Methode ein, falls Pflicht)."
+    "mfaResetBody": "Authenticator-App, Passkeys und Wiederherstellungscodes von {{name}} entfernen und überall abmelden? Danach meldet sich die Person mit ihrem Passwort an (und richtet eine neue Methode ein, falls Pflicht).",
+    "email": "E-Mail",
+    "emailOf": "E-Mail-Adresse von {{name}}",
+    "emailNone": "Hinzufügen",
+    "emailHint": "Für Benachrichtigungen per E-Mail. Welche E-Mails, wählt der Benutzer selbst."
   },
   "devices": {
     "title": "Geräte",

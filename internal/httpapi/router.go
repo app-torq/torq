@@ -91,7 +91,7 @@ func onVehicle(p auth.Permission) access { return access{level: levelMember, per
 // info.version in openapi.yaml. Within /api/v1 changes are additive only, and
 // every release that adds operations, fields or capabilities raises it by one
 // so clients can detect features (research M7).
-const APIVersion = 15
+const APIVersion = 16
 
 // Server holds the handler dependencies, domain services and the route table.
 type Server struct {
@@ -159,6 +159,7 @@ func NewServer(d Deps) *Server {
 	s.sharingThrottle = auth.NewThrottle(d.Clock.Now, 10)
 	s.vehicles = &vehicles.Service{DB: d.DB, Clock: d.Clock}
 	s.notify = notify.New(d.DB, d.Clock, d.Config.BaseURL, d.Version, d.Log)
+	s.notify.Box, s.notify.SMTPEnv, s.notify.Demo = box, d.Config.SMTP, d.Config.DemoMode
 	s.reminders = &reminders.Service{DB: d.DB, Clock: d.Clock, Vehicles: s.vehicles, OnTransitions: s.notify.EnqueueTransitions}
 	s.vehicles.AfterOdometerChange = s.reminders.EvaluateVehicle
 	s.files = &attachments.Store{

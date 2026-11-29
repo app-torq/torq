@@ -135,7 +135,11 @@
     "mfaRequire": "Require 2FA",
     "mfaNotRequire": "Don't require 2FA",
     "mfaReset": "Reset two-factor sign-in",
-    "mfaResetBody": "Remove the authenticator app, passkeys and recovery codes of {{name}} and sign them out everywhere? They then sign in with their password (and set up a new method if one is required)."
+    "mfaResetBody": "Remove the authenticator app, passkeys and recovery codes of {{name}} and sign them out everywhere? They then sign in with their password (and set up a new method if one is required).",
+    "email": "Email",
+    "emailOf": "Email address of {{name}}",
+    "emailNone": "Add",
+    "emailHint": "For notification emails. The user chooses which emails they get."
   },
   "devices": {
     "title": "Devices",

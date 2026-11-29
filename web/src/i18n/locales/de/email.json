@@ -1,0 +1,79 @@
+{
+  "server": {
+    "title": "E-Mail-Server",
+    "intro": "Erinnerungen per E-Mail über einen Mailserver senden, den du schon hast (SMTP). Welche E-Mails sie bekommen, wählen die Benutzer unter E-Mail-Benachrichtigungen.",
+    "settings": "Mailserver",
+    "enabled": "E-Mails senden",
+    "enabledHint": "Unabhängig von den Webhooks. Solange aus, wird keine E-Mail gesendet.",
+    "fromEnv": "Der Server ist über die Umgebungsvariablen TORQ_SMTP_* festgelegt und kann hier nicht geändert werden. E-Mails ein- und ausschalten und Test-E-Mails senden geht trotzdem.",
+    "host": "SMTP-Server",
+    "port": "Port",
+    "security": "Verschlüsselung",
+    "username": "Benutzername",
+    "password": "Passwort",
+    "passwordSet": "Passwort gesetzt",
+    "passwordChange": "Ändern",
+    "passwordRemove": "Entfernen",
+    "passwordWillRemove": "Das Passwort wird beim Speichern entfernt.",
+    "fromAddress": "Absenderadresse",
+    "fromName": "Absendername",
+    "fromNameHint": "Leer verwendet den Werkstattnamen.",
+    "lastSuccess": "Letzte E-Mail gesendet {{time}}.",
+    "lastError": "Letzter Fehler {{time}}: {{error}}"
+  },
+  "security": {
+    "starttls": "STARTTLS (meist Port 587)",
+    "tls": "SSL/TLS (meist Port 465)",
+    "none": "Keine (nur lokales Netz)"
+  },
+  "securityHint": {
+    "starttls": "Verbindet unverschlüsselt und wechselt dann zu TLS. Das Zertifikat des Servers wird geprüft.",
+    "tls": "Von Anfang an verschlüsselt. Das Zertifikat des Servers wird geprüft.",
+    "none": "Unverschlüsselt. Nur für einen Server im eigenen Netz; eine Anmeldung ist nicht möglich."
+  },
+  "test": {
+    "title": "Test-E-Mail",
+    "intro": "Sendet sofort eine E-Mail mit den gespeicherten Einstellungen. Änderungen vorher speichern.",
+    "introOff": "Sendet sofort eine E-Mail mit den gespeicherten Einstellungen, auch wenn E-Mails ausgeschaltet sind. Änderungen vorher speichern.",
+    "to": "Empfänger",
+    "send": "Test-E-Mail senden",
+    "sending": "Wird gesendet…",
+    "ok": "Der Mailserver hat die E-Mail angenommen. Schau im Posteingang (und im Spam-Ordner) nach."
+  },
+  "log": {
+    "title": "Letzte E-Mails",
+    "empty": "Noch keine E-Mails gesendet.",
+    "time": "Zeit",
+    "recipient": "Empfänger",
+    "kind": "E-Mail",
+    "result": "Ergebnis",
+    "attempts": "Versuche"
+  },
+  "kinds": {
+    "reminder_due_soon": "Erinnerung bald fällig",
+    "reminder_overdue": "Erinnerung überfällig",
+    "digest_weekly": "Wöchentliche Übersicht",
+    "digest_monthly": "Monatliche Übersicht",
+    "test": "Test"
+  },
+  "status": {
+    "pending": "In Warteschlange",
+    "succeeded": "Gesendet",
+    "failed": "Fehlgeschlagen"
+  },
+  "mine": {
+    "title": "E-Mail-Benachrichtigungen",
+    "intro": "Erinnerungen per E-Mail bekommen. Welche E-Mails, bestimmst nur du.",
+    "unavailable": "Auf diesem Server ist E-Mail noch nicht eingerichtet. Ein Administrator kann das unter Einstellungen → E-Mail-Server tun.",
+    "address": "E-Mail-Adresse",
+    "send": "Schick mir eine E-Mail, wenn",
+    "kinds": {
+      "due_soon": "eine Erinnerung bald fällig wird",
+      "overdue": "eine Erinnerung überfällig wird",
+      "weekly": "wöchentlich: eine Übersicht fälliger Erinnerungen",
+      "monthly": "monatlich: eine Übersicht fälliger Erinnerungen"
+    },
+    "visibility": "E-Mails enthalten nur Fahrzeuge und Angaben, die du in torq sehen kannst. Übersichten entfallen, wenn nichts fällig ist.",
+    "test": "Test-E-Mail an mich senden"
+  }
+}

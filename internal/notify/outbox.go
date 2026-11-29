@@ -42,7 +42,11 @@ func (s *Service) EnqueueTransitions(ctx context.Context, tx *sql.Tx, transition
 			enqueued = true
 		}
 	}
-	if enqueued {
+	mailed, err := s.enqueueTransitionEmails(ctx, q, transitions)
+	if err != nil {
+		return err
+	}
+	if enqueued || mailed {
 		// The worker reads through the single writer connection, so it only
 		// sees these rows after this transaction commits.
 		s.Wake()

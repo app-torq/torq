@@ -52,8 +52,16 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
-// ProcessDue sends every pending delivery whose next attempt is due.
+// ProcessDue sends every pending webhook delivery and mail whose next
+// attempt is due.
 func (s *Service) ProcessDue(ctx context.Context) error {
+	if err := s.processDueWebhooks(ctx); err != nil {
+		return err
+	}
+	return s.processDueEmails(ctx)
+}
+
+func (s *Service) processDueWebhooks(ctx context.Context) error {
 	for {
 		// Read through the writer so rows enqueued by a still-open transaction
 		// become visible only after it commits.

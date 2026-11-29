@@ -100,6 +100,24 @@ type CatalogVehicle struct {
 	VehicleType     string
 }
 
+type EmailDelivery struct {
+	ID            int64
+	UserID        sql.NullInt64
+	Address       string
+	Kind          string
+	ReminderID    sql.NullInt64
+	Subject       string
+	TextBody      string
+	HtmlBody      string
+	Status        string
+	AttemptCount  int64
+	NextAttemptAt sql.NullString
+	LastError     string
+	LastDetail    string
+	CreatedAt     string
+	CompletedAt   sql.NullString
+}
+
 type HourMeter struct {
 	ID                 int64
 	VehicleID          int64
@@ -153,6 +171,17 @@ type InstanceSetting struct {
 	LegalNoticeUrl          string
 	PrivacyPolicyUrl        string
 	LegalExtraLinks         string
+	EmailEnabled            int64
+	SmtpHost                string
+	SmtpPort                int64
+	SmtpSecurity            string
+	SmtpUsername            string
+	SmtpPassword            []byte
+	EmailFromAddress        string
+	EmailFromName           string
+	EmailLastSuccessAt      sql.NullString
+	EmailLastError          string
+	EmailLastErrorAt        sql.NullString
 }
 
 type OdometerReading struct {
@@ -341,29 +370,36 @@ type Session struct {
 }
 
 type User struct {
-	ID               int64
-	Username         string
-	DisplayName      string
-	Role             string
-	Locale           string
-	DateFormat       string
-	NumberFormat     string
-	CurrencyCode     string
-	CurrencySymbol   sql.NullString
-	DisabledAt       sql.NullString
-	CreatedAt        string
-	UpdatedAt        string
-	PowerUnit        string
-	TimeFormat       string
-	DistanceUnit     string
-	VolumeUnit       string
-	TorqueUnit       string
-	PressureUnit     string
-	DisplacementUnit string
-	PriorityDisplay  string
-	CardTagLimit     int64
-	RoleID           sql.NullInt64
-	MfaRequired      int64
+	ID                 int64
+	Username           string
+	DisplayName        string
+	Role               string
+	Locale             string
+	DateFormat         string
+	NumberFormat       string
+	CurrencyCode       string
+	CurrencySymbol     sql.NullString
+	DisabledAt         sql.NullString
+	CreatedAt          string
+	UpdatedAt          string
+	PowerUnit          string
+	TimeFormat         string
+	DistanceUnit       string
+	VolumeUnit         string
+	TorqueUnit         string
+	PressureUnit       string
+	DisplacementUnit   string
+	PriorityDisplay    string
+	CardTagLimit       int64
+	RoleID             sql.NullInt64
+	MfaRequired        int64
+	Email              string
+	EmailDueSoon       int64
+	EmailOverdue       int64
+	EmailWeekly        int64
+	EmailMonthly       int64
+	EmailWeeklySentOn  sql.NullString
+	EmailMonthlySentOn sql.NullString
 }
 
 type UserIdentity struct {

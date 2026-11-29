@@ -27,6 +27,7 @@ export const namespaces = [
   'reports',
   'settings',
   'webhooks',
+  'email',
   'errors',
   'share',
 ] as const
