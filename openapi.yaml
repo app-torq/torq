@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "17"
+  version: "18"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -674,6 +674,7 @@ paths:
         - $ref: "#/components/parameters/id"
       x-torq-error-codes:
         - demo.accounts_locked
+        - user.invitation_pending
       responses:
         "204":
           description: "Done; no body."
@@ -772,6 +773,139 @@ paths:
       responses:
         "204":
           description: "Done; no body."
+        default:
+          $ref: "#/components/responses/Error"
+  /auth/invitation:
+    post:
+      operationId: peekInvitation
+      summary: Show the invitation an invitation link belongs to
+      description: "token is the part after # in the link (/accept-invitation#…). Doesn't use up the link, so a page or a mail client opening it changes nothing. Invalid links count against the client like failed sign-ins. API level 18."
+      x-torq-access: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+      x-torq-error-codes:
+        - auth.link_invalid
+        - auth.throttled
+        - demo.accounts_locked
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - email
+                  - display_name
+                  - expires_at
+                properties:
+                  email:
+                    type: string
+                    description: The invited address.
+                  display_name:
+                    type: string
+                    description: Suggested display name, from the address.
+                  expires_at:
+                    type: string
+                    format: date-time
+        default:
+          $ref: "#/components/responses/Error"
+  /auth/invitation/username:
+    post:
+      operationId: checkInvitationUsername
+      summary: Check whether a username is free, for the holder of an invitation link
+      description: "Answers only for a valid link. API level 18."
+      x-torq-access: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+                - username
+              properties:
+                token:
+                  type: string
+                username:
+                  type: string
+      x-torq-error-codes:
+        - auth.link_invalid
+        - auth.throttled
+        - demo.accounts_locked
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - available
+                properties:
+                  available:
+                    type: boolean
+        default:
+          $ref: "#/components/responses/Error"
+  /auth/invitation/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Accept an invitation by choosing username, display name and password
+      description: "Turns the invited user into a normal account and uses up the link. Invalid input or a taken username leave the link usable. Doesn't sign in: the person signs in afterwards, with a second factor if their account requires one. API level 18."
+      x-torq-access: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+                - username
+                - display_name
+                - password
+              properties:
+                token:
+                  type: string
+                username:
+                  type: string
+                display_name:
+                  type: string
+                password:
+                  type: string
+      x-torq-error-codes:
+        - auth.link_invalid
+        - auth.throttled
+        - demo.accounts_locked
+        - user.username_taken
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - username
+                properties:
+                  username:
+                    type: string
+                    description: The chosen username, to fill in on the sign-in page.
         default:
           $ref: "#/components/responses/Error"
   /auth/email/confirm:
@@ -1171,6 +1305,111 @@ paths:
                     $ref: "#/components/schemas/User"
         default:
           $ref: "#/components/responses/Error"
+  /users/invitations:
+    post:
+      operationId: inviteUser
+      summary: Invite a user by email
+      description: "Creates the user at once, pending until the invited person accepts (User.invitation), and mails a single-use link valid for 7 days. Needs instance.invitations. The invited person chooses username, display name and password. API level 18."
+      x-torq-access: admin
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                role:
+                  type: string
+                  description: "admin or member: picks the Administrator or Member role. Kept for older clients; role_id wins."
+                role_id:
+                  type: integer
+                  description: The user's role; without role and role_id the user gets the Member role.
+                mfa_required:
+                  type: boolean
+                  description: Require a second factor for this user.
+                locale:
+                  type: string
+                  description: "Language of the account and the invitation mail: en or de. Defaults to the administrator's."
+                vehicles:
+                  type: array
+                  description: Vehicles to assign, as in PUT /users/{id}/vehicle-access.
+                  items:
+                    $ref: "#/components/schemas/VehicleAssignment"
+              additionalProperties: false
+      x-torq-error-codes:
+        - demo.accounts_locked
+        - email.invitations_unavailable
+        - user.email_taken
+        - validation.failed
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - user
+                properties:
+                  user:
+                    $ref: "#/components/schemas/User"
+        default:
+          $ref: "#/components/responses/Error"
+  "/users/{id}/invitation":
+    post:
+      operationId: resendInvitation
+      summary: Send a pending invitation again
+      description: "Mails a new link valid for 7 days; earlier links stop working. At most 5 mails per invitation and hour. API level 18."
+      x-torq-access: admin
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - auth.throttled
+        - demo.accounts_locked
+        - email.invitations_unavailable
+        - user.not_invited
+      responses:
+        "202":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - user
+                properties:
+                  user:
+                    $ref: "#/components/schemas/User"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: revokeInvitation
+      summary: Revoke a pending invitation
+      description: "Deletes the pending user and its link. Refused once the invitation was accepted. API level 18."
+      x-torq-access: admin
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - demo.accounts_locked
+        - user.not_invited
+      responses:
+        "204":
+          description: "Done; no body."
+        default:
+          $ref: "#/components/responses/Error"
   "/users/{id}":
     patch:
       operationId: updateUser
@@ -1215,11 +1454,14 @@ paths:
                   type:
                     - string
                     - "null"
-                  description: "Address for notification mail; \"\" removes it. API level 16."
+                  description: "Address for notification mail; \"\" removes it. API level 16. For a pending invitation a new address voids the old link and mails a new invitation (API level 18)."
               additionalProperties: false
       x-torq-error-codes:
+        - auth.throttled
         - demo.accounts_locked
+        - email.invitations_unavailable
         - user.email_taken
+        - user.invitation_pending
         - user.last_admin
         - validation.invalid_choice
       responses:
@@ -1275,6 +1517,7 @@ paths:
               additionalProperties: false
       x-torq-error-codes:
         - demo.accounts_locked
+        - user.invitation_pending
       responses:
         "204":
           description: "Done; no body."
@@ -6540,6 +6783,9 @@ components:
         password_reset:
           type: boolean
           description: "Users can reset a forgotten password by email (POST /auth/password-reset): email is on, TORQ_BASE_URL is set and the administrator allows it. API level 17."
+        invitations:
+          type: boolean
+          description: "Administrators can invite users by email (POST /users/invitations): email is on and TORQ_BASE_URL is set. API level 18."
         spec_autofill:
           type: boolean
           description: The optional spec-sheet auto-fill is configured on this server.
@@ -7769,6 +8015,29 @@ components:
             - $ref: "#/components/schemas/UserRef"
             - type: "null"
       additionalProperties: false
+    Invitation:
+      type: object
+      required:
+        - sent_at
+        - expires_at
+        - expired
+        - invited_by
+      properties:
+        sent_at:
+          type: string
+          format: date-time
+          description: When the invitation was last sent.
+        expires_at:
+          type: string
+          format: date-time
+          description: When its link stops working (7 days after sending).
+        expired:
+          type: boolean
+        invited_by:
+          description: The administrator who sent it; null when that account is gone.
+          oneOf:
+            - $ref: "#/components/schemas/UserRef"
+            - type: "null"
     UserRef:
       type: object
       required:
@@ -8468,8 +8737,12 @@ components:
         email_confirmed:
           type: boolean
           description: "The address was confirmed by link or set by an administrator for another user; only confirmed addresses get password reset links. API level 17."
+        invitation:
+          description: "Present only while the user hasn't accepted an invitation; such a user has an empty username and can't sign in yet. API level 18."
+          $ref: "#/components/schemas/Invitation"
         username:
           type: string
+          description: "Empty for a pending invitation (see invitation)."
     Vehicle:
       type: object
       required:

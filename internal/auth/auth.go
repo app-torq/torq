@@ -61,7 +61,13 @@ type User struct {
 	Email string
 	// EmailConfirmed is set when Email was confirmed (#60).
 	EmailConfirmed bool
-	Prefs          Preferences
+	// Pending is set while an invitation hasn't been accepted (#61); such a
+	// user has no credentials, and Username is empty since the stored one is
+	// only a placeholder.
+	Pending   bool
+	InvitedAt string
+	InvitedBy int64
+	Prefs     Preferences
 	// Access is loaded with the session; it is empty for users read
 	// elsewhere.
 	Access Access
@@ -107,9 +113,13 @@ func SessionIDFrom(ctx context.Context) (int64, bool) {
 
 // FromStore converts a database row into a User.
 func FromStore(u store.User) User {
+	username := u.Username
+	if u.InvitedAt.Valid {
+		username = ""
+	}
 	return User{
 		ID:             u.ID,
-		Username:       u.Username,
+		Username:       username,
 		DisplayName:    u.DisplayName,
 		Role:           Role(u.Role),
 		RoleID:         u.RoleID.Int64,
@@ -117,6 +127,9 @@ func FromStore(u store.User) User {
 		MFARequired:    u.MfaRequired == 1,
 		Email:          u.Email,
 		EmailConfirmed: u.Email != "" && u.EmailConfirmedAt.Valid,
+		Pending:        u.InvitedAt.Valid,
+		InvitedAt:      u.InvitedAt.String,
+		InvitedBy:      u.InvitedBy.Int64,
 		Prefs: Preferences{
 			Locale:          u.Locale,
 			CurrencySymbol:  u.CurrencySymbol.String,

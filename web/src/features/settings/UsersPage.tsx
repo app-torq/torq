@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Plus } from 'lucide-react'
+import { Mail, Plus } from 'lucide-react'
 import { api } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import type { User } from '../../lib/types'
 import { useRoles } from './RolesPage'
 import { VehicleAccessDialog } from './VehicleAccessDialog'
+import { InviteUserDialog } from './InviteUserDialog'
+import { useFormat } from '../../lib/useFormat'
 import { fieldErrors, useErrorText } from '../../lib/errors'
 import { useSession } from '../../app/session'
 import { Button } from '../../components/Button'
@@ -22,7 +24,11 @@ export function UsersPage() {
   const users = useQuery({ queryKey: queryKeys.users, queryFn: () => api.get<{ items: User[] }>('/users') })
   const roles = useRoles()
   const allVehicles = new Map((roles.data?.items ?? []).map((r) => [r.id, r.all_vehicles || r.builtin_key === 'admin']))
+  const fmt = useFormat()
   const [creating, setCreating] = useState(false)
+  const [inviting, setInviting] = useState(false)
+  const [revoking, setRevoking] = useState<User | null>(null)
+  const [notice, setNotice] = useState('')
   const [assigning, setAssigning] = useState<User | null>(null)
   const [resetting, setResetting] = useState<User | null>(null)
   const [deleting, setDeleting] = useState<User | null>(null)
@@ -48,6 +54,15 @@ export function UsersPage() {
     mutationFn: (id: number) => api.del(`/users/${id}`),
     onSuccess: () => { setDeleting(null); void invalidate() },
   })
+  const resend = useMutation({
+    mutationFn: (u: User) => api.post(`/users/${u.id}/invitation`),
+    onSuccess: (_, u) => { setActionError(null); setNotice(t('users.invite.resent', { email: u.email })); void invalidate() },
+    onError: (err) => { setNotice(''); setActionError(err) },
+  })
+  const revoke = useMutation({
+    mutationFn: (id: number) => api.del(`/users/${id}/invitation`),
+    onSuccess: () => { setRevoking(null); void invalidate() },
+  })
 
   return (
     <div>
@@ -55,12 +70,22 @@ export function UsersPage() {
         title={t('users.title')}
         subtitle={t('users.intro')}
         actions={
-          <Button variant="primary" onClick={() => { setCreating(true) }}>
-            <Plus size={16} />
-            {t('users.add')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {instance.invitations && (
+              <Button onClick={() => { setInviting(true) }}>
+                <Mail size={16} />
+                {t('users.invite.action')}
+              </Button>
+            )}
+            <Button variant="primary" onClick={() => { setCreating(true) }}>
+              <Plus size={16} />
+              {t('users.add')}
+            </Button>
+          </div>
         }
       />
+      {!instance.invitations && !instance.demo_mode && <p className="-mt-2 mb-4 text-sm text-zinc-400">{t('users.invite.unavailable')}</p>}
+      {notice && <div className="mb-4"><Notice tone="emerald">{notice}</Notice></div>}
       {actionError !== null && <div className="mb-4"><ErrorBanner message={errorText(actionError)} /></div>}
       {users.isPending && <Loading />}
       {users.isError && <ErrorBanner message={errorText(users.error)} onRetry={() => void users.refetch()} />}
@@ -85,7 +110,7 @@ export function UsersPage() {
                   {u.display_name}
                   {u.id === me.id && <span className="ml-2 text-xs text-zinc-400">({t('users.you')})</span>}
                 </td>
-                <td className="text-zinc-400">{u.username}</td>
+                <td className="text-zinc-400">{u.invitation ? '—' : u.username}</td>
                 <td className="text-sm">
                   <button
                     type="button"
@@ -126,10 +151,29 @@ export function UsersPage() {
                     {u.mfa_required && <Badge tone="sky">{t('users.mfaRequired')}</Badge>}
                   </div>
                 </td>
-                <td>{u.disabled ? <Badge tone="red">{t('users.disabled')}</Badge> : <Badge tone="emerald">{t('users.active')}</Badge>}</td>
+                <td>
+                  {u.invitation ? (
+                    <div className="flex flex-col items-start gap-1">
+                      <Badge tone="sky">{t('users.invite.badge')}</Badge>
+                      <span className={`text-xs ${u.invitation.expired ? 'text-amber-300' : 'text-zinc-400'}`}>
+                        {u.invitation.expired ? t('users.invite.expired') : t('users.invite.expires', { date: fmt.dateTime(u.invitation.expires_at) })}
+                      </span>
+                    </div>
+                  ) : u.disabled ? <Badge tone="red">{t('users.disabled')}</Badge> : <Badge tone="emerald">{t('users.active')}</Badge>}
+                </td>
                 <td>
                   <div className="flex justify-end gap-1">
-                    {u.id !== me.id && (
+                    {u.invitation && (
+                      <>
+                        <Button size="sm" variant="ghost" disabled={resend.isPending} onClick={() => { resend.mutate(u) }}>
+                          {t('users.invite.resend')}
+                        </Button>
+                        <Button size="sm" variant="ghost" className="text-red-400" onClick={() => { setRevoking(u) }}>
+                          {t('users.invite.revoke')}
+                        </Button>
+                      </>
+                    )}
+                    {u.id !== me.id && !u.invitation && (
                       <Button size="sm" variant="ghost" onClick={() => { update.mutate({ id: u.id, body: { disabled: !u.disabled } }) }}>
                         {u.disabled ? t('users.enable') : t('users.disable')}
                       </Button>
@@ -142,10 +186,12 @@ export function UsersPage() {
                         {t('users.mfaReset')}
                       </Button>
                     )}
-                    <Button size="sm" variant="ghost" onClick={() => { setResetting(u) }}>
-                      {t('users.resetPassword')}
-                    </Button>
-                    {u.id !== me.id && (
+                    {!u.invitation && (
+                      <Button size="sm" variant="ghost" onClick={() => { setResetting(u) }}>
+                        {t('users.resetPassword')}
+                      </Button>
+                    )}
+                    {u.id !== me.id && !u.invitation && (
                       <Button size="sm" variant="ghost" className="text-red-400" onClick={() => { setDeleting(u) }}>
                         {t('common:actions.delete')}
                       </Button>
@@ -158,6 +204,18 @@ export function UsersPage() {
         </Table>
       )}
 
+      {inviting && <InviteUserDialog onClose={() => { setInviting(false) }} onInvited={() => { setInviting(false); setNotice(''); void invalidate() }} />}
+      <ConfirmDialog
+        open={revoking !== null}
+        title={t('users.invite.revokeTitle')}
+        body={t('users.invite.revokeBody', { email: revoking?.email ?? '' })}
+        confirmLabel={t('users.invite.revoke')}
+        danger
+        busy={revoke.isPending}
+        error={revoke.isError ? errorText(revoke.error) : undefined}
+        onConfirm={() => { if (revoking) revoke.mutate(revoking.id) }}
+        onClose={() => { setRevoking(null); revoke.reset() }}
+      />
       <CreateUserDialog open={creating} onClose={() => { setCreating(false) }} onCreated={() => { setCreating(false); void invalidate() }} />
       <ResetPasswordDialog user={resetting} onClose={() => { setResetting(null) }} />
       {editingEmail && <EmailDialog user={editingEmail} onClose={() => { setEditingEmail(null) }} onSaved={() => { setEditingEmail(null); void invalidate() }} />}

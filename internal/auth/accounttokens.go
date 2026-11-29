@@ -15,16 +15,18 @@ import (
 	"github.com/app-torq/torq/internal/store"
 )
 
-// Purposes of account tokens: links sent by mail (#60).
+// Purposes of account tokens: links sent by mail (#60, #61).
 const (
 	PurposePasswordReset = "password_reset"
 	PurposeEmailConfirm  = "email_confirm"
+	PurposeInvitation    = "invitation"
 )
 
 // Lifetimes of the links.
 const (
 	ResetTTL   = 30 * time.Minute
 	ConfirmTTL = 24 * time.Hour
+	InviteTTL  = 7 * 24 * time.Hour
 )
 
 // ErrLinkInvalid is returned for a link that is unknown, expired, used,
@@ -39,8 +41,11 @@ type AccountTokens struct {
 }
 
 func ttlOf(purpose string) time.Duration {
-	if purpose == PurposeEmailConfirm {
+	switch purpose {
+	case PurposeEmailConfirm:
 		return ConfirmTTL
+	case PurposeInvitation:
+		return InviteTTL
 	}
 	return ResetTTL
 }
@@ -68,6 +73,16 @@ func (t *AccountTokens) Issue(ctx context.Context, q *store.Queries, userID int6
 // Take looks up a valid token and deletes it, so it can be used once. The
 // caller runs it inside the transaction that acts on the token.
 func (t *AccountTokens) Take(ctx context.Context, q *store.Queries, purpose, raw string) (store.AccountToken, error) {
+	tok, err := t.Peek(ctx, q, purpose, raw)
+	if err != nil {
+		return store.AccountToken{}, err
+	}
+	return tok, q.DeleteAccountToken(ctx, tok.ID)
+}
+
+// Peek looks up a valid token without using it up, so opening a link's page
+// (or a mail client previewing it) doesn't spend it.
+func (t *AccountTokens) Peek(ctx context.Context, q *store.Queries, purpose, raw string) (store.AccountToken, error) {
 	if raw == "" || len(raw) > 128 {
 		return store.AccountToken{}, ErrLinkInvalid
 	}
@@ -77,10 +92,7 @@ func (t *AccountTokens) Take(ctx context.Context, q *store.Queries, purpose, raw
 	if errors.Is(err, sql.ErrNoRows) {
 		return store.AccountToken{}, ErrLinkInvalid
 	}
-	if err != nil {
-		return store.AccountToken{}, err
-	}
-	return tok, q.DeleteAccountToken(ctx, tok.ID)
+	return tok, err
 }
 
 // PruneExpired removes expired tokens.

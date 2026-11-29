@@ -42,7 +42,9 @@
     "cannot_delete_self": "Du kannst dein eigenes Konto nicht löschen.",
     "cannot_disable_self": "Du kannst dein eigenes Konto nicht deaktivieren.",
     "username_taken": "Dieser Benutzername ist bereits vergeben.",
-    "email_taken": "Ein anderes Konto verwendet diese E-Mail-Adresse bereits."
+    "email_taken": "Ein anderes Konto verwendet diese E-Mail-Adresse bereits.",
+    "invitation_pending": "Dieser Benutzer hat die Einladung noch nicht angenommen. Widerrufe sie stattdessen und lade neu ein.",
+    "not_invited": "Dieser Benutzer hat die Einladung bereits angenommen."
   },
   "validation": {
     "failed": "Bitte prüfe die markierten Felder.",
@@ -183,6 +185,7 @@
     "not_configured": "E-Mail ist nicht eingerichtet oder ausgeschaltet.",
     "managed_by_environment": "Der Mailserver ist über Umgebungsvariablen festgelegt.",
     "reset_unavailable": "Passwort zurücksetzen per E-Mail ist auf diesem Server nicht verfügbar.",
-    "link_expired": "Der Link ist abgelaufen, bevor die E-Mail gesendet werden konnte."
+    "link_expired": "Der Link ist abgelaufen, bevor die E-Mail gesendet werden konnte.",
+    "invitations_unavailable": "Einladungen brauchen eingeschaltete E-Mail und TORQ_BASE_URL."
   }
 }

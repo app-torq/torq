@@ -140,7 +140,26 @@
     "emailOf": "E-Mail-Adresse von {{name}}",
     "emailNone": "Hinzufügen",
     "emailHint": "Für Benachrichtigungen und das Zurücksetzen des Passworts. Adressen, die du für andere setzt, gelten als bestätigt; welche Benachrichtigungen, wählt der Benutzer selbst.",
-    "emailUnconfirmed": "Nicht bestätigt"
+    "emailUnconfirmed": "Nicht bestätigt",
+    "invite": {
+      "action": "Benutzer einladen",
+      "title": "Benutzer einladen",
+      "intro": "torq schickt per E-Mail einen Link, der 7 Tage gilt. Die eingeladene Person wählt Benutzernamen, Anzeigenamen und Passwort selbst; das Passwort siehst du nie.",
+      "unavailable": "Um per E-Mail einzuladen, richte den Mailserver ein und setze TORQ_BASE_URL.",
+      "language": "Sprache des Kontos und der E-Mail",
+      "mfaRequired": "Zwei-Faktor-Anmeldung verlangen",
+      "vehicles": "Fahrzeuge",
+      "vehiclesNone": "Noch keine Fahrzeuge. Du kannst sie später zuweisen.",
+      "send": "Einladung senden",
+      "badge": "Eingeladen",
+      "expires": "Link läuft am {{date}} ab",
+      "expired": "Link abgelaufen",
+      "resend": "Erneut senden",
+      "resent": "Einladung erneut an {{email}} gesendet.",
+      "revoke": "Widerrufen",
+      "revokeTitle": "Einladung widerrufen",
+      "revokeBody": "Einladung an {{email}} widerrufen? Der Link funktioniert dann nicht mehr und das vorbereitete Konto wird gelöscht."
+    }
   },
   "devices": {
     "title": "Geräte",

@@ -140,7 +140,26 @@
     "emailOf": "Email address of {{name}}",
     "emailNone": "Add",
     "emailHint": "For notification emails and password reset. Addresses you set for others count as confirmed; the user chooses which notification emails they get.",
-    "emailUnconfirmed": "Not confirmed"
+    "emailUnconfirmed": "Not confirmed",
+    "invite": {
+      "action": "Invite user",
+      "title": "Invite user",
+      "intro": "torq emails a link that works for 7 days. The invited person chooses their username, display name and password; you never see the password.",
+      "unavailable": "To invite by email, set up the mail server and set TORQ_BASE_URL.",
+      "language": "Language of the account and the email",
+      "mfaRequired": "Require two-factor sign-in",
+      "vehicles": "Vehicles",
+      "vehiclesNone": "No vehicles yet. You can assign them later.",
+      "send": "Send invitation",
+      "badge": "Invited",
+      "expires": "Link expires {{date}}",
+      "expired": "Link expired",
+      "resend": "Resend",
+      "resent": "Invitation sent again to {{email}}.",
+      "revoke": "Revoke",
+      "revokeTitle": "Revoke invitation",
+      "revokeBody": "Revoke the invitation to {{email}}? The link stops working and the prepared account is deleted."
+    }
   },
   "devices": {
     "title": "Devices",

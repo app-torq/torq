@@ -376,6 +376,7 @@ func TestInstance(t *testing.T) {
 		"passkeys":        false, // no TORQ_BASE_URL; mfa_test.go covers passkeys
 		"email_available": false,
 		"password_reset":  false,
+		"invitations":     false,
 	}
 	for k, v := range want {
 		if info[k] != v {

@@ -39,7 +39,7 @@ UPDATE users SET disabled_at = ?, updated_at = ? WHERE id = ? RETURNING *;
 DELETE FROM users WHERE id = ?;
 
 -- name: CountEnabledAdmins :one
-SELECT COUNT(*) FROM users WHERE role = 'admin' AND disabled_at IS NULL;
+SELECT COUNT(*) FROM users WHERE role = 'admin' AND disabled_at IS NULL AND invited_at IS NULL;
 
 -- name: CreateLocalIdentity :exec
 INSERT INTO user_identities (user_id, provider, subject, password_hash, created_at)
@@ -62,3 +62,19 @@ UPDATE user_identities SET subject = ? WHERE user_id = ? AND provider = 'local';
 
 -- name: TouchLastLogin :exec
 UPDATE user_identities SET last_login_at = ? WHERE id = ?;
+
+-- name: CreatePendingUser :one
+-- An invited user (#61): no identity until the invitation is accepted.
+INSERT INTO users (username, display_name, role, role_id, locale, date_format, number_format, time_format, currency_code,
+                   power_unit, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit,
+                   email, email_confirmed_at, mfa_required, invited_at, invited_by, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING *;
+
+-- name: SetUserInvited :one
+UPDATE users SET invited_at = ?, invited_by = ?, updated_at = ? WHERE id = ? AND invited_at IS NOT NULL RETURNING *;
+
+-- name: AcceptPendingUser :one
+UPDATE users SET username = ?, display_name = ?, email_confirmed_at = ?, invited_at = NULL, updated_at = ?
+WHERE id = ? AND invited_at IS NOT NULL
+RETURNING *;
