@@ -30,10 +30,11 @@
     "costPerDistanceOrHour": "Cost per distance or hour"
   },
   "breakdown": {
-    "bySource": "Routine service vs. self-repair",
+    "bySource": "Service, projects and accessories",
     "byType": "Parts vs. fluids",
     "service": "Routine service",
     "repairs": "Self-repair projects",
+    "accessories": "Accessories",
     "parts": "Parts",
     "fluids": "Fluids & consumables",
     "other": "Other"

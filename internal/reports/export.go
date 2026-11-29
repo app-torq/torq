@@ -25,6 +25,7 @@ type ExportOptions struct {
 	IncludeNotes bool
 	// The Omit fields leave out what the reader's role doesn't see (#49).
 	OmitServices, OmitRepairs, OmitAttachments, OmitVehicleIDs bool
+	OmitAccessories                                            bool
 	Locale                                                     i18n.Locale // localizes built-in category names
 }
 
@@ -37,6 +38,8 @@ type History struct {
 	Entries  []HistoryEntry   `json:"spec_entries"`
 	Services []HistoryService `json:"service_logs"`
 	Repairs  []HistoryRepair  `json:"repairs"`
+	// Accessories fitted to the vehicle, removed ones included (#56).
+	Accessories []HistoryAccessory `json:"accessories"`
 }
 
 // HistoryInstance names the torq instance the history comes from (#32).
@@ -168,6 +171,27 @@ type HistoryRepair struct {
 	Attachments      []HistoryAttachment `json:"attachments"`
 }
 
+// HistoryAccessory is an accessory with its reading at installation.
+type HistoryAccessory struct {
+	ID                    int64               `json:"id"`
+	Name                  string              `json:"name"`
+	Manufacturer          string              `json:"manufacturer"`
+	Model                 string              `json:"model"`
+	PartNumber            string              `json:"part_number"`
+	Supplier              string              `json:"supplier"`
+	PurchasedOn           *string             `json:"purchased_on"`
+	InstalledOn           string              `json:"installed_on"`
+	RemovedOn             *string             `json:"removed_on"`
+	WarrantyUntil         *string             `json:"warranty_until"`
+	InstalledOdometerKm   *int64              `json:"installed_odometer_km"`
+	InstalledHours        []HistoryReading    `json:"installed_meter_readings"`
+	PartCostCents         *int64              `json:"part_cost_cents,omitempty"`
+	InstallationCostCents *int64              `json:"installation_cost_cents,omitempty"`
+	TotalCents            *int64              `json:"total_cents,omitempty"`
+	Notes                 string              `json:"notes,omitempty"`
+	Attachments           []HistoryAttachment `json:"attachments"`
+}
+
 func ptrI(n sql.NullInt64) *int64 {
 	if !n.Valid {
 		return nil
@@ -238,7 +262,7 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 			"valve_clearance_intake_min_mm": ptrF(spec.ValveClearanceIntakeMinMm), "valve_clearance_intake_max_mm": ptrF(spec.ValveClearanceIntakeMaxMm),
 			"valve_clearance_exhaust_min_mm": ptrF(spec.ValveClearanceExhaustMinMm), "valve_clearance_exhaust_max_mm": ptrF(spec.ValveClearanceExhaustMaxMm),
 		},
-		Entries: []HistoryEntry{}, Services: []HistoryService{}, Repairs: []HistoryRepair{},
+		Entries: []HistoryEntry{}, Services: []HistoryService{}, Repairs: []HistoryRepair{}, Accessories: []HistoryAccessory{},
 	}
 	for _, e := range entries {
 		h.Entries = append(h.Entries, HistoryEntry{Label: e.Label, Value: e.Value})
@@ -331,6 +355,11 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 		}
 		h.Repairs = append(h.Repairs, hr)
 	}
+	if !opt.OmitAccessories && s.Accessories != nil {
+		if err := s.addAccessories(ctx, q, vehicleID, opt, &h); err != nil {
+			return History{}, err
+		}
+	}
 	if opt.OmitVehicleIDs {
 		h.Vehicle.VIN, h.Vehicle.LicensePlate = nil, nil
 	}
@@ -341,8 +370,40 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 		for i := range h.Repairs {
 			h.Repairs[i].Attachments = []HistoryAttachment{}
 		}
+		for i := range h.Accessories {
+			h.Accessories[i].Attachments = []HistoryAttachment{}
+		}
 	}
 	return h, nil
+}
+
+func (s *Service) addAccessories(ctx context.Context, q *store.Queries, vehicleID int64, opt ExportOptions, h *History) error {
+	list, err := s.Accessories.List(ctx, vehicleID)
+	if err != nil {
+		return err
+	}
+	for _, a := range list {
+		atts, err := q.ListAttachmentsForAccessory(ctx, sql.NullInt64{Int64: a.ID, Valid: true})
+		if err != nil {
+			return err
+		}
+		ha := HistoryAccessory{ID: a.ID, Name: a.Name, Manufacturer: a.Manufacturer, Model: a.Model, PartNumber: a.PartNumber,
+			Supplier: a.Supplier, PurchasedOn: ptrS(a.PurchasedOn), InstalledOn: a.InstalledOn, RemovedOn: ptrS(a.RemovedOn),
+			WarrantyUntil: ptrS(a.WarrantyUntil), InstalledOdometerKm: ptrI(a.InstalledOdometerKm), InstalledHours: []HistoryReading{},
+			Attachments: attachmentsOf(atts)}
+		if r := a.Hours(); r != nil {
+			ha.InstalledHours = readingsOf([]vehicles.HoursReading{*r})
+		}
+		if opt.IncludeNotes {
+			ha.Notes = a.Notes
+		}
+		if opt.IncludeCosts {
+			total := a.TotalCents()
+			ha.PartCostCents, ha.InstallationCostCents, ha.TotalCents = ptrI(a.PartCostCents), ptrI(a.InstallationCostCents), &total
+		}
+		h.Accessories = append(h.Accessories, ha)
+	}
+	return nil
 }
 
 func (s *Service) categoryNames(ctx context.Context, q *store.Queries, loc i18n.Locale) (map[int64]string, error) {
@@ -521,6 +582,16 @@ func WriteCSV(w io.Writer, h History) error {
 				strconv.FormatInt(p.Quantity, 10), "pcs", p.OEMPartNumber, p.AftermarketPartNumber, money(cost), p.CostType, p.Status, r.Procedure}, r.MeterReadings); err != nil {
 				return err
 			}
+		}
+	}
+	for _, a := range h.Accessories {
+		status := "installed"
+		if a.RemovedOn != nil {
+			status = "removed"
+		}
+		if err := write([]string{"accessory", a.InstalledOn, intOr(a.InstalledOdometerKm), a.Name, a.Model, a.Manufacturer, "",
+			"", "", a.PartNumber, "", money(a.TotalCents), "parts", status, a.Notes}, a.InstalledHours); err != nil {
+			return err
 		}
 	}
 	cw.Flush()

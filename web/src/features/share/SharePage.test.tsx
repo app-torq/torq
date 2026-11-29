@@ -12,6 +12,7 @@ const record: PublicVehicleRecord = {
     current_odometer_km: 120000, odometer_unit: 'km', displacement_unit: null, power_unit: null, hour_meters: [],
     license_plate: null, vin: null,
   },
+  accessories: [],
   service_logs: [{
     service_date: '2026-03-01', odometer_km: 118000, odometer_recorded: true, meter_readings: [],
     items: [{ category: 'Engine oil', brand: 'Castrol', specification: '5W-30', quantity_ml: 4000, quantity_unit: 'L', oem_part_number: '', aftermarket_part_number: '', cost_cents: null }],

@@ -103,6 +103,7 @@ export function ReportsPage() {
                   rows={[
                     { label: t('breakdown.service'), value: r.by_source.routine_service_cents, color: 'bg-sky-400' },
                     { label: t('breakdown.repairs'), value: r.by_source.self_repair_cents, color: 'bg-emerald-400' },
+                    { label: t('breakdown.accessories'), value: r.by_source.accessories_cents ?? 0, color: 'bg-violet-400' },
                   ]}
                 />
               </Card>
@@ -126,6 +127,7 @@ export function ReportsPage() {
                     <th>{t('filters.vehicle')}</th>
                     <th className="text-right">{t('breakdown.service')}</th>
                     <th className="text-right">{t('breakdown.repairs')}</th>
+                    <th className="text-right">{t('breakdown.accessories')}</th>
                     <th className="text-right">{t('tiles.total')}</th>
                     <th className="text-right">{t(r.by_vehicle.some((v) => vehicleById.get(v.vehicle_id)?.has_odometer === false) ? 'tiles.costPerDistanceOrHour' : 'tiles.costPerDistance')}</th>
                   </tr>
@@ -138,6 +140,7 @@ export function ReportsPage() {
                         <td className="text-zinc-100">{veh ? vehicleName(veh) : ''}</td>
                         <td className="text-right tabular-nums">{fmt.money(v.by_source.routine_service_cents)}</td>
                         <td className="text-right tabular-nums">{fmt.money(v.by_source.self_repair_cents)}</td>
+                        <td className="text-right tabular-nums">{fmt.money(v.by_source.accessories_cents ?? 0)}</td>
                         <td className="text-right tabular-nums text-zinc-100">{fmt.money(v.total_cents)}</td>
                         <td className="text-right tabular-nums text-zinc-400">
                           {veh?.has_odometer === false

@@ -26,7 +26,7 @@ import { useCan } from '../../lib/permissions'
 export function HistoryPrintPage() {
   const { id } = useParams()
   const vehicleId = Number(id)
-  const { t } = useTranslation(['reports', 'vehicles', 'specs', 'service', 'repairs'])
+  const { t } = useTranslation(['reports', 'vehicles', 'specs', 'service', 'repairs', 'accessories'])
   const fmt = useFormat()
   const errorText = useErrorText()
   const [costs, setCosts] = useState(true)
@@ -177,6 +177,29 @@ export function HistoryPrintPage() {
                     </ul>
                   )}
                   {r.procedure_notes && <p className="mt-1 whitespace-pre-wrap text-zinc-400 print:text-black">{r.procedure_notes}</p>}
+                </div>
+              ))}
+            </div>
+          </section>}
+
+          {h.accessories && h.accessories.length > 0 && <section>
+            <h2 className="mb-2 text-base font-semibold">{t('accessories:title')}</h2>
+            <div className="space-y-3">
+              {h.accessories.map((a) => (
+                <div key={a.id} className="break-inside-avoid border-b border-zinc-800 pb-2 print:border-gray-400">
+                  <div className="flex justify-between gap-3 font-medium">
+                    <span>{[a.name, [a.manufacturer, a.model].filter(Boolean).join(' '), a.part_number].filter(Boolean).join(' · ')}</span>
+                    {a.total_cents !== undefined && <span className="tabular-nums">{fmt.money(a.total_cents)}</span>}
+                  </div>
+                  <p>
+                    {[
+                      a.removed_on ? t('accessories:installedToRemoved', { from: fmt.date(a.installed_on), to: fmt.date(a.removed_on) }) : t('accessories:installedOn', { date: fmt.date(a.installed_on) }),
+                      entryReading(fmt, h.vehicle.odometer_unit, a.installed_odometer_km, a.installed_odometer_km !== null, a.installed_meter_readings),
+                      a.supplier,
+                      a.warranty_until ? t('accessories:warrantyUntil', { date: fmt.date(a.warranty_until) }) : null,
+                    ].filter(Boolean).join(' · ')}
+                  </p>
+                  {a.notes && <p className="mt-1 whitespace-pre-wrap text-zinc-400 print:text-black">{a.notes}</p>}
                 </div>
               ))}
             </div>

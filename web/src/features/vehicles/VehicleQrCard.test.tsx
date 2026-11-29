@@ -14,7 +14,7 @@ const vehicle: Vehicle = {
   avatar_url: null, archived: false, reminder_counts: { due_soon: 0, overdue: 0 }, created_at: 'x', updated_at: 'x', permissions: vehiclePermissions,
 }
 const share: Share = {
-  token: 'abc', path: '/s/abc', include_costs: false, include_license_plate: true, include_vin: false,
+  token: 'abc', path: '/s/abc', include_costs: false, include_license_plate: true, include_vin: false, include_accessories: false,
   created_at: '2026-11-01T10:00:00Z', last_opened_at: null,
 }
 

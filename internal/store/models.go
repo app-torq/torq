@@ -8,6 +8,29 @@ import (
 	"database/sql"
 )
 
+type Accessory struct {
+	ID                    int64
+	VehicleID             int64
+	Name                  string
+	Manufacturer          string
+	Model                 string
+	PartNumber            string
+	Supplier              string
+	PurchasedOn           sql.NullString
+	InstalledOn           string
+	RemovedOn             sql.NullString
+	WarrantyUntil         sql.NullString
+	InstalledOdometerKm   sql.NullInt64
+	InstalledHourMeterID  sql.NullInt64
+	InstalledHoursTenths  sql.NullInt64
+	PartCostCents         sql.NullInt64
+	InstallationCostCents sql.NullInt64
+	Notes                 string
+	CreatedBy             sql.NullInt64
+	CreatedAt             string
+	UpdatedAt             string
+}
+
 type Attachment struct {
 	ID           int64
 	StorageKey   string
@@ -22,6 +45,7 @@ type Attachment struct {
 	Caption      string
 	UploadedBy   sql.NullInt64
 	CreatedAt    string
+	AccessoryID  sql.NullInt64
 }
 
 type CatalogKba struct {
@@ -431,6 +455,7 @@ type VehicleShare struct {
 	CreatedBy           sql.NullInt64
 	CreatedAt           string
 	LastOpenedAt        sql.NullString
+	IncludeAccessories  int64
 }
 
 type VehicleSpec struct {

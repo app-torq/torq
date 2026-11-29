@@ -12,6 +12,7 @@ import (
 // garageFixture is one vehicle with a record of every kind.
 type garageFixture struct {
 	vehicle, meter, entry, entryFile, log, logFile, reminder, repair, part, repairFile int64
+	accessory, accessoryFile                                                           int64
 	// sharee is a user the vehicle can be shared with (set by accessUsers).
 	sharee int64
 }
@@ -66,6 +67,14 @@ func buildVehicle(t *testing.T, c *client, name string, category int64) garageFi
 	c.call(http.MethodPost, "/repairs/"+itoa(f.repair)+"/parts", map[string]any{"name": name + " part", "unit_cost_cents": 77713}, http.StatusCreated, &part)
 	f.part = part.Part.ID
 
+	var acc struct {
+		Accessory accessoryJSON `json:"accessory"`
+	}
+	c.call(http.MethodPost, base+"/accessories", map[string]any{
+		"name": name + " tow bar", "installed_on": "2026-09-01", "part_cost_cents": 45000, "notes": name + " accessory notes",
+	}, http.StatusCreated, &acc)
+	f.accessory = acc.Accessory.ID
+
 	c.call(http.MethodPut, base+"/share", map[string]any{}, http.StatusCreated, nil)
 
 	upload := func(path string) int64 {
@@ -84,6 +93,7 @@ func buildVehicle(t *testing.T, c *client, name string, category int64) garageFi
 	f.logFile = upload("/service-logs/" + itoa(f.log) + "/attachments")
 	f.repairFile = upload("/repairs/" + itoa(f.repair) + "/attachments")
 	f.entryFile = upload("/spec-entries/" + itoa(f.entry) + "/attachments")
+	f.accessoryFile = upload("/accessories/" + itoa(f.accessory) + "/attachments")
 	return f
 }
 
@@ -112,6 +122,7 @@ var (
 	repairOf   = func(f garageFixture) int64 { return f.repair }
 	partOf     = func(f garageFixture) int64 { return f.part }
 	logFileOf  = func(f garageFixture) int64 { return f.logFile }
+	accOf      = func(f garageFixture) int64 { return f.accessory }
 )
 
 // accessRoutes lists every API route. Routes about a vehicle's data run in
@@ -199,6 +210,15 @@ var accessRoutes = []accessRoute{
 	{pattern: "POST /repairs/{id}/attachments", path: id("/repairs/", repairOf, "/attachments")},
 	{pattern: "POST /spec-entries/{id}/attachments", path: id("/spec-entries/", entryOf, "/attachments")},
 	{pattern: "PUT /vehicles/{id}/avatar", path: id("/vehicles/", vehicleOf, "/avatar")},
+	{pattern: "GET /vehicles/{id}/accessories", path: id("/vehicles/", vehicleOf, "/accessories")},
+	{pattern: "POST /vehicles/{id}/accessories", path: id("/vehicles/", vehicleOf, "/accessories"), body: func(garageFixture) any {
+		return map[string]any{"name": "Roof rack", "installed_on": "2026-09-02"}
+	}},
+	{pattern: "GET /accessories/{id}", path: id("/accessories/", accOf, "")},
+	{pattern: "PUT /accessories/{id}", path: id("/accessories/", accOf, ""), body: func(garageFixture) any {
+		return map[string]any{"name": "Tow bar", "installed_on": "2026-09-01"}
+	}},
+	{pattern: "POST /accessories/{id}/attachments", path: id("/accessories/", accOf, "/attachments")},
 	{pattern: "GET /attachments/{id}", path: id("/attachments/", logFileOf, "")},
 	{pattern: "PATCH /attachments/{id}", path: id("/attachments/", logFileOf, ""), body: func(garageFixture) any { return map[string]any{"caption": "receipt"} }},
 	{pattern: "GET /webhooks"}, {pattern: "POST /webhooks"}, {pattern: "GET /webhooks/{id}"}, {pattern: "PATCH /webhooks/{id}"},
@@ -217,6 +237,7 @@ var accessRoutes = []accessRoute{
 	{pattern: "DELETE /reminders/{id}", path: id("/reminders/", reminderOf, "")},
 	{pattern: "DELETE /service-logs/{id}", path: id("/service-logs/", logOf, "")},
 	{pattern: "DELETE /repairs/{id}", path: id("/repairs/", repairOf, "")},
+	{pattern: "DELETE /accessories/{id}", path: id("/accessories/", accOf, "")},
 	{pattern: "DELETE /vehicles/{id}/share", path: id("/vehicles/", vehicleOf, "/share")},
 	{pattern: "DELETE /vehicles/{id}/shared-with/{user_id}", path: func(f garageFixture) string {
 		return "/vehicles/" + itoa(f.vehicle) + "/shared-with/" + itoa(f.sharee)
@@ -388,11 +409,11 @@ func TestListsCoverVisibleVehicles(t *testing.T) {
 		} `json:"by_vehicle"`
 	}
 	scoped.call(http.MethodGet, "/reports/costs?from=2026-01-01&to=2026-12-31", nil, http.StatusOK, &costs)
-	if costs.TotalCents != 43219 || len(costs.ByVehicle) != 1 || costs.ByVehicle[0].VehicleID != a.vehicle {
+	if costs.TotalCents != 43219+45000 || len(costs.ByVehicle) != 1 || costs.ByVehicle[0].VehicleID != a.vehicle {
 		t.Fatalf("costs %+v", costs)
 	}
 	adm.call(http.MethodGet, "/reports/costs?from=2026-01-01&to=2026-12-31", nil, http.StatusOK, &costs)
-	if costs.TotalCents != 2*43219 {
+	if costs.TotalCents != 2*(43219+45000) {
 		t.Fatalf("admin costs %+v", costs)
 	}
 }

@@ -25,6 +25,7 @@ type shareJSON struct {
 	IncludeCosts        bool    `json:"include_costs"`
 	IncludeLicensePlate bool    `json:"include_license_plate"`
 	IncludeVIN          bool    `json:"include_vin"`
+	IncludeAccessories  bool    `json:"include_accessories"`
 	CreatedAt           string  `json:"created_at"`
 	LastOpenedAt        *string `json:"last_opened_at"`
 }
@@ -32,7 +33,7 @@ type shareJSON struct {
 func toShareJSON(sh store.VehicleShare) shareJSON {
 	return shareJSON{
 		Token: sh.Token, Path: "/s/" + sh.Token, IncludeCosts: sh.IncludeCosts == 1,
-		IncludeLicensePlate: sh.IncludeLicensePlate == 1, IncludeVIN: sh.IncludeVin == 1,
+		IncludeLicensePlate: sh.IncludeLicensePlate == 1, IncludeVIN: sh.IncludeVin == 1, IncludeAccessories: sh.IncludeAccessories == 1,
 		CreatedAt: sh.CreatedAt, LastOpenedAt: strPtr(sh.LastOpenedAt),
 	}
 }
@@ -67,24 +68,32 @@ func (s *Server) putShare(w http.ResponseWriter, r *http.Request) error {
 		IncludeCosts        *bool `json:"include_costs"`
 		IncludeLicensePlate *bool `json:"include_license_plate"`
 		IncludeVIN          *bool `json:"include_vin"`
+		IncludeAccessories  *bool `json:"include_accessories"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	// Only who sees costs, VIN and plate may publish them (#49).
+	// Only who sees costs, VIN and plate, or accessories may publish them (#49).
 	v := visibilityOf(r.Context())
-	if (in.IncludeCosts != nil && !v.costs) || ((in.IncludeVIN != nil || in.IncludeLicensePlate != nil) && !v.vehicleIDs) {
+	if (in.IncludeCosts != nil && !v.costs) || ((in.IncludeVIN != nil || in.IncludeLicensePlate != nil) && !v.vehicleIDs) ||
+		(in.IncludeAccessories != nil && !v.accessories) {
 		return apperr.Forbidden("auth.forbidden")
 	}
 	// Omitted options keep their current value (off for a new link).
 	var opts vehicles.ShareOptions
 	if cur, err := s.vehicles.Share(r.Context(), id); err == nil {
-		opts = vehicles.ShareOptions{IncludeCosts: cur.IncludeCosts == 1, IncludeLicensePlate: cur.IncludeLicensePlate == 1, IncludeVIN: cur.IncludeVin == 1}
+		opts = vehicles.ShareOptions{
+			IncludeCosts: cur.IncludeCosts == 1, IncludeLicensePlate: cur.IncludeLicensePlate == 1, IncludeVIN: cur.IncludeVin == 1,
+			IncludeAccessories: cur.IncludeAccessories == 1,
+		}
 	}
 	for _, o := range []struct {
 		in  *bool
 		out *bool
-	}{{in.IncludeCosts, &opts.IncludeCosts}, {in.IncludeLicensePlate, &opts.IncludeLicensePlate}, {in.IncludeVIN, &opts.IncludeVIN}} {
+	}{
+		{in.IncludeCosts, &opts.IncludeCosts}, {in.IncludeLicensePlate, &opts.IncludeLicensePlate}, {in.IncludeVIN, &opts.IncludeVIN},
+		{in.IncludeAccessories, &opts.IncludeAccessories},
+	} {
 		if o.in != nil {
 			*o.out = *o.in
 		}
@@ -224,6 +233,20 @@ type publicReminderJSON struct {
 	HourMeter      *string  `json:"hour_meter"`
 }
 
+// publicAccessoryJSON is what a public link shows of an accessory when the
+// owner included them: never costs, supplier, notes or files (#56).
+type publicAccessoryJSON struct {
+	Name                string             `json:"name"`
+	Manufacturer        string             `json:"manufacturer"`
+	Model               string             `json:"model"`
+	PartNumber          string             `json:"part_number"`
+	InstalledOn         string             `json:"installed_on"`
+	RemovedOn           *string            `json:"removed_on"`
+	WarrantyUntil       *string            `json:"warranty_until"`
+	InstalledOdometerKm *int64             `json:"installed_odometer_km"`
+	InstalledHours      *publicReadingJSON `json:"installed_hours"`
+}
+
 type publicEntryJSON struct {
 	Label string `json:"label"`
 	Value string `json:"value"`
@@ -240,10 +263,12 @@ type publicRecordJSON struct {
 	Vehicle     publicVehicleJSON    `json:"vehicle"`
 	ServiceLogs []publicServiceJSON  `json:"service_logs"`
 	Reminders   []publicReminderJSON `json:"reminders"`
-	Specs       map[string]any       `json:"specs"`
-	SpecEntries []publicEntryJSON    `json:"spec_entries"`
-	Formats     formatsJSON          `json:"formats"`
-	Branding    publicBrandingJSON   `json:"branding"`
+	// Accessories is empty unless the owner included them.
+	Accessories []publicAccessoryJSON `json:"accessories"`
+	Specs       map[string]any        `json:"specs"`
+	SpecEntries []publicEntryJSON     `json:"spec_entries"`
+	Formats     formatsJSON           `json:"formats"`
+	Branding    publicBrandingJSON    `json:"branding"`
 }
 
 // shareLang picks the language of category names from Accept-Language.
@@ -320,7 +345,8 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 			OdometerUnit: v.OdometerUnit, DisplacementUnit: v.DisplacementUnit, PowerUnit: v.PowerUnit,
 			HourMeters: []publicHourMeterJSON{},
 		},
-		ServiceLogs: []publicServiceJSON{}, Reminders: []publicReminderJSON{}, Specs: h.Specs, SpecEntries: []publicEntryJSON{},
+		ServiceLogs: []publicServiceJSON{}, Reminders: []publicReminderJSON{}, Accessories: []publicAccessoryJSON{},
+		Specs: h.Specs, SpecEntries: []publicEntryJSON{},
 		Formats: toFormatsJSON(defaults),
 	}
 	if sh.IncludeLicensePlate == 1 {
@@ -356,6 +382,18 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 			out.ExtraCostCents, out.ExtraCostLabel, out.TotalCents = sv.ExtraCostCents, sv.ExtraCostLabel, sv.TotalCents
 		}
 		rec.ServiceLogs = append(rec.ServiceLogs, out)
+	}
+	if sh.IncludeAccessories == 1 {
+		for _, a := range h.Accessories {
+			out := publicAccessoryJSON{
+				Name: a.Name, Manufacturer: a.Manufacturer, Model: a.Model, PartNumber: a.PartNumber, InstalledOn: a.InstalledOn,
+				RemovedOn: a.RemovedOn, WarrantyUntil: a.WarrantyUntil, InstalledOdometerKm: a.InstalledOdometerKm,
+			}
+			if len(a.InstalledHours) > 0 {
+				out.InstalledHours = &publicReadingJSON{HourMeterID: a.InstalledHours[0].HourMeterID, Hours: a.InstalledHours[0].Hours}
+			}
+			rec.Accessories = append(rec.Accessories, out)
+		}
 	}
 	for _, e := range h.Entries {
 		rec.SpecEntries = append(rec.SpecEntries, publicEntryJSON{Label: e.Label, Value: e.Value})
