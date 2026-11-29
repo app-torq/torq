@@ -83,6 +83,49 @@ func (q *Queries) EmailInUse(ctx context.Context, arg EmailInUseParams) (int64, 
 	return count, err
 }
 
+const getUserByEmail = `-- name: GetUserByEmail :one
+SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at FROM users WHERE email <> '' AND lower(email) = lower(CAST(?1 AS TEXT))
+`
+
+func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByEmail, email)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.DisplayName,
+		&i.Role,
+		&i.Locale,
+		&i.DateFormat,
+		&i.NumberFormat,
+		&i.CurrencyCode,
+		&i.CurrencySymbol,
+		&i.DisabledAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.PowerUnit,
+		&i.TimeFormat,
+		&i.DistanceUnit,
+		&i.VolumeUnit,
+		&i.TorqueUnit,
+		&i.PressureUnit,
+		&i.DisplacementUnit,
+		&i.PriorityDisplay,
+		&i.CardTagLimit,
+		&i.RoleID,
+		&i.MfaRequired,
+		&i.Email,
+		&i.EmailDueSoon,
+		&i.EmailOverdue,
+		&i.EmailWeekly,
+		&i.EmailMonthly,
+		&i.EmailWeeklySentOn,
+		&i.EmailMonthlySentOn,
+		&i.EmailConfirmedAt,
+	)
+	return i, err
+}
+
 const insertEmailDelivery = `-- name: InsertEmailDelivery :one
 INSERT INTO email_deliveries (user_id, address, kind, reminder_id, subject, text_body, html_body, status,
                               attempt_count, next_attempt_at, last_error, last_detail, created_at, completed_at)
@@ -192,7 +235,7 @@ func (q *Queries) ListEmailDeliveries(ctx context.Context, arg ListEmailDeliveri
 }
 
 const listEmailRecipients = `-- name: ListEmailRecipients :many
-SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on FROM users WHERE email <> '' AND disabled_at IS NULL ORDER BY id
+SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at FROM users WHERE email <> '' AND disabled_at IS NULL ORDER BY id
 `
 
 // Enabled users with an address; callers filter by preference and access.
@@ -236,6 +279,7 @@ func (q *Queries) ListEmailRecipients(ctx context.Context) ([]User, error) {
 			&i.EmailMonthly,
 			&i.EmailWeeklySentOn,
 			&i.EmailMonthlySentOn,
+			&i.EmailConfirmedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -295,7 +339,7 @@ func (q *Queries) RecordEmailAttempt(ctx context.Context, arg RecordEmailAttempt
 }
 
 const setEmailEnabled = `-- name: SetEmailEnabled :one
-UPDATE instance_settings SET email_enabled = ? WHERE id = 1 RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at
+UPDATE instance_settings SET email_enabled = ? WHERE id = 1 RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at, password_reset_enabled
 `
 
 func (q *Queries) SetEmailEnabled(ctx context.Context, emailEnabled int64) (InstanceSetting, error) {
@@ -338,6 +382,7 @@ func (q *Queries) SetEmailEnabled(ctx context.Context, emailEnabled int64) (Inst
 		&i.EmailLastSuccessAt,
 		&i.EmailLastError,
 		&i.EmailLastErrorAt,
+		&i.PasswordResetEnabled,
 	)
 	return i, err
 }
@@ -365,18 +410,33 @@ func (q *Queries) SetEmailSuccess(ctx context.Context, emailLastSuccessAt sql.Nu
 	return err
 }
 
+const setPasswordResetEnabled = `-- name: SetPasswordResetEnabled :exec
+UPDATE instance_settings SET password_reset_enabled = ? WHERE id = 1
+`
+
+func (q *Queries) SetPasswordResetEnabled(ctx context.Context, passwordResetEnabled int64) error {
+	_, err := q.db.ExecContext(ctx, setPasswordResetEnabled, passwordResetEnabled)
+	return err
+}
+
 const setUserEmailAddress = `-- name: SetUserEmailAddress :one
-UPDATE users SET email = ?, updated_at = ? WHERE id = ? RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on
+UPDATE users SET email = ?, email_confirmed_at = ?, updated_at = ? WHERE id = ? RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at
 `
 
 type SetUserEmailAddressParams struct {
-	Email     string
-	UpdatedAt string
-	ID        int64
+	Email            string
+	EmailConfirmedAt sql.NullString
+	UpdatedAt        string
+	ID               int64
 }
 
 func (q *Queries) SetUserEmailAddress(ctx context.Context, arg SetUserEmailAddressParams) (User, error) {
-	row := q.db.QueryRowContext(ctx, setUserEmailAddress, arg.Email, arg.UpdatedAt, arg.ID)
+	row := q.db.QueryRowContext(ctx, setUserEmailAddress,
+		arg.Email,
+		arg.EmailConfirmedAt,
+		arg.UpdatedAt,
+		arg.ID,
+	)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -409,8 +469,23 @@ func (q *Queries) SetUserEmailAddress(ctx context.Context, arg SetUserEmailAddre
 		&i.EmailMonthly,
 		&i.EmailWeeklySentOn,
 		&i.EmailMonthlySentOn,
+		&i.EmailConfirmedAt,
 	)
 	return i, err
+}
+
+const setUserEmailConfirmed = `-- name: SetUserEmailConfirmed :exec
+UPDATE users SET email_confirmed_at = ? WHERE id = ?
+`
+
+type SetUserEmailConfirmedParams struct {
+	EmailConfirmedAt sql.NullString
+	ID               int64
+}
+
+func (q *Queries) SetUserEmailConfirmed(ctx context.Context, arg SetUserEmailConfirmedParams) error {
+	_, err := q.db.ExecContext(ctx, setUserEmailConfirmed, arg.EmailConfirmedAt, arg.ID)
+	return err
 }
 
 const setUserEmailMonthlySent = `-- name: SetUserEmailMonthlySent :exec
@@ -452,7 +527,7 @@ SET email_enabled      = ?,
     email_from_address = ?,
     email_from_name    = ?
 WHERE id = 1
-RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at
+RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at, password_reset_enabled
 `
 
 type UpdateEmailSettingsParams struct {
@@ -515,20 +590,22 @@ func (q *Queries) UpdateEmailSettings(ctx context.Context, arg UpdateEmailSettin
 		&i.EmailLastSuccessAt,
 		&i.EmailLastError,
 		&i.EmailLastErrorAt,
+		&i.PasswordResetEnabled,
 	)
 	return i, err
 }
 
 const updateUserEmail = `-- name: UpdateUserEmail :one
 UPDATE users
-SET email = ?, email_due_soon = ?, email_overdue = ?, email_weekly = ?, email_monthly = ?,
+SET email = ?, email_confirmed_at = ?, email_due_soon = ?, email_overdue = ?, email_weekly = ?, email_monthly = ?,
     email_weekly_sent_on = ?, email_monthly_sent_on = ?, updated_at = ?
 WHERE id = ?
-RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on
+RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at
 `
 
 type UpdateUserEmailParams struct {
 	Email              string
+	EmailConfirmedAt   sql.NullString
 	EmailDueSoon       int64
 	EmailOverdue       int64
 	EmailWeekly        int64
@@ -542,6 +619,7 @@ type UpdateUserEmailParams struct {
 func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams) (User, error) {
 	row := q.db.QueryRowContext(ctx, updateUserEmail,
 		arg.Email,
+		arg.EmailConfirmedAt,
 		arg.EmailDueSoon,
 		arg.EmailOverdue,
 		arg.EmailWeekly,
@@ -583,6 +661,7 @@ func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams
 		&i.EmailMonthly,
 		&i.EmailWeeklySentOn,
 		&i.EmailMonthlySentOn,
+		&i.EmailConfirmedAt,
 	)
 	return i, err
 }

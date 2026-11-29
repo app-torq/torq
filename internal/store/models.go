@@ -31,6 +31,16 @@ type Accessory struct {
 	UpdatedAt             string
 }
 
+type AccountToken struct {
+	ID        int64
+	UserID    int64
+	Purpose   string
+	TokenHash []byte
+	Address   string
+	CreatedAt string
+	ExpiresAt string
+}
+
 type Attachment struct {
 	ID           int64
 	StorageKey   string
@@ -182,6 +192,7 @@ type InstanceSetting struct {
 	EmailLastSuccessAt      sql.NullString
 	EmailLastError          string
 	EmailLastErrorAt        sql.NullString
+	PasswordResetEnabled    int64
 }
 
 type OdometerReading struct {
@@ -400,6 +411,7 @@ type User struct {
 	EmailMonthly       int64
 	EmailWeeklySentOn  sql.NullString
 	EmailMonthlySentOn sql.NullString
+	EmailConfirmedAt   sql.NullString
 }
 
 type UserIdentity struct {

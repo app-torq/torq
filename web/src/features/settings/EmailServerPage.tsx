@@ -51,6 +51,7 @@ function ServerForm({ settings }: { settings: EmailSettings }) {
   const [v, setV] = useState({
     enabled: settings.enabled, host: settings.host, port: String(settings.port), security: settings.security,
     username: settings.username, from_address: settings.from_address, from_name: settings.from_name,
+    password_reset_enabled: settings.password_reset_enabled,
   })
   const [password, setPassword] = useState('')
   const [pwMode, setPwMode] = useState<PasswordMode>(settings.password_set ? 'keep' : 'change')
@@ -133,6 +134,14 @@ function ServerForm({ settings }: { settings: EmailSettings }) {
         <div className="form-grid grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField label={t('server.fromAddress')} type="email" value={v.from_address} onChange={(x) => { patch({ from_address: x }) }} placeholder="torq@example.com" maxLength={254} error={fe.from_address} disabled={server} />
           <TextField label={t('server.fromName')} value={v.from_name} onChange={(x) => { patch({ from_name: x }) }} optional maxLength={120} placeholder={instance.branding.name || 'torq'} hint={t('server.fromNameHint')} error={fe.from_name} disabled={server} />
+        </div>
+        <div>
+          <Checkbox label={t('server.reset')} checked={v.password_reset_enabled} disabled={locked} onChange={(on) => { patch({ password_reset_enabled: on }) }} />
+          <p className="mt-1 text-xs text-zinc-400">{t('server.resetHint')}</p>
+          {v.password_reset_enabled && !settings.base_url_configured && <p className="mt-1 text-xs text-amber-300">{t('server.resetNeedsBaseUrl')}</p>}
+          {v.password_reset_enabled && settings.base_url_configured && !(settings.enabled && v.enabled) && (
+            <p className="mt-1 text-xs text-amber-300">{t('server.resetNeedsEmail')}</p>
+          )}
         </div>
         <Status settings={settings} />
         <div>

@@ -49,6 +49,9 @@ const (
 	CodeTemporary     = "email.temporary"
 	CodeFailed        = "email.failed"
 	CodeNotConfigured = "email.not_configured"
+	// CodeLinkExpired: a reset or confirmation mail whose link expired or was
+	// lost in a restart before it could be sent (#60).
+	CodeLinkExpired = "email.link_expired"
 )
 
 // detailLimit caps the server reply kept for the delivery log.

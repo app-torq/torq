@@ -139,7 +139,8 @@
     "email": "Email",
     "emailOf": "Email address of {{name}}",
     "emailNone": "Add",
-    "emailHint": "For notification emails. The user chooses which emails they get."
+    "emailHint": "For notification emails and password reset. Addresses you set for others count as confirmed; the user chooses which notification emails they get.",
+    "emailUnconfirmed": "Not confirmed"
   },
   "devices": {
     "title": "Devices",

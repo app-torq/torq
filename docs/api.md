@@ -340,6 +340,34 @@ chooses the mails they get.
   delivery log. `GET /users`, `POST /users` and `PATCH /users/{id}` carry `email`. The demo answers changes with
   `403 demo.email_locked`.
 
+### Password reset by email (API level 17)
+
+A user who forgot their password asks for a link by email. Available when `instance.password_reset` is true: email
+is on, the server has `TORQ_BASE_URL` (links are never built from request headers) and the administrator allows it.
+
+- **Requesting:** `POST /auth/password-reset` with `{"login": "username or address"}` always answers `202 {}`,
+  whether or not an account matched, so it reveals nothing. A mail goes only to the confirmed address saved on a
+  matching, enabled account (at most 3 per account and hour); one client may ask 10 times an hour (`429
+  auth.throttled`). Apps can offer this and show a neutral message; the link in the mail opens the web app.
+- **The link:** `<TORQ_BASE_URL>/reset-password#<token>`, single use, valid for 30 minutes; a newer request, any
+  password change and an address change end it. Only a hash of the token is stored, and the mail log never holds it.
+  `POST /auth/password-reset/complete` with `{"token", "new_password"}` sets the password (`204`), ends every
+  session and bearer token of the account and doesn't sign in: the next sign-in asks for the second factor as before.
+  An unusable link answers `400 auth.link_invalid`; guessing is throttled like failed sign-ins.
+- **Confirmed addresses:** an address a user sets themselves (`PUT /me/email`, or an administrator changing their
+  own) is unconfirmed until they open the link mailed to it, `<TORQ_BASE_URL>/confirm-email#<token>` (24 hours),
+  which calls `POST /auth/email/confirm` with `{"token"}`. Addresses administrators set for others count as
+  confirmed. `GET /me/email` has `confirmed`, users have `email_confirmed`; `POST /me/email/confirmation` sends the
+  mail again (`202`, `204` when confirmed already, `409 email.reset_unavailable`, at most 3 an hour). Reminder mail
+  works with unconfirmed addresses as before.
+- **Notices:** after any password change, and to the old address when a confirmed address changes, the account gets
+  a notice without a link.
+- **Administrators:** `GET /settings/email` has `password_reset_enabled`, `password_reset_available` and
+  `base_url_configured`; `PUT` takes an optional `password_reset_enabled`. The delivery log has the kinds
+  `password_reset`, `email_confirm`, `password_changed` and `email_changed`, and `email.link_expired` for a link mail
+  that couldn't be sent in time (also after a restart, since tokens are kept only in memory until sent). The demo
+  answers `403 demo.accounts_locked`.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

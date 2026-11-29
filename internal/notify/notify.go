@@ -54,6 +54,8 @@ type Service struct {
 	// MailRetryDelays are the waits before mail retries 1..3; mail servers
 	// often defer first deliveries (greylisting).
 	MailRetryDelays []time.Duration
+	// links holds the tokens of queued reset and confirmation mail.
+	links linkStore
 }
 
 // New creates the service with the delivery HTTP client (10 s timeout, no redirects).

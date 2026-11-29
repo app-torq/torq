@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "16"
+  version: "17"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -711,6 +711,96 @@ paths:
                 $ref: "#/components/schemas/MeResponse"
         default:
           $ref: "#/components/responses/Error"
+  /auth/password-reset:
+    post:
+      operationId: requestPasswordReset
+      summary: Ask for a password reset link by email
+      description: "Takes a username or an email address. The answer is always 202 and doesn't tell whether an account matched; a mail with a single-use link (valid for 30 minutes) goes only to the confirmed address saved on a matching, enabled account, at most 3 per account and hour, and only while instance.password_reset is true. The link opens the web app's /reset-password page. API level 17."
+      x-torq-access: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - login
+              properties:
+                login:
+                  type: string
+                  description: Username or email address.
+      x-torq-error-codes:
+        - auth.throttled
+        - demo.accounts_locked
+      responses:
+        "202":
+          description: "Accepted; empty object."
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /auth/password-reset/complete:
+    post:
+      operationId: completePasswordReset
+      summary: Set a new password with a reset link
+      description: "token is the part after # in the link. Ends every session and app sign-in of the account and doesn't sign in: the next sign-in still asks for the second factor. API level 17."
+      x-torq-access: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+                - new_password
+              properties:
+                token:
+                  type: string
+                new_password:
+                  type: string
+      x-torq-error-codes:
+        - auth.link_invalid
+        - auth.throttled
+        - demo.accounts_locked
+        - validation.failed
+      responses:
+        "204":
+          description: "Done; no body."
+        default:
+          $ref: "#/components/responses/Error"
+  /auth/email/confirm:
+    post:
+      operationId: confirmEmail
+      summary: Confirm an email address with the link from the confirmation mail
+      description: "token is the part after # in the link (valid for 24 hours). Works only while the address is still the account's. API level 17."
+      x-torq-access: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+      x-torq-error-codes:
+        - auth.link_invalid
+        - auth.throttled
+        - demo.accounts_locked
+      responses:
+        "204":
+          description: "Done; no body."
+        default:
+          $ref: "#/components/responses/Error"
   /auth/password:
     post:
       operationId: changePassword
@@ -951,6 +1041,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MyEmail"
+        default:
+          $ref: "#/components/responses/Error"
+  /me/email/confirmation:
+    post:
+      operationId: resendEmailConfirmation
+      summary: Send the confirmation mail for your address again
+      description: "A confirmed address can be used to reset your password. 202 when a mail was queued, 204 when the address is confirmed already. At most 3 per hour. API level 17."
+      x-torq-access: member
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      x-torq-error-codes:
+        - auth.throttled
+        - demo.email_locked
+        - email.reset_unavailable
+        - validation.failed
+      responses:
+        "202":
+          description: "Queued; empty object."
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+        "204":
+          description: "Already confirmed; no body."
         default:
           $ref: "#/components/responses/Error"
   /me/email/test:
@@ -6212,7 +6328,7 @@ components:
           type: string
         kind:
           type: string
-          description: "reminder_due_soon, reminder_overdue, digest_weekly, digest_monthly or test."
+          description: "reminder_due_soon, reminder_overdue, digest_weekly, digest_monthly, test, and since API level 17 password_reset, email_confirm, password_changed or email_changed."
         status:
           type: string
           description: "pending (queued or waiting for a retry), succeeded or failed."
@@ -6222,7 +6338,7 @@ components:
           type:
             - string
             - "null"
-          description: "Error code of the last attempt (see EmailResult.error), null after success."
+          description: "Error code of the last attempt (see EmailResult.error; also email.not_configured, and email.link_expired for a reset or confirmation mail whose link expired before it could be sent), null after success."
         last_detail:
           type: string
           description: "The mail server's reply to the last failed attempt, for administrators."
@@ -6308,6 +6424,15 @@ components:
               type:
                 - string
                 - "null"
+        password_reset_enabled:
+          type: boolean
+          description: "The administrator allows password reset by email (default on). API level 17."
+        password_reset_available:
+          type: boolean
+          description: "Password reset by email works now: email on, TORQ_BASE_URL set and password_reset_enabled. API level 17."
+        base_url_configured:
+          type: boolean
+          description: "TORQ_BASE_URL is set; reset links need it. API level 17."
     EmailSettingsInput:
       type: object
       required:
@@ -6339,6 +6464,9 @@ components:
           type: string
         from_name:
           type: string
+        password_reset_enabled:
+          type: boolean
+          description: "Allow password reset by email; omitted keeps the current value. API level 17."
       additionalProperties: false
     MyEmail:
       type: object
@@ -6365,6 +6493,10 @@ components:
         monthly:
           type: boolean
           description: A monthly summary, as weekly.
+        confirmed:
+          type: boolean
+          readOnly: true
+          description: "The address was confirmed by link (or set by an administrator for you) and can be used to reset your password; ignored in requests. API level 17."
       additionalProperties: false
     InstanceInfo:
       type: object
@@ -6405,6 +6537,9 @@ components:
         email_available:
           type: boolean
           description: "Users can get notification mail: an administrator set up a mail server and switched email on. API level 16."
+        password_reset:
+          type: boolean
+          description: "Users can reset a forgotten password by email (POST /auth/password-reset): email is on, TORQ_BASE_URL is set and the administrator allows it. API level 17."
         spec_autofill:
           type: boolean
           description: The optional spec-sheet auto-fill is configured on this server.
@@ -8330,6 +8465,9 @@ components:
         email:
           type: string
           description: "Address for notification mail, empty when unset. API level 16."
+        email_confirmed:
+          type: boolean
+          description: "The address was confirmed by link or set by an administrator for another user; only confirmed addresses get password reset links. API level 17."
         username:
           type: string
     Vehicle:

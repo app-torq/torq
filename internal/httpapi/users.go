@@ -72,7 +72,8 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if in.Email != "" {
-		if err := s.notify.SetUserAddress(r.Context(), user.ID, in.Email); err != nil {
+		// An administrator knows the addresses they enter for others.
+		if _, err := s.notify.SetUserAddress(r.Context(), user.ID, in.Email, true); err != nil {
 			return err
 		}
 		if user, err = s.users.Get(r.Context(), user.ID); err != nil {
@@ -104,9 +105,14 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if in.Email != nil {
-		if err := s.notify.SetUserAddress(r.Context(), id, *in.Email); err != nil {
+		// An administrator's own address needs confirmation like anyone's;
+		// addresses set for others count as confirmed (#60).
+		self := id == currentUser(r).ID
+		ch, err := s.notify.SetUserAddress(r.Context(), id, *in.Email, !self)
+		if err != nil {
 			return err
 		}
+		s.afterAddressChange(r.Context(), id, ch, self)
 	}
 	patch := auth.UserPatch{DisplayName: in.DisplayName, RoleID: in.RoleID, Disabled: in.Disabled, MFARequired: in.MFARequired}
 	if in.Role != nil {
@@ -142,6 +148,7 @@ func (s *Server) resetUserPassword(w http.ResponseWriter, r *http.Request) error
 	if err := s.users.ResetPassword(r.Context(), id, in.NewPassword); err != nil {
 		return err
 	}
+	s.notifyPasswordChanged(r.Context(), id)
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }

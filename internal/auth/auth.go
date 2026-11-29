@@ -59,7 +59,9 @@ type User struct {
 	MFARequired bool
 	// Email is the address for notification mail, empty when unset (#55).
 	Email string
-	Prefs Preferences
+	// EmailConfirmed is set when Email was confirmed (#60).
+	EmailConfirmed bool
+	Prefs          Preferences
 	// Access is loaded with the session; it is empty for users read
 	// elsewhere.
 	Access Access
@@ -106,14 +108,15 @@ func SessionIDFrom(ctx context.Context) (int64, bool) {
 // FromStore converts a database row into a User.
 func FromStore(u store.User) User {
 	return User{
-		ID:          u.ID,
-		Username:    u.Username,
-		DisplayName: u.DisplayName,
-		Role:        Role(u.Role),
-		RoleID:      u.RoleID.Int64,
-		Disabled:    u.DisabledAt.Valid,
-		MFARequired: u.MfaRequired == 1,
-		Email:       u.Email,
+		ID:             u.ID,
+		Username:       u.Username,
+		DisplayName:    u.DisplayName,
+		Role:           Role(u.Role),
+		RoleID:         u.RoleID.Int64,
+		Disabled:       u.DisabledAt.Valid,
+		MFARequired:    u.MfaRequired == 1,
+		Email:          u.Email,
+		EmailConfirmed: u.Email != "" && u.EmailConfirmedAt.Valid,
 		Prefs: Preferences{
 			Locale:          u.Locale,
 			CurrencySymbol:  u.CurrencySymbol.String,

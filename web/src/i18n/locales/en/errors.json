@@ -22,7 +22,8 @@
     "mfa_required": "This account uses two-factor sign-in. Update the app to sign in.",
     "mfa_invalid": "That code didn't work.",
     "mfa_challenge_expired": "The sign-in timed out. Please sign in again.",
-    "mfa_setup_required": "Set up two-factor sign-in first."
+    "mfa_setup_required": "Set up two-factor sign-in first.",
+    "link_invalid": "This link is no longer valid. Links work once and expire after a while."
   },
   "setup": {
     "already_completed": "This instance is already set up."
@@ -180,6 +181,8 @@
     "temporary": "The mail server is busy or deferred the email; it is tried again later.",
     "failed": "Sending failed.",
     "not_configured": "Email isn't set up or is switched off.",
-    "managed_by_environment": "The mail server is set by environment variables."
+    "managed_by_environment": "The mail server is set by environment variables.",
+    "reset_unavailable": "Password reset by email isn't available on this server.",
+    "link_expired": "The link expired before the email could be sent."
   }
 }

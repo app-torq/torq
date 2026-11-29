@@ -9,6 +9,7 @@ import (
 	htmltemplate "html/template"
 	"net/url"
 	"strconv"
+	"strings"
 	texttemplate "text/template"
 	"time"
 
@@ -51,6 +52,11 @@ type EmailSettings struct {
 	LastSuccessAt string
 	LastError     string
 	LastErrorAt   string
+	// Password reset by email (#60): the administrator's switch, whether
+	// reset can be used now, and whether TORQ_BASE_URL is set.
+	PasswordResetEnabled   bool
+	PasswordResetAvailable bool
+	BaseURLSet             bool
 }
 
 // EmailInput replaces the settings. Password nil keeps the stored one, ""
@@ -64,6 +70,8 @@ type EmailInput struct {
 	Password    *string
 	FromAddress string
 	FromName    string
+	// PasswordResetEnabled nil keeps the switch.
+	PasswordResetEnabled *bool
 }
 
 // EmailResult is the outcome of a test mail.
@@ -85,7 +93,9 @@ func (s *Service) settingsOf(row store.InstanceSetting) EmailSettings {
 		Enabled: row.EmailEnabled == 1, Host: row.SmtpHost, Port: int(row.SmtpPort), Security: row.SmtpSecurity,
 		Username: row.SmtpUsername, PasswordSet: len(row.SmtpPassword) > 0, FromAddress: row.EmailFromAddress,
 		FromName: row.EmailFromName, LastSuccessAt: row.EmailLastSuccessAt.String, LastError: row.EmailLastError,
-		LastErrorAt: row.EmailLastErrorAt.String,
+		LastErrorAt:          row.EmailLastErrorAt.String,
+		PasswordResetEnabled: row.PasswordResetEnabled == 1, PasswordResetAvailable: s.PasswordResetAvailableFrom(row),
+		BaseURLSet: s.BaseURL != "",
 	}
 	if e := s.SMTPEnv; e != nil {
 		out.Environment = true
@@ -110,6 +120,11 @@ func (s *Service) SaveEmailSettings(ctx context.Context, in EmailInput) (EmailSe
 	var out EmailSettings
 	err := s.DB.WithTx(ctx, func(tx *sql.Tx) error {
 		q := store.New(tx)
+		if in.PasswordResetEnabled != nil {
+			if err := q.SetPasswordResetEnabled(ctx, b2i(*in.PasswordResetEnabled)); err != nil {
+				return err
+			}
+		}
 		cur, err := q.GetInstanceSettings(ctx)
 		if err != nil {
 			return err
@@ -292,10 +307,42 @@ func (s *Service) SendTestEmail(ctx context.Context, to string, u store.User, re
 type UserEmail struct {
 	Email                             string
 	DueSoon, Overdue, Weekly, Monthly bool
+	// Confirmed is set when the address was confirmed by link or set by an
+	// administrator for another user (#60); read only.
+	Confirmed bool
 }
 
 func userEmailOf(u store.User) UserEmail {
-	return UserEmail{Email: u.Email, DueSoon: u.EmailDueSoon == 1, Overdue: u.EmailOverdue == 1, Weekly: u.EmailWeekly == 1, Monthly: u.EmailMonthly == 1}
+	return UserEmail{Email: u.Email, DueSoon: u.EmailDueSoon == 1, Overdue: u.EmailOverdue == 1, Weekly: u.EmailWeekly == 1,
+		Monthly: u.EmailMonthly == 1, Confirmed: u.Email != "" && u.EmailConfirmedAt.Valid}
+}
+
+// AddressChange tells the caller what saving an address changed, so it can
+// send the confirmation mail and the notice to the old address.
+type AddressChange struct {
+	Changed bool
+	// OldConfirmed is the previous address when it was confirmed.
+	OldConfirmed string
+}
+
+// newConfirmation returns the confirmation state of an address being saved:
+// kept when the address doesn't change, else set when confirmed is true.
+func (s *Service) newConfirmation(ctx context.Context, q *store.Queries, u store.User, email string, confirmed bool) (sql.NullString, AddressChange, error) {
+	if strings.EqualFold(u.Email, email) {
+		return u.EmailConfirmedAt, AddressChange{}, nil
+	}
+	ch := AddressChange{Changed: true}
+	if u.Email != "" && u.EmailConfirmedAt.Valid {
+		ch.OldConfirmed = u.Email
+	}
+	// Links sent to the old address stop working.
+	if err := q.DeleteAllUserAccountTokens(ctx, u.ID); err != nil {
+		return sql.NullString{}, ch, err
+	}
+	if !confirmed || email == "" {
+		return sql.NullString{}, ch, nil
+	}
+	return sql.NullString{String: clock.Timestamp(s.Clock.Now()), Valid: true}, ch, nil
 }
 
 // UserEmailOf returns the address and opt-ins of a stored user.
@@ -324,8 +371,10 @@ func checkUserAddress(ctx context.Context, q *store.Queries, userID int64, email
 
 // SaveUserEmail replaces a user's address and opt-ins. Turning a summary on
 // marks the current slot as sent, so the first one comes at the next slot.
-func (s *Service) SaveUserEmail(ctx context.Context, userID int64, in UserEmail) (UserEmail, error) {
+// An address the user enters themselves starts unconfirmed.
+func (s *Service) SaveUserEmail(ctx context.Context, userID int64, in UserEmail) (UserEmail, AddressChange, error) {
 	var out UserEmail
+	var ch AddressChange
 	err := s.DB.WithTx(ctx, func(tx *sql.Tx) error {
 		q := store.New(tx)
 		u, err := q.GetUser(ctx, userID)
@@ -347,27 +396,46 @@ func (s *Service) SaveUserEmail(ctx context.Context, userID int64, in UserEmail)
 		if in.Monthly && u.EmailMonthly != 1 {
 			monthly = sql.NullString{String: lastMonthlySlot(now, int(cfg.MonthlyDigestDay), int(cfg.MonthlyDigestHour)).Format("2006-01-02"), Valid: true}
 		}
+		var confirmedAt sql.NullString
+		if confirmedAt, ch, err = s.newConfirmation(ctx, q, u, in.Email, false); err != nil {
+			return err
+		}
 		row, err := q.UpdateUserEmail(ctx, store.UpdateUserEmailParams{
-			Email: in.Email, EmailDueSoon: b2i(in.DueSoon), EmailOverdue: b2i(in.Overdue), EmailWeekly: b2i(in.Weekly),
+			Email: in.Email, EmailConfirmedAt: confirmedAt, EmailDueSoon: b2i(in.DueSoon), EmailOverdue: b2i(in.Overdue), EmailWeekly: b2i(in.Weekly),
 			EmailMonthly: b2i(in.Monthly), EmailWeeklySentOn: weekly, EmailMonthlySentOn: monthly,
 			UpdatedAt: clock.Timestamp(now), ID: userID,
 		})
 		out = userEmailOf(row)
 		return err
 	})
-	return out, err
+	return out, ch, err
 }
 
-// SetUserAddress changes only a user's address (user management).
-func (s *Service) SetUserAddress(ctx context.Context, userID int64, email string) error {
-	return s.DB.WithTx(ctx, func(tx *sql.Tx) error {
+// SetUserAddress changes only a user's address (user management). confirmed
+// is set when an administrator sets another user's address; an unchanged
+// address keeps its state.
+func (s *Service) SetUserAddress(ctx context.Context, userID int64, email string, confirmed bool) (AddressChange, error) {
+	var ch AddressChange
+	err := s.DB.WithTx(ctx, func(tx *sql.Tx) error {
 		q := store.New(tx)
 		if err := checkUserAddress(ctx, q, userID, &email); err != nil {
 			return err
 		}
-		_, err := q.SetUserEmailAddress(ctx, store.SetUserEmailAddressParams{Email: email, UpdatedAt: clock.Timestamp(s.Clock.Now()), ID: userID})
+		u, err := q.GetUser(ctx, userID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return apperr.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		var confirmedAt sql.NullString
+		if confirmedAt, ch, err = s.newConfirmation(ctx, q, u, email, confirmed); err != nil {
+			return err
+		}
+		_, err = q.SetUserEmailAddress(ctx, store.SetUserEmailAddressParams{Email: email, EmailConfirmedAt: confirmedAt, UpdatedAt: clock.Timestamp(s.Clock.Now()), ID: userID})
 		return err
 	})
+	return ch, err
 }
 
 // CheckUserAddress validates an address for a new or existing user (0 for a
@@ -399,6 +467,8 @@ type emailContent struct {
 	Groups                  []emailGroup
 	Button, URL             string
 	Footer                  string
+	// Account mail has no link to the notification settings.
+	Account bool
 	// set by render
 	Instance, Lang, SettingsURL, SettingsLabel string
 }
@@ -419,7 +489,9 @@ func subject(brand, title string) string {
 
 func (s *Service) render(c emailContent, brand, to string, loc i18n.Locale) (mail.Message, error) {
 	c.Instance, c.Lang = brand, loc.Lang
-	if c.SettingsURL = s.link("/settings/notifications"); c.SettingsURL != "" {
+	if c.SettingsURL = s.link("/settings/notifications"); c.Account {
+		c.SettingsURL = ""
+	} else if c.SettingsURL != "" {
 		c.SettingsLabel = loc.T("email.footer.settings", nil)
 	}
 	if c.URL != "" && c.Button == "" {
@@ -693,14 +765,27 @@ func (s *Service) processDueEmails(ctx context.Context) error {
 				return ctx.Err()
 			}
 			var sendErr error
-			if ready {
-				sendErr = s.sendMail(ctx, cfg, mail.Message{To: d.Address, Subject: d.Subject, Text: d.TextBody, HTML: d.HtmlBody, Date: now})
+			text, html := d.TextBody, d.HtmlBody
+			token, live := "", true
+			if hasLink(d.Kind) {
+				token, live = s.links.get(d.ID, now)
+				text, html = strings.ReplaceAll(text, tokenPlaceholder, token), strings.ReplaceAll(html, tokenPlaceholder, token)
+			}
+			switch {
+			case !live:
+				sendErr = &mail.Error{Code: mail.CodeLinkExpired}
+			case ready:
+				sendErr = s.sendMail(ctx, cfg, mail.Message{To: d.Address, Subject: d.Subject, Text: text, HTML: html, Date: now})
 				s.recordStatus(ctx, q, sendErr)
-			} else {
+			default:
 				sendErr = &mail.Error{Code: mail.CodeNotConfigured}
 			}
-			if err := s.recordEmailAttempt(ctx, q, d, sendErr); err != nil {
+			final, err := s.recordEmailAttempt(ctx, q, d, sendErr)
+			if err != nil {
 				return err
+			}
+			if final {
+				s.links.drop(d.ID)
 			}
 		}
 		if len(rows) < 20 {
@@ -709,7 +794,9 @@ func (s *Service) processDueEmails(ctx context.Context) error {
 	}
 }
 
-func (s *Service) recordEmailAttempt(ctx context.Context, q *store.Queries, d store.EmailDelivery, sendErr error) error {
+// recordEmailAttempt stores an attempt's result and reports whether it was
+// the last one.
+func (s *Service) recordEmailAttempt(ctx context.Context, q *store.Queries, d store.EmailDelivery, sendErr error) (bool, error) {
 	now := s.Clock.Now()
 	n := d.AttemptCount + 1
 	p := store.RecordEmailAttemptParams{Status: "succeeded", AttemptCount: n, ID: d.ID,
@@ -722,7 +809,7 @@ func (s *Service) recordEmailAttempt(ctx context.Context, q *store.Queries, d st
 			p.NextAttemptAt = sql.NullString{String: clock.Timestamp(now.Add(s.MailRetryDelays[n-1])), Valid: true}
 		}
 	}
-	return q.RecordEmailAttempt(ctx, p)
+	return p.Status != deliveryStatus, q.RecordEmailAttempt(ctx, p)
 }
 
 // EmailDeliveries returns the newest deliveries for the log.

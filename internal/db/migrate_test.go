@@ -940,3 +940,55 @@ func TestEmailMigration(t *testing.T) {
 		t.Fatal("duplicate address accepted")
 	}
 }
+
+func TestPasswordResetMigration(t *testing.T) {
+	ctx := context.Background()
+	d, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 27); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Writer.ExecContext(ctx, `INSERT INTO users (id, username, display_name, role, created_at, updated_at, email) VALUES (5, 'anna', 'Anna', 'member', 'x', 'x', 'anna@example.test')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Writer.ExecContext(ctx, `INSERT INTO email_deliveries (user_id, address, kind, subject, text_body, html_body, status, created_at) VALUES (5, 'anna@example.test', 'test', 's', 't', 'h', 'succeeded', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Existing addresses start unconfirmed; reset is on by default.
+	var confirmed sql.NullString
+	if err := d.Writer.QueryRowContext(ctx, `SELECT email_confirmed_at FROM users WHERE id = 5`).Scan(&confirmed); err != nil {
+		t.Fatal(err)
+	}
+	var enabled int
+	if err := d.Writer.QueryRowContext(ctx, `SELECT password_reset_enabled FROM instance_settings WHERE id = 1`).Scan(&enabled); err != nil {
+		t.Fatal(err)
+	}
+	if confirmed.Valid || enabled != 1 {
+		t.Fatalf("confirmed %v, reset enabled %d", confirmed, enabled)
+	}
+	// The delivery log survives the rebuild and takes the new kinds.
+	var n int
+	if err := d.Writer.QueryRowContext(ctx, `SELECT COUNT(*) FROM email_deliveries WHERE kind = 'test'`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("%d deliveries", n)
+	}
+	if _, err := d.Writer.ExecContext(ctx, `INSERT INTO email_deliveries (user_id, address, kind, subject, text_body, html_body, status, created_at) VALUES (5, 'anna@example.test', 'password_reset', 's', 't', 'h', 'pending', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+}
