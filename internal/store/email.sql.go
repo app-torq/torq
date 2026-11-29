@@ -84,7 +84,7 @@ func (q *Queries) EmailInUse(ctx context.Context, arg EmailInUseParams) (int64, 
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at FROM users WHERE email <> '' AND lower(email) = lower(CAST(?1 AS TEXT))
+SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at, invited_at, invited_by FROM users WHERE email <> '' AND lower(email) = lower(CAST(?1 AS TEXT))
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -122,6 +122,8 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.EmailWeeklySentOn,
 		&i.EmailMonthlySentOn,
 		&i.EmailConfirmedAt,
+		&i.InvitedAt,
+		&i.InvitedBy,
 	)
 	return i, err
 }
@@ -235,10 +237,10 @@ func (q *Queries) ListEmailDeliveries(ctx context.Context, arg ListEmailDeliveri
 }
 
 const listEmailRecipients = `-- name: ListEmailRecipients :many
-SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at FROM users WHERE email <> '' AND disabled_at IS NULL ORDER BY id
+SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at, invited_at, invited_by FROM users WHERE email <> '' AND disabled_at IS NULL AND invited_at IS NULL ORDER BY id
 `
 
-// Enabled users with an address; callers filter by preference and access.
+// Enabled, accepted users with an address; callers filter by preference and access.
 func (q *Queries) ListEmailRecipients(ctx context.Context) ([]User, error) {
 	rows, err := q.db.QueryContext(ctx, listEmailRecipients)
 	if err != nil {
@@ -280,6 +282,8 @@ func (q *Queries) ListEmailRecipients(ctx context.Context) ([]User, error) {
 			&i.EmailWeeklySentOn,
 			&i.EmailMonthlySentOn,
 			&i.EmailConfirmedAt,
+			&i.InvitedAt,
+			&i.InvitedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -420,7 +424,7 @@ func (q *Queries) SetPasswordResetEnabled(ctx context.Context, passwordResetEnab
 }
 
 const setUserEmailAddress = `-- name: SetUserEmailAddress :one
-UPDATE users SET email = ?, email_confirmed_at = ?, updated_at = ? WHERE id = ? RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at
+UPDATE users SET email = ?, email_confirmed_at = ?, updated_at = ? WHERE id = ? RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at, invited_at, invited_by
 `
 
 type SetUserEmailAddressParams struct {
@@ -470,6 +474,8 @@ func (q *Queries) SetUserEmailAddress(ctx context.Context, arg SetUserEmailAddre
 		&i.EmailWeeklySentOn,
 		&i.EmailMonthlySentOn,
 		&i.EmailConfirmedAt,
+		&i.InvitedAt,
+		&i.InvitedBy,
 	)
 	return i, err
 }
@@ -600,7 +606,7 @@ UPDATE users
 SET email = ?, email_confirmed_at = ?, email_due_soon = ?, email_overdue = ?, email_weekly = ?, email_monthly = ?,
     email_weekly_sent_on = ?, email_monthly_sent_on = ?, updated_at = ?
 WHERE id = ?
-RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at
+RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at, invited_at, invited_by
 `
 
 type UpdateUserEmailParams struct {
@@ -662,6 +668,8 @@ func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams
 		&i.EmailWeeklySentOn,
 		&i.EmailMonthlySentOn,
 		&i.EmailConfirmedAt,
+		&i.InvitedAt,
+		&i.InvitedBy,
 	)
 	return i, err
 }

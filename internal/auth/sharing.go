@@ -64,7 +64,7 @@ func (s *Roles) Share(ctx context.Context, sharerID, vehicleID int64, username s
 		} else if err != nil {
 			return err
 		}
-		if recipient.ID == sharerID || recipient.DisabledAt.Valid {
+		if recipient.ID == sharerID || recipient.DisabledAt.Valid || recipient.InvitedAt.Valid {
 			return ErrShareRefused()
 		}
 		role, err := q.GetRole(ctx, recipient.RoleID.Int64)

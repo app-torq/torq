@@ -77,6 +77,9 @@ type userJSON struct {
 	// MFASetupRequired tells the signed-in user to set up a second factor
 	// before anything else (me, login, setup).
 	MFASetupRequired *bool `json:"mfa_setup_required,omitempty"`
+	// Invitation is set while the user hasn't accepted an invitation yet
+	// (#61); Username is empty until then.
+	Invitation *invitationJSON `json:"invitation,omitempty"`
 	formatsJSON
 }
 
@@ -116,6 +119,7 @@ func (s *Server) userOut(r *http.Request, u auth.User) (userJSON, error) {
 		return userJSON{}, err
 	}
 	out := toUserJSON(u, roles[u.RoleID], currentUser(r).Prefs.Locale)
+	out.Invitation = s.invitationOf(u, s.inviterLookup(r.Context()))
 	n, err := mfa.Factors(r.Context(), store.New(s.DB.Reader), u.ID)
 	out.MFAEnabled = n > 0
 	return out, err
@@ -181,6 +185,9 @@ type instanceInfo struct {
 	// PasswordReset tells clients whether "Forgot password?" works: email
 	// ready, TORQ_BASE_URL set and the administrator's switch on (#60).
 	PasswordReset bool `json:"password_reset"`
+	// Invitations tells clients whether administrators can invite by email:
+	// email ready and TORQ_BASE_URL set (#61).
+	Invitations bool `json:"invitations"`
 }
 
 // instanceInfo includes the contact details only for signed-in users.
@@ -199,6 +206,7 @@ func (s *Server) instanceInfo(ctx context.Context, signedIn bool) (instanceInfo,
 		PublicLinks: c.PublicLinksEnabled == 1, Passkeys: s.mfa.Passkeys != nil,
 		Legal: s.legalInfo(c), EmailAvailable: s.notify.EmailAvailableFrom(c),
 		PasswordReset: s.notify.PasswordResetAvailableFrom(c),
+		Invitations:   !s.Config.DemoMode && s.notify.InvitationsAvailableFrom(c),
 	}, nil
 }
 

@@ -37,9 +37,15 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	locale := currentUser(r).Prefs.Locale
+	byID := make(map[int64]auth.User, len(users))
+	for _, u := range users {
+		byID[u.ID] = u
+	}
+	inviter := func(id int64) (auth.User, bool) { u, ok := byID[id]; return u, ok }
 	items := make([]userJSON, 0, len(users))
 	for _, u := range users {
 		out := toUserJSON(u, roles[u.RoleID], locale)
+		out.Invitation = s.invitationOf(u, inviter)
 		out.MFAEnabled = slices.Contains(withFactors, u.ID)
 		n := counts[u.ID]
 		out.VehicleCount = &n
@@ -104,7 +110,19 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) error {
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	if in.Email != nil {
+	cur, err := s.users.Get(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	if in.Disabled != nil && *in.Disabled && cur.Pending {
+		return auth.ErrInvitationPending()
+	}
+	if in.Email != nil && cur.Pending {
+		// A pending invitation moves to the new address (#61).
+		if err := s.changePendingAddress(r.Context(), cur, *in.Email, currentUser(r).ID); err != nil {
+			return err
+		}
+	} else if in.Email != nil {
 		// An administrator's own address needs confirmation like anyone's;
 		// addresses set for others count as confirmed (#60).
 		self := id == currentUser(r).ID

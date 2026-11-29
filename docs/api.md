@@ -368,6 +368,31 @@ is on, the server has `TORQ_BASE_URL` (links are never built from request header
   that couldn't be sent in time (also after a restart, since tokens are kept only in memory until sent). The demo
   answers `403 demo.accounts_locked`.
 
+### Invitations by email (API level 18)
+
+Administrators can invite a user by email instead of handing over a password. Available when `instance.invitations`
+is true: email is on and the server has `TORQ_BASE_URL`. Creating users with a password (`POST /users`) stays.
+
+- **Inviting:** `POST /users/invitations` with `{"email", "role_id", "mfa_required", "locale", "vehicles"}` (only
+  `email` is required; `vehicles` is a list of `{"vehicle_id", "level"}` as in `PUT /users/{id}/vehicle-access`)
+  answers `201 {"user": …}`. The user exists right away but is **pending**: it has `username: ""` and an
+  `invitation` object (`sent_at`, `expires_at`, `expired`, `invited_by`), can't sign in, gets no password reset or
+  reminder mail, and doesn't count as an administrator. A taken address answers `409 user.email_taken`; without mail
+  or `TORQ_BASE_URL`, `409 email.invitations_unavailable`.
+- **Managing:** `POST /users/{id}/invitation` sends a new link (`202`, earlier links stop working, at most 5 mails
+  per invitation and hour); `DELETE /users/{id}/invitation` revokes it and deletes the pending user (`204`). Both
+  answer `409 user.not_invited` once the invitation was accepted. A new `email` in `PATCH /users/{id}` moves a
+  pending invitation to that address. Setting a password, resetting second factors and disabling answer
+  `409 user.invitation_pending` for pending users. Role, vehicles and the second-factor requirement can be changed
+  as for any user.
+- **Accepting:** the link is `<TORQ_BASE_URL>/accept-invitation#<token>`, single use, valid for 7 days. The web page
+  calls `POST /auth/invitation` (`{"token"}` → `{"email", "display_name", "expires_at"}`, doesn't use the link),
+  `POST /auth/invitation/username` (`{"token", "username"}` → `{"available"}`) and
+  `POST /auth/invitation/accept` (`{"token", "username", "display_name", "password"}` → `{"username"}`). Accepting
+  confirms the address and never signs in; the person signs in afterwards, with a second factor if required.
+  Apps manage invitations but leave accepting to the browser.
+- The delivery log has the kind `invitation`. The demo answers `403 demo.accounts_locked`.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

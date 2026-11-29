@@ -156,6 +156,16 @@ export interface User extends Formats {
   email: string
   /** The address may be used for password reset (#60, API level 17). */
   email_confirmed: boolean
+  /** Set while an invitation isn't accepted yet; username is empty until then (#61, API level 18). */
+  invitation?: Invitation
+}
+
+/** A pending invitation by email (#61). */
+export interface Invitation {
+  sent_at: string
+  expires_at: string
+  expired: boolean
+  invited_by: { user_id: number; username: string; display_name: string } | null
 }
 
 export interface InstanceInfo {
@@ -179,6 +189,8 @@ export interface InstanceInfo {
   email_available: boolean
   /** "Forgot password?" works: email on, TORQ_BASE_URL set, allowed (#60, API level 17). */
   password_reset: boolean
+  /** Administrators can invite by email: email on and TORQ_BASE_URL set (#61, API level 18). */
+  invitations: boolean
 }
 
 /** One extra footer link, label as entered. */
@@ -987,6 +999,7 @@ export type EmailKind =
   | 'email_confirm'
   | 'password_changed'
   | 'email_changed'
+  | 'invitation'
 
 export interface EmailDelivery {
   id: number

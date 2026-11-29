@@ -42,7 +42,9 @@
     "cannot_delete_self": "You cannot delete your own account.",
     "cannot_disable_self": "You cannot disable your own account.",
     "username_taken": "This username is already taken.",
-    "email_taken": "Another account already uses this email address."
+    "email_taken": "Another account already uses this email address.",
+    "invitation_pending": "This user hasn't accepted the invitation yet. Revoke it and invite again instead.",
+    "not_invited": "This user has already accepted the invitation."
   },
   "validation": {
     "failed": "Please check the highlighted fields.",
@@ -183,6 +185,7 @@
     "not_configured": "Email isn't set up or is switched off.",
     "managed_by_environment": "The mail server is set by environment variables.",
     "reset_unavailable": "Password reset by email isn't available on this server.",
-    "link_expired": "The link expired before the email could be sent."
+    "link_expired": "The link expired before the email could be sent.",
+    "invitations_unavailable": "Invitations need email switched on and TORQ_BASE_URL set."
   }
 }

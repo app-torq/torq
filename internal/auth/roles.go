@@ -422,68 +422,72 @@ func (s *Roles) VehicleAccess(ctx context.Context, userID int64) ([]Assignment, 
 // administrator's. Shares that lose their footing are removed afterwards.
 func (s *Roles) SetVehicleAccess(ctx context.Context, userID int64, items []Assignment) ([]Assignment, error) {
 	err := s.DB.WithTx(ctx, func(tx *sql.Tx) error {
-		q := store.New(tx)
-		if _, err := q.GetUser(ctx, userID); errors.Is(err, sql.ErrNoRows) {
-			return apperr.NotFound()
-		} else if err != nil {
-			return err
-		}
-		var v apperr.Validation
-		seen := map[int64]bool{}
-		for _, it := range items {
-			if it.Level != LevelView && it.Level != LevelEdit {
-				v.Add("items", "validation.invalid_choice")
-				break
-			}
-			if seen[it.VehicleID] {
-				v.Add("items", "validation.duplicate")
-				break
-			}
-			seen[it.VehicleID] = true
-			if _, err := q.GetVehicle(ctx, it.VehicleID); errors.Is(err, sql.ErrNoRows) {
-				v.Add("items", "validation.invalid_choice")
-				break
-			} else if err != nil {
-				return err
-			}
-		}
-		if err := v.Err(); err != nil {
-			return err
-		}
-		current, err := q.ListUserVehicleAccess(ctx, userID)
-		if err != nil {
-			return err
-		}
-		have := make(map[int64]Level, len(current))
-		for _, c := range current {
-			have[c.VehicleID] = Level(c.Level)
-			if !seen[c.VehicleID] {
-				if err := q.DeleteVehicleAccess(ctx, store.DeleteVehicleAccessParams{UserID: userID, VehicleID: c.VehicleID}); err != nil {
-					return err
-				}
-			}
-		}
-		now := clock.Timestamp(s.Clock.Now())
-		for _, it := range items {
-			level, ok := have[it.VehicleID]
-			switch {
-			case !ok:
-				err = q.AddVehicleAccess(ctx, store.AddVehicleAccessParams{
-					UserID: userID, VehicleID: it.VehicleID, Level: string(it.Level), CreatedAt: now, Origin: OriginAdmin,
-				})
-			case level != it.Level:
-				err = q.SetVehicleAccessLevel(ctx, store.SetVehicleAccessLevelParams{Level: string(it.Level), UserID: userID, VehicleID: it.VehicleID})
-			}
-			if err != nil {
-				return err
-			}
-		}
-		return pruneShares(ctx, q)
+		return SetVehicleAccessTx(ctx, store.New(tx), clock.Timestamp(s.Clock.Now()), userID, items)
 	})
 	if err != nil {
 		return nil, err
 	}
 	return s.VehicleAccess(ctx, userID)
+}
+
+// SetVehicleAccessTx is SetVehicleAccess inside the caller's transaction,
+// for an invitation that sets vehicles while creating the user (#61).
+func SetVehicleAccessTx(ctx context.Context, q *store.Queries, now string, userID int64, items []Assignment) error {
+	if _, err := q.GetUser(ctx, userID); errors.Is(err, sql.ErrNoRows) {
+		return apperr.NotFound()
+	} else if err != nil {
+		return err
+	}
+	var v apperr.Validation
+	seen := map[int64]bool{}
+	for _, it := range items {
+		if it.Level != LevelView && it.Level != LevelEdit {
+			v.Add("items", "validation.invalid_choice")
+			break
+		}
+		if seen[it.VehicleID] {
+			v.Add("items", "validation.duplicate")
+			break
+		}
+		seen[it.VehicleID] = true
+		if _, err := q.GetVehicle(ctx, it.VehicleID); errors.Is(err, sql.ErrNoRows) {
+			v.Add("items", "validation.invalid_choice")
+			break
+		} else if err != nil {
+			return err
+		}
+	}
+	if err := v.Err(); err != nil {
+		return err
+	}
+	current, err := q.ListUserVehicleAccess(ctx, userID)
+	if err != nil {
+		return err
+	}
+	have := make(map[int64]Level, len(current))
+	for _, c := range current {
+		have[c.VehicleID] = Level(c.Level)
+		if !seen[c.VehicleID] {
+			if err := q.DeleteVehicleAccess(ctx, store.DeleteVehicleAccessParams{UserID: userID, VehicleID: c.VehicleID}); err != nil {
+				return err
+			}
+		}
+	}
+	for _, it := range items {
+		level, ok := have[it.VehicleID]
+		switch {
+		case !ok:
+			err = q.AddVehicleAccess(ctx, store.AddVehicleAccessParams{
+				UserID: userID, VehicleID: it.VehicleID, Level: string(it.Level), CreatedAt: now, Origin: OriginAdmin,
+			})
+		case level != it.Level:
+			err = q.SetVehicleAccessLevel(ctx, store.SetVehicleAccessLevelParams{Level: string(it.Level), UserID: userID, VehicleID: it.VehicleID})
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return pruneShares(ctx, q)
 }
 
 // GrantVehicle gives the user edit access to a vehicle they just added,

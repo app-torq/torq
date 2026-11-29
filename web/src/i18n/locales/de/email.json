@@ -62,7 +62,8 @@
     "password_reset": "Passwort zurücksetzen",
     "email_confirm": "Adressbestätigung",
     "password_changed": "Passwort geändert",
-    "email_changed": "Adresse geändert"
+    "email_changed": "Adresse geändert",
+    "invitation": "Einladung"
   },
   "status": {
     "pending": "In Warteschlange",

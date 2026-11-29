@@ -52,5 +52,5 @@ FROM users u
 JOIN roles r ON r.id = u.role_id
 LEFT JOIN vehicle_access a ON a.user_id = u.id AND a.vehicle_id = sqlc.arg(vehicle_id)
 LEFT JOIN users g ON g.id = a.granted_by AND r.all_vehicles = 0
-WHERE u.disabled_at IS NULL AND (r.all_vehicles = 1 OR a.vehicle_id IS NOT NULL)
+WHERE u.disabled_at IS NULL AND u.invited_at IS NULL AND (r.all_vehicles = 1 OR a.vehicle_id IS NOT NULL)
 ORDER BY u.username COLLATE NOCASE;

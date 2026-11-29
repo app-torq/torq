@@ -10,7 +10,7 @@ import { getPasskey, passkeysSupported } from '../../lib/webauthn'
 import { useServerInfo } from '../../app/branding'
 import { Button } from '../../components/Button'
 import { TextField } from '../../components/Field'
-import { ErrorBanner } from '../../components/ui'
+import { ErrorBanner, Notice } from '../../components/ui'
 import { AuthCard } from './AuthCard'
 
 interface Challenge {
@@ -23,7 +23,13 @@ export function LoginPage() {
   const qc = useQueryClient()
   const errorText = useErrorText()
   const info = useServerInfo()
-  const [username, setUsername] = useState('')
+  // After accepting an invitation (#61) the username comes in the address.
+  const [welcome] = useState(() => {
+    const name = new URLSearchParams(window.location.search).get('username') ?? ''
+    if (name) window.history.replaceState(null, '', window.location.pathname)
+    return name
+  })
+  const [username, setUsername] = useState(welcome)
   const [password, setPassword] = useState('')
   const [challenge, setChallenge] = useState<Challenge | null>(null)
 
@@ -60,10 +66,11 @@ export function LoginPage() {
 
   return (
     <AuthCard title={t('login.title')} onSubmit={submit}>
+      {welcome && !login.isError && <Notice tone="emerald">{t('login.welcome')}</Notice>}
       {loginError && <ErrorBanner message={errorText(login.error)} />}
       {passkeyError && <ErrorBanner message={errorText(passkey.error)} />}
-      <TextField label={t('fields.username')} value={username} onChange={setUsername} autoComplete="username webauthn" autoFocus required />
-      <TextField label={t('fields.password')} type="password" value={password} onChange={setPassword} autoComplete="current-password" required />
+      <TextField label={t('fields.username')} value={username} onChange={setUsername} autoComplete="username webauthn" autoFocus={!welcome} required />
+      <TextField label={t('fields.password')} type="password" value={password} onChange={setPassword} autoComplete="current-password" autoFocus={Boolean(welcome)} required />
       <Button type="submit" variant="primary" className="w-full" disabled={login.isPending || !username || !password}>
         {t('login.submit')}
       </Button>

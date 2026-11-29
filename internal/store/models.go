@@ -412,6 +412,8 @@ type User struct {
 	EmailWeeklySentOn  sql.NullString
 	EmailMonthlySentOn sql.NullString
 	EmailConfirmedAt   sql.NullString
+	InvitedAt          sql.NullString
+	InvitedBy          sql.NullInt64
 }
 
 type UserIdentity struct {

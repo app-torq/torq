@@ -23,6 +23,7 @@ const (
 	KindEmailConfirm    = "email_confirm"
 	KindPasswordChanged = "password_changed"
 	KindEmailChanged    = "email_changed"
+	KindInvitation      = "invitation"
 )
 
 // tokenPlaceholder stands for a link's token in stored mail bodies. The token
@@ -70,7 +71,19 @@ func (l *linkStore) drop(id int64) {
 	delete(l.items, id)
 }
 
-func hasLink(kind string) bool { return kind == KindPasswordReset || kind == KindEmailConfirm }
+func hasLink(kind string) bool {
+	return kind == KindPasswordReset || kind == KindEmailConfirm || kind == KindInvitation
+}
+
+// ErrInvitationsUnavailable is returned when an invitation can't be sent.
+var ErrInvitationsUnavailable = apperr.Conflict("email.invitations_unavailable", nil)
+
+// InvitationsAvailableFrom reports whether administrators can invite by
+// email (#61): email ready and the public address known. Unlike password
+// reset it doesn't depend on the reset switch.
+func (s *Service) InvitationsAvailableFrom(row store.InstanceSetting) bool {
+	return s.emailReady(row) && s.BaseURL != ""
+}
 
 // PasswordResetAvailableFrom reports whether password reset by email can be
 // used: email ready, the instance's public address known (links are never
@@ -94,24 +107,25 @@ func formatTime(loc i18n.Locale, t time.Time) string {
 // queueAccountMail queues an account mail to address. With a token, the
 // URL's placeholder is replaced only when the mail is sent.
 func (s *Service) queueAccountMail(ctx context.Context, q *store.Queries, cfg store.InstanceSetting, u store.User, address, kind string, c emailContent, link *pendingLink) error {
+	id, err := s.insertAccountMail(ctx, q, cfg, u, address, kind, c)
+	if err == nil && link != nil {
+		s.links.put(id, *link)
+	}
+	return err
+}
+
+func (s *Service) insertAccountMail(ctx context.Context, q *store.Queries, cfg store.InstanceSetting, u store.User, address, kind string, c emailContent) (int64, error) {
 	c.Account = true
 	msg, err := s.render(c, cfg.BrandName, address, userLocale(u))
 	if err != nil {
-		return err
+		return 0, err
 	}
 	now := clock.Timestamp(s.Clock.Now())
-	id, err := q.InsertEmailDelivery(ctx, store.InsertEmailDeliveryParams{
+	return q.InsertEmailDelivery(ctx, store.InsertEmailDeliveryParams{
 		UserID: sql.NullInt64{Int64: u.ID, Valid: true}, Address: address, Kind: kind,
 		Subject: msg.Subject, TextBody: msg.Text, HtmlBody: msg.HTML, Status: deliveryStatus,
 		NextAttemptAt: sql.NullString{String: now, Valid: true}, CreatedAt: now,
 	})
-	if err != nil {
-		return err
-	}
-	if link != nil {
-		s.links.put(id, *link)
-	}
-	return nil
 }
 
 func (s *Service) linkMail(ctx context.Context, tokens *auth.AccountTokens, userID int64, purpose string) error {
@@ -231,4 +245,52 @@ func (s *Service) NotifyEmailChanged(ctx context.Context, userID int64, oldAddre
 		return err
 	}
 	return s.notice(ctx, u, oldAddress, KindEmailChanged)
+}
+
+// SendInvitation issues an invitation link for a pending user and queues the
+// mail inside the caller's transaction (#61); the caller calls Wake after
+// committing. The link is kept before the commit so the worker never sees
+// the delivery without it; after a rollback the entry is harmless, since
+// every link mail sets its own entry and other kinds ignore it.
+func (s *Service) SendInvitation(ctx context.Context, q *store.Queries, tokens *auth.AccountTokens, userID int64) error {
+	cfg, err := q.GetInstanceSettings(ctx)
+	if err != nil {
+		return err
+	}
+	if !s.InvitationsAvailableFrom(cfg) {
+		return ErrInvitationsUnavailable
+	}
+	u, err := q.GetUser(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !u.InvitedAt.Valid {
+		return auth.ErrNotInvited()
+	}
+	raw, expires, err := tokens.Issue(ctx, q, u.ID, auth.PurposeInvitation, u.Email)
+	if err != nil {
+		return err
+	}
+	instance := cfg.BrandName
+	if instance == "" {
+		instance = "torq"
+	}
+	inviter := instance
+	if u.InvitedBy.Valid {
+		if by, err := q.GetUser(ctx, u.InvitedBy.Int64); err == nil {
+			inviter = by.DisplayName
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
+	loc := userLocale(u)
+	const prefix = "email.account.invitation."
+	title := loc.T(prefix+"subject", map[string]string{"instance": instance})
+	c := emailContent{
+		Subject: subject(cfg.BrandName, title), Heading: title,
+		Intro:  loc.T(prefix+"intro", map[string]string{"inviter": inviter, "instance": instance, "time": formatTime(loc, expires)}),
+		Button: loc.T(prefix+"button", nil), URL: s.BaseURL + "/accept-invitation#" + tokenPlaceholder,
+		Footer: loc.T(prefix+"footer", nil),
+	}
+	return s.queueAccountMail(ctx, q, cfg, u, u.Email, KindInvitation, c, &pendingLink{token: raw, expires: expires})
 }

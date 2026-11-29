@@ -320,8 +320,12 @@ func (s *Server) resetUserMFA(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if _, err := s.users.Get(r.Context(), id); err != nil {
+	u, err := s.users.Get(r.Context(), id)
+	if err != nil {
 		return err
+	}
+	if u.Pending {
+		return auth.ErrInvitationPending()
 	}
 	if err := s.mfa.Reset(r.Context(), id); err != nil {
 		return err

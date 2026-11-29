@@ -52,8 +52,8 @@ WHERE status <> 'pending'
                  ORDER BY d.created_at DESC, d.id DESC LIMIT 500);
 
 -- name: ListEmailRecipients :many
--- Enabled users with an address; callers filter by preference and access.
-SELECT * FROM users WHERE email <> '' AND disabled_at IS NULL ORDER BY id;
+-- Enabled, accepted users with an address; callers filter by preference and access.
+SELECT * FROM users WHERE email <> '' AND disabled_at IS NULL AND invited_at IS NULL ORDER BY id;
 
 -- name: UpdateUserEmail :one
 UPDATE users

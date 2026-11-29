@@ -317,6 +317,9 @@ func (u *Users) Update(ctx context.Context, id int64, p UserPatch) (User, error)
 			}
 		}
 		if p.Disabled != nil {
+			if *p.Disabled && cur.InvitedAt.Valid {
+				return ErrInvitationPending()
+			}
 			disabled := sql.NullString{}
 			if *p.Disabled {
 				disabled = sql.NullString{String: now, Valid: true}
@@ -379,10 +382,14 @@ func (u *Users) ResetPassword(ctx context.Context, id int64, password string) er
 	}
 	return u.DB.WithTx(ctx, func(tx *sql.Tx) error {
 		q := store.New(tx)
-		if _, err := q.GetUser(ctx, id); errors.Is(err, sql.ErrNoRows) {
+		row, err := q.GetUser(ctx, id)
+		if errors.Is(err, sql.ErrNoRows) {
 			return apperr.NotFound()
 		} else if err != nil {
 			return err
+		}
+		if row.InvitedAt.Valid {
+			return ErrInvitationPending()
 		}
 		if err := q.UpdatePasswordHash(ctx, store.UpdatePasswordHashParams{PasswordHash: sql.NullString{String: hash, Valid: true}, UserID: id}); err != nil {
 			return err

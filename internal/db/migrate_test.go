@@ -992,3 +992,58 @@ func TestPasswordResetMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestInvitationsMigration(t *testing.T) {
+	ctx := context.Background()
+	d, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 28); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO users (id, username, display_name, role, created_at, updated_at, email) VALUES (5, 'anna', 'Anna', 'member', 'x', 'x', 'anna@example.test')`,
+		`INSERT INTO account_tokens (user_id, purpose, token_hash, address, created_at, expires_at) VALUES (5, 'password_reset', x'01', 'anna@example.test', 'x', 'y')`,
+		`INSERT INTO email_deliveries (user_id, address, kind, subject, text_body, html_body, status, created_at) VALUES (5, 'anna@example.test', 'password_reset', 's', 't', 'h', 'succeeded', 'x')`,
+	} {
+		if _, err := d.Writer.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Existing users aren't pending; tokens and the delivery log survive.
+	var invited sql.NullString
+	if err := d.Writer.QueryRowContext(ctx, `SELECT invited_at FROM users WHERE id = 5`).Scan(&invited); err != nil {
+		t.Fatal(err)
+	}
+	if invited.Valid {
+		t.Fatal("existing user pending")
+	}
+	var tokens, deliveries int
+	if err := d.Writer.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM account_tokens), (SELECT COUNT(*) FROM email_deliveries)`).Scan(&tokens, &deliveries); err != nil {
+		t.Fatal(err)
+	}
+	if tokens != 1 || deliveries != 1 {
+		t.Fatalf("%d tokens, %d deliveries", tokens, deliveries)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO account_tokens (user_id, purpose, token_hash, address, created_at, expires_at) VALUES (5, 'invitation', x'02', 'anna@example.test', 'x', 'y')`,
+		`INSERT INTO email_deliveries (user_id, address, kind, subject, text_body, html_body, status, created_at) VALUES (5, 'anna@example.test', 'invitation', 's', 't', 'h', 'pending', 'x')`,
+	} {
+		if _, err := d.Writer.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

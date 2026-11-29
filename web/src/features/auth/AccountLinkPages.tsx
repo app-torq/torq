@@ -7,9 +7,11 @@ import { Button } from '../../components/Button'
 import { TextField } from '../../components/Field'
 import { ErrorBanner, Notice } from '../../components/ui'
 import { AuthCard } from './AuthCard'
+import { AcceptInvitationPage } from './AcceptInvitationPage'
+import { useLinkToken } from './linkToken'
 
-/** Public pages for password reset and address confirmation (#60). */
-export const accountLinkPaths = ['/forgot-password', '/reset-password', '/confirm-email'] as const
+/** Public pages for password reset, address confirmation (#60) and invitations (#61). */
+export const accountLinkPaths = ['/forgot-password', '/reset-password', '/confirm-email', '/accept-invitation'] as const
 
 export function isAccountLinkPath(path: string): boolean {
   return (accountLinkPaths as readonly string[]).includes(path)
@@ -18,20 +20,8 @@ export function isAccountLinkPath(path: string): boolean {
 export function AccountLinkPage({ path }: { path: string }) {
   if (path === '/reset-password') return <ResetPasswordPage />
   if (path === '/confirm-email') return <ConfirmEmailPage />
+  if (path === '/accept-invitation') return <AcceptInvitationPage />
   return <ForgotPasswordPage />
-}
-
-/**
- * The token is in the link's fragment, so it never reaches server logs. It is
- * read once and removed from the address bar.
- */
-function useLinkToken(): string {
-  const [token] = useState(() => {
-    const raw = window.location.hash.slice(1)
-    if (raw) window.history.replaceState(null, '', window.location.pathname)
-    return raw
-  })
-  return token
 }
 
 const linkClass = 'focus-ring text-sm text-sky-300 hover:underline'
