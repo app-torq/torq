@@ -216,7 +216,7 @@
       "uploadLogo": "Logo hochladen",
       "replaceLogo": "Logo ersetzen",
       "removeLogo": "Logo entfernen",
-      "logoHint": "PNG, JPEG oder SVG, höchstens {{max_kb}} KB. Es ersetzt das torq-Logo; jeder, der diesen Server erreicht, sieht es auf der Anmeldeseite.",
+      "logoHint": "PNG, JPEG oder SVG, höchstens {{max_mb}} MB. Es ersetzt das torq-Logo; jeder, der diesen Server erreicht, sieht es auf der Anmeldeseite. In PDFs der Fahrzeughistorie erscheinen nur PNG- und JPEG-Logos.",
       "name": "Name",
       "nameHint": "Steht neben dem Logo. Lass ihn leer, wenn dein Logo den Namen schon enthält. Jeder, der diesen Server erreicht, sieht ihn auf der Anmeldeseite.",
       "contact": "Kontaktdaten",

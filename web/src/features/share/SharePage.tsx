@@ -1,9 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink, LogIn } from 'lucide-react'
+import { Download, ExternalLink, LogIn } from 'lucide-react'
 import i18n from '../../i18n'
-import { api, isApiError } from '../../lib/api'
+import { API_BASE, api, isApiError } from '../../lib/api'
 import { createFormatter, powerW, type UnitKey } from '../../lib/format'
 import { queryKeys } from '../../lib/queryKeys'
 import type { PublicVehicleRecord } from '../../lib/types'
@@ -50,7 +50,7 @@ export function SharePage({ token }: { token: string }) {
           <p className="max-w-sm text-sm text-zinc-400">{notFound ? t('notFound.body') : errorText(record.error)}</p>
         </div>
       )}
-      {record.data && <Record record={record.data} />}
+      {record.data && <Record record={record.data} pdfUrl={`${API_BASE}/shared/${encodeURIComponent(token)}/pdf?lang=${lang}`} />}
       <footer className="mt-10 empty:hidden print:hidden">
         <LegalLinks />
       </footer>
@@ -58,7 +58,7 @@ export function SharePage({ token }: { token: string }) {
   )
 }
 
-function Record({ record }: { record: PublicVehicleRecord }) {
+function Record({ record, pdfUrl }: { record: PublicVehicleRecord; pdfUrl: string }) {
   const { t } = useTranslation(['share', 'common', 'vehicles', 'specs', 'accessories'])
   const f = record.formats
   const fmt = useMemo(
@@ -106,6 +106,10 @@ function Record({ record }: { record: PublicVehicleRecord }) {
             </div>
           ) : <TorqLogo className="h-7" />}
           <div className="flex flex-wrap gap-2 print:hidden">
+            <a href={pdfUrl} download className="focus-ring inline-flex h-8 items-center gap-2 rounded-md border border-zinc-700 px-2.5 text-sm hover:bg-zinc-800">
+              <Download size={15} />
+              {t('downloadPdf')}
+            </a>
             {record.vehicle_id !== undefined ? (
               <a href={`/vehicles/${String(record.vehicle_id)}`} className="focus-ring inline-flex h-8 items-center gap-2 rounded-md border border-zinc-700 px-2.5 text-sm hover:bg-zinc-800">
                 <ExternalLink size={15} />

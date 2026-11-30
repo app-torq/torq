@@ -15,5 +15,6 @@
   "notFound": {
     "title": "Link not found",
     "body": "This link does not exist or was turned off by the owner."
-  }
+  },
+  "downloadPdf": "Download PDF"
 }

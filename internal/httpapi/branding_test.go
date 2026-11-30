@@ -98,7 +98,7 @@ func TestBranding(t *testing.T) {
 		t.Fatalf("fields %v", bad.Error.Fields)
 	}
 
-	// Logo: admins only, PNG/JPEG/SVG up to 512 KB.
+	// Logo: admins only, PNG/JPEG/SVG up to 2 MB.
 	if rec := uploadLogo(member, []byte(testSVG)); rec.Code != http.StatusForbidden {
 		t.Fatalf("member upload %d", rec.Code)
 	}
@@ -108,7 +108,8 @@ func TestBranding(t *testing.T) {
 		}
 	}
 	big := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, maxLogoBytes)...)
-	if rec := uploadLogo(adm, big); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "instance.logo_too_large") {
+	if rec := uploadLogo(adm, big); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "instance.logo_too_large") ||
+		!strings.Contains(rec.Body.String(), `"max_kb":2048`) || !strings.Contains(rec.Body.String(), `"max_mb":2`) {
 		t.Fatalf("big logo %d %s", rec.Code, rec.Body)
 	}
 	if rec := uploadLogo(adm, []byte(testSVG)); rec.Code != http.StatusOK {

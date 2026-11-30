@@ -1,0 +1,3670 @@
+{
+ "_comment": "Inputs and expected output of the value formatters. Shared by internal/i18n/units_test.go and web/src/lib/format.cases.test.ts; after changing inputs, regenerate the expected values from the web formatter with UPDATE_FORMAT_CASES=1 npx vitest run src/lib/format.cases.test.ts (in web/).",
+ "prefs": {
+  "metric_comma": {
+   "dateFormat": "DD.MM.YYYY",
+   "numberFormat": "comma",
+   "currencyCode": "EUR",
+   "currencySymbol": null
+  },
+  "us_point": {
+   "dateFormat": "MM/DD/YYYY",
+   "numberFormat": "point",
+   "currencyCode": "USD",
+   "currencySymbol": null,
+   "volumeUnit": "qt",
+   "torqueUnit": "lbft",
+   "pressureUnit": "psi",
+   "displacementUnit": "l",
+   "powerUnit": "hp"
+  },
+  "uk_point": {
+   "dateFormat": "YYYY-MM-DD",
+   "numberFormat": "point",
+   "currencyCode": "GBP",
+   "currencySymbol": null,
+   "pressureUnit": "kpa",
+   "displacementUnit": "ci",
+   "powerUnit": "ps"
+  },
+  "chf_comma": {
+   "dateFormat": "DD.MM.YYYY",
+   "numberFormat": "comma",
+   "currencyCode": "CHF",
+   "currencySymbol": null,
+   "volumeUnit": "qt"
+  },
+  "chf_point": {
+   "dateFormat": "YYYY-MM-DD",
+   "numberFormat": "point",
+   "currencyCode": "CHF",
+   "currencySymbol": null
+  },
+  "sek_point": {
+   "dateFormat": "YYYY-MM-DD",
+   "numberFormat": "point",
+   "currencyCode": "SEK",
+   "currencySymbol": null
+  },
+  "symbol_point": {
+   "dateFormat": "YYYY-MM-DD",
+   "numberFormat": "point",
+   "currencyCode": "EUR",
+   "currencySymbol": "EUR "
+  },
+  "symbol_comma": {
+   "dateFormat": "DD.MM.YYYY",
+   "numberFormat": "comma",
+   "currencyCode": "USD",
+   "currencySymbol": "US$"
+  },
+  "bad_currency": {
+   "dateFormat": "YYYY-MM-DD",
+   "numberFormat": "point",
+   "currencyCode": "XXQ",
+   "currencySymbol": null
+  }
+ },
+ "cases": [
+  {
+   "prefs": "metric_comma",
+   "fn": "money",
+   "args": [
+    0
+   ],
+   "want": "0,00 €"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "money",
+   "args": [
+    8950
+   ],
+   "want": "89,50 €"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "money",
+   "args": [
+    123456789
+   ],
+   "want": "1.234.567,89 €"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "money",
+   "args": [
+    -300
+   ],
+   "want": "-3,00 €"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "money",
+   "args": [
+    5
+   ],
+   "want": "0,05 €"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "distance",
+   "args": [
+    215000,
+    "km"
+   ],
+   "want": "215.000 km"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "distance",
+   "args": [
+    215000,
+    "mi"
+   ],
+   "want": "133.595 mi"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "distance",
+   "args": [
+    1,
+    "mi"
+   ],
+   "want": "1 mi"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "distance",
+   "args": [
+    0,
+    "km"
+   ],
+   "want": "0 km"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "volume",
+   "args": [
+    6500
+   ],
+   "want": "6,5 L"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "volume",
+   "args": [
+    4250
+   ],
+   "want": "4,25 L"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "volume",
+   "args": [
+    946
+   ],
+   "want": "0,946 L"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "volume",
+   "args": [
+    1000
+   ],
+   "want": "1 L"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "quantity",
+   "args": [
+    5000,
+    "L"
+   ],
+   "want": "5 L"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "quantity",
+   "args": [
+    250,
+    "mL"
+   ],
+   "want": "250 mL"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "quantity",
+   "args": [
+    5678,
+    "qt"
+   ],
+   "want": "6 qt"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "quantity",
+   "args": [
+    18927,
+    "gal"
+   ],
+   "want": "5 gal"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "quantity",
+   "args": [
+    355,
+    "fl_oz"
+   ],
+   "want": "12 fl oz"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "torque",
+   "args": [
+    110
+   ],
+   "want": "110 Nm"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "torque",
+   "args": [
+    120.5
+   ],
+   "want": "120,5 Nm"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "torque",
+   "args": [
+    13.5
+   ],
+   "want": "13,5 Nm"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "pressure",
+   "args": [
+    2.2
+   ],
+   "want": "2,2 bar"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "pressure",
+   "args": [
+    2.45
+   ],
+   "want": "2,45 bar"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "pressure",
+   "args": [
+    0.125
+   ],
+   "want": "0,13 bar"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "pressureRange",
+   "args": [
+    2.2,
+    2.4
+   ],
+   "want": "2,2–2,4 bar"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    null
+   ],
+   "want": "2,3 bar"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    2.3
+   ],
+   "want": "2,3 bar"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "displacement",
+   "args": [
+    1995,
+    null
+   ],
+   "want": "1.995 cm³"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "displacement",
+   "args": [
+    1995,
+    "l"
+   ],
+   "want": "2 L"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "displacement",
+   "args": [
+    5654,
+    "ci"
+   ],
+   "want": "345 ci"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "displacement",
+   "args": [
+    124,
+    null
+   ],
+   "want": "124 cm³"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "power",
+   "args": [
+    110000,
+    null
+   ],
+   "want": "110 kW (150 PS)"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "power",
+   "args": [
+    140000,
+    "ps"
+   ],
+   "want": "190 PS (140 kW)"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "power",
+   "args": [
+    224000,
+    "hp"
+   ],
+   "want": "300 hp (224 kW)"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "power",
+   "args": [
+    110325,
+    null
+   ],
+   "want": "110 kW (150 PS)"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "hours",
+   "args": [
+    1250.4
+   ],
+   "want": "1.250,4 h"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "hours",
+   "args": [
+    1262
+   ],
+   "want": "1.262 h"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "hours",
+   "args": [
+    0.05
+   ],
+   "want": "0,1 h"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "date",
+   "args": [
+    "2026-11-30"
+   ],
+   "want": "30.11.2026"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "date",
+   "args": [
+    "2026-01-05"
+   ],
+   "want": "05.01.2026"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "number",
+   "args": [
+    2.5,
+    0,
+    0
+   ],
+   "want": "3"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "number",
+   "args": [
+    1234.565,
+    0,
+    2
+   ],
+   "want": "1.234,57"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "number",
+   "args": [
+    1.005,
+    0,
+    2
+   ],
+   "want": "1,01"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "number",
+   "args": [
+    -0.004,
+    0,
+    2
+   ],
+   "want": "-0"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "number",
+   "args": [
+    1234,
+    2,
+    2
+   ],
+   "want": "1.234,00"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "number",
+   "args": [
+    999999.95,
+    0,
+    1
+   ],
+   "want": "1.000.000"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "money",
+   "args": [
+    0
+   ],
+   "want": "$0.00"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "money",
+   "args": [
+    8950
+   ],
+   "want": "$89.50"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "money",
+   "args": [
+    123456789
+   ],
+   "want": "$1,234,567.89"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "money",
+   "args": [
+    -300
+   ],
+   "want": "-$3.00"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "money",
+   "args": [
+    5
+   ],
+   "want": "$0.05"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "distance",
+   "args": [
+    215000,
+    "km"
+   ],
+   "want": "215,000 km"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "distance",
+   "args": [
+    215000,
+    "mi"
+   ],
+   "want": "133,595 mi"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "distance",
+   "args": [
+    1,
+    "mi"
+   ],
+   "want": "1 mi"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "distance",
+   "args": [
+    0,
+    "km"
+   ],
+   "want": "0 km"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "volume",
+   "args": [
+    6500
+   ],
+   "want": "6.87 qt"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "volume",
+   "args": [
+    4250
+   ],
+   "want": "4.49 qt"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "volume",
+   "args": [
+    946
+   ],
+   "want": "1 qt"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "volume",
+   "args": [
+    1000
+   ],
+   "want": "1.06 qt"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "quantity",
+   "args": [
+    5000,
+    "L"
+   ],
+   "want": "5 L"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "quantity",
+   "args": [
+    250,
+    "mL"
+   ],
+   "want": "250 mL"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "quantity",
+   "args": [
+    5678,
+    "qt"
+   ],
+   "want": "6 qt"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "quantity",
+   "args": [
+    18927,
+    "gal"
+   ],
+   "want": "5 gal"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "quantity",
+   "args": [
+    355,
+    "fl_oz"
+   ],
+   "want": "12 fl oz"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "torque",
+   "args": [
+    110
+   ],
+   "want": "81.1 lb-ft"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "torque",
+   "args": [
+    120.5
+   ],
+   "want": "88.9 lb-ft"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "torque",
+   "args": [
+    13.5
+   ],
+   "want": "10 lb-ft"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "pressure",
+   "args": [
+    2.2
+   ],
+   "want": "31.9 psi"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "pressure",
+   "args": [
+    2.45
+   ],
+   "want": "35.5 psi"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "pressure",
+   "args": [
+    0.125
+   ],
+   "want": "1.8 psi"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "pressureRange",
+   "args": [
+    2.2,
+    2.4
+   ],
+   "want": "31.9–34.8 psi"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    null
+   ],
+   "want": "33.4 psi"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    2.3
+   ],
+   "want": "33.4 psi"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "displacement",
+   "args": [
+    1995,
+    null
+   ],
+   "want": "2 L"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "displacement",
+   "args": [
+    1995,
+    "l"
+   ],
+   "want": "2 L"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "displacement",
+   "args": [
+    5654,
+    "ci"
+   ],
+   "want": "345 ci"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "displacement",
+   "args": [
+    124,
+    null
+   ],
+   "want": "0.1 L"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "power",
+   "args": [
+    110000,
+    null
+   ],
+   "want": "148 hp (110 kW)"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "power",
+   "args": [
+    140000,
+    "ps"
+   ],
+   "want": "190 PS (140 kW)"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "power",
+   "args": [
+    224000,
+    "hp"
+   ],
+   "want": "300 hp (224 kW)"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "power",
+   "args": [
+    110325,
+    null
+   ],
+   "want": "148 hp (110 kW)"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "hours",
+   "args": [
+    1250.4
+   ],
+   "want": "1,250.4 h"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "hours",
+   "args": [
+    1262
+   ],
+   "want": "1,262 h"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "hours",
+   "args": [
+    0.05
+   ],
+   "want": "0.1 h"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "date",
+   "args": [
+    "2026-11-30"
+   ],
+   "want": "11/30/2026"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "date",
+   "args": [
+    "2026-01-05"
+   ],
+   "want": "01/05/2026"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "number",
+   "args": [
+    2.5,
+    0,
+    0
+   ],
+   "want": "3"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "number",
+   "args": [
+    1234.565,
+    0,
+    2
+   ],
+   "want": "1,234.57"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "number",
+   "args": [
+    1.005,
+    0,
+    2
+   ],
+   "want": "1.01"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "number",
+   "args": [
+    -0.004,
+    0,
+    2
+   ],
+   "want": "-0"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "number",
+   "args": [
+    1234,
+    2,
+    2
+   ],
+   "want": "1,234.00"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "number",
+   "args": [
+    999999.95,
+    0,
+    1
+   ],
+   "want": "1,000,000"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "money",
+   "args": [
+    0
+   ],
+   "want": "£0.00"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "money",
+   "args": [
+    8950
+   ],
+   "want": "£89.50"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "money",
+   "args": [
+    123456789
+   ],
+   "want": "£1,234,567.89"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "money",
+   "args": [
+    -300
+   ],
+   "want": "-£3.00"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "money",
+   "args": [
+    5
+   ],
+   "want": "£0.05"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "distance",
+   "args": [
+    215000,
+    "km"
+   ],
+   "want": "215,000 km"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "distance",
+   "args": [
+    215000,
+    "mi"
+   ],
+   "want": "133,595 mi"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "distance",
+   "args": [
+    1,
+    "mi"
+   ],
+   "want": "1 mi"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "distance",
+   "args": [
+    0,
+    "km"
+   ],
+   "want": "0 km"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "volume",
+   "args": [
+    6500
+   ],
+   "want": "6.5 L"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "volume",
+   "args": [
+    4250
+   ],
+   "want": "4.25 L"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "volume",
+   "args": [
+    946
+   ],
+   "want": "0.946 L"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "volume",
+   "args": [
+    1000
+   ],
+   "want": "1 L"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "quantity",
+   "args": [
+    5000,
+    "L"
+   ],
+   "want": "5 L"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "quantity",
+   "args": [
+    250,
+    "mL"
+   ],
+   "want": "250 mL"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "quantity",
+   "args": [
+    5678,
+    "qt"
+   ],
+   "want": "6 qt"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "quantity",
+   "args": [
+    18927,
+    "gal"
+   ],
+   "want": "5 gal"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "quantity",
+   "args": [
+    355,
+    "fl_oz"
+   ],
+   "want": "12 fl oz"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "torque",
+   "args": [
+    110
+   ],
+   "want": "110 Nm"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "torque",
+   "args": [
+    120.5
+   ],
+   "want": "120.5 Nm"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "torque",
+   "args": [
+    13.5
+   ],
+   "want": "13.5 Nm"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "pressure",
+   "args": [
+    2.2
+   ],
+   "want": "220 kPa"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "pressure",
+   "args": [
+    2.45
+   ],
+   "want": "245 kPa"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "pressure",
+   "args": [
+    0.125
+   ],
+   "want": "13 kPa"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "pressureRange",
+   "args": [
+    2.2,
+    2.4
+   ],
+   "want": "220–240 kPa"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    null
+   ],
+   "want": "230 kPa"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    2.3
+   ],
+   "want": "230 kPa"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "displacement",
+   "args": [
+    1995,
+    null
+   ],
+   "want": "122 ci"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "displacement",
+   "args": [
+    1995,
+    "l"
+   ],
+   "want": "2 L"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "displacement",
+   "args": [
+    5654,
+    "ci"
+   ],
+   "want": "345 ci"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "displacement",
+   "args": [
+    124,
+    null
+   ],
+   "want": "8 ci"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "power",
+   "args": [
+    110000,
+    null
+   ],
+   "want": "150 PS (110 kW)"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "power",
+   "args": [
+    140000,
+    "ps"
+   ],
+   "want": "190 PS (140 kW)"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "power",
+   "args": [
+    224000,
+    "hp"
+   ],
+   "want": "300 hp (224 kW)"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "power",
+   "args": [
+    110325,
+    null
+   ],
+   "want": "150 PS (110 kW)"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "hours",
+   "args": [
+    1250.4
+   ],
+   "want": "1,250.4 h"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "hours",
+   "args": [
+    1262
+   ],
+   "want": "1,262 h"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "hours",
+   "args": [
+    0.05
+   ],
+   "want": "0.1 h"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "date",
+   "args": [
+    "2026-11-30"
+   ],
+   "want": "2026-11-30"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "date",
+   "args": [
+    "2026-01-05"
+   ],
+   "want": "2026-01-05"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "number",
+   "args": [
+    2.5,
+    0,
+    0
+   ],
+   "want": "3"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "number",
+   "args": [
+    1234.565,
+    0,
+    2
+   ],
+   "want": "1,234.57"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "number",
+   "args": [
+    1.005,
+    0,
+    2
+   ],
+   "want": "1.01"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "number",
+   "args": [
+    -0.004,
+    0,
+    2
+   ],
+   "want": "-0"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "number",
+   "args": [
+    1234,
+    2,
+    2
+   ],
+   "want": "1,234.00"
+  },
+  {
+   "prefs": "uk_point",
+   "fn": "number",
+   "args": [
+    999999.95,
+    0,
+    1
+   ],
+   "want": "1,000,000"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "money",
+   "args": [
+    0
+   ],
+   "want": "0,00 CHF"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "money",
+   "args": [
+    8950
+   ],
+   "want": "89,50 CHF"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "money",
+   "args": [
+    123456789
+   ],
+   "want": "1.234.567,89 CHF"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "money",
+   "args": [
+    -300
+   ],
+   "want": "-3,00 CHF"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "money",
+   "args": [
+    5
+   ],
+   "want": "0,05 CHF"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "distance",
+   "args": [
+    215000,
+    "km"
+   ],
+   "want": "215.000 km"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "distance",
+   "args": [
+    215000,
+    "mi"
+   ],
+   "want": "133.595 mi"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "distance",
+   "args": [
+    1,
+    "mi"
+   ],
+   "want": "1 mi"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "distance",
+   "args": [
+    0,
+    "km"
+   ],
+   "want": "0 km"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "volume",
+   "args": [
+    6500
+   ],
+   "want": "6,87 qt"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "volume",
+   "args": [
+    4250
+   ],
+   "want": "4,49 qt"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "volume",
+   "args": [
+    946
+   ],
+   "want": "1 qt"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "volume",
+   "args": [
+    1000
+   ],
+   "want": "1,06 qt"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "quantity",
+   "args": [
+    5000,
+    "L"
+   ],
+   "want": "5 L"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "quantity",
+   "args": [
+    250,
+    "mL"
+   ],
+   "want": "250 mL"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "quantity",
+   "args": [
+    5678,
+    "qt"
+   ],
+   "want": "6 qt"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "quantity",
+   "args": [
+    18927,
+    "gal"
+   ],
+   "want": "5 gal"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "quantity",
+   "args": [
+    355,
+    "fl_oz"
+   ],
+   "want": "12 fl oz"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "torque",
+   "args": [
+    110
+   ],
+   "want": "110 Nm"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "torque",
+   "args": [
+    120.5
+   ],
+   "want": "120,5 Nm"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "torque",
+   "args": [
+    13.5
+   ],
+   "want": "13,5 Nm"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "pressure",
+   "args": [
+    2.2
+   ],
+   "want": "2,2 bar"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "pressure",
+   "args": [
+    2.45
+   ],
+   "want": "2,45 bar"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "pressure",
+   "args": [
+    0.125
+   ],
+   "want": "0,13 bar"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "pressureRange",
+   "args": [
+    2.2,
+    2.4
+   ],
+   "want": "2,2–2,4 bar"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    null
+   ],
+   "want": "2,3 bar"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    2.3
+   ],
+   "want": "2,3 bar"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "displacement",
+   "args": [
+    1995,
+    null
+   ],
+   "want": "1.995 cm³"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "displacement",
+   "args": [
+    1995,
+    "l"
+   ],
+   "want": "2 L"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "displacement",
+   "args": [
+    5654,
+    "ci"
+   ],
+   "want": "345 ci"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "displacement",
+   "args": [
+    124,
+    null
+   ],
+   "want": "124 cm³"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "power",
+   "args": [
+    110000,
+    null
+   ],
+   "want": "110 kW (150 PS)"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "power",
+   "args": [
+    140000,
+    "ps"
+   ],
+   "want": "190 PS (140 kW)"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "power",
+   "args": [
+    224000,
+    "hp"
+   ],
+   "want": "300 hp (224 kW)"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "power",
+   "args": [
+    110325,
+    null
+   ],
+   "want": "110 kW (150 PS)"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "hours",
+   "args": [
+    1250.4
+   ],
+   "want": "1.250,4 h"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "hours",
+   "args": [
+    1262
+   ],
+   "want": "1.262 h"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "hours",
+   "args": [
+    0.05
+   ],
+   "want": "0,1 h"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "date",
+   "args": [
+    "2026-11-30"
+   ],
+   "want": "30.11.2026"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "date",
+   "args": [
+    "2026-01-05"
+   ],
+   "want": "05.01.2026"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "number",
+   "args": [
+    2.5,
+    0,
+    0
+   ],
+   "want": "3"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "number",
+   "args": [
+    1234.565,
+    0,
+    2
+   ],
+   "want": "1.234,57"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "number",
+   "args": [
+    1.005,
+    0,
+    2
+   ],
+   "want": "1,01"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "number",
+   "args": [
+    -0.004,
+    0,
+    2
+   ],
+   "want": "-0"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "number",
+   "args": [
+    1234,
+    2,
+    2
+   ],
+   "want": "1.234,00"
+  },
+  {
+   "prefs": "chf_comma",
+   "fn": "number",
+   "args": [
+    999999.95,
+    0,
+    1
+   ],
+   "want": "1.000.000"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "money",
+   "args": [
+    0
+   ],
+   "want": "CHF 0.00"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "money",
+   "args": [
+    8950
+   ],
+   "want": "CHF 89.50"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "money",
+   "args": [
+    123456789
+   ],
+   "want": "CHF 1,234,567.89"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "money",
+   "args": [
+    -300
+   ],
+   "want": "-CHF 3.00"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "money",
+   "args": [
+    5
+   ],
+   "want": "CHF 0.05"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "distance",
+   "args": [
+    215000,
+    "km"
+   ],
+   "want": "215,000 km"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "distance",
+   "args": [
+    215000,
+    "mi"
+   ],
+   "want": "133,595 mi"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "distance",
+   "args": [
+    1,
+    "mi"
+   ],
+   "want": "1 mi"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "distance",
+   "args": [
+    0,
+    "km"
+   ],
+   "want": "0 km"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "volume",
+   "args": [
+    6500
+   ],
+   "want": "6.5 L"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "volume",
+   "args": [
+    4250
+   ],
+   "want": "4.25 L"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "volume",
+   "args": [
+    946
+   ],
+   "want": "0.946 L"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "volume",
+   "args": [
+    1000
+   ],
+   "want": "1 L"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "quantity",
+   "args": [
+    5000,
+    "L"
+   ],
+   "want": "5 L"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "quantity",
+   "args": [
+    250,
+    "mL"
+   ],
+   "want": "250 mL"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "quantity",
+   "args": [
+    5678,
+    "qt"
+   ],
+   "want": "6 qt"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "quantity",
+   "args": [
+    18927,
+    "gal"
+   ],
+   "want": "5 gal"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "quantity",
+   "args": [
+    355,
+    "fl_oz"
+   ],
+   "want": "12 fl oz"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "torque",
+   "args": [
+    110
+   ],
+   "want": "110 Nm"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "torque",
+   "args": [
+    120.5
+   ],
+   "want": "120.5 Nm"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "torque",
+   "args": [
+    13.5
+   ],
+   "want": "13.5 Nm"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "pressure",
+   "args": [
+    2.2
+   ],
+   "want": "2.2 bar"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "pressure",
+   "args": [
+    2.45
+   ],
+   "want": "2.45 bar"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "pressure",
+   "args": [
+    0.125
+   ],
+   "want": "0.13 bar"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "pressureRange",
+   "args": [
+    2.2,
+    2.4
+   ],
+   "want": "2.2–2.4 bar"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    null
+   ],
+   "want": "2.3 bar"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    2.3
+   ],
+   "want": "2.3 bar"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "displacement",
+   "args": [
+    1995,
+    null
+   ],
+   "want": "1,995 cm³"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "displacement",
+   "args": [
+    1995,
+    "l"
+   ],
+   "want": "2 L"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "displacement",
+   "args": [
+    5654,
+    "ci"
+   ],
+   "want": "345 ci"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "displacement",
+   "args": [
+    124,
+    null
+   ],
+   "want": "124 cm³"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "power",
+   "args": [
+    110000,
+    null
+   ],
+   "want": "110 kW (150 PS)"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "power",
+   "args": [
+    140000,
+    "ps"
+   ],
+   "want": "190 PS (140 kW)"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "power",
+   "args": [
+    224000,
+    "hp"
+   ],
+   "want": "300 hp (224 kW)"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "power",
+   "args": [
+    110325,
+    null
+   ],
+   "want": "110 kW (150 PS)"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "hours",
+   "args": [
+    1250.4
+   ],
+   "want": "1,250.4 h"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "hours",
+   "args": [
+    1262
+   ],
+   "want": "1,262 h"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "hours",
+   "args": [
+    0.05
+   ],
+   "want": "0.1 h"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "date",
+   "args": [
+    "2026-11-30"
+   ],
+   "want": "2026-11-30"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "date",
+   "args": [
+    "2026-01-05"
+   ],
+   "want": "2026-01-05"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "number",
+   "args": [
+    2.5,
+    0,
+    0
+   ],
+   "want": "3"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "number",
+   "args": [
+    1234.565,
+    0,
+    2
+   ],
+   "want": "1,234.57"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "number",
+   "args": [
+    1.005,
+    0,
+    2
+   ],
+   "want": "1.01"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "number",
+   "args": [
+    -0.004,
+    0,
+    2
+   ],
+   "want": "-0"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "number",
+   "args": [
+    1234,
+    2,
+    2
+   ],
+   "want": "1,234.00"
+  },
+  {
+   "prefs": "chf_point",
+   "fn": "number",
+   "args": [
+    999999.95,
+    0,
+    1
+   ],
+   "want": "1,000,000"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "money",
+   "args": [
+    0
+   ],
+   "want": "kr 0.00"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "money",
+   "args": [
+    8950
+   ],
+   "want": "kr 89.50"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "money",
+   "args": [
+    123456789
+   ],
+   "want": "kr 1,234,567.89"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "money",
+   "args": [
+    -300
+   ],
+   "want": "-kr 3.00"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "money",
+   "args": [
+    5
+   ],
+   "want": "kr 0.05"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "distance",
+   "args": [
+    215000,
+    "km"
+   ],
+   "want": "215,000 km"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "distance",
+   "args": [
+    215000,
+    "mi"
+   ],
+   "want": "133,595 mi"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "distance",
+   "args": [
+    1,
+    "mi"
+   ],
+   "want": "1 mi"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "distance",
+   "args": [
+    0,
+    "km"
+   ],
+   "want": "0 km"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "volume",
+   "args": [
+    6500
+   ],
+   "want": "6.5 L"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "volume",
+   "args": [
+    4250
+   ],
+   "want": "4.25 L"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "volume",
+   "args": [
+    946
+   ],
+   "want": "0.946 L"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "volume",
+   "args": [
+    1000
+   ],
+   "want": "1 L"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "quantity",
+   "args": [
+    5000,
+    "L"
+   ],
+   "want": "5 L"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "quantity",
+   "args": [
+    250,
+    "mL"
+   ],
+   "want": "250 mL"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "quantity",
+   "args": [
+    5678,
+    "qt"
+   ],
+   "want": "6 qt"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "quantity",
+   "args": [
+    18927,
+    "gal"
+   ],
+   "want": "5 gal"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "quantity",
+   "args": [
+    355,
+    "fl_oz"
+   ],
+   "want": "12 fl oz"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "torque",
+   "args": [
+    110
+   ],
+   "want": "110 Nm"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "torque",
+   "args": [
+    120.5
+   ],
+   "want": "120.5 Nm"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "torque",
+   "args": [
+    13.5
+   ],
+   "want": "13.5 Nm"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "pressure",
+   "args": [
+    2.2
+   ],
+   "want": "2.2 bar"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "pressure",
+   "args": [
+    2.45
+   ],
+   "want": "2.45 bar"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "pressure",
+   "args": [
+    0.125
+   ],
+   "want": "0.13 bar"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "pressureRange",
+   "args": [
+    2.2,
+    2.4
+   ],
+   "want": "2.2–2.4 bar"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    null
+   ],
+   "want": "2.3 bar"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    2.3
+   ],
+   "want": "2.3 bar"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "displacement",
+   "args": [
+    1995,
+    null
+   ],
+   "want": "1,995 cm³"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "displacement",
+   "args": [
+    1995,
+    "l"
+   ],
+   "want": "2 L"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "displacement",
+   "args": [
+    5654,
+    "ci"
+   ],
+   "want": "345 ci"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "displacement",
+   "args": [
+    124,
+    null
+   ],
+   "want": "124 cm³"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "power",
+   "args": [
+    110000,
+    null
+   ],
+   "want": "110 kW (150 PS)"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "power",
+   "args": [
+    140000,
+    "ps"
+   ],
+   "want": "190 PS (140 kW)"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "power",
+   "args": [
+    224000,
+    "hp"
+   ],
+   "want": "300 hp (224 kW)"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "power",
+   "args": [
+    110325,
+    null
+   ],
+   "want": "110 kW (150 PS)"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "hours",
+   "args": [
+    1250.4
+   ],
+   "want": "1,250.4 h"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "hours",
+   "args": [
+    1262
+   ],
+   "want": "1,262 h"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "hours",
+   "args": [
+    0.05
+   ],
+   "want": "0.1 h"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "date",
+   "args": [
+    "2026-11-30"
+   ],
+   "want": "2026-11-30"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "date",
+   "args": [
+    "2026-01-05"
+   ],
+   "want": "2026-01-05"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "number",
+   "args": [
+    2.5,
+    0,
+    0
+   ],
+   "want": "3"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "number",
+   "args": [
+    1234.565,
+    0,
+    2
+   ],
+   "want": "1,234.57"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "number",
+   "args": [
+    1.005,
+    0,
+    2
+   ],
+   "want": "1.01"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "number",
+   "args": [
+    -0.004,
+    0,
+    2
+   ],
+   "want": "-0"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "number",
+   "args": [
+    1234,
+    2,
+    2
+   ],
+   "want": "1,234.00"
+  },
+  {
+   "prefs": "sek_point",
+   "fn": "number",
+   "args": [
+    999999.95,
+    0,
+    1
+   ],
+   "want": "1,000,000"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "money",
+   "args": [
+    0
+   ],
+   "want": "EUR 0.00"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "money",
+   "args": [
+    8950
+   ],
+   "want": "EUR 89.50"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "money",
+   "args": [
+    123456789
+   ],
+   "want": "EUR 1,234,567.89"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "money",
+   "args": [
+    -300
+   ],
+   "want": "-EUR 3.00"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "money",
+   "args": [
+    5
+   ],
+   "want": "EUR 0.05"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "distance",
+   "args": [
+    215000,
+    "km"
+   ],
+   "want": "215,000 km"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "distance",
+   "args": [
+    215000,
+    "mi"
+   ],
+   "want": "133,595 mi"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "distance",
+   "args": [
+    1,
+    "mi"
+   ],
+   "want": "1 mi"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "distance",
+   "args": [
+    0,
+    "km"
+   ],
+   "want": "0 km"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "volume",
+   "args": [
+    6500
+   ],
+   "want": "6.5 L"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "volume",
+   "args": [
+    4250
+   ],
+   "want": "4.25 L"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "volume",
+   "args": [
+    946
+   ],
+   "want": "0.946 L"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "volume",
+   "args": [
+    1000
+   ],
+   "want": "1 L"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "quantity",
+   "args": [
+    5000,
+    "L"
+   ],
+   "want": "5 L"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "quantity",
+   "args": [
+    250,
+    "mL"
+   ],
+   "want": "250 mL"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "quantity",
+   "args": [
+    5678,
+    "qt"
+   ],
+   "want": "6 qt"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "quantity",
+   "args": [
+    18927,
+    "gal"
+   ],
+   "want": "5 gal"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "quantity",
+   "args": [
+    355,
+    "fl_oz"
+   ],
+   "want": "12 fl oz"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "torque",
+   "args": [
+    110
+   ],
+   "want": "110 Nm"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "torque",
+   "args": [
+    120.5
+   ],
+   "want": "120.5 Nm"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "torque",
+   "args": [
+    13.5
+   ],
+   "want": "13.5 Nm"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "pressure",
+   "args": [
+    2.2
+   ],
+   "want": "2.2 bar"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "pressure",
+   "args": [
+    2.45
+   ],
+   "want": "2.45 bar"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "pressure",
+   "args": [
+    0.125
+   ],
+   "want": "0.13 bar"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "pressureRange",
+   "args": [
+    2.2,
+    2.4
+   ],
+   "want": "2.2–2.4 bar"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    null
+   ],
+   "want": "2.3 bar"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    2.3
+   ],
+   "want": "2.3 bar"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "displacement",
+   "args": [
+    1995,
+    null
+   ],
+   "want": "1,995 cm³"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "displacement",
+   "args": [
+    1995,
+    "l"
+   ],
+   "want": "2 L"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "displacement",
+   "args": [
+    5654,
+    "ci"
+   ],
+   "want": "345 ci"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "displacement",
+   "args": [
+    124,
+    null
+   ],
+   "want": "124 cm³"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "power",
+   "args": [
+    110000,
+    null
+   ],
+   "want": "110 kW (150 PS)"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "power",
+   "args": [
+    140000,
+    "ps"
+   ],
+   "want": "190 PS (140 kW)"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "power",
+   "args": [
+    224000,
+    "hp"
+   ],
+   "want": "300 hp (224 kW)"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "power",
+   "args": [
+    110325,
+    null
+   ],
+   "want": "110 kW (150 PS)"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "hours",
+   "args": [
+    1250.4
+   ],
+   "want": "1,250.4 h"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "hours",
+   "args": [
+    1262
+   ],
+   "want": "1,262 h"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "hours",
+   "args": [
+    0.05
+   ],
+   "want": "0.1 h"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "date",
+   "args": [
+    "2026-11-30"
+   ],
+   "want": "2026-11-30"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "date",
+   "args": [
+    "2026-01-05"
+   ],
+   "want": "2026-01-05"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "number",
+   "args": [
+    2.5,
+    0,
+    0
+   ],
+   "want": "3"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "number",
+   "args": [
+    1234.565,
+    0,
+    2
+   ],
+   "want": "1,234.57"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "number",
+   "args": [
+    1.005,
+    0,
+    2
+   ],
+   "want": "1.01"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "number",
+   "args": [
+    -0.004,
+    0,
+    2
+   ],
+   "want": "-0"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "number",
+   "args": [
+    1234,
+    2,
+    2
+   ],
+   "want": "1,234.00"
+  },
+  {
+   "prefs": "symbol_point",
+   "fn": "number",
+   "args": [
+    999999.95,
+    0,
+    1
+   ],
+   "want": "1,000,000"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "money",
+   "args": [
+    0
+   ],
+   "want": "0,00 US$"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "money",
+   "args": [
+    8950
+   ],
+   "want": "89,50 US$"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "money",
+   "args": [
+    123456789
+   ],
+   "want": "1.234.567,89 US$"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "money",
+   "args": [
+    -300
+   ],
+   "want": "-3,00 US$"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "money",
+   "args": [
+    5
+   ],
+   "want": "0,05 US$"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "distance",
+   "args": [
+    215000,
+    "km"
+   ],
+   "want": "215.000 km"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "distance",
+   "args": [
+    215000,
+    "mi"
+   ],
+   "want": "133.595 mi"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "distance",
+   "args": [
+    1,
+    "mi"
+   ],
+   "want": "1 mi"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "distance",
+   "args": [
+    0,
+    "km"
+   ],
+   "want": "0 km"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "volume",
+   "args": [
+    6500
+   ],
+   "want": "6,5 L"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "volume",
+   "args": [
+    4250
+   ],
+   "want": "4,25 L"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "volume",
+   "args": [
+    946
+   ],
+   "want": "0,946 L"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "volume",
+   "args": [
+    1000
+   ],
+   "want": "1 L"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "quantity",
+   "args": [
+    5000,
+    "L"
+   ],
+   "want": "5 L"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "quantity",
+   "args": [
+    250,
+    "mL"
+   ],
+   "want": "250 mL"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "quantity",
+   "args": [
+    5678,
+    "qt"
+   ],
+   "want": "6 qt"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "quantity",
+   "args": [
+    18927,
+    "gal"
+   ],
+   "want": "5 gal"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "quantity",
+   "args": [
+    355,
+    "fl_oz"
+   ],
+   "want": "12 fl oz"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "torque",
+   "args": [
+    110
+   ],
+   "want": "110 Nm"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "torque",
+   "args": [
+    120.5
+   ],
+   "want": "120,5 Nm"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "torque",
+   "args": [
+    13.5
+   ],
+   "want": "13,5 Nm"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "pressure",
+   "args": [
+    2.2
+   ],
+   "want": "2,2 bar"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "pressure",
+   "args": [
+    2.45
+   ],
+   "want": "2,45 bar"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "pressure",
+   "args": [
+    0.125
+   ],
+   "want": "0,13 bar"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "pressureRange",
+   "args": [
+    2.2,
+    2.4
+   ],
+   "want": "2,2–2,4 bar"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    null
+   ],
+   "want": "2,3 bar"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    2.3
+   ],
+   "want": "2,3 bar"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "displacement",
+   "args": [
+    1995,
+    null
+   ],
+   "want": "1.995 cm³"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "displacement",
+   "args": [
+    1995,
+    "l"
+   ],
+   "want": "2 L"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "displacement",
+   "args": [
+    5654,
+    "ci"
+   ],
+   "want": "345 ci"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "displacement",
+   "args": [
+    124,
+    null
+   ],
+   "want": "124 cm³"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "power",
+   "args": [
+    110000,
+    null
+   ],
+   "want": "110 kW (150 PS)"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "power",
+   "args": [
+    140000,
+    "ps"
+   ],
+   "want": "190 PS (140 kW)"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "power",
+   "args": [
+    224000,
+    "hp"
+   ],
+   "want": "300 hp (224 kW)"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "power",
+   "args": [
+    110325,
+    null
+   ],
+   "want": "110 kW (150 PS)"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "hours",
+   "args": [
+    1250.4
+   ],
+   "want": "1.250,4 h"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "hours",
+   "args": [
+    1262
+   ],
+   "want": "1.262 h"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "hours",
+   "args": [
+    0.05
+   ],
+   "want": "0,1 h"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "date",
+   "args": [
+    "2026-11-30"
+   ],
+   "want": "30.11.2026"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "date",
+   "args": [
+    "2026-01-05"
+   ],
+   "want": "05.01.2026"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "number",
+   "args": [
+    2.5,
+    0,
+    0
+   ],
+   "want": "3"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "number",
+   "args": [
+    1234.565,
+    0,
+    2
+   ],
+   "want": "1.234,57"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "number",
+   "args": [
+    1.005,
+    0,
+    2
+   ],
+   "want": "1,01"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "number",
+   "args": [
+    -0.004,
+    0,
+    2
+   ],
+   "want": "-0"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "number",
+   "args": [
+    1234,
+    2,
+    2
+   ],
+   "want": "1.234,00"
+  },
+  {
+   "prefs": "symbol_comma",
+   "fn": "number",
+   "args": [
+    999999.95,
+    0,
+    1
+   ],
+   "want": "1.000.000"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "money",
+   "args": [
+    0
+   ],
+   "want": "XXQ 0.00"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "money",
+   "args": [
+    8950
+   ],
+   "want": "XXQ 89.50"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "money",
+   "args": [
+    123456789
+   ],
+   "want": "XXQ 1,234,567.89"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "money",
+   "args": [
+    -300
+   ],
+   "want": "-XXQ 3.00"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "money",
+   "args": [
+    5
+   ],
+   "want": "XXQ 0.05"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "distance",
+   "args": [
+    215000,
+    "km"
+   ],
+   "want": "215,000 km"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "distance",
+   "args": [
+    215000,
+    "mi"
+   ],
+   "want": "133,595 mi"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "distance",
+   "args": [
+    1,
+    "mi"
+   ],
+   "want": "1 mi"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "distance",
+   "args": [
+    0,
+    "km"
+   ],
+   "want": "0 km"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "volume",
+   "args": [
+    6500
+   ],
+   "want": "6.5 L"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "volume",
+   "args": [
+    4250
+   ],
+   "want": "4.25 L"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "volume",
+   "args": [
+    946
+   ],
+   "want": "0.946 L"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "volume",
+   "args": [
+    1000
+   ],
+   "want": "1 L"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "quantity",
+   "args": [
+    5000,
+    "L"
+   ],
+   "want": "5 L"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "quantity",
+   "args": [
+    250,
+    "mL"
+   ],
+   "want": "250 mL"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "quantity",
+   "args": [
+    5678,
+    "qt"
+   ],
+   "want": "6 qt"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "quantity",
+   "args": [
+    18927,
+    "gal"
+   ],
+   "want": "5 gal"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "quantity",
+   "args": [
+    355,
+    "fl_oz"
+   ],
+   "want": "12 fl oz"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "torque",
+   "args": [
+    110
+   ],
+   "want": "110 Nm"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "torque",
+   "args": [
+    120.5
+   ],
+   "want": "120.5 Nm"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "torque",
+   "args": [
+    13.5
+   ],
+   "want": "13.5 Nm"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "pressure",
+   "args": [
+    2.2
+   ],
+   "want": "2.2 bar"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "pressure",
+   "args": [
+    2.45
+   ],
+   "want": "2.45 bar"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "pressure",
+   "args": [
+    0.125
+   ],
+   "want": "0.13 bar"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "pressureRange",
+   "args": [
+    2.2,
+    2.4
+   ],
+   "want": "2.2–2.4 bar"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    null
+   ],
+   "want": "2.3 bar"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "pressureRange",
+   "args": [
+    2.3,
+    2.3
+   ],
+   "want": "2.3 bar"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "displacement",
+   "args": [
+    1995,
+    null
+   ],
+   "want": "1,995 cm³"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "displacement",
+   "args": [
+    1995,
+    "l"
+   ],
+   "want": "2 L"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "displacement",
+   "args": [
+    5654,
+    "ci"
+   ],
+   "want": "345 ci"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "displacement",
+   "args": [
+    124,
+    null
+   ],
+   "want": "124 cm³"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "power",
+   "args": [
+    110000,
+    null
+   ],
+   "want": "110 kW (150 PS)"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "power",
+   "args": [
+    140000,
+    "ps"
+   ],
+   "want": "190 PS (140 kW)"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "power",
+   "args": [
+    224000,
+    "hp"
+   ],
+   "want": "300 hp (224 kW)"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "power",
+   "args": [
+    110325,
+    null
+   ],
+   "want": "110 kW (150 PS)"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "hours",
+   "args": [
+    1250.4
+   ],
+   "want": "1,250.4 h"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "hours",
+   "args": [
+    1262
+   ],
+   "want": "1,262 h"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "hours",
+   "args": [
+    0.05
+   ],
+   "want": "0.1 h"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "date",
+   "args": [
+    "2026-11-30"
+   ],
+   "want": "2026-11-30"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "date",
+   "args": [
+    "2026-01-05"
+   ],
+   "want": "2026-01-05"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "number",
+   "args": [
+    2.5,
+    0,
+    0
+   ],
+   "want": "3"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "number",
+   "args": [
+    1234.565,
+    0,
+    2
+   ],
+   "want": "1,234.57"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "number",
+   "args": [
+    1.005,
+    0,
+    2
+   ],
+   "want": "1.01"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "number",
+   "args": [
+    -0.004,
+    0,
+    2
+   ],
+   "want": "-0"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "number",
+   "args": [
+    1234,
+    2,
+    2
+   ],
+   "want": "1,234.00"
+  },
+  {
+   "prefs": "bad_currency",
+   "fn": "number",
+   "args": [
+    999999.95,
+    0,
+    1
+   ],
+   "want": "1,000,000"
+  }
+ ]
+}

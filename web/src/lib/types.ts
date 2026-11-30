@@ -1000,6 +1000,7 @@ export type EmailKind =
   | 'password_changed'
   | 'email_changed'
   | 'invitation'
+  | 'history'
 
 export interface EmailDelivery {
   id: number

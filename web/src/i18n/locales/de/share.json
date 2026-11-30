@@ -15,5 +15,6 @@
   "notFound": {
     "title": "Link nicht gefunden",
     "body": "Diesen Link gibt es nicht oder der Besitzer hat ihn ausgeschaltet."
-  }
+  },
+  "downloadPdf": "PDF herunterladen"
 }

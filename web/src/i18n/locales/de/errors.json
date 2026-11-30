@@ -151,7 +151,7 @@
   },
   "instance": {
     "logo_type_not_allowed": "Das Logo muss ein PNG-, JPEG- oder SVG-Bild sein.",
-    "logo_too_large": "Das Logo ist größer als {{max_kb}} KB."
+    "logo_too_large": "Das Logo ist größer als {{max_mb}} MB."
   },
   "share": {
     "disabled": "Öffentliche Links sind auf diesem Server ausgeschaltet."
@@ -186,6 +186,7 @@
     "managed_by_environment": "Der Mailserver ist über Umgebungsvariablen festgelegt.",
     "reset_unavailable": "Passwort zurücksetzen per E-Mail ist auf diesem Server nicht verfügbar.",
     "link_expired": "Der Link ist abgelaufen, bevor die E-Mail gesendet werden konnte.",
-    "invitations_unavailable": "Einladungen brauchen eingeschaltete E-Mail und TORQ_BASE_URL."
+    "invitations_unavailable": "Einladungen brauchen eingeschaltete E-Mail und TORQ_BASE_URL.",
+    "address_unconfirmed": "Bestätige zuerst deine E-Mail-Adresse: Öffne den Link, den torq dir geschickt hat, oder bitte einen Administrator, deine Adresse einzutragen."
   }
 }

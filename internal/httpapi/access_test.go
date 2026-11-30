@@ -129,7 +129,7 @@ var (
 // this order against the editable vehicle, so deletes come last, children
 // before their parents.
 var accessRoutes = []accessRoute{
-	{pattern: "GET /instance"}, {pattern: "GET /instance/logo"}, {pattern: "GET /shared/{token}"},
+	{pattern: "GET /instance"}, {pattern: "GET /instance/logo"}, {pattern: "GET /shared/{token}"}, {pattern: "GET /shared/{token}/pdf"},
 	{pattern: "GET /setup/status"}, {pattern: "POST /setup"}, {pattern: "POST /auth/login"},
 	{pattern: "POST /auth/logout"}, {pattern: "GET /auth/me"}, {pattern: "POST /auth/password"},
 	{pattern: "PATCH /me/preferences"}, {pattern: "GET /me/sessions"}, {pattern: "DELETE /me/sessions/{id}"},
@@ -234,6 +234,7 @@ var accessRoutes = []accessRoute{
 	{pattern: "GET /reports/costs", path: fixed("/reports/costs?from=2026-01-01&to=2026-12-31"), list: true},
 	{pattern: "GET /vehicles/{id}/timeline", path: id("/vehicles/", vehicleOf, "/timeline")},
 	{pattern: "GET /vehicles/{id}/history", path: id("/vehicles/", vehicleOf, "/history?format=json&download=0")},
+	{pattern: "POST /vehicles/{id}/history/email", path: id("/vehicles/", vehicleOf, "/history/email")},
 	// Deletes: children first, the vehicle last.
 	{pattern: "DELETE /attachments/{id}", path: id("/attachments/", logFileOf, "")},
 	{pattern: "DELETE /vehicles/{id}/avatar", path: id("/vehicles/", vehicleOf, "/avatar")},

@@ -63,7 +63,8 @@
     "email_confirm": "Adressbestätigung",
     "password_changed": "Passwort geändert",
     "email_changed": "Adresse geändert",
-    "invitation": "Einladung"
+    "invitation": "Einladung",
+    "history": "Fahrzeughistorie"
   },
   "status": {
     "pending": "In Warteschlange",

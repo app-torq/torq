@@ -216,7 +216,7 @@
       "uploadLogo": "Upload logo",
       "replaceLogo": "Replace logo",
       "removeLogo": "Remove logo",
-      "logoHint": "PNG, JPEG or SVG, at most {{max_kb}} KB. It replaces the torq logo; anyone who can reach this server sees it on the sign-in page.",
+      "logoHint": "PNG, JPEG or SVG, at most {{max_mb}} MB. It replaces the torq logo; anyone who can reach this server sees it on the sign-in page. History PDFs show PNG and JPEG logos only.",
       "name": "Name",
       "nameHint": "Shown next to the logo. Leave it empty if your logo already contains the name. Anyone who can reach this server sees it on the sign-in page.",
       "contact": "Contact details",
