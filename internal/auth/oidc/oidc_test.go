@@ -3,6 +3,7 @@ package oidc_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"net/url"
 	"slices"
 	"testing"
@@ -15,7 +16,7 @@ import (
 
 func setup(t *testing.T) (*oidctest.Server, *oidc.Provider) {
 	t.Helper()
-	fake := oidctest.New(t, "torq", "secret")
+	fake := oidctest.New(t, "torq", "secret", "https://torq.example/api/v1/auth/oidc/callback")
 	p := oidc.New(config.OIDC{Issuer: fake.Issuer(), ClientID: "torq", ClientSecret: "secret", GroupsClaim: "groups"},
 		"https://torq.example", nil, time.Now)
 	return fake, p
@@ -109,7 +110,7 @@ func TestProviderDown(t *testing.T) {
 }
 
 func TestProviderRecovers(t *testing.T) {
-	fake := oidctest.New(t, "torq", "secret")
+	fake := oidctest.New(t, "torq", "secret", "https://torq.example/api/v1/auth/oidc/callback")
 	now := time.Now()
 	clock := func() time.Time { return now }
 	p := oidc.New(config.OIDC{Issuer: fake.Issuer(), ClientID: "torq", ClientSecret: "secret"}, "https://torq.example", nil, clock)
@@ -203,5 +204,23 @@ func TestMatchRole(t *testing.T) {
 	}
 	if _, ok := oidc.MatchRole(nil, []string{"torq-admins"}); ok {
 		t.Fatal("matched without mapping")
+	}
+}
+
+func TestFakeRefusesOtherRedirects(t *testing.T) {
+	fake := oidctest.New(t, "torq", "secret", "https://torq.example/api/v1/auth/oidc/callback")
+	p := oidc.New(config.OIDC{Issuer: fake.Issuer(), ClientID: "torq", ClientSecret: "secret"}, "https://elsewhere.example", nil, time.Now)
+	f, _ := oidc.NewFlow(oidc.PurposeSignIn)
+	auth, err := p.AuthURL(f, "s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.Get(auth) //nolint:noctx // test
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("unregistered redirect: %d", resp.StatusCode)
 	}
 }

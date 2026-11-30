@@ -52,6 +52,9 @@ type grant struct {
 type Server struct {
 	*httptest.Server
 	ClientID, ClientSecret string
+	// RedirectURI is the client's only registered redirect URI; like a real
+	// provider, the fake refuses any other.
+	RedirectURI string
 
 	key, otherKey *rsa.PrivateKey
 
@@ -66,8 +69,9 @@ type Server struct {
 	Authorizations int
 }
 
-// New starts a fake provider and stops it when t ends.
-func New(t testing.TB, clientID, clientSecret string) *Server {
+// New starts a fake provider for a client registered with redirectURI and
+// stops it when t ends.
+func New(t testing.TB, clientID, clientSecret, redirectURI string) *Server {
 	t.Helper()
 	gen := func() *rsa.PrivateKey {
 		k, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -77,7 +81,7 @@ func New(t testing.TB, clientID, clientSecret string) *Server {
 		return k
 	}
 	s := &Server{
-		ClientID: clientID, ClientSecret: clientSecret, key: gen(), otherKey: gen(),
+		ClientID: clientID, ClientSecret: clientSecret, RedirectURI: redirectURI, key: gen(), otherKey: gen(),
 		codes: map[string]*grant{}, tokens: map[string]Identity{},
 		id: Identity{Subject: "user-1"},
 	}
@@ -164,23 +168,27 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.Authorizations++
-	redirect := q.Get("redirect_uri")
-	if q.Get("client_id") != s.ClientID || redirect == "" || q.Get("response_type") != "code" ||
+	if q.Get("client_id") != s.ClientID || q.Get("redirect_uri") != s.RedirectURI || q.Get("response_type") != "code" ||
 		q.Get("code_challenge_method") != "S256" || q.Get("code_challenge") == "" || q.Get("state") == "" {
 		http.Error(w, "bad authorization request", http.StatusBadRequest)
 		return
 	}
-	back, _ := url.Parse(redirect)
+	// Always the registered URI, never the request's.
+	back, err := url.Parse(s.RedirectURI)
+	if err != nil {
+		http.Error(w, "bad redirect URI", http.StatusInternalServerError)
+		return
+	}
 	v := url.Values{"state": {q.Get("state")}}
 	if s.deny {
 		v.Set("error", "access_denied")
 	} else {
 		code := random()
-		s.codes[code] = &grant{id: s.id, tamper: s.tamper, nonce: q.Get("nonce"), challenge: q.Get("code_challenge"), redirect: redirect}
+		s.codes[code] = &grant{id: s.id, tamper: s.tamper, nonce: q.Get("nonce"), challenge: q.Get("code_challenge"), redirect: s.RedirectURI}
 		v.Set("code", code)
 	}
 	back.RawQuery = v.Encode()
-	http.Redirect(w, r, back.String(), http.StatusFound) //nolint:gosec // a fake provider redirects wherever the test asked
+	http.Redirect(w, r, back.String(), http.StatusFound)
 }
 
 func (s *Server) token(w http.ResponseWriter, r *http.Request) {

@@ -14,7 +14,7 @@ import (
 // configuration before the server starts.
 func oidcEnv(t *testing.T, mutate func(*config.Config)) (*env, *oidctest.Server) {
 	t.Helper()
-	fake := oidctest.New(t, "torq", "secret")
+	fake := oidctest.New(t, "torq", "secret", "https://torq.example.org/api/v1/auth/oidc/callback")
 	cfg, err := config.Load(func(k string) string {
 		switch k {
 		case "TORQ_DATA_DIR":
