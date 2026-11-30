@@ -23,7 +23,17 @@
     "mfa_invalid": "Dieser Code hat nicht funktioniert.",
     "mfa_challenge_expired": "Die Anmeldung ist abgelaufen. Bitte melde dich erneut an.",
     "mfa_setup_required": "Richte zuerst die Zwei-Faktor-Anmeldung ein.",
-    "link_invalid": "Dieser Link ist nicht mehr gültig. Links funktionieren einmal und laufen nach einer Weile ab."
+    "link_invalid": "Dieser Link ist nicht mehr gültig. Links funktionieren einmal und laufen nach einer Weile ab.",
+    "throttled_later": "Zu viele Versuche. Versuche es in ein paar Minuten erneut.",
+    "oidc_not_configured": "Single Sign-on ist auf diesem Server nicht eingerichtet.",
+    "oidc_unavailable": "Der Anmeldedienst ist gerade nicht erreichbar. Versuche es später erneut.",
+    "oidc_failed": "Die Anmeldung über den Anbieter ist fehlgeschlagen. Bitte versuche es erneut.",
+    "oidc_cancelled": "Die Anmeldung wurde abgebrochen.",
+    "oidc_expired": "Die Anmeldung hat zu lange gedauert oder wurde schon verwendet. Bitte starte neu.",
+    "oidc_not_linked": "Mit dieser Identität ist kein torq-Konto verknüpft. Melde dich mit deinem Passwort an und verknüpfe sie unter Einstellungen → Anmeldung & Sicherheit, oder bitte einen Administrator darum.",
+    "oidc_already_linked": "Diese Identität ist bereits mit einem torq-Konto verknüpft, oder dein Konto hat schon eine Verknüpfung.",
+    "oidc_last_method": "Das ist deine einzige Anmeldemöglichkeit und kann daher nicht entfernt werden.",
+    "local_signin_disabled": "Auf diesem Server meldest du dich per Single Sign-on an, Passwörter und Passkeys sind hier nicht nutzbar."
   },
   "setup": {
     "already_completed": "Diese Instanz ist bereits eingerichtet."

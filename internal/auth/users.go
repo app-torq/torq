@@ -44,14 +44,19 @@ type NewUser struct {
 	Role   Role
 	RoleID int64
 	Locale string
+	// noPassword creates an account without a local identity, for sign-in
+	// through the provider only (#46).
+	noPassword bool
 }
 
 func validateNewUser(in NewUser) error {
 	var v apperr.Validation
 	v.Check(!usernameRe.MatchString(in.Username), "username", "validation.username_format")
 	validateDisplayName(&v, in.DisplayName)
-	code := passwordError(in.Password)
-	v.Check(code != "", "password", code)
+	if !in.noPassword {
+		code := passwordError(in.Password)
+		v.Check(code != "", "password", code)
+	}
 	v.Check(in.Role != "" && in.Role != RoleAdmin && in.Role != RoleMember, "role", "validation.invalid_choice")
 	v.Check(in.Locale != "en" && in.Locale != "de", "locale", "validation.invalid_choice")
 	return v.Err()
@@ -158,10 +163,6 @@ func (u *Users) create(ctx context.Context, tx *sql.Tx, in NewUser) (User, error
 	if err != nil {
 		return User{}, err
 	}
-	hash, err := local.Hash(in.Password)
-	if err != nil {
-		return User{}, err
-	}
 	settings, err := q.GetInstanceSettings(ctx)
 	if err != nil {
 		return User{}, err
@@ -175,6 +176,13 @@ func (u *Users) create(ctx context.Context, tx *sql.Tx, in NewUser) (User, error
 		PowerUnit: f.PowerUnit, DistanceUnit: f.DistanceUnit, VolumeUnit: f.VolumeUnit, TorqueUnit: f.TorqueUnit,
 		PressureUnit: f.PressureUnit, DisplacementUnit: f.DisplacementUnit, CreatedAt: now, UpdatedAt: now,
 	})
+	if err != nil {
+		return User{}, err
+	}
+	if in.noPassword {
+		return FromStore(row), nil
+	}
+	hash, err := local.Hash(in.Password)
 	if err != nil {
 		return User{}, err
 	}

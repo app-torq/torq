@@ -81,7 +81,8 @@ func (s *Server) processResetRequest(ctx context.Context, login string) {
 		s.Log.ErrorContext(ctx, "password reset lookup", "err", err)
 		return
 	}
-	if !ok {
+	// Only administrators use passwords when local sign-in is limited (#46).
+	if !ok || (s.Config.LocalSignInAdminsOnly && !user.IsAdmin()) {
 		return
 	}
 	if ok, _ := s.reset.mails.Allow("user:" + strconv.FormatInt(user.ID, 10)); !ok {

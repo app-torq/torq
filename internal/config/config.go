@@ -53,6 +53,12 @@ type Config struct {
 	// SMTP is the mail server set by TORQ_SMTP_*, nil when TORQ_SMTP_HOST is
 	// unset (then administrators configure it in the app).
 	SMTP *mail.Config
+	// OIDC is the single sign-on provider set by TORQ_OIDC_*, nil when unset
+	// and in demo mode (#46).
+	OIDC *OIDC
+	// LocalSignInAdminsOnly is set when only administrators may sign in with
+	// a password or passkey (TORQ_LOCAL_SIGNIN=false, needs OIDC).
+	LocalSignInAdminsOnly bool
 }
 
 // MaxUploadBytes returns the per-file upload limit in bytes.
@@ -150,6 +156,10 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.SMTP = smtp
+
+	if err := loadOIDC(&cfg, getenv, get); err != nil {
+		return Config{}, err
+	}
 
 	switch cfg.LogLevel {
 	case "debug", "info", "warn", "error":

@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "19"
+  version: "20"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -707,6 +707,120 @@ paths:
       x-torq-error-codes:
         - demo.accounts_locked
         - user.invitation_pending
+      responses:
+        "204":
+          description: "Done; no body."
+        default:
+          $ref: "#/components/responses/Error"
+  /auth/oidc/start:
+    post:
+      operationId: startOIDC
+      summary: Start a sign-in, link or invitation acceptance through the single sign-on provider
+      description: "Web app only (API level 20): answers where to send the browser and sets a short-lived cookie that ties the flow to this browser. The provider then sends the browser to GET /auth/oidc/callback. purpose is sign_in, link (needs the session cookie) or invitation (with the invitation link's token and the chosen username and display name). locale (en or de) is the language for an account created on sign-in."
+      x-torq-access: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - purpose
+              properties:
+                purpose:
+                  type: string
+                  description: "sign_in, link or invitation."
+                locale:
+                  type: string
+                invitation:
+                  type: string
+                username:
+                  type: string
+                display_name:
+                  type: string
+              additionalProperties: false
+      x-torq-error-codes:
+        - auth.oidc_not_configured
+        - auth.oidc_unavailable
+        - auth.oidc_already_linked
+        - auth.link_invalid
+        - auth.throttled
+        - user.username_taken
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - redirect_url
+                properties:
+                  redirect_url:
+                    type: string
+                    description: The provider's authorization address to send the browser to.
+        default:
+          $ref: "#/components/responses/Error"
+  /auth/oidc/callback:
+    get:
+      operationId: oidcCallback
+      summary: Where the single sign-on provider sends the browser back
+      description: "Register TORQ_BASE_URL + /api/v1/auth/oidc/callback at the provider. Always answers 303 into the web app: / after a sign-in (session cookie set), /settings/security?oidc=linked after linking, /?username=…&accepted=1 after an invitation. Failures go back to the page the flow started from with ?error= and one of auth.oidc_not_configured, auth.oidc_unavailable, auth.oidc_failed, auth.oidc_cancelled, auth.oidc_expired, auth.oidc_not_linked, auth.oidc_already_linked, auth.throttled, auth.link_invalid, user.username_taken. API level 20."
+      x-torq-access: public
+      security: []
+      parameters:
+        - name: state
+          in: query
+          schema:
+            type: string
+        - name: code
+          in: query
+          schema:
+            type: string
+        - name: error
+          in: query
+          schema:
+            type: string
+      responses:
+        "303":
+          description: Redirect into the web app.
+          headers:
+            Location:
+              schema:
+                type: string
+  /me/oidc:
+    delete:
+      operationId: unlinkOIDC
+      summary: Remove the signed-in user's single sign-on link
+      description: "Only while another way in remains: a password or passkey the user may use. Sessions started through the link end. API level 20."
+      x-torq-access: member
+      x-torq-mfa-setup: true
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      x-torq-error-codes:
+        - demo.accounts_locked
+        - auth.oidc_last_method
+      responses:
+        "204":
+          description: "Done; no body."
+        default:
+          $ref: "#/components/responses/Error"
+  "/users/{id}/oidc":
+    delete:
+      operationId: removeUserOIDC
+      summary: "Remove a user's single sign-on link and end the sessions started through it"
+      description: API level 20.
+      x-torq-access: admin
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - demo.accounts_locked
       responses:
         "204":
           description: "Done; no body."
@@ -6868,6 +6982,14 @@ components:
         invitations:
           type: boolean
           description: "Administrators can invite users by email (POST /users/invitations): email is on and TORQ_BASE_URL is set. API level 18."
+        oidc:
+          description: "The single sign-on provider for the web app's sign-in button, or null when none is configured. API level 20."
+          oneOf:
+            - $ref: "#/components/schemas/OIDCInfo"
+            - type: "null"
+        local_sign_in:
+          type: boolean
+          description: "False when only administrators may sign in with a password or passkey; everyone else signs in through the provider. API level 20."
         spec_autofill:
           type: boolean
           description: The optional spec-sheet auto-fill is configured on this server.
@@ -8097,6 +8219,34 @@ components:
             - $ref: "#/components/schemas/UserRef"
             - type: "null"
       additionalProperties: false
+    OIDCInfo:
+      type: object
+      required:
+        - label
+      properties:
+        label:
+          description: "The provider's name for the button; null for the client's own default text."
+          oneOf:
+            - type: string
+            - type: "null"
+      additionalProperties: false
+    OIDCLink:
+      type: object
+      required:
+        - label
+        - linked_at
+        - last_login_at
+      properties:
+        label:
+          type: string
+          description: The provider's email address or username for the identity at the last link or sign-in.
+        linked_at:
+          type: string
+        last_login_at:
+          oneOf:
+            - type: string
+            - type: "null"
+      additionalProperties: false
     Invitation:
       type: object
       required:
@@ -8565,6 +8715,9 @@ components:
         os:
           type: string
           description: "Operating system parsed from the user agent, e.g. macOS or iOS; empty when unknown."
+        sign_in_method:
+          type: string
+          description: "oidc for a sign-in through the single sign-on provider, otherwise local. API level 20."
     Share:
       type: object
       required:
@@ -8822,6 +8975,14 @@ components:
         invitation:
           description: "Present only while the user hasn't accepted an invitation; such a user has an empty username and can't sign in yet. API level 18."
           $ref: "#/components/schemas/Invitation"
+        oidc:
+          description: "The account's single sign-on link, or null. API level 20."
+          oneOf:
+            - $ref: "#/components/schemas/OIDCLink"
+            - type: "null"
+        has_password:
+          type: boolean
+          description: "The account has a password. Accounts created through single sign-on have none. API level 20."
         username:
           type: string
           description: "Empty for a pending invitation (see invitation)."

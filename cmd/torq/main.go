@@ -14,12 +14,15 @@ import (
 	"time"
 	_ "time/tzdata" // lets TZ work on distroless images without zoneinfo
 
+	"github.com/app-torq/torq/internal/apperr"
+	"github.com/app-torq/torq/internal/auth"
 	"github.com/app-torq/torq/internal/auth/mfa"
 	"github.com/app-torq/torq/internal/clock"
 	"github.com/app-torq/torq/internal/config"
 	"github.com/app-torq/torq/internal/db"
 	"github.com/app-torq/torq/internal/httpapi"
 	"github.com/app-torq/torq/internal/scheduler"
+	"github.com/app-torq/torq/internal/store"
 	"github.com/app-torq/torq/web"
 )
 
@@ -67,6 +70,12 @@ func run() error {
 		return err
 	}
 	importCatalog(ctx, log, database)
+	if err := checkOIDCRoles(ctx, database, cfg.OIDC); err != nil {
+		return err
+	}
+	if cfg.OIDC != nil {
+		log.Info("single sign-on enabled", "issuer", cfg.OIDC.Issuer, "local_sign_in", !cfg.LocalSignInAdminsOnly)
+	}
 
 	box, err := mfa.OpenBox(cfg.DataDir)
 	if err != nil {
@@ -176,4 +185,31 @@ func healthcheck() int {
 		return 1
 	}
 	return 0
+}
+
+// checkOIDCRoles makes sure every role the single sign-on settings name
+// exists, so a typo stops startup instead of failing sign-ins (#46).
+func checkOIDCRoles(ctx context.Context, database *db.DB, o *config.OIDC) error {
+	if o == nil {
+		return nil
+	}
+	q := store.New(database.Reader)
+	check := func(variable, role string) error {
+		if _, err := auth.FindRoleByName(ctx, q, role); err != nil {
+			if e, ok := apperr.As(err); ok && e.Code == "not_found" {
+				return fmt.Errorf("%s: no role named %q", variable, role)
+			}
+			return err
+		}
+		return nil
+	}
+	if err := check("TORQ_OIDC_DEFAULT_ROLE", o.DefaultRole); err != nil {
+		return err
+	}
+	for _, m := range o.RoleMapping {
+		if err := check("TORQ_OIDC_ROLE_MAPPING", m.Role); err != nil {
+			return err
+		}
+	}
+	return nil
 }

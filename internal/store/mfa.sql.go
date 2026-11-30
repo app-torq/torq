@@ -49,6 +49,17 @@ func (q *Queries) CountRecoveryCodes(ctx context.Context, userID int64) (int64, 
 	return count, err
 }
 
+const countUserPasskeys = `-- name: CountUserPasskeys :one
+SELECT COUNT(*) FROM user_passkeys WHERE user_id = ?
+`
+
+func (q *Queries) CountUserPasskeys(ctx context.Context, userID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUserPasskeys, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deletePasskey = `-- name: DeletePasskey :execrows
 DELETE FROM user_passkeys WHERE id = ? AND user_id = ?
 `

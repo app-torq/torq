@@ -18,6 +18,7 @@ const ChallengeAttempts = 5
 type Store[T any] struct {
 	mu    sync.Mutex
 	now   func() time.Time
+	ttl   time.Duration
 	items map[string]*entry[T]
 }
 
@@ -27,9 +28,22 @@ type entry[T any] struct {
 	attempts int
 }
 
-// NewStore returns an empty store.
+// NewStore returns an empty store whose values last ChallengeTTL.
 func NewStore[T any](now func() time.Time) *Store[T] {
-	return &Store[T]{now: now, items: map[string]*entry[T]{}}
+	return NewStoreTTL[T](now, ChallengeTTL)
+}
+
+// NewStoreTTL returns an empty store whose values last ttl.
+func NewStoreTTL[T any](now func() time.Time, ttl time.Duration) *Store[T] {
+	return &Store[T]{now: now, ttl: ttl, items: map[string]*entry[T]{}}
+}
+
+// Len returns the number of valid values.
+func (s *Store[T]) Len() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sweep()
+	return len(s.items)
 }
 
 // Put stores v and returns its id.
@@ -40,7 +54,7 @@ func (s *Store[T]) Put(v T) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.sweep()
-	s.items[id] = &entry[T]{value: v, expires: s.now().Add(ChallengeTTL), attempts: ChallengeAttempts}
+	s.items[id] = &entry[T]{value: v, expires: s.now().Add(s.ttl), attempts: ChallengeAttempts}
 	return id
 }
 

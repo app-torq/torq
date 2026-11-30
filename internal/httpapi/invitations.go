@@ -306,6 +306,10 @@ func (s *Server) acceptInvitation(w http.ResponseWriter, r *http.Request) error 
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
+	// Without local sign-in, invited people link the provider instead (#46).
+	if s.Config.LocalSignInAdminsOnly {
+		return apperr.Conflict("auth.local_signin_disabled", nil)
+	}
 	return s.invitationLink(r, func() error {
 		u, err := s.users.AcceptInvitation(r.Context(), s.tokens, strings.TrimSpace(in.Token), in.Username, in.DisplayName, in.Password)
 		if err != nil {

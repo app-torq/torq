@@ -78,3 +78,33 @@ UPDATE users SET invited_at = ?, invited_by = ?, updated_at = ? WHERE id = ? AND
 UPDATE users SET username = ?, display_name = ?, email_confirmed_at = ?, invited_at = NULL, updated_at = ?
 WHERE id = ? AND invited_at IS NOT NULL
 RETURNING *;
+
+-- name: GetOIDCIdentity :one
+-- A provider identity and its user (#46).
+SELECT sqlc.embed(user_identities), sqlc.embed(users)
+FROM user_identities
+JOIN users ON users.id = user_identities.user_id
+WHERE user_identities.provider = 'oidc' AND user_identities.issuer = ? AND user_identities.subject = ?;
+
+-- name: GetUserOIDCIdentity :one
+SELECT * FROM user_identities WHERE user_id = ? AND provider = 'oidc';
+
+-- name: ListOIDCIdentities :many
+SELECT * FROM user_identities WHERE provider = 'oidc';
+
+-- name: CreateOIDCIdentity :one
+INSERT INTO user_identities (user_id, provider, subject, issuer, label, created_at, last_login_at)
+VALUES (?, 'oidc', ?, ?, ?, ?, ?)
+RETURNING id;
+
+-- name: TouchOIDCIdentity :exec
+UPDATE user_identities SET label = ?, last_login_at = ? WHERE id = ?;
+
+-- name: DeleteUserOIDCIdentity :execrows
+DELETE FROM user_identities WHERE user_id = ? AND provider = 'oidc';
+
+-- name: CountLocalIdentities :one
+SELECT COUNT(*) FROM user_identities WHERE user_id = ? AND provider = 'local';
+
+-- name: ListLocalIdentityUsers :many
+SELECT user_id FROM user_identities WHERE provider = 'local';

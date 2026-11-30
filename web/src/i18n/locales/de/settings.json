@@ -159,6 +159,13 @@
       "revoke": "Widerrufen",
       "revokeTitle": "Einladung widerrufen",
       "revokeBody": "Einladung an {{email}} widerrufen? Der Link funktioniert dann nicht mehr und das vorbereitete Konto wird gelöscht."
+    },
+    "oidc": {
+      "badge": "SSO",
+      "title": "Meldet sich mit {{name}} als {{account}} an",
+      "remove": "Single Sign-on entfernen",
+      "removeBody": "Die Verknüpfung von {{name}} mit {{account}} bei {{provider}} entfernen? Damit gestartete Sitzungen werden abgemeldet.",
+      "removeLastMethod": "Diese Person hat kein Passwort. Ohne die Verknüpfung kann sie sich erst wieder anmelden, wenn du ein Passwort setzt oder sie neu verknüpft."
     }
   },
   "devices": {
@@ -179,7 +186,8 @@
     "revokeOthersTitle": "Alle anderen Geräte abmelden",
     "revokeOthersBody": "Alle Geräte außer diesem werden abgemeldet.",
     "none": "Keine anderen Geräte angemeldet.",
-    "demo": "Die Geräteliste ist in der Demo nicht verfügbar, weil alle Besucher das Demo-Konto teilen."
+    "demo": "Die Geräteliste ist in der Demo nicht verfügbar, weil alle Besucher das Demo-Konto teilen.",
+    "viaOidc": "per Single Sign-on"
   },
   "instance": {
     "title": "Instanz",
@@ -413,6 +421,19 @@
       "copied": "Kopiert",
       "print": "Drucken",
       "saved": "Ich habe sie gespeichert"
+    },
+    "oidc": {
+      "title": "Single Sign-on",
+      "intro": "Verknüpfe dein Konto mit {{name}}, um dich dort statt mit deinem Passwort hier anzumelden.",
+      "link": "Mit {{name}} verknüpfen",
+      "linked": "Dein Konto ist jetzt mit {{name}} verknüpft.",
+      "linkedAs": "Mit {{name}} verknüpft als {{account}}",
+      "since": "Verknüpft am {{date}}",
+      "lastUsed": "zuletzt genutzt {{date}}",
+      "neverUsed": "noch nicht genutzt",
+      "unlink": "Verknüpfung lösen",
+      "unlinkTitle": "Verknüpfung mit {{name}} lösen",
+      "unlinkBody": "Du kannst dich dann nicht mehr mit {{name}} anmelden. Sitzungen, die du damit gestartet hast, werden abgemeldet."
     }
   }
 }

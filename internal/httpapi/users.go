@@ -36,6 +36,14 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	linked, err := s.identities.All(r.Context())
+	if err != nil {
+		return err
+	}
+	passwords, err := s.identities.HasPassword(r.Context())
+	if err != nil {
+		return err
+	}
 	locale := currentUser(r).Prefs.Locale
 	byID := make(map[int64]auth.User, len(users))
 	for _, u := range users {
@@ -47,6 +55,7 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) error {
 		out := toUserJSON(u, roles[u.RoleID], locale)
 		out.Invitation = s.invitationOf(u, inviter)
 		out.MFAEnabled = slices.Contains(withFactors, u.ID)
+		out.OIDC, out.HasPassword = toOIDCLinkJSON(linked[u.ID]), passwords[u.ID]
 		n := counts[u.ID]
 		out.VehicleCount = &n
 		items = append(items, out)

@@ -10,6 +10,7 @@ import { VehicleAccessDialog } from './VehicleAccessDialog'
 import { InviteUserDialog } from './InviteUserDialog'
 import { useFormat } from '../../lib/useFormat'
 import { fieldErrors, useErrorText } from '../../lib/errors'
+import { useOidcLabel } from '../../lib/oidc'
 import { useSession } from '../../app/session'
 import { Button } from '../../components/Button'
 import { SelectField, TextField } from '../../components/Field'
@@ -34,6 +35,8 @@ export function UsersPage() {
   const [deleting, setDeleting] = useState<User | null>(null)
   const [resettingMfa, setResettingMfa] = useState<User | null>(null)
   const [editingEmail, setEditingEmail] = useState<User | null>(null)
+  const [unlinking, setUnlinking] = useState<User | null>(null)
+  const oidcLabel = useOidcLabel(instance)
   const [actionError, setActionError] = useState<unknown>(null)
 
   const invalidate = () => qc.invalidateQueries({ queryKey: queryKeys.users })
@@ -58,6 +61,10 @@ export function UsersPage() {
     mutationFn: (u: User) => api.post(`/users/${u.id}/invitation`),
     onSuccess: (_, u) => { setActionError(null); setNotice(t('users.invite.resent', { email: u.email })); void invalidate() },
     onError: (err) => { setNotice(''); setActionError(err) },
+  })
+  const unlink = useMutation({
+    mutationFn: (id: number) => api.del(`/users/${id}/oidc`),
+    onSuccess: () => { setUnlinking(null); void invalidate() },
   })
   const revoke = useMutation({
     mutationFn: (id: number) => api.del(`/users/${id}/invitation`),
@@ -110,7 +117,14 @@ export function UsersPage() {
                   {u.display_name}
                   {u.id === me.id && <span className="ml-2 text-xs text-zinc-400">({t('users.you')})</span>}
                 </td>
-                <td className="text-zinc-400">{u.invitation ? '—' : u.username}</td>
+                <td className="text-zinc-400">
+                  {u.invitation ? '—' : u.username}
+                  {u.oidc && (
+                    <span className="ml-2" title={t('users.oidc.title', { name: oidcLabel, account: u.oidc.label })}>
+                      <Badge tone="sky">{t('users.oidc.badge')}</Badge>
+                    </span>
+                  )}
+                </td>
                 <td className="text-sm">
                   <button
                     type="button"
@@ -186,6 +200,11 @@ export function UsersPage() {
                         {t('users.mfaReset')}
                       </Button>
                     )}
+                    {u.oidc && !instance.demo_mode && (
+                      <Button size="sm" variant="ghost" onClick={() => { setUnlinking(u) }}>
+                        {t('users.oidc.remove')}
+                      </Button>
+                    )}
                     {!u.invitation && (
                       <Button size="sm" variant="ghost" onClick={() => { setResetting(u) }}>
                         {t('users.resetPassword')}
@@ -220,6 +239,22 @@ export function UsersPage() {
       <ResetPasswordDialog user={resetting} onClose={() => { setResetting(null) }} />
       {editingEmail && <EmailDialog user={editingEmail} onClose={() => { setEditingEmail(null) }} onSaved={() => { setEditingEmail(null); void invalidate() }} />}
       {assigning && <VehicleAccessDialog user={assigning} onClose={() => { setAssigning(null) }} />}
+      <ConfirmDialog
+        open={unlinking !== null}
+        title={t('users.oidc.remove')}
+        body={
+          <>
+            <p>{t('users.oidc.removeBody', { name: unlinking?.display_name ?? '', provider: oidcLabel, account: unlinking?.oidc?.label ?? '' })}</p>
+            {unlinking && !unlinking.has_password && <p className="mt-2 text-amber-300">{t('users.oidc.removeLastMethod')}</p>}
+          </>
+        }
+        confirmLabel={t('users.oidc.remove')}
+        danger
+        busy={unlink.isPending}
+        error={unlink.isError ? errorText(unlink.error) : undefined}
+        onConfirm={() => { if (unlinking) unlink.mutate(unlinking.id) }}
+        onClose={() => { setUnlinking(null); unlink.reset() }}
+      />
       <ConfirmDialog
         open={resettingMfa !== null}
         title={t('users.mfaReset')}

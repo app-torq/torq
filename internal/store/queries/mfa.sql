@@ -76,3 +76,6 @@ DELETE FROM user_webauthn WHERE user_id = ?;
 
 -- name: SetUserMFARequired :exec
 UPDATE users SET mfa_required = ?, updated_at = ? WHERE id = ?;
+
+-- name: CountUserPasskeys :one
+SELECT COUNT(*) FROM user_passkeys WHERE user_id = ?;

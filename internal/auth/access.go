@@ -146,7 +146,9 @@ func LoadAccess(ctx context.Context, q *store.Queries, u User) (Access, error) {
 	}
 	a := Access{Admin: role.BuiltinKey.String == builtinAdmin, AllVehicles: role.AllVehicles == 1, Perms: map[Permission]bool{}}
 	a.MFARequired = role.RequireMfa == 1 || u.MFARequired
-	if a.MFARequired {
+	// The provider asks for its own second factor; torq doesn't force its
+	// setup on sign-ins through it (#46).
+	if a.MFARequired && !u.ViaProvider {
 		n, err := q.CountFactors(ctx, u.ID)
 		if err != nil {
 			return Access{}, err

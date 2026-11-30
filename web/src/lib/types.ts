@@ -158,6 +158,18 @@ export interface User extends Formats {
   email_confirmed: boolean
   /** Set while an invitation isn't accepted yet; username is empty until then (#61, API level 18). */
   invitation?: Invitation
+  /** The single sign-on link, null without one (#46, API level 20). */
+  oidc: OidcLink | null
+  /** The account has a password; accounts created through single sign-on have none (API level 20). */
+  has_password: boolean
+}
+
+/** An account's link to the single sign-on provider (#46). */
+export interface OidcLink {
+  /** The provider's email address or username for the identity. */
+  label: string
+  linked_at: string
+  last_login_at: string | null
 }
 
 /** A pending invitation by email (#61). */
@@ -191,6 +203,10 @@ export interface InstanceInfo {
   password_reset: boolean
   /** Administrators can invite by email: email on and TORQ_BASE_URL set (#61, API level 18). */
   invitations: boolean
+  /** The single sign-on provider, null when none is configured (#46, API level 20); label null means the default text. */
+  oidc: { label: string | null } | null
+  /** False when only administrators may sign in with a password or passkey (API level 20). */
+  local_sign_in: boolean
 }
 
 /** One extra footer link, label as entered. */
@@ -348,6 +364,8 @@ export interface Session {
   last_seen_at: string
   ip: string
   current: boolean
+  /** oidc for sign-ins through the single sign-on provider (API level 20). */
+  sign_in_method: 'local' | 'oidc'
 }
 
 export interface MeResponse {

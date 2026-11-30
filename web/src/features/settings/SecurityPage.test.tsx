@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { MfaStatus } from '../../lib/types'
 import { renderWithApp, testSession } from '../../test/render'
@@ -43,6 +43,53 @@ describe('SecurityPage', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(() => json(200, { ...none, required: true }))
     renderWithApp(<SecurityPage />, { ...testSession, user: { ...testSession.user, mfa_setup_required: true } })
     expect(await screen.findByText(/Your account requires two-factor sign-in/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Current password')).toBeNull()
+  })
+})
+
+describe('SecurityPage single sign-on', () => {
+  const sso = { ...testSession.instance, oidc: { label: 'Authentik' } }
+
+  it('links the account with the provider', async () => {
+    const assign = vi.fn()
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ assign, search: '', pathname: '/settings/security', hash: '' } as unknown as Location)
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      const u = typeof url === 'string' ? url : ''
+      if (u.endsWith('/auth/oidc/start')) return json(200, { redirect_url: 'https://id.example/authorize' })
+      return json(200, none)
+    })
+    renderWithApp(<SecurityPage />, { ...testSession, instance: sso })
+    expect(await screen.findByText(/Link your account with Authentik/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Link Authentik' }))
+    const start = fetchSpy.mock.calls.find(([u]) => u === '/api/v1/auth/oidc/start')
+    expect(JSON.parse(start?.[1]?.body as string)).toEqual({ purpose: 'link' })
+    await vi.waitFor(() => { expect(assign).toHaveBeenCalledWith('https://id.example/authorize') })
+  })
+
+  it('shows the link and unlinks it after confirming', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) =>
+      init?.method === 'DELETE' ? Promise.resolve(new Response(null, { status: 204 })) : json(200, none))
+    const user = { ...testSession.user, oidc: { label: 'marek@id.test', linked_at: '2026-11-30T10:00:00Z', last_login_at: null } }
+    renderWithApp(<SecurityPage />, { user, instance: sso })
+    expect(await screen.findByText('Linked with Authentik as marek@id.test')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Unlink' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Unlink' }))
+    await vi.waitFor(() => { expect(fetchSpy.mock.calls.some(([u, i]) => u === '/api/v1/me/oidc' && i?.method === 'DELETE')).toBe(true) })
+  })
+
+  it('hides password and passkey changes for members without local sign-in', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => json(200, { ...none, passkeys_available: true }))
+    const user = { ...testSession.user, role: 'member' as const, role_builtin_key: 'member' as const }
+    renderWithApp(<SecurityPage />, { user, instance: { ...sso, local_sign_in: false } })
+    expect(await screen.findByText('Passkeys')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add passkey' })).toBeNull()
+    expect(screen.queryByLabelText('Current password')).toBeNull()
+  })
+
+  it('has no password form for accounts without a password', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => json(200, none))
+    renderWithApp(<SecurityPage />, { user: { ...testSession.user, has_password: false }, instance: sso })
+    expect(await screen.findByText(/Link your account with Authentik/)).toBeInTheDocument()
     expect(screen.queryByLabelText('Current password')).toBeNull()
   })
 })

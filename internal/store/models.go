@@ -378,6 +378,7 @@ type Session struct {
 	UserAgent  string
 	Ip         string
 	DeviceName string
+	IdentityID sql.NullInt64
 }
 
 type User struct {
@@ -423,6 +424,7 @@ type UserIdentity struct {
 	Subject      string
 	Issuer       sql.NullString
 	PasswordHash sql.NullString
+	Label        string
 	CreatedAt    string
 	LastLoginAt  sql.NullString
 }

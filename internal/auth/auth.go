@@ -68,6 +68,9 @@ type User struct {
 	InvitedAt string
 	InvitedBy int64
 	Prefs     Preferences
+	// ViaProvider is set when the current session was started through the
+	// OpenID Connect provider, which handles the second factor (#46).
+	ViaProvider bool
 	// Access is loaded with the session; it is empty for users read
 	// elsewhere.
 	Access Access

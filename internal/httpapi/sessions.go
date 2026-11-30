@@ -18,6 +18,9 @@ type sessionJSON struct {
 	LastSeenAt string `json:"last_seen_at"`
 	IP         string `json:"ip"`
 	Current    bool   `json:"current"`
+	// SignInMethod is oidc for sign-ins through the single sign-on
+	// provider, otherwise local.
+	SignInMethod string `json:"sign_in_method"`
 }
 
 func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) error {
@@ -31,6 +34,10 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) error {
 		items[i] = sessionJSON{
 			ID: si.ID, DeviceName: si.DeviceName, Browser: si.Browser, OS: si.OS,
 			CreatedAt: si.CreatedAt, LastSeenAt: si.LastSeenAt, IP: si.IP, Current: si.ID == current,
+			SignInMethod: "local",
+		}
+		if si.ViaProvider {
+			items[i].SignInMethod = "oidc"
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})

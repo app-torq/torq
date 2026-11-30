@@ -84,3 +84,26 @@ describe('UsersPage invitations', () => {
     expect(screen.queryByRole('button', { name: 'Invite user' })).toBeNull()
   })
 })
+
+describe('UsersPage single sign-on', () => {
+  it('marks linked users and removes a link after a warning for accounts without a password', async () => {
+    const linked: User = { ...base, id: 8, username: 'clara', display_name: 'Clara', role: 'member', role_id: 2, role_name: 'Member', role_builtin_key: 'member', has_password: false, oidc: { label: 'clara@id.test', linked_at: '2026-11-30T10:00:00Z', last_login_at: null } }
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url, init) => {
+      const u = typeof url === 'string' ? url : ''
+      const out = (status: number, body: unknown) =>
+        Promise.resolve(new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
+      if (init?.method === 'DELETE') return out(204, null)
+      if (u.includes('/roles')) return out(200, { items: roles, permissions: [] })
+      return out(200, { items: [testSession.user, linked] })
+    })
+    renderWithApp(<UsersPage />, { ...testSession, instance: { ...testSession.instance, oidc: { label: 'Keycloak' } } })
+    const row = (await screen.findByText('clara')).closest('tr') as HTMLElement
+    expect(within(row).getByText('SSO')).toBeInTheDocument()
+    expect(within(row).getByTitle('Signs in with Keycloak as clara@id.test')).toBeInTheDocument()
+    await userEvent.click(within(row).getByRole('button', { name: 'Remove single sign-on' }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText(/This user has no password/)).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove single sign-on' }))
+    await vi.waitFor(() => { expect(fetchSpy.mock.calls.some(([u, i]) => u === '/api/v1/users/8/oidc' && i?.method === 'DELETE')).toBe(true) })
+  })
+})
