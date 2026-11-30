@@ -393,6 +393,28 @@ is true: email is on and the server has `TORQ_BASE_URL`. Creating users with a p
   Apps manage invitations but leave accepting to the browser.
 - The delivery log has the kind `invitation`. The demo answers `403 demo.accounts_locked`.
 
+### History as PDF (API level 19)
+
+torq renders the vehicle history as an A4 PDF itself, for clients that can't print a web page (the
+mobile app) and for email.
+
+- `GET /vehicles/{id}/history?format=pdf` answers `application/pdf` as a download named like the JSON and
+  CSV exports (`torq-<make>-<model>-<date>.pdf`). It needs `history.export` like them, takes the same
+  `include_costs` and `include_notes`, and leaves out what the caller's role doesn't see. Labels, dates,
+  numbers, money and units follow the caller's preferences; distances use the vehicle's odometer unit.
+  Photos and receipts are not embedded; entries list their attachments' names. The garage logo appears
+  when it is a PNG or JPEG.
+- `POST /vehicles/{id}/history/email` with `{"include_costs", "include_notes"}` (both optional, default
+  true) sends that PDF right away to the caller's own confirmed address and answers `200` with the same
+  `result` as `POST /me/email/test`. There is no recipient field. `409 email.not_configured` when email is
+  off, `409 email.address_unconfirmed` without a confirmed address (offer the user's email settings),
+  `429 auth.throttled` after 5 mails per user and hour, `demo.email_locked` in the demo. The email log
+  lists it with the kind `history`, without the PDF. Offer the button when `instance.email_available` is
+  true.
+- `GET /shared/{token}/pdf?lang=de` is the public record of a share link as a PDF: what the link allows,
+  never notes, repairs or attachments, in the garage's default formats. `lang` (`en` or `de`) picks the
+  language, else `Accept-Language`. It answers and is throttled exactly like `GET /shared/{token}`.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

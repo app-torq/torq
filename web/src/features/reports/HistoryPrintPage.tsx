@@ -1,17 +1,17 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Download, Printer } from 'lucide-react'
+import { ArrowLeft, Download, Mail, Printer } from 'lucide-react'
 import { API_BASE, api, withQuery } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { useFormat } from '../../lib/useFormat'
 import { powerW } from '../../lib/format'
 import { useErrorText } from '../../lib/errors'
-import type { VehicleHistory } from '../../lib/types'
+import type { EmailResult, VehicleHistory } from '../../lib/types'
 import { Button } from '../../components/Button'
 import { Checkbox } from '../../components/Field'
-import { ErrorBanner, Loading } from '../../components/ui'
+import { ErrorBanner, Loading, Notice } from '../../components/ui'
 import { BRAND } from '../../lib/brand'
 import { useSession } from '../../app/session'
 import { entryReading } from '../vehicles/readings'
@@ -41,10 +41,16 @@ export function HistoryPrintPage() {
     queryKey: queryKeys.history(vehicleId, params),
     queryFn: () => api.get<VehicleHistory>(`/vehicles/${vehicleId}/history`, { ...params, format: 'json', download: '0' }),
   })
-  const exportUrl = (format: 'json' | 'csv') => API_BASE + withQuery(`/vehicles/${vehicleId}/history`, { ...params, format })
+  const exportUrl = (format: 'json' | 'csv' | 'pdf') => API_BASE + withQuery(`/vehicles/${vehicleId}/history`, { ...params, format })
   const h = history.data
   const none = t('common:state.none')
-  const { branding } = useSession().instance
+  const { instance, user } = useSession()
+  const { branding } = instance
+  // The PDF goes only to the reader's own confirmed address (#62).
+  const canMail = instance.email_available && !instance.demo_mode
+  const mailPdf = useMutation({
+    mutationFn: () => api.post<{ result: EmailResult }>(`/vehicles/${vehicleId}/history/email`, { include_costs: costs, include_notes: notes }).then((r) => r.result),
+  })
   const contact = branding.contact
   const contactLines = contact ? [contact.address, contact.phone, contact.email, contact.website].filter(Boolean) : []
   const motorcycle = h?.vehicle.vehicle_type === 'motorcycle'
@@ -63,6 +69,16 @@ export function HistoryPrintPage() {
           <Printer size={15} />
           {t('history.print')}
         </Button>
+        <a href={exportUrl('pdf')} download className="focus-ring inline-flex h-10 items-center gap-2 rounded-md border border-zinc-700 px-3 text-sm hover:bg-zinc-800">
+          <Download size={15} />
+          {t('history.downloadPdf')}
+        </a>
+        {canMail && (
+          <Button onClick={() => { mailPdf.mutate() }} disabled={!user.email_confirmed || mailPdf.isPending}>
+            <Mail size={15} />
+            {t('history.sendEmail')}
+          </Button>
+        )}
         <a href={exportUrl('json')} download className="focus-ring inline-flex h-10 items-center gap-2 rounded-md border border-zinc-700 px-3 text-sm hover:bg-zinc-800">
           <Download size={15} />
           {t('history.downloadJson')}
@@ -72,6 +88,21 @@ export function HistoryPrintPage() {
           {t('history.downloadCsv')}
         </a>
       </div>
+      {canMail && !user.email_confirmed && (
+        <div className="mb-4 print:hidden">
+          <Notice>
+            {t('history.emailNeedsConfirmed')}{' '}
+            <Link to="/settings/notifications" className="text-sky-300 hover:underline">{t('history.emailSettings')}</Link>
+          </Notice>
+        </div>
+      )}
+      {(mailPdf.isError || mailPdf.data) && (
+        <div className="mb-4 print:hidden">
+          {mailPdf.isError && <ErrorBanner message={errorText(mailPdf.error)} />}
+          {mailPdf.data?.ok && <Notice tone="emerald">{t('history.emailSent', { email: user.email })}</Notice>}
+          {mailPdf.data && !mailPdf.data.ok && <ErrorBanner message={t(`errors:${mailPdf.data.error ?? 'email.failed'}`)} />}
+        </div>
+      )}
       {history.isPending && <Loading />}
       {history.isError && <ErrorBanner message={errorText(history.error)} />}
       {h && (

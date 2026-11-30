@@ -63,7 +63,8 @@
     "email_confirm": "Address confirmation",
     "password_changed": "Password changed",
     "email_changed": "Address changed",
-    "invitation": "Invitation"
+    "invitation": "Invitation",
+    "history": "Vehicle history"
   },
   "status": {
     "pending": "Queued",

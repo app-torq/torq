@@ -2,6 +2,7 @@ package mail
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -348,4 +349,51 @@ func fieldsOf(err error) map[string]string {
 		return e.Fields
 	}
 	return nil
+}
+
+func TestSendAttachment(t *testing.T) {
+	f := &fakeServer{t: t}
+	cfg := f.start()
+	m := msg()
+	data := bytes.Repeat([]byte("%PDF-1.7 \x00\xff binary "), 40)
+	m.Attachments = []Attachment{{Name: "torq-bmw-3er-2026-11-30.pdf", ContentType: "application/pdf", Data: data}}
+	if err := Send(context.Background(), cfg, m); err != nil {
+		t.Fatal(err)
+	}
+	got, err := mail.ReadMessage(strings.NewReader(f.got[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mt, params, _ := mime.ParseMediaType(got.Header.Get("Content-Type"))
+	if mt != "multipart/mixed" {
+		t.Fatalf("content type %q", mt)
+	}
+	mr := multipart.NewReader(got.Body, params["boundary"])
+	alt, err := mr.NextPart()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at, _, _ := mime.ParseMediaType(alt.Header.Get("Content-Type")); at != "multipart/alternative" {
+		t.Fatalf("first part %q", at)
+	}
+	att, err := mr.NextPart()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if att.FileName() != "torq-bmw-3er-2026-11-30.pdf" || att.Header.Get("Content-Type") != `application/pdf; name=torq-bmw-3er-2026-11-30.pdf` {
+		t.Fatalf("attachment headers %v", att.Header)
+	}
+	raw, _ := io.ReadAll(att)
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\r\n") {
+		if len(line) > 76 {
+			t.Fatalf("base64 line of %d chars", len(line))
+		}
+	}
+	dec, err := base64.StdEncoding.DecodeString(strings.ReplaceAll(string(raw), "\r\n", ""))
+	if err != nil || !bytes.Equal(dec, data) {
+		t.Fatalf("attachment differs: %v", err)
+	}
+	if _, err := mr.NextPart(); err != io.EOF {
+		t.Fatalf("extra part: %v", err)
+	}
 }

@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "18"
+  version: "19"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -78,6 +78,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicVehicleRecord"
+        default:
+          $ref: "#/components/responses/Error"
+  "/shared/{token}/pdf":
+    get:
+      operationId: getSharedRecordPDF
+      summary: The vehicle history of a share link as a PDF
+      description: "No sign-in needed; answers like GET /shared/{token} for invalid links. The history shows what the link allows (costs, license plate, VIN, accessories), never notes, repairs or attachments, in the garage's default formats and units. API level 19."
+      x-torq-access: public
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          description: The token of the link (43 characters).
+          schema:
+            type: string
+        - name: lang
+          in: query
+          description: "Language of the document: en or de. Without it, Accept-Language decides."
+          schema:
+            type: string
+      x-torq-error-codes:
+        - auth.throttled
+        - not_found
+      responses:
+        "200":
+          description: The PDF, as a download.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
         default:
           $ref: "#/components/responses/Error"
   /setup/status:
@@ -5344,7 +5376,8 @@ paths:
   "/vehicles/{id}/history":
     get:
       operationId: history
-      summary: Export the vehicle history as JSON or CSV
+      summary: Export the vehicle history as JSON, CSV or PDF
+      description: "pdf (API level 19) is the printable history as an A4 document in the caller's language, formats and units, with the same costs and notes options and role limits as JSON and CSV. It is always a download."
       x-torq-access: member
       x-torq-permission: history.export
       security:
@@ -5354,12 +5387,13 @@ paths:
         - $ref: "#/components/parameters/id"
         - name: format
           in: query
-          description: json (default) or csv.
+          description: "json (default), csv, or pdf (API level 19)."
           schema:
             type: string
             enum:
               - json
               - csv
+              - pdf
         - name: include_costs
           in: query
           description: Include costs (default true).
@@ -5398,6 +5432,54 @@ paths:
             text/csv:
               schema:
                 type: string
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/history/email":
+    post:
+      operationId: emailHistory
+      summary: Email yourself the vehicle history as a PDF
+      description: "Sends the PDF of GET /vehicles/{id}/history?format=pdf right away to your own confirmed address; there is no other recipient. At most 5 per user and hour. API level 19."
+      x-torq-access: member
+      x-torq-permission: history.export
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                include_costs:
+                  type: boolean
+                  description: Include costs (default true; only if the role sees them).
+                include_notes:
+                  type: boolean
+                  description: Include notes (default true; only if the role sees them).
+      x-torq-error-codes:
+        - auth.forbidden
+        - auth.throttled
+        - demo.email_locked
+        - email.address_unconfirmed
+        - email.not_configured
+      responses:
+        "200":
+          description: "The attempt was made; result.ok tells whether the mail server accepted it."
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - result
+                properties:
+                  result:
+                    $ref: "#/components/schemas/EmailResult"
         default:
           $ref: "#/components/responses/Error"
 components:
@@ -6571,7 +6653,7 @@ components:
           type: string
         kind:
           type: string
-          description: "reminder_due_soon, reminder_overdue, digest_weekly, digest_monthly, test, and since API level 17 password_reset, email_confirm, password_changed or email_changed."
+          description: "reminder_due_soon, reminder_overdue, digest_weekly, digest_monthly, test, since API level 17 password_reset, email_confirm, password_changed or email_changed, since API level 18 invitation, and since API level 19 history."
         status:
           type: string
           description: "pending (queued or waiting for a retry), succeeded or failed."

@@ -45,6 +45,14 @@ describe('SharePage', () => {
     expect(shareToken('/s/abc-DEF_123')).toBe('abc-DEF_123')
   })
 
+  it('offers the PDF in the page language', async () => {
+    respond(200, record)
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE', 'de'])
+    renderWithApp(<SharePage token="tok" />)
+    const link = await screen.findByRole('link', { name: 'PDF herunterladen' })
+    expect(link.getAttribute('href')).toBe('/api/v1/shared/tok/pdf?lang=de')
+  })
+
   it('shows the record without costs, plate or VIN when they are left out', async () => {
     const fetchSpy = respond(200, record)
     renderWithApp(<SharePage token="tok" />)

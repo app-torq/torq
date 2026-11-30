@@ -19,8 +19,9 @@ import (
 	"github.com/app-torq/torq/internal/store"
 )
 
-// maxLogoBytes caps the instance logo, which is stored in the database.
-const maxLogoBytes = 512 << 10
+// maxLogoBytes caps the instance logo, which is stored in the database. History
+// PDFs scale it down, so a large logo doesn't make them bigger (#62).
+const maxLogoBytes = 2 << 20
 
 // contactJSON holds the contact details printed on the vehicle history.
 type contactJSON struct {
@@ -175,7 +176,7 @@ func (s *Server) writeBranding(w http.ResponseWriter, r *http.Request) error {
 }
 
 func logoTooLarge() error {
-	return apperr.Unprocessable("instance.logo_too_large", map[string]any{"max_kb": maxLogoBytes >> 10})
+	return apperr.Unprocessable("instance.logo_too_large", map[string]any{"max_kb": maxLogoBytes >> 10, "max_mb": maxLogoBytes >> 20})
 }
 
 // sniffLogo returns the logo's content type: PNG or JPEG by their magic

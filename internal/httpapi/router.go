@@ -92,7 +92,7 @@ func onVehicle(p auth.Permission) access { return access{level: levelMember, per
 // info.version in openapi.yaml. Within /api/v1 changes are additive only, and
 // every release that adds operations, fields or capabilities raises it by one
 // so clients can detect features (research M7).
-const APIVersion = 18
+const APIVersion = 19
 
 // Server holds the handler dependencies, domain services and the route table.
 type Server struct {
@@ -120,7 +120,11 @@ type Server struct {
 	tokens *auth.AccountTokens
 	reset  resetLimits
 	// invites limits the mails each invitation can send (#61).
-	invites     *auth.RateLimit
+	invites *auth.RateLimit
+	// historyMails limits the history PDFs a user mails themselves (#62).
+	historyMails *auth.RateLimit
+	// pdfLogo is the logo prepared for history PDFs.
+	pdfLogo     pdfLogo
 	resetJobs   sync.WaitGroup
 	vehicles    *vehicles.Service
 	servicelog  *servicelog.Service
@@ -171,6 +175,7 @@ func NewServer(d Deps) *Server {
 	s.tokens = &auth.AccountTokens{DB: d.DB, Clock: d.Clock}
 	s.reset = newResetLimits(d.Clock.Now)
 	s.invites = auth.NewRateLimit(d.Clock.Now, invitesPerHour, inviteWindow)
+	s.historyMails = auth.NewRateLimit(d.Clock.Now, historyMailsPerHour, historyMailWindow)
 	s.vehicles = &vehicles.Service{DB: d.DB, Clock: d.Clock}
 	s.notify = notify.New(d.DB, d.Clock, d.Config.BaseURL, d.Version, d.Log)
 	s.notify.Box, s.notify.SMTPEnv, s.notify.Demo = box, d.Config.SMTP, d.Config.DemoMode

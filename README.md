@@ -45,7 +45,7 @@ Self-hosted · one small Docker container · your data stays on your server
 - 🧰 **Accessories**: record what was fitted after purchase (tow bar, lights, wheels) with dates, reading, costs, warranty, invoices and photos; included in the cost report, the printed history and, if you like, the public link.
 - ⚖️ **Legal notice and privacy policy**: link your own pages (off by default); they appear on the sign-in page, at the bottom of every page and on public vehicle pages.
 - 🔔 **Notifications** via webhooks to Discord, ntfy, Gotify, Home Assistant or any JSON endpoint, or by **email** through your own mail server: every user chooses due, overdue and weekly or monthly summary mails, limited to what they may see. With email set up, users with a confirmed address can reset a forgotten password themselves, and administrators can invite new users by email so they choose their own password.
-- 📊 **Reports**: costs per vehicle, service vs. repair, cost per km, a timeline and a printable history with JSON/CSV export.
+- 📊 **Reports**: costs per vehicle, service vs. repair, cost per km, a timeline and a printable history as PDF (also by email to yourself, or from a public link) and JSON/CSV export.
 - 📱 **On your phone like an app**: add torq to the home screen, no app store and no extra install.
 - 👥 **Roles and permissions**: several users share one garage; administrators decide per role what may be changed (read only, add service entries but not delete them, …) whether a user sees every vehicle or only the ones assigned to them, and what they see on a vehicle: a role can hide costs, notes, attachments, VIN and license plate, or the Service Logbook, projects, reminders and reports altogether. With permission, users share their own vehicles with others themselves.
 - 🔐 **Two-factor sign-in and passkeys**: authenticator apps with recovery codes, and passkeys that sign you in with a fingerprint or face, no password needed. Administrators can require a second factor per role or per user.
@@ -136,4 +136,4 @@ Contributions are welcome, from bug reports to corrections of the chassis-code t
 
 ## License
 
-The torq source code is licensed under the [MIT License](LICENSE). The bundled vehicle catalog is licensed separately under the ODbL 1.0 (see above).
+The torq source code is licensed under the [MIT License](LICENSE). The bundled vehicle catalog is licensed separately under the ODbL 1.0 (see above). History PDFs use subsets of the **Noto Sans** font by the Noto Project Authors, licensed under the [SIL Open Font License 1.1](internal/pdf/fonts/OFL.txt) ([notice](internal/pdf/fonts/NOTICE.md)).

@@ -1,0 +1,241 @@
+package reports
+
+import (
+	"bytes"
+	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"math/rand/v2"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/app-torq/torq/internal/i18n"
+	"github.com/app-torq/torq/internal/pdf"
+)
+
+func p[T any](v T) *T { return &v }
+
+var generated = time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
+
+// sampleHistory is a car with every kind of entry; costs and notes included.
+func sampleHistory() History {
+	return History{
+		Vehicle: HistoryVehicle{VehicleType: "car", Make: "BMW", Model: "320d Touring", ChassisCode: "F31", ModelYear: p(int64(2016)),
+			EngineCode: "B47D20", VIN: p("WBA8K310X0K123456"), LicensePlate: p("M-TQ 320"), CurrentOdometerKm: 215000,
+			HSN: p("0005"), TSN: p("CBK"), DisplacementCC: p(int64(1995)), PowerW: p(int64(140000)), FuelType: p("diesel"),
+			OdometerUnit: "km", HasOdometer: true, HourMeters: []HistoryHourMeter{}},
+		Specs: map[string]any{"engine_oil_viscosity": "5W-30", "engine_oil_spec": "BMW LL-04", "engine_oil_capacity_ml": p(int64(5200)),
+			"wheel_lug_torque_nm": p(140.0)},
+		Entries: []HistoryEntry{{Label: "Spark plugs", Value: "none (diesel)"}},
+		Services: []HistoryService{{Date: "2026-10-02", OdometerKm: 214500, OdometerRecorded: true, Notes: "Drain plug washer replaced",
+			TotalCents: p(int64(18950)), Items: []HistoryServiceItem{{Category: "Engine Oil & Filter", Brand: "Castrol", Specification: "5W-30",
+				QuantityMl: p(int64(5200)), QuantityUnit: p("L"), OEMPartNumber: "11428575211", CostCents: p(int64(8950))}},
+			Attachments: []HistoryAttachment{{OriginalName: "invoice-2026-10.pdf"}}}},
+		Repairs: []HistoryRepair{{Title: "Glow plug 3 replaced", CompletedOn: "2026-06-12", OdometerKm: 208000, OdometerRecorded: true,
+			Symptom: "Rough start below 0 °C", RootCause: "Glow plug 3 open circuit", Procedure: "Removed intake manifold cover",
+			FaultCodes: []string{"P0673"}, TorqueSpecs: []HistoryTorque{{Label: "Glow plug", ValueNm: 12}},
+			Parts:      []HistoryPart{{Name: "Glow plug", OEMPartNumber: "12238591328", Quantity: 1, UnitCostCents: p(int64(2490))}},
+			PartsTotal: p(int64(2490)), Attachments: []HistoryAttachment{}}},
+		Accessories: []HistoryAccessory{{Name: "Tow bar", Manufacturer: "Westfalia", Model: "305", InstalledOn: "2025-04-01",
+			InstalledOdometerKm: p(int64(180000)), TotalCents: p(int64(89000)), WarrantyUntil: p("2027-04-01"), Attachments: []HistoryAttachment{}}},
+	}
+}
+
+var en = i18n.Locale{Lang: "en", DateFormat: "YYYY-MM-DD", NumberFormat: "point", CurrencyCode: "EUR"}
+
+func input(h History) PDFInput {
+	return PDFInput{History: h, Locale: en, Brand: "Garage Müller", Contact: []string{"Hauptstr. 1\n80331 München", "+49 89 123"},
+		Generated: generated, ShowServices: true, ShowRepairs: true, ShowVIN: true, ShowPlate: true}
+}
+
+func TestLayoutShowsHistory(t *testing.T) {
+	text := Layout(input(sampleHistory())).Text()
+	for _, want := range []string{
+		"Garage Müller · Vehicle history report", "BMW 320d Touring", "Generated 2026-11-30",
+		"1,995 cm³", "140 kW (190 PS)", "Diesel", "0005 / CBK", "WBA8K310X0K123456", "M-TQ 320", "215,000 km",
+		"Engine oil: 5W-30 · BMW LL-04 · 5.2 L", "Wheel lug torque: 140 Nm", "Spark plugs: none (diesel)",
+		"2026-10-02 · 214,500 km", "€189.50", "Engine Oil & Filter · Castrol · 5W-30 · 5.2 L · 11428575211 — €89.50",
+		"Drain plug washer replaced", "Attachments: invoice-2026-10.pdf",
+		"2026-06-12 · 208,000 km · Glow plug 3 replaced", "P0673", "Rough start below 0 °C", "Glow plug 12 Nm",
+		"1 × Glow plug 12238591328 — €24.90", "Removed intake manifold cover",
+		"Tow bar · Westfalia 305", "Fitted 2025-04-01 · 180,000 km · Warranty until 2027-04-01", "€890.00",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+}
+
+// TestLayoutRespectsVisibility covers what the reader's role or options leave
+// out (SC-004): History arrives filtered, and the Show flags drop sections.
+func TestLayoutRespectsVisibility(t *testing.T) {
+	h := sampleHistory()
+	// What History returns without costs, notes, attachments and accessories.
+	h.Services[0].TotalCents, h.Services[0].Items[0].CostCents, h.Services[0].Notes = nil, nil, ""
+	h.Services[0].Attachments = []HistoryAttachment{}
+	h.Repairs[0].PartsTotal, h.Repairs[0].Parts[0].UnitCostCents, h.Repairs[0].Procedure = nil, nil, ""
+	h.Accessories = []HistoryAccessory{}
+	in := input(h)
+	in.ShowVIN, in.ShowPlate, in.ShowRepairs = false, false, false
+	text := Layout(in).Text()
+	for _, gone := range []string{"€", "Drain plug", "invoice-2026-10.pdf", "WBA8K310X0K123456", "M-TQ 320", "VIN", "License plate",
+		"Completed repairs", "Glow plug", "P0673", "Tow bar", "Accessories"} {
+		if strings.Contains(text, gone) {
+			t.Errorf("shows %q", gone)
+		}
+	}
+	in.ShowServices = false
+	if text := Layout(in).Text(); strings.Contains(text, "Service history") || strings.Contains(text, "Castrol") {
+		t.Error("service logbook shown")
+	}
+}
+
+func TestLayoutGermanUSUnits(t *testing.T) {
+	h := sampleHistory()
+	h.Vehicle.OdometerUnit = "mi"
+	in := input(h)
+	in.Locale = i18n.Locale{Lang: "de", DateFormat: "DD.MM.YYYY", NumberFormat: "comma", CurrencyCode: "USD",
+		Units: i18n.Units{Volume: "qt", Torque: "lbft", Pressure: "psi", Displacement: "l", Power: "hp"}}
+	text := Layout(in).Text()
+	for _, want := range []string{"Fahrzeughistorie", "Erstellt am 30.11.2026", "Hubraum", "2 L", "188 hp (140 kW)",
+		"133.595 mi", "02.10.2026 · 133.284 mi", "5,49 qt", "103,3 lb-ft", "189,50 $", "Wartungshistorie", "FIN", "Kennzeichen"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "Vehicle") {
+		t.Error("English label in German document")
+	}
+}
+
+func TestLayoutMotorcycleAndHours(t *testing.T) {
+	h := sampleHistory()
+	h.Vehicle.VehicleType = "motorcycle"
+	h.Specs["final_drive"] = p("chain")
+	h.Specs["sprocket_front_teeth"] = p(int64(15))
+	h.Specs["sprocket_rear_teeth"] = p(int64(45))
+	h.Specs["chain_links"] = p(int64(112))
+	text := Layout(input(h)).Text()
+	if strings.Contains(text, "Wheel lug torque") {
+		t.Error("lug torque on a motorcycle")
+	}
+	for _, want := range []string{"Motorcycle", "Final drive: Chain", "Sprockets (front / rear): 15 / 45", "Chain: 112 links"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+
+	h = sampleHistory()
+	h.Vehicle.HasOdometer = false
+	h.Vehicle.HourMeters = []HistoryHourMeter{{ID: 1, Name: "Engine", CurrentHours: 1250.4}}
+	h.Services[0].OdometerRecorded = false
+	h.Services[0].MeterReadings = []HistoryReading{{HourMeterID: 1, Hours: 1200}}
+	text = Layout(input(h)).Text()
+	if strings.Contains(text, "Current odometer") || strings.Contains(text, "214,500") {
+		t.Error("distances on an hours-only vehicle")
+	}
+	if !strings.Contains(text, "1,250.4 h") || !strings.Contains(text, "2026-10-02 · 1,200 h") {
+		t.Error("hours missing")
+	}
+}
+
+func TestLayoutEmpty(t *testing.T) {
+	h := History{Vehicle: HistoryVehicle{Make: "Fiat", Model: "Panda", OdometerUnit: "km", HasOdometer: true}, Specs: map[string]any{}}
+	in := input(h)
+	in.Brand = ""
+	text := Layout(in).Text()
+	for _, want := range []string{"torq · Vehicle history report", "No service entries.", "No completed repairs."} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	b, err := RenderPDF(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pdf.CheckStructure(b, 1); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func logoPNG(t testing.TB, w, h int) []byte {
+	t.Helper()
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	r := rand.New(rand.NewPCG(1, 2))
+	for y := range h {
+		for x := range w {
+			// Noise compresses badly, so the file is as big as a real photo logo.
+			img.Set(x, y, color.NRGBA{uint8(r.IntN(256)), uint8(r.IntN(256)), uint8(x), uint8(128 + r.IntN(128))})
+		}
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// bigHistory has 200 service entries and 50 repairs with long notes.
+func bigHistory() History {
+	h := sampleHistory()
+	base := h.Services[0]
+	h.Services = nil
+	for i := range 200 {
+		s := base
+		s.Date = fmt.Sprintf("20%02d-%02d-01", 6+i/12, 1+i%12)
+		s.Notes = strings.Repeat("Checked brakes, tyres and lights; topped up coolant. ", 1+i%4)
+		h.Services = append(h.Services, s)
+	}
+	r := h.Repairs[0]
+	h.Repairs = nil
+	for range 50 {
+		h.Repairs = append(h.Repairs, r)
+	}
+	return h
+}
+
+func TestRenderPDF(t *testing.T) {
+	in := input(bigHistory())
+	logo, err := pdf.NewImage(logoPNG(t, 1800, 600))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Logo = logo
+	start := time.Now()
+	b, err := RenderPDF(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%d bytes in %v", len(b), time.Since(start))
+	if len(b) > 1<<20 {
+		t.Errorf("PDF is %d bytes, want < 1 MB (SC-003)", len(b))
+	}
+	n := bytes.Count(b, []byte("/Type /Page "))
+	if n < 10 {
+		t.Errorf("only %d pages", n)
+	}
+	if err := pdf.CheckStructure(b, n); err != nil {
+		t.Fatal(err)
+	}
+	if out := os.Getenv("TORQ_PDF_SAMPLE"); out != "" {
+		small := input(sampleHistory())
+		small.Logo = logo
+		s, _ := RenderPDF(small)
+		_ = os.WriteFile(out, s, 0o644)
+		_ = os.WriteFile(strings.TrimSuffix(out, ".pdf")+"-big.pdf", b, 0o644)
+	}
+}
+
+func BenchmarkPDF(b *testing.B) {
+	in := input(bigHistory())
+	logo, _ := pdf.NewImage(logoPNG(b, 1800, 600))
+	in.Logo = logo
+	for b.Loop() {
+		if _, err := RenderPDF(in); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

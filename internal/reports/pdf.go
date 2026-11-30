@@ -1,0 +1,548 @@
+package reports
+
+import (
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/app-torq/torq/internal/i18n"
+	"github.com/app-torq/torq/internal/pdf"
+)
+
+// PDFInput is everything the history PDF shows (#62). History must already be
+// filtered for the reader (ExportOptions); the Show fields say which
+// sections and identifiers the reader may see at all, so a hidden section is
+// left out rather than shown empty.
+type PDFInput struct {
+	History History
+	// Locale carries language, date and number format, display units and
+	// currency of the reader.
+	Locale       i18n.Locale
+	Brand        string   // garage name; "torq" when empty
+	Contact      []string // address lines, phone, email, website
+	Logo         *pdf.Image
+	Generated    time.Time
+	ShowServices bool
+	ShowRepairs  bool
+	ShowVIN      bool
+	ShowPlate    bool
+}
+
+// BlockKind is the kind of a layout block.
+type BlockKind int
+
+// Block kinds.
+const (
+	BlockHeading BlockKind = iota
+	BlockGrid
+	BlockList
+	BlockEntry
+	BlockMuted
+)
+
+// Entry is one service entry, repair or accessory.
+type Entry struct {
+	Title       string
+	Amount      string
+	Codes       string
+	Labeled     [][2]string
+	Lines       []string
+	Bullets     []string
+	Notes       string
+	Attachments string
+}
+
+// Block is one piece of the document, in order.
+type Block struct {
+	Kind  BlockKind
+	Text  string
+	Rows  [][2]string
+	Items []string
+	Entry Entry
+}
+
+// Document is the laid-out history before it is drawn.
+type Document struct {
+	Kicker, Title, Generated string
+	Contact                  []string
+	Footer                   string
+	Blocks                   []Block
+}
+
+// Text returns all text of the document, for tests.
+func (d Document) Text() string {
+	parts := append([]string{d.Kicker, d.Title, d.Generated, d.Footer}, d.Contact...)
+	for _, b := range d.Blocks {
+		parts = append(parts, b.Text)
+		for _, r := range b.Rows {
+			parts = append(parts, r[0], r[1])
+		}
+		parts = append(parts, b.Items...)
+		e := b.Entry
+		parts = append(parts, e.Title, e.Amount, e.Codes, e.Notes, e.Attachments)
+		for _, l := range e.Labeled {
+			parts = append(parts, l[0], l[1])
+		}
+		parts = append(parts, e.Lines...)
+		parts = append(parts, e.Bullets...)
+	}
+	return strings.Join(parts, "\n")
+}
+
+func join(parts ...string) string {
+	out := parts[:0:0]
+	for _, p := range parts {
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, " · ")
+}
+
+func specNum(s map[string]any, k string) *float64 {
+	switch v := s[k].(type) {
+	case *int64:
+		if v != nil {
+			f := float64(*v)
+			return &f
+		}
+	case *float64:
+		return v
+	case int64:
+		f := float64(v)
+		return &f
+	case float64:
+		return &v
+	}
+	return nil
+}
+
+func specStr(s map[string]any, k string) string {
+	switch v := s[k].(type) {
+	case string:
+		return v
+	case *string:
+		if v != nil {
+			return *v
+		}
+	}
+	return ""
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// Layout builds the document the way the print page shows it
+// (web/src/features/reports/HistoryPrintPage.tsx).
+func Layout(in PDFInput) Document {
+	l, h, v := in.Locale, in.History, in.History.Vehicle
+	t := func(key string, params ...string) string {
+		p := map[string]string{}
+		for i := 0; i+1 < len(params); i += 2 {
+			p[params[i]] = params[i+1]
+		}
+		return l.T(key, p)
+	}
+	none := t("pdf.none")
+	or := func(s string) string {
+		if s == "" {
+			return none
+		}
+		return s
+	}
+	money := func(c *int64) string {
+		if c == nil {
+			return ""
+		}
+		return l.Money(*c)
+	}
+	reading := func(km int64, recorded bool, readings []HistoryReading) string {
+		var parts []string
+		if recorded {
+			parts = append(parts, l.DistanceIn(float64(km), v.OdometerUnit))
+		}
+		for _, r := range readings {
+			parts = append(parts, l.HoursValue(r.Hours))
+		}
+		return join(parts...)
+	}
+	attachments := func(as []HistoryAttachment) string {
+		names := make([]string, 0, len(as))
+		for _, a := range as {
+			names = append(names, a.OriginalName)
+		}
+		if len(names) == 0 {
+			return ""
+		}
+		return t("pdf.attachments") + ": " + strings.Join(names, ", ")
+	}
+	brand := in.Brand
+	if brand == "" {
+		brand = "torq"
+	}
+	vehicle := strings.TrimSpace(v.Make + " " + v.Model)
+	doc := Document{
+		Kicker:    brand + " · " + t("pdf.history.title"),
+		Title:     vehicle,
+		Generated: t("pdf.history.generated", "date", l.Date(in.Generated.Format("2006-01-02"))),
+		Contact:   in.Contact,
+		Footer:    vehicle,
+	}
+	add := func(b Block) { doc.Blocks = append(doc.Blocks, b) }
+	motorcycle := v.VehicleType == "motorcycle"
+
+	// Vehicle profile.
+	add(Block{Kind: BlockHeading, Text: t("pdf.history.profile")})
+	rows := [][2]string{{t("pdf.field.vehicleType"), t("pdf.vehicle_type." + map[bool]string{true: "motorcycle", false: "car"}[motorcycle])},
+		{t("pdf.field.chassisCode"), or(v.ChassisCode)}, {t("pdf.field.engineCode"), or(v.EngineCode)}}
+	disp := none
+	if v.DisplacementCC != nil {
+		disp = l.Displacement(float64(*v.DisplacementCC), deref(v.DisplacementUnit))
+	}
+	power := none
+	if v.PowerW != nil {
+		power = l.Power(float64(*v.PowerW), deref(v.PowerUnit))
+	} else if v.PowerKW != nil {
+		power = l.Power(float64(*v.PowerKW)*1000, deref(v.PowerUnit))
+	}
+	fuel := none
+	if v.FuelType != nil && *v.FuelType != "" {
+		fuel = t("pdf.fuel." + *v.FuelType)
+	}
+	hsnTsn := none
+	if deref(v.HSN) != "" || deref(v.TSN) != "" {
+		hsnTsn = or(deref(v.HSN)) + " / " + or(deref(v.TSN))
+	}
+	year := none
+	if v.ModelYear != nil {
+		year = strconv.FormatInt(*v.ModelYear, 10)
+	}
+	rows = append(rows, [2]string{t("pdf.field.displacement"), disp}, [2]string{t("pdf.field.power"), power},
+		[2]string{t("pdf.field.fuelType"), fuel}, [2]string{t("pdf.field.hsnTsn"), hsnTsn}, [2]string{t("pdf.field.modelYear"), year})
+	if in.ShowVIN {
+		rows = append(rows, [2]string{t("pdf.field.vin"), or(deref(v.VIN))})
+	}
+	if in.ShowPlate {
+		rows = append(rows, [2]string{t("pdf.field.licensePlate"), or(deref(v.LicensePlate))})
+	}
+	if v.HasOdometer {
+		rows = append(rows, [2]string{t("pdf.field.odometer"), l.DistanceIn(float64(v.CurrentOdometerKm), v.OdometerUnit)})
+	}
+	for _, m := range v.HourMeters {
+		rows = append(rows, [2]string{m.Name, l.HoursValue(m.CurrentHours)})
+	}
+	add(Block{Kind: BlockGrid, Rows: rows})
+
+	// Key specifications.
+	add(Block{Kind: BlockHeading, Text: t("pdf.history.specs")})
+	var specs []string
+	s := h.Specs
+	if specStr(s, "engine_oil_viscosity") != "" || specStr(s, "engine_oil_spec") != "" {
+		capacity := ""
+		if c := specNum(s, "engine_oil_capacity_ml"); c != nil {
+			capacity = l.Volume(*c)
+		}
+		specs = append(specs, t("pdf.specs.group.engineOil")+": "+join(specStr(s, "engine_oil_viscosity"), specStr(s, "engine_oil_spec"), capacity))
+	}
+	if lug := specNum(s, "wheel_lug_torque_nm"); !motorcycle && lug != nil {
+		specs = append(specs, t("pdf.specs.lugTorque")+": "+l.Torque(*lug))
+	}
+	if motorcycle {
+		specs = append(specs, motorcycleLines(s, l, t)...)
+	}
+	for _, e := range h.Entries {
+		specs = append(specs, e.Label+": "+e.Value)
+	}
+	if len(specs) == 0 {
+		add(Block{Kind: BlockMuted, Text: none})
+	} else {
+		add(Block{Kind: BlockList, Items: specs})
+	}
+
+	// Service logbook.
+	if in.ShowServices {
+		add(Block{Kind: BlockHeading, Text: t("pdf.history.services")})
+		if len(h.Services) == 0 {
+			add(Block{Kind: BlockMuted, Text: t("pdf.history.noServices")})
+		}
+		for _, sv := range h.Services {
+			e := Entry{Title: join(l.Date(sv.Date), reading(sv.OdometerKm, sv.OdometerRecorded, sv.MeterReadings)),
+				Amount: money(sv.TotalCents), Notes: sv.Notes, Attachments: attachments(sv.Attachments)}
+			for _, it := range sv.Items {
+				qty := ""
+				if it.QuantityMl != nil && it.QuantityUnit != nil {
+					qty = l.Quantity(float64(*it.QuantityMl), *it.QuantityUnit)
+				}
+				line := join(it.Category, it.Brand, it.Specification, qty, it.OEMPartNumber, it.AftermarketPartNumber)
+				if it.CostCents != nil {
+					line += " — " + l.Money(*it.CostCents)
+				}
+				e.Bullets = append(e.Bullets, line)
+			}
+			add(Block{Kind: BlockEntry, Entry: e})
+		}
+	}
+
+	// Completed repairs.
+	if in.ShowRepairs {
+		add(Block{Kind: BlockHeading, Text: t("pdf.history.repairs")})
+		if len(h.Repairs) == 0 {
+			add(Block{Kind: BlockMuted, Text: t("pdf.history.noRepairs")})
+		}
+		for _, r := range h.Repairs {
+			e := Entry{Title: join(l.Date(r.CompletedOn), reading(r.OdometerKm, r.OdometerRecorded, r.MeterReadings), r.Title),
+				Amount: money(r.PartsTotal), Codes: strings.Join(r.FaultCodes, ", "), Notes: r.Procedure,
+				Attachments: attachments(r.Attachments)}
+			if r.Symptom != "" {
+				e.Labeled = append(e.Labeled, [2]string{t("pdf.repairs.symptom"), r.Symptom})
+			}
+			if r.RootCause != "" {
+				e.Labeled = append(e.Labeled, [2]string{t("pdf.repairs.rootCause"), r.RootCause})
+			}
+			if len(r.TorqueSpecs) > 0 {
+				specs := make([]string, 0, len(r.TorqueSpecs))
+				for _, ts := range r.TorqueSpecs {
+					s := ts.Label + " " + l.Torque(ts.ValueNm)
+					if ts.Note != "" {
+						s += " (" + ts.Note + ")"
+					}
+					specs = append(specs, s)
+				}
+				e.Lines = append(e.Lines, strings.Join(specs, "; "))
+			}
+			for _, p := range r.Parts {
+				line := l.Decimal(float64(p.Quantity), 0, 0) + " × " + p.Name
+				if ids := join(p.OEMPartNumber, p.AftermarketBrand, p.AftermarketPartNumber); ids != "" {
+					line += " " + ids
+				}
+				if p.UnitCostCents != nil {
+					line += " — " + l.Money(*p.UnitCostCents*p.Quantity)
+				}
+				e.Bullets = append(e.Bullets, line)
+			}
+			add(Block{Kind: BlockEntry, Entry: e})
+		}
+	}
+
+	// Accessories, when the reader sees any.
+	if len(h.Accessories) > 0 {
+		add(Block{Kind: BlockHeading, Text: t("pdf.accessories.title")})
+		for _, a := range h.Accessories {
+			fitted := t("pdf.accessories.installedOn", "date", l.Date(a.InstalledOn))
+			if a.RemovedOn != nil {
+				fitted = t("pdf.accessories.installedToRemoved", "from", l.Date(a.InstalledOn), "to", l.Date(*a.RemovedOn))
+			}
+			warranty := ""
+			if a.WarrantyUntil != nil {
+				warranty = t("pdf.accessories.warrantyUntil", "date", l.Date(*a.WarrantyUntil))
+			}
+			var km int64
+			if a.InstalledOdometerKm != nil {
+				km = *a.InstalledOdometerKm
+			}
+			e := Entry{Title: join(a.Name, strings.TrimSpace(a.Manufacturer+" "+a.Model), a.PartNumber), Amount: money(a.TotalCents),
+				Lines: []string{join(fitted, reading(km, a.InstalledOdometerKm != nil, a.InstalledHours), a.Supplier, warranty)},
+				Notes: a.Notes, Attachments: attachments(a.Attachments)}
+			add(Block{Kind: BlockEntry, Entry: e})
+		}
+	}
+	return doc
+}
+
+// motorcycleLines mirrors motorcycleSpecLines in web/src/features/vehicles/specLines.ts.
+func motorcycleLines(s map[string]any, l i18n.Locale, t func(string, ...string) string) []string {
+	mm := func(lo, hi *float64) string {
+		if lo == nil {
+			return ""
+		}
+		parts := []string{l.Decimal(*lo, 2, 2)}
+		if hi != nil {
+			parts = append(parts, l.Decimal(*hi, 2, 2))
+		}
+		return strings.Join(parts, "–") + " mm"
+	}
+	drive := specStr(s, "final_drive")
+	chain := drive == "" || drive == "chain"
+	front, rear, links := specNum(s, "sprocket_front_teeth"), specNum(s, "sprocket_rear_teeth"), specNum(s, "chain_links")
+	forkOil := specNum(s, "fork_oil_capacity_ml")
+	intake := mm(specNum(s, "valve_clearance_intake_min_mm"), specNum(s, "valve_clearance_intake_max_mm"))
+	exhaust := mm(specNum(s, "valve_clearance_exhaust_min_mm"), specNum(s, "valve_clearance_exhaust_max_mm"))
+	teeth := func(n *float64) string {
+		if n == nil {
+			return "—"
+		}
+		return strconv.FormatFloat(*n, 'f', -1, 64)
+	}
+	var out []string
+	if drive != "" {
+		out = append(out, t("pdf.specs.finalDrive")+": "+t("pdf.specs.final_drive."+drive))
+	}
+	if chain && (front != nil || rear != nil) {
+		out = append(out, t("pdf.specs.sprockets")+": "+teeth(front)+" / "+teeth(rear))
+	}
+	if chain && (specStr(s, "chain_size") != "" || links != nil) {
+		count := ""
+		if links != nil {
+			key := "pdf.specs.chainLinksValue_other"
+			if *links == 1 {
+				key = "pdf.specs.chainLinksValue_one"
+			}
+			count = t(key, "count", teeth(links))
+		}
+		out = append(out, t("pdf.specs.chain")+": "+join(specStr(s, "chain_size"), count))
+	}
+	if specStr(s, "fork_oil_spec") != "" || forkOil != nil {
+		perLeg := ""
+		if forkOil != nil {
+			perLeg = t("pdf.specs.perLeg", "volume", l.Volume(*forkOil))
+		}
+		out = append(out, t("pdf.specs.group.forkOil")+": "+join(specStr(s, "fork_oil_spec"), perLeg))
+	}
+	if intake != "" {
+		out = append(out, t("pdf.specs.group.valveClearance")+", "+t("pdf.specs.intake")+": "+intake)
+	}
+	if exhaust != "" {
+		out = append(out, t("pdf.specs.group.valveClearance")+", "+t("pdf.specs.exhaust")+": "+exhaust)
+	}
+	return out
+}
+
+// Text styles of the history PDF.
+var (
+	stKicker  = pdf.Style{Size: 8, Color: pdf.Gray}
+	stTitle   = pdf.Style{Size: 18, Bold: true}
+	stSmall   = pdf.Style{Size: 8, Color: pdf.Gray}
+	stHeading = pdf.Style{Size: 12, Bold: true}
+	stBody    = pdf.Style{Size: 9.5}
+	stStrong  = pdf.Style{Size: 9.5, Bold: true}
+	stMuted   = pdf.Style{Size: 9.5, Color: pdf.Gray}
+	stLabel   = pdf.Style{Size: 7.5, Color: pdf.Gray}
+)
+
+// RenderPDF lays out and draws the history as an A4 PDF.
+func RenderPDF(in PDFInput) ([]byte, error) {
+	d := Layout(in)
+	doc := pdf.New(pdf.Info{Title: d.Title, Created: in.Generated})
+	margin := pdf.MM(15)
+	f := pdf.NewFlow(doc, margin, pdf.MM(8))
+	drawHeader(f, d, in.Logo)
+
+	for i, b := range d.Blocks {
+		switch b.Kind {
+		case BlockHeading:
+			f.Space(10)
+			// Keep a heading with the start of what follows.
+			keep := pdf.LineHeight(stBody) * 2
+			if i+1 < len(d.Blocks) && d.Blocks[i+1].Kind == BlockGrid {
+				keep = pdf.LineHeight(stLabel) + pdf.LineHeight(stBody)
+			}
+			f.Heading(b.Text, stHeading, keep)
+			f.Space(2)
+		case BlockGrid:
+			f.Grid(b.Rows, 3, stLabel, stBody)
+		case BlockList:
+			for _, it := range b.Items {
+				f.Paragraph([]pdf.Run{{Text: it, Style: stBody}}, 0)
+			}
+		case BlockMuted:
+			f.Paragraph([]pdf.Run{{Text: b.Text, Style: stMuted}}, 0)
+		case BlockEntry:
+			drawEntry(f, b.Entry)
+		}
+	}
+	footerY := pdf.PageHeight - margin
+	f.Finish(func(p *pdf.Page, page, total int) {
+		p.Line(margin, footerY-pdf.MM(5), pdf.PageWidth-margin, footerY-pdf.MM(5), 0.4, pdf.Light)
+		p.Text(margin, footerY, stSmall, d.Footer)
+		n := in.Locale.T("pdf.page", map[string]string{"page": strconv.Itoa(page), "total": strconv.Itoa(total)})
+		p.Text(pdf.PageWidth-margin-pdf.Width(n, stSmall), footerY, stSmall, n)
+	})
+	return doc.Bytes()
+}
+
+// drawHeader draws the kicker, vehicle and date on the left and the logo
+// and contact lines on the right, then a rule.
+func drawHeader(f *pdf.Flow, d Document, logo *pdf.Image) {
+	p, top := f.Page(), f.Y()
+	right := 0.0
+	rightY := top
+	if logo != nil {
+		maxW, maxH := pdf.MM(48), pdf.MM(16)
+		w, h := maxW, maxW*float64(logo.Height)/float64(logo.Width)
+		if h > maxH {
+			h, w = maxH, maxH*float64(logo.Width)/float64(logo.Height)
+		}
+		p.Image(logo, f.Right()-w, top, w, h)
+		right = w
+		rightY = top + h + 4
+	}
+	var contact []string
+	for _, c := range d.Contact {
+		for line := range strings.SplitSeq(c, "\n") {
+			if line = strings.TrimSpace(line); line != "" {
+				contact = append(contact, line)
+			}
+		}
+	}
+	for _, c := range contact {
+		right = max(right, min(pdf.Width(c, stSmall), f.Width()/2))
+	}
+	for _, c := range contact {
+		for _, line := range pdf.Lines([]pdf.Run{{Text: c, Style: stSmall}}, f.Width()/2) {
+			text := ""
+			for _, r := range line {
+				text += r.Text
+			}
+			rightY += pdf.LineHeight(stSmall)
+			p.Text(f.Right()-pdf.Width(text, stSmall), rightY-pdf.LineHeight(stSmall)*0.25, stSmall, text)
+		}
+	}
+	// The left column wraps beside the right one.
+	leftWidth := f.Width() - right - pdf.MM(6)
+	y := top
+	for _, item := range []struct {
+		text string
+		st   pdf.Style
+	}{{strings.ToUpper(d.Kicker), stKicker}, {d.Title, stTitle}, {d.Generated, stSmall}} {
+		for _, line := range pdf.Lines([]pdf.Run{{Text: item.text, Style: item.st}}, leftWidth) {
+			text := ""
+			for _, r := range line {
+				text += r.Text
+			}
+			y += pdf.LineHeight(item.st)
+			p.Text(f.Left(), y-pdf.LineHeight(item.st)*0.25, item.st, text)
+		}
+	}
+	f.SetY(max(y, rightY) + 4)
+	f.Rule(pdf.Black, 6)
+}
+
+func drawEntry(f *pdf.Flow, e Entry) {
+	f.Space(4)
+	// Keep the title with the entry's first line.
+	f.Need(pdf.LineHeight(stStrong) + pdf.LineHeight(stBody))
+	f.Row([]pdf.Run{{Text: e.Title, Style: stStrong}}, pdf.Run{Text: e.Amount, Style: stStrong})
+	if e.Codes != "" {
+		f.Paragraph([]pdf.Run{{Text: e.Codes, Style: stBody}}, 0)
+	}
+	for _, l := range e.Labeled {
+		f.Paragraph([]pdf.Run{{Text: l[0] + ": ", Style: stMuted}, {Text: l[1], Style: stBody}}, 0)
+	}
+	for _, l := range e.Lines {
+		f.Paragraph([]pdf.Run{{Text: l, Style: stBody}}, 0)
+	}
+	for _, b := range e.Bullets {
+		f.Bullet([]pdf.Run{{Text: b, Style: stBody}}, pdf.MM(5))
+	}
+	if e.Notes != "" {
+		f.Paragraph([]pdf.Run{{Text: e.Notes, Style: stMuted}}, 0)
+	}
+	if e.Attachments != "" {
+		f.Paragraph([]pdf.Run{{Text: e.Attachments, Style: stMuted}}, 0)
+	}
+	f.Rule(pdf.Light, 6)
+}

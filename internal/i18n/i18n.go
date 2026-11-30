@@ -47,6 +47,11 @@ type Locale struct {
 	Lang         string // "en" or "de"
 	DateFormat   string // "DD.MM.YYYY", "YYYY-MM-DD" or "MM/DD/YYYY"
 	NumberFormat string // "point" or "comma"
+	// Units, CurrencyCode and CurrencySymbol shape printed values (units.go);
+	// webhook and email text doesn't use them.
+	Units          Units
+	CurrencyCode   string // ISO 4217; EUR when empty or unknown
+	CurrencySymbol string // replaces the currency's symbol when set
 }
 
 // Default is English with ISO dates and point decimals, used when no owner is known.

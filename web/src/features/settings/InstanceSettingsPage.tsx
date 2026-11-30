@@ -16,7 +16,7 @@ import { Badge, Card, DefinitionList, ErrorBanner, Loading, Notice, PageHeader, 
 import { FormatFields, UnitFields, unitChoices } from './FormatFields'
 
 /** Must match maxLogoBytes in internal/httpapi/branding.go. */
-const MAX_LOGO_KB = 512
+const MAX_LOGO_MB = 2
 
 export function InstanceSettingsPage() {
   const errorText = useErrorText()
@@ -133,8 +133,8 @@ function BrandingCard({ branding }: { branding: InstanceSettings['branding'] }) 
   })
   const pick = (file: File | undefined) => {
     if (!file) return
-    if (file.size > MAX_LOGO_KB * 1024) {
-      setLogoError(t('errors:instance.logo_too_large', { max_kb: MAX_LOGO_KB }))
+    if (file.size > MAX_LOGO_MB * 1024 * 1024) {
+      setLogoError(t('errors:instance.logo_too_large', { max_mb: MAX_LOGO_MB }))
       return
     }
     upload.mutate(file)
@@ -171,7 +171,7 @@ function BrandingCard({ branding }: { branding: InstanceSettings['branding'] }) 
               </Button>
             )}
           </div>
-          <p className="text-xs text-zinc-400">{t('instance.branding.logoHint', { max_kb: MAX_LOGO_KB })}</p>
+          <p className="text-xs text-zinc-400">{t('instance.branding.logoHint', { max_mb: MAX_LOGO_MB })}</p>
           {logoError && <ErrorBanner message={logoError} />}
         </div>
         {save.isSuccess && <Notice tone="emerald">{t('common:state.saved')}</Notice>}

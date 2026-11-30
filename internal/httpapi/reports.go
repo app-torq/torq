@@ -110,6 +110,35 @@ func (s *Server) timeline(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// userHistory is the vehicle's history as the current user may see it, with
+// costs and notes when asked for and allowed (#49).
+func (s *Server) userHistory(r *http.Request, id int64, costs, notes bool) (reports.History, error) {
+	u := currentUser(r)
+	v := visibilityOf(r.Context())
+	return s.reports.History(r.Context(), id, reports.ExportOptions{
+		IncludeCosts: costs && v.costs, IncludeNotes: notes && v.notes,
+		OmitServices: !v.serviceLogs, OmitRepairs: !v.repairs, OmitAttachments: !v.attachments, OmitVehicleIDs: !v.vehicleIDs,
+		OmitAccessories: !v.accessories,
+		Locale:          i18n.Locale{Lang: u.Prefs.Locale, DateFormat: u.Prefs.DateFormat, NumberFormat: u.Prefs.NumberFormat},
+	})
+}
+
+// renderUserHistory draws h as a PDF in the current user's language, formats
+// and units, with the sections their role sees (#62).
+func (s *Server) renderUserHistory(r *http.Request, h reports.History) ([]byte, error) {
+	v := visibilityOf(r.Context())
+	in, err := s.pdfInput(r.Context(), h, userLocale(currentUser(r)))
+	if err != nil {
+		return nil, err
+	}
+	in.ShowServices, in.ShowRepairs, in.ShowVIN, in.ShowPlate = v.serviceLogs, v.repairs, v.vehicleIDs, v.vehicleIDs
+	return reports.RenderPDF(in)
+}
+
+func historyFileName(h reports.History, date string) string {
+	return "torq-" + slug(h.Vehicle.Make) + "-" + slug(h.Vehicle.Model) + "-" + date
+}
+
 var slugRe = regexp.MustCompile(`[^a-z0-9]+`)
 
 func slug(s string) string {
@@ -142,19 +171,23 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	u := currentUser(r)
-	v := visibilityOf(r.Context())
-	h, err := s.reports.History(r.Context(), id, reports.ExportOptions{
-		IncludeCosts: costs && v.costs, IncludeNotes: notes && v.notes,
-		OmitServices: !v.serviceLogs, OmitRepairs: !v.repairs, OmitAttachments: !v.attachments, OmitVehicleIDs: !v.vehicleIDs,
-		OmitAccessories: !v.accessories,
-		Locale:          i18n.Locale{Lang: u.Prefs.Locale, DateFormat: u.Prefs.DateFormat, NumberFormat: u.Prefs.NumberFormat},
-	})
+	format := r.URL.Query().Get("format")
+	if format != "" && format != "json" && format != "csv" && format != "pdf" {
+		return apperr.BadRequest("request.malformed")
+	}
+	h, err := s.userHistory(r, id, costs, notes)
 	if err != nil {
 		return err
 	}
-	base := "torq-" + slug(h.Vehicle.Make) + "-" + slug(h.Vehicle.Model) + "-" + s.Clock.Today()
-	switch r.URL.Query().Get("format") {
+	base := historyFileName(h, s.Clock.Today())
+	switch format {
+	case "pdf":
+		b, err := s.renderUserHistory(r, h)
+		if err != nil {
+			return err
+		}
+		writePDF(w, r, b, base)
+		return nil
 	case "", "json":
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		if r.URL.Query().Get("download") != "0" {

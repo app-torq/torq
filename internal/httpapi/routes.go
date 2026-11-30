@@ -15,6 +15,7 @@ func (s *Server) routes() {
 	s.route("GET /instance", public, s.instance)
 	s.route("GET /instance/logo", public, s.getLogo)
 	s.route("GET /shared/{token}", public, s.getSharedRecord)
+	s.route("GET /shared/{token}/pdf", public, s.getSharedRecordPDF)
 	s.route("GET /setup/status", public, s.setupStatus)
 	s.route("POST /setup", public, s.setup)
 	s.route("POST /auth/login", public, s.login)
@@ -196,6 +197,7 @@ func (s *Server) routes() {
 	s.route("GET /reports/costs", member.seeing(auth.PermReportsView), s.costReport)
 	s.route("GET /vehicles/{id}/timeline", onVehicle("").seeing(auth.PermReportsView), s.timeline)
 	s.route("GET /vehicles/{id}/history", onVehicle(auth.PermHistoryExport), s.history)
+	s.route("POST /vehicles/{id}/history/email", onVehicle(auth.PermHistoryExport), s.demoLocked(emailLocked, s.emailHistory))
 }
 
 // Demo mode error codes (see demoLocked).

@@ -1047,3 +1047,44 @@ func TestInvitationsMigration(t *testing.T) {
 		}
 	}
 }
+
+func TestHistoryEmailMigration(t *testing.T) {
+	ctx := context.Background()
+	d, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 29); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO users (id, username, display_name, role, created_at, updated_at, email) VALUES (5, 'anna', 'Anna', 'member', 'x', 'x', 'anna@example.test')`,
+		`INSERT INTO email_deliveries (user_id, address, kind, subject, text_body, html_body, status, created_at) VALUES (5, 'anna@example.test', 'invitation', 's', 't', 'h', 'succeeded', 'x')`,
+	} {
+		if _, err := d.Writer.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := d.Writer.QueryRowContext(ctx, `SELECT COUNT(*) FROM email_deliveries WHERE kind = 'invitation'`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("%d deliveries", n)
+	}
+	if _, err := d.Writer.ExecContext(ctx, `INSERT INTO email_deliveries (user_id, address, kind, subject, text_body, html_body, status, created_at) VALUES (5, 'anna@example.test', 'history', 's', 't', 'h', 'succeeded', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+}
