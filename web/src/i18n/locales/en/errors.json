@@ -31,6 +31,7 @@
     "oidc_cancelled": "Sign-in was cancelled.",
     "oidc_expired": "The sign-in took too long or was already used. Please start again.",
     "oidc_not_linked": "No torq account is linked to this identity. Sign in with your password and link it under Settings → Sign-in & security, or ask an administrator.",
+    "oidc_not_allowed": "Your account at the sign-in provider isn't in a group that may use torq. Ask an administrator.",
     "oidc_already_linked": "This identity is already linked to a torq account, or your account already has a link.",
     "oidc_last_method": "This is your only way to sign in, so it can't be removed.",
     "local_signin_disabled": "On this server you sign in through single sign-on, so passwords and passkeys can't be used."

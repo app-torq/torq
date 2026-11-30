@@ -20,7 +20,9 @@ type OIDC struct {
 	Label string
 	// AutoCreate creates an account on the first sign-in of an unknown
 	// identity, with DefaultRole unless RoleMapping matches.
-	AutoCreate  bool
+	AutoCreate bool
+	// DefaultRole is the role without a matching group; "none" means only
+	// members of a mapped group may sign in through the provider at all.
 	DefaultRole string
 	GroupsClaim string
 	RoleMapping []RoleMap
@@ -31,6 +33,13 @@ type RoleMap struct {
 	Group string
 	Role  string
 }
+
+// NoDefaultRole is the TORQ_OIDC_DEFAULT_ROLE value that refuses everyone
+// outside the mapped groups.
+const NoDefaultRole = "none"
+
+// GroupsRequired reports whether only members of a mapped group may sign in.
+func (o *OIDC) GroupsRequired() bool { return strings.EqualFold(o.DefaultRole, NoDefaultRole) }
 
 func boolEnv(get func(key, def string) string, key, def string) (bool, error) {
 	switch v := strings.ToLower(get(key, def)); v {
@@ -108,6 +117,9 @@ func loadOIDC(cfg *Config, getenv func(string) string, get func(key, def string)
 			return fmt.Errorf("TORQ_OIDC_ROLE_MAPPING: entry %q must be group=role", entry)
 		}
 		o.RoleMapping = append(o.RoleMapping, RoleMap{Group: group, Role: role})
+	}
+	if o.GroupsRequired() && len(o.RoleMapping) == 0 {
+		return fmt.Errorf("TORQ_OIDC_DEFAULT_ROLE=none needs TORQ_OIDC_ROLE_MAPPING: without mapped groups nobody could sign in")
 	}
 	if cfg.DemoMode {
 		// The demo has no single sign-on; the settings are ignored.

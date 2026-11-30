@@ -767,7 +767,7 @@ paths:
     get:
       operationId: oidcCallback
       summary: Where the single sign-on provider sends the browser back
-      description: "Register TORQ_BASE_URL + /api/v1/auth/oidc/callback at the provider. Always answers 303 into the web app: / after a sign-in (session cookie set), /settings/security?oidc=linked after linking, /?username=…&accepted=1 after an invitation. Failures go back to the page the flow started from with ?error= and one of auth.oidc_not_configured, auth.oidc_unavailable, auth.oidc_failed, auth.oidc_cancelled, auth.oidc_expired, auth.oidc_not_linked, auth.oidc_already_linked, auth.throttled, auth.link_invalid, user.username_taken. API level 20."
+      description: "Register TORQ_BASE_URL + /api/v1/auth/oidc/callback at the provider. Always answers 303 into the web app: / after a sign-in (session cookie set), /settings/security?oidc=linked after linking, /?username=…&accepted=1 after an invitation. Failures go back to the page the flow started from with ?error= and one of auth.oidc_not_configured, auth.oidc_unavailable, auth.oidc_failed, auth.oidc_cancelled, auth.oidc_expired, auth.oidc_not_linked, auth.oidc_not_allowed (TORQ_OIDC_DEFAULT_ROLE=none and no mapped group), auth.oidc_already_linked, auth.throttled, auth.link_invalid, user.username_taken. API level 20."
       x-torq-access: public
       security: []
       parameters:

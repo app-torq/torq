@@ -90,7 +90,7 @@ All settings are optional environment variables. The most common ones:
 | `TORQ_TRUSTED_PROXIES` | *(empty)* | CIDRs of your reverse proxy, so login throttling sees real client IPs and `X-Forwarded-Proto` is trusted |
 | `TORQ_MAX_UPLOAD_MB` | `25` | Per-file upload limit (JPEG, PNG, WebP, HEIC, PDF) |
 | `TAVILY_API_KEY`, `GEMINI_API_KEY` | *(empty)* | Both together enable the optional spec-sheet auto-fill |
-| `TORQ_OIDC_ISSUER`, `TORQ_OIDC_CLIENT_ID`, `TORQ_OIDC_CLIENT_SECRET` (or `TORQ_OIDC_CLIENT_SECRET_FILE`) | *(empty)* | Single sign-on with an OpenID Connect provider; needs `TORQ_BASE_URL`. Register `<TORQ_BASE_URL>/api/v1/auth/oidc/callback` as the redirect URI. More options (button label, account creation, role mapping, `TORQ_LOCAL_SIGNIN`) are in the documentation |
+| `TORQ_OIDC_ISSUER`, `TORQ_OIDC_CLIENT_ID`, `TORQ_OIDC_CLIENT_SECRET` (or `TORQ_OIDC_CLIENT_SECRET_FILE`) | *(empty)* | Single sign-on with an OpenID Connect provider; needs `TORQ_BASE_URL`. Register `<TORQ_BASE_URL>/api/v1/auth/oidc/callback` as the redirect URI. More options (button label, account creation, role mapping, access for mapped groups only, `TORQ_LOCAL_SIGNIN`) are in the documentation |
 | `TORQ_SMTP_HOST`, `TORQ_SMTP_PORT`, `TORQ_SMTP_SECURITY`, `TORQ_SMTP_USERNAME`, `TORQ_SMTP_PASSWORD` (or `TORQ_SMTP_PASSWORD_FILE`), `TORQ_SMTP_FROM`, `TORQ_SMTP_FROM_NAME` | *(empty)* | Set the mail server for notification emails instead of **Settings → Email server** (security `starttls` by default, or `tls`/`none`) |
 
 The full list, including logging, cookies, the Gemini model and catalog updates, is in the documentation under [Configuration](https://docs.torq-app.tech/docs/getting-started/configuration).

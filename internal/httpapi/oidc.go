@@ -225,6 +225,14 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) error {
 		s.Log.Warn("oidc sign-in rejected", "err", err, "purpose", f.Purpose, "ip", ip)
 		return fail(f, "auth.oidc_failed", true)
 	}
+	// With TORQ_OIDC_DEFAULT_ROLE=none only mapped groups may use the
+	// provider, for any purpose.
+	if cfg := s.oidc.Config(); cfg.GroupsRequired() {
+		if _, ok := oidc.MatchRole(cfg.RoleMapping, claims.Groups); !ok {
+			s.Log.Info("oidc sign-in refused: no mapped group", "issuer", claims.Issuer, "subject", claims.Subject, "purpose", f.Purpose)
+			return fail(f, "auth.oidc_not_allowed", false)
+		}
+	}
 	var target string
 	switch f.Purpose {
 	case oidc.PurposeLink:

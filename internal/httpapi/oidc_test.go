@@ -651,3 +651,51 @@ func TestLocalSignInAdminsOnlyPasskeysAndReset(t *testing.T) {
 		t.Fatalf("admin got %d reset mails", resets)
 	}
 }
+
+func TestOIDCDefaultRoleNone(t *testing.T) {
+	e, fake := oidcEnv(t, func(c *config.Config) {
+		c.OIDC.AutoCreate = true
+		c.OIDC.DefaultRole = "none"
+		c.OIDC.RoleMapping = []config.RoleMap{{Group: "torq-admins", Role: "admin"}, {Group: "torq-members", Role: "member"}}
+	})
+	box := withMailbox(e)
+	adm := e.admin()
+
+	// Without a mapped group nobody gets an account.
+	fake.SetIdentity(identity("charlie-sub", map[string]any{"preferred_username": "charlie", "groups": []string{"other"}}))
+	b := e.client()
+	wantError(t, oidcSignIn(b, fake), "/", "auth.oidc_not_allowed")
+	if b.cookie != nil {
+		t.Fatal("signed in without a mapped group")
+	}
+	var list struct {
+		Items []userJSON `json:"items"`
+	}
+	adm.call(http.MethodGet, "/users", nil, http.StatusOK, &list)
+	if len(list.Items) != 1 {
+		t.Fatalf("%d users, want only the administrator", len(list.Items))
+	}
+	// Nor can link it.
+	wantError(t, adm.oidcFlow(fake, map[string]any{"purpose": "link"}), "/settings/security", "auth.oidc_not_allowed")
+
+	// With a mapped group they can; leaving it ends single sign-on.
+	fake.SetIdentity(identity("charlie-sub", map[string]any{"preferred_username": "charlie", "groups": []string{"torq-members"}}))
+	b = e.client()
+	if u := oidcSignIn(b, fake); u.String() != "/" {
+		t.Fatalf("went to %s", u)
+	}
+	if u := me(b); u.Username != "charlie" || *u.RoleBuiltinKey != "member" {
+		t.Fatalf("charlie %+v", u)
+	}
+	fake.SetIdentity(identity("charlie-sub", map[string]any{"groups": []string{}}))
+	wantError(t, oidcSignIn(e.client(), fake), "/", "auth.oidc_not_allowed")
+
+	// Invitations through the provider need a mapped group too.
+	adm.call(http.MethodPut, "/settings/email", smtpSettings, http.StatusOK, nil)
+	invite(t, adm, map[string]any{"email": "dora@example.test"})
+	deliver(e)
+	token := linkToken(t, box, "dora@example.test", acceptURL)
+	fake.SetIdentity(identity("dora-sub", nil))
+	u := e.client().oidcFlow(fake, map[string]any{"purpose": "invitation", "invitation": token, "username": "dora", "display_name": "Dora"})
+	wantError(t, u, "/accept-invitation", "auth.oidc_not_allowed")
+}

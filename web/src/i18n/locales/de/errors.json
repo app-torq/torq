@@ -31,6 +31,7 @@
     "oidc_cancelled": "Die Anmeldung wurde abgebrochen.",
     "oidc_expired": "Die Anmeldung hat zu lange gedauert oder wurde schon verwendet. Bitte starte neu.",
     "oidc_not_linked": "Mit dieser Identität ist kein torq-Konto verknüpft. Melde dich mit deinem Passwort an und verknüpfe sie unter Einstellungen → Anmeldung & Sicherheit, oder bitte einen Administrator darum.",
+    "oidc_not_allowed": "Dein Konto beim Anmeldedienst ist in keiner Gruppe, die torq nutzen darf. Bitte einen Administrator um Zugang.",
     "oidc_already_linked": "Diese Identität ist bereits mit einem torq-Konto verknüpft, oder dein Konto hat schon eine Verknüpfung.",
     "oidc_last_method": "Das ist deine einzige Anmeldemöglichkeit und kann daher nicht entfernt werden.",
     "local_signin_disabled": "Auf diesem Server meldest du dich per Single Sign-on an, Passwörter und Passkeys sind hier nicht nutzbar."

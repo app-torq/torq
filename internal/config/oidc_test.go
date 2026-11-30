@@ -112,11 +112,26 @@ func TestLoadOIDCErrors(t *testing.T) {
 		"mapping no role":   {oidcEnv(map[string]string{"TORQ_OIDC_ROLE_MAPPING": "admins="}), "TORQ_OIDC_ROLE_MAPPING"},
 		"missing file":      {oidcEnv(map[string]string{"TORQ_OIDC_CLIENT_SECRET": "", "TORQ_OIDC_CLIENT_SECRET_FILE": "/nope"}), "TORQ_OIDC_CLIENT_SECRET_FILE"},
 		"long label":        {oidcEnv(map[string]string{"TORQ_OIDC_LABEL": strings.Repeat("x", 41)}), "TORQ_OIDC_LABEL"},
+		"none no mapping":   {oidcEnv(map[string]string{"TORQ_OIDC_DEFAULT_ROLE": "none"}), "TORQ_OIDC_ROLE_MAPPING"},
 	}
 	for name, c := range cases {
 		_, err := Load(env(c.env))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want mention of %s", name, err, c.want)
 		}
+	}
+}
+
+func TestLoadOIDCGroupsRequired(t *testing.T) {
+	cfg, err := Load(env(oidcEnv(map[string]string{"TORQ_OIDC_DEFAULT_ROLE": "None", "TORQ_OIDC_ROLE_MAPPING": "torq=member"})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.OIDC.GroupsRequired() {
+		t.Fatal("none not recognized")
+	}
+	cfg, err = Load(env(oidcEnv(nil)))
+	if err != nil || cfg.OIDC.GroupsRequired() {
+		t.Fatalf("default member: %v", err)
 	}
 }

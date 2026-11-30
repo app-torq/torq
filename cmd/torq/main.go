@@ -203,8 +203,10 @@ func checkOIDCRoles(ctx context.Context, database *db.DB, o *config.OIDC) error 
 		}
 		return nil
 	}
-	if err := check("TORQ_OIDC_DEFAULT_ROLE", o.DefaultRole); err != nil {
-		return err
+	if !o.GroupsRequired() {
+		if err := check("TORQ_OIDC_DEFAULT_ROLE", o.DefaultRole); err != nil {
+			return err
+		}
 	}
 	for _, m := range o.RoleMapping {
 		if err := check("TORQ_OIDC_ROLE_MAPPING", m.Role); err != nil {
