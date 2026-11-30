@@ -36,6 +36,8 @@ TORQ_ENABLE_SEED=true TORQ_DATA_DIR=./.data ./bin/torq seed-demo
 
 This creates the user `demo` / `password123` (as long as the instance has no users yet), a car with a year of history, and showcase vehicles for the newer features: a JDM car in cm³ and PS, a US car in miles, a tractor tracked by hours, a motorcycle with its spec sheet, and projects with priorities and tags. `--vehicles 10 --years 5` adds bulk data.
 
+`make dev-demo` does the same on a throwaway data directory, runs `make dev` against it and deletes it when you stop it with Ctrl+C. Pass bulk options as `ARGS="--vehicles 10 --years 5"`, and set `KEEP=1` to keep the data. `TORQ_BASE_URL` defaults to `http://localhost:5173`, so links in invitation and password reset emails open the dev server.
+
 ## Layout
 
 | Path | Contents |

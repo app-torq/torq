@@ -7,7 +7,7 @@ DATA_DIR ?= ./.data
 -include .env
 export $(shell sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' .env 2>/dev/null)
 
-.PHONY: setup generate dev dev-api dev-web build-web build check test e2e docker clean catalog
+.PHONY: setup generate dev dev-demo dev-api dev-web build-web build check test e2e docker clean catalog
 
 setup:
 	go mod download
@@ -22,6 +22,11 @@ dev:
 	TORQ_DATA_DIR=$(DATA_DIR) TORQ_LOG_FORMAT=text go run ./cmd/torq & \
 	npm run dev --prefix web & \
 	wait
+
+# `make dev` on a throwaway data directory with the demo data, deleted on exit.
+# ARGS="--vehicles 10 --years 5" adds bulk history; KEEP=1 keeps the directory.
+dev-demo:
+	@scripts/dev-demo.sh $(ARGS)
 
 build-web:
 	npm run build --prefix web
