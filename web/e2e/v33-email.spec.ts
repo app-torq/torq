@@ -27,7 +27,7 @@ test('V33: email server and email notifications', async ({ page }) => {
     await expect(page.getByText('Signing in needs SSL/TLS or STARTTLS.')).toBeVisible()
     await page.getByLabel(/^Username/).fill('')
     await page.getByRole('button', { name: 'Save' }).click()
-    await expect(page.getByText('Saved')).toBeVisible()
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible()
 
     await page.getByLabel('Recipient').fill('admin@example.test')
     await page.getByRole('button', { name: 'Send test email' }).click()
@@ -43,7 +43,7 @@ test('V33: email server and email notifications', async ({ page }) => {
     await page.getByLabel('a reminder becomes overdue').check()
     await page.getByLabel('weekly: a summary of due reminders').check()
     await page.getByRole('button', { name: 'Save' }).click()
-    await expect(page.getByText('Saved')).toBeVisible()
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible()
     await page.reload()
     await expect(page.getByLabel(/Email address/)).toHaveValue('admin@example.test')
     await expect(page.getByLabel('a reminder becomes overdue')).toBeChecked()
