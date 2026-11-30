@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// formatCase mirrors testdata/format-cases.json, which the web app's
+// formatCase mirrors web/testdata/format-cases.json, which the web app's
 // format.cases.test.ts checks against the same expected values.
 type formatCase struct {
 	Prefs string `json:"prefs"`
@@ -81,7 +81,7 @@ func run(l Locale, c formatCase) string {
 }
 
 func TestSharedFormatCases(t *testing.T) {
-	b, err := os.ReadFile("../../testdata/format-cases.json")
+	b, err := os.ReadFile("../../web/testdata/format-cases.json")
 	if err != nil {
 		t.Fatal(err)
 	}

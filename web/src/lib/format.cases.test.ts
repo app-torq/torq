@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import cases from '../../../testdata/format-cases.json'
+import cases from '../../testdata/format-cases.json'
 import { createFormatter, type FormatPrefs } from './format'
 import type { DisplacementUnit, DistanceUnit, PowerUnit, QuantityUnit } from './units'
 
@@ -63,7 +63,7 @@ describe('shared format cases', () => {
       for (const c of fixture.cases) c.want = nbsp(run(prefsOf(c), c))
       const fsName = 'node:fs'
       const fs = (await import(/* @vite-ignore */ fsName)) as { writeFileSync: (path: string, data: string) => void }
-      fs.writeFileSync(`${proc.cwd()}/../testdata/format-cases.json`, JSON.stringify(fixture, null, 1) + '\n')
+      fs.writeFileSync(`${proc.cwd()}/testdata/format-cases.json`, JSON.stringify(fixture, null, 1) + '\n')
     })
     return
   }
