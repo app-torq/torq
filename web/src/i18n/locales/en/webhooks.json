@@ -57,6 +57,7 @@
     "noResponse": "(empty response)"
   },
   "errors": {
+    "disabled": "Webhook turned off",
     "timeout": "Timed out",
     "connection_refused": "Connection refused",
     "dns": "Host not found",

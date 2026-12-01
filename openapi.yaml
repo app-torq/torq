@@ -9441,6 +9441,7 @@ components:
           type: integer
         last_error:
           type: string
+          description: "Empty after success; otherwise timeout, connection_refused, dns, tls or other, and since v1.21.1 disabled for a delivery that was not sent because the webhook was turned off."
         last_status_code:
           type:
             - integer

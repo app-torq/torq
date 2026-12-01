@@ -103,7 +103,15 @@ func (s *Service) attempt(ctx context.Context, d store.WebhookDelivery, retry bo
 		return Result{}, err
 	}
 
-	res := s.send(ctx, wh.Url, preset, custom, d.RequestBody)
+	// A webhook turned off gets nothing more from the queue, retries
+	// included; only an administrator's test still goes out.
+	var res Result
+	if retry && wh.Enabled != 1 {
+		e := "disabled"
+		res = Result{Status: "failed", Error: &e}
+	} else {
+		res = s.send(ctx, wh.Url, preset, custom, d.RequestBody)
+	}
 	n := d.AttemptCount + 1
 	params := store.RecordAttemptParams{
 		AttemptCount: n, LastError: "", ResponseExcerpt: res.ResponseExcerpt,
@@ -120,7 +128,7 @@ func (s *Service) attempt(ctx context.Context, d store.WebhookDelivery, retry bo
 	case res.Status == "succeeded":
 		params.Status = "succeeded"
 		params.CompletedAt = sql.NullString{String: clock.Timestamp(now), Valid: true}
-	case retry && retryable(res) && n < maxAttempts && int(n-1) < len(s.RetryDelays):
+	case retry && wh.Enabled == 1 && retryable(res) && n < maxAttempts && int(n-1) < len(s.RetryDelays):
 		params.Status = deliveryStatus
 		params.NextAttemptAt = sql.NullString{String: clock.Timestamp(now.Add(s.RetryDelays[n-1])), Valid: true}
 		res.Status = deliveryStatus

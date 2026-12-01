@@ -350,3 +350,35 @@ func TestMessageUsesHours(t *testing.T) {
 		t.Errorf("hours-only vehicle mentions km:\n%s", body)
 	}
 }
+
+// TestDisabledWebhookGetsNoRetries: turning a webhook off stops the
+// deliveries already queued or waiting for a retry; its test still works.
+func TestDisabledWebhookGetsNoRetries(t *testing.T) {
+	f := setup(t)
+	f.sink.status = 500
+	secret := "Bearer dummy-webhook-secret-token"
+	in := WebhookInput{Enabled: true, DueSoon: true, Headers: []HeaderInput{{Name: "Authorization", Value: &secret}}}
+	wh := f.webhook(t, f.srv.URL, in)
+	f.reminder(t)
+	f.odometer(t, 209100)
+	if err := f.n.ProcessDue(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if d := f.deliveries(t, wh.ID)[0]; d.Status != "pending" || f.sink.count() != 1 {
+		t.Fatalf("first attempt: %+v, %d sent", d, f.sink.count())
+	}
+	if _, err := f.n.Update(f.ctx, wh.ID, WebhookInput{Name: wh.Name, URL: wh.Url, Preset: wh.Preset, DueSoon: true}); err != nil {
+		t.Fatal(err)
+	}
+	f.sink.status = 200
+	f.clk.Advance(time.Hour)
+	if err := f.n.ProcessDue(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if d := f.deliveries(t, wh.ID)[0]; d.Status != "failed" || d.LastError != "disabled" || f.sink.count() != 1 {
+		t.Fatalf("after turning off: %+v, %d sent", d, f.sink.count())
+	}
+	if res, err := f.n.SendTest(f.ctx, wh.ID); err != nil || res.Status != "succeeded" {
+		t.Fatalf("test: %+v %v", res, err)
+	}
+}
