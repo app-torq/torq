@@ -134,6 +134,9 @@ type Server struct {
 	identities *auth.Identities
 	// historyMails limits the history PDFs a user mails themselves (#62).
 	historyMails *auth.RateLimit
+	// testMails limits the test mails a user sends to their own address,
+	// which may not be confirmed yet.
+	testMails *auth.RateLimit
 	// passkeyStarts limits the passkey sign-ins one IP may start.
 	passkeyStarts *auth.RateLimit
 	// pdfLogo is the logo prepared for history PDFs.
@@ -192,6 +195,7 @@ func NewServer(d Deps) *Server {
 	s.identities = &auth.Identities{DB: d.DB, Clock: d.Clock}
 	s.flows = oidc.NewFlows(d.Clock.Now)
 	s.oidcStarts = auth.NewRateLimit(d.Clock.Now, oidcStartsPerIP, oidcStartWindow)
+	s.testMails = auth.NewRateLimit(d.Clock.Now, testMailsPerHour, time.Hour)
 	s.passkeyStarts = auth.NewRateLimit(d.Clock.Now, passkeyStartsPerIP, passkeyStartWindow)
 	if d.Config.OIDC != nil {
 		// Token expiry is checked against the real time: the provider signs

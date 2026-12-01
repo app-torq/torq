@@ -20,7 +20,8 @@ const MaxHoursTenths = 9_999_999
 // meaningful) to stored tenths, rounding to the nearest tenth. ok is false for
 // negative, non-finite or too large values.
 func HoursToTenths(h float64) (int64, bool) {
-	if math.IsNaN(h) || math.IsInf(h, 0) || h < 0 {
+	// Bound the float before converting, so huge values can't wrap around.
+	if math.IsNaN(h) || math.IsInf(h, 0) || h < 0 || h*10 > float64(MaxHoursTenths) {
 		return 0, false
 	}
 	t := int64(math.Round(h * 10))

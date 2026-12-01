@@ -117,6 +117,7 @@ func (s *Service) validate(in *Input) error {
 		v.Check(utf8.RuneCountInString(*p) > 10000, field, "validation.length")
 	}
 	v.Check(utf8.RuneCountInString(in.ProcedureNotes) > 50000, "procedure_notes", "validation.length")
+	v.Check(in.CompletionKm != nil && *in.CompletionKm < 0, "completion_odometer_km", "validation.non_negative")
 	today := s.Clock.Today()
 	for field, d := range map[string]string{"started_on": in.StartedOn, "completed_on": in.CompletedOn} {
 		if d == "" {

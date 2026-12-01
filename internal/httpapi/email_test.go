@@ -273,6 +273,13 @@ func TestMyEmail(t *testing.T) {
 	if !res.Result.OK || len(box.to("lena.b@example.test")) != 1 {
 		t.Fatalf("test %+v", res.Result)
 	}
+	// A few per hour: the address may not be confirmed.
+	for i := 0; member.do(http.MethodPost, "/me/email/test", nil).Code != http.StatusTooManyRequests; i++ {
+		if i > testMailsPerHour {
+			t.Fatal("test mails not limited")
+		}
+	}
+	e.clock.Advance(time.Hour)
 	member.call(http.MethodPut, "/me/email", map[string]any{"email": "", "due_soon": true, "overdue": false, "weekly": false, "monthly": false}, http.StatusOK, nil)
 	if code := member.errorCode(http.MethodPost, "/me/email/test", nil, http.StatusUnprocessableEntity); code != "validation.failed" {
 		t.Fatalf("no address %q", code)

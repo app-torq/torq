@@ -184,3 +184,9 @@ func TestInvitationMail(t *testing.T) {
 		t.Fatalf("fallback inviter: %s", sent[1].Text)
 	}
 }
+
+func TestSubjectHasNoLineBreaks(t *testing.T) {
+	if got := subject("Garage\r\nBcc: x@evil.test", "Oil\nchange"); strings.ContainsAny(got, "\r\n") || got != "[Garage  Bcc: x@evil.test] Oil change" {
+		t.Fatalf("subject %q", got)
+	}
+}

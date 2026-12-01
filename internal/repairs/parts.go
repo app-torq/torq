@@ -12,6 +12,12 @@ import (
 	"github.com/app-torq/torq/internal/store"
 )
 
+// Bounds that keep quantity × unit cost (and its sums) far from overflowing.
+const (
+	maxQuantity      = 1_000_000
+	maxUnitCostCents = 10_000_000_000 // 100 million in the currency
+)
+
 // PartInput is one BOM line (FR-024).
 type PartInput struct {
 	Name                  string
@@ -43,7 +49,9 @@ func validatePart(in *PartInput) error {
 		in.Quantity = 1
 	}
 	v.Check(in.Quantity < 1, "quantity", "validation.positive")
+	v.Check(in.Quantity > maxQuantity, "quantity", "validation.range")
 	v.Check(in.UnitCostCents != nil && *in.UnitCostCents < 0, "unit_cost_cents", "validation.non_negative")
+	v.Check(in.UnitCostCents != nil && *in.UnitCostCents > maxUnitCostCents, "unit_cost_cents", "validation.range")
 	if in.CostType == "" {
 		in.CostType = "parts"
 	}

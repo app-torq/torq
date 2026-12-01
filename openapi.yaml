@@ -1355,7 +1355,7 @@ paths:
     post:
       operationId: testMyEmail
       summary: Send yourself a test email
-      description: "Sends right away to your saved address. API level 16."
+      description: "Sends right away to your saved address. API level 16. Since v1.21.1 at most five per hour; more answer 429 auth.throttled."
       x-torq-access: member
       security:
         - cookieAuth: []
@@ -1364,6 +1364,7 @@ paths:
         - demo.email_locked
         - email.not_configured
         - validation.failed
+        - auth.throttled
       responses:
         "200":
           description: "The attempt was made; result.ok tells whether the mail server accepted it."

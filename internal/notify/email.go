@@ -12,6 +12,7 @@ import (
 	"strings"
 	texttemplate "text/template"
 	"time"
+	"unicode"
 
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/auth"
@@ -481,10 +482,17 @@ func userLocale(u store.User) i18n.Locale {
 }
 
 func subject(brand, title string) string {
-	if brand == "" {
-		return title
+	if brand != "" {
+		title = "[" + brand + "] " + title
 	}
-	return "[" + brand + "] " + title
+	// Names typed elsewhere (brand, make, model, reminder) may hold line
+	// breaks, which a mail header can't carry.
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, title)
 }
 
 func (s *Service) render(c emailContent, brand, to string, loc i18n.Locale) (mail.Message, error) {
