@@ -4569,6 +4569,8 @@ paths:
       security:
         - cookieAuth: []
         - bearerAuth: []
+      x-torq-error-codes:
+        - demo.shares_locked
       parameters:
         - $ref: "#/components/parameters/id"
       responses:
@@ -4654,6 +4656,8 @@ paths:
       security:
         - cookieAuth: []
         - bearerAuth: []
+      x-torq-error-codes:
+        - demo.uploads_locked
       parameters:
         - $ref: "#/components/parameters/id"
       responses:
@@ -5337,6 +5341,7 @@ paths:
       x-torq-error-codes:
         - demo.branding_locked
         - demo.legal_locked
+        - demo.shares_locked
         - validation.failed
         - validation.length
         - validation.range

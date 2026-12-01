@@ -145,7 +145,11 @@ func Load(getenv func(string) string) (Config, error) {
 	case "true", "false":
 		cfg.DemoMode = v == "true"
 		if cfg.DemoMode {
+			// Visitors share the demo: no uploads, and nothing that reaches
+			// other servers on their behalf (catalog download, spec look-up).
 			cfg.MaxUploadMB = 0
+			cfg.CatalogOnlineUpdates = false
+			cfg.GeminiAPIKey, cfg.TavilyAPIKey = "", ""
 		}
 	default:
 		return Config{}, fmt.Errorf("TORQ_DEMO_MODE must be true or false, got %q", v)
