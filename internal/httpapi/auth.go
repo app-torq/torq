@@ -80,6 +80,10 @@ type userJSON struct {
 	// Invitation is set while the user hasn't accepted an invitation yet
 	// (#61); Username is empty until then.
 	Invitation *invitationJSON `json:"invitation,omitempty"`
+	// OIDC is the account's single sign-on link, null without one (#46);
+	// HasPassword tells whether it has a local password.
+	OIDC        *oidcLinkJSON `json:"oidc"`
+	HasPassword bool          `json:"has_password"`
 	formatsJSON
 }
 
@@ -120,9 +124,24 @@ func (s *Server) userOut(r *http.Request, u auth.User) (userJSON, error) {
 	}
 	out := toUserJSON(u, roles[u.RoleID], currentUser(r).Prefs.Locale)
 	out.Invitation = s.invitationOf(u, s.inviterLookup(r.Context()))
+	if err := s.fillSignIn(r.Context(), &out, u.ID); err != nil {
+		return userJSON{}, err
+	}
 	n, err := mfa.Factors(r.Context(), store.New(s.DB.Reader), u.ID)
 	out.MFAEnabled = n > 0
 	return out, err
+}
+
+// fillSignIn sets the account's single sign-on link and password flag.
+func (s *Server) fillSignIn(ctx context.Context, out *userJSON, userID int64) error {
+	linked, err := s.identities.Of(ctx, userID)
+	if err != nil {
+		return err
+	}
+	out.OIDC = toOIDCLinkJSON(linked)
+	n, err := store.New(s.DB.Reader).CountLocalIdentities(ctx, userID)
+	out.HasPassword = n > 0
+	return err
 }
 
 // meOut renders the signed-in user with their own permissions. Users from a
@@ -139,6 +158,9 @@ func (s *Server) meOut(ctx context.Context, u auth.User) (userJSON, error) {
 	out := toUserJSON(u, roles[u.RoleID], u.Prefs.Locale)
 	granted, all, setup := a.Granted(), a.Admin || a.AllVehicles, a.MFASetupRequired
 	out.Permissions, out.AllVehicles, out.MFASetupRequired = &granted, &all, &setup
+	if err := s.fillSignIn(ctx, &out, u.ID); err != nil {
+		return userJSON{}, err
+	}
 	n, err := mfa.Factors(ctx, store.New(s.DB.Reader), u.ID)
 	out.MFAEnabled = n > 0
 	return out, err
@@ -188,6 +210,12 @@ type instanceInfo struct {
 	// Invitations tells clients whether administrators can invite by email:
 	// email ready and TORQ_BASE_URL set (#61).
 	Invitations bool `json:"invitations"`
+	// OIDC describes the single sign-on provider, null when none is
+	// configured (#46).
+	OIDC *oidcInfoJSON `json:"oidc"`
+	// LocalSignIn is false when only administrators may sign in with a
+	// password or passkey.
+	LocalSignIn bool `json:"local_sign_in"`
 }
 
 // instanceInfo includes the contact details only for signed-in users.
@@ -207,6 +235,7 @@ func (s *Server) instanceInfo(ctx context.Context, signedIn bool) (instanceInfo,
 		Legal: s.legalInfo(c), EmailAvailable: s.notify.EmailAvailableFrom(c),
 		PasswordReset: s.notify.PasswordResetAvailableFrom(c),
 		Invitations:   !s.Config.DemoMode && s.notify.InvitationsAvailableFrom(c),
+		OIDC:          s.oidcInfo(), LocalSignIn: !s.Config.LocalSignInAdminsOnly,
 	}, nil
 }
 
@@ -320,6 +349,15 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	if !tooLong {
 		userID, err = s.password.AuthenticatePassword(r.Context(), username, in.Password)
 	}
+	// With local sign-in limited to administrators, a correct password of
+	// anyone else fails like a wrong one, so the answer reveals nothing (#46).
+	if err == nil && s.Config.LocalSignInAdminsOnly {
+		if u, gerr := s.users.Get(r.Context(), userID); gerr != nil {
+			return gerr
+		} else if !u.IsAdmin() {
+			err = local.ErrInvalidCredentials
+		}
+	}
 	// A client that gives up while waiting for a hash slot still counts as a
 	// failure, or cancelled bursts would never be throttled.
 	if errors.Is(err, local.ErrInvalidCredentials) || r.Context().Err() != nil {
@@ -358,6 +396,15 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// requireLocalSignIn refuses password and passkey changes to users who may
+// not sign in with them (#46).
+func (s *Server) requireLocalSignIn(u auth.User) error {
+	if s.Config.LocalSignInAdminsOnly && !u.IsAdmin() {
+		return apperr.Conflict("auth.local_signin_disabled", nil)
+	}
+	return nil
+}
+
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
 	if id, ok := auth.SessionIDFrom(r.Context()); ok {
 		if err := s.sessions.Revoke(r.Context(), id); err != nil {
@@ -390,6 +437,9 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) error {
 		NewPassword     string `json:"new_password"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	if err := s.requireLocalSignIn(currentUser(r)); err != nil {
 		return err
 	}
 	sessionID, _ := auth.SessionIDFrom(r.Context())

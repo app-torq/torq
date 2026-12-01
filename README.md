@@ -32,7 +32,7 @@ Self-hosted · one small Docker container · your data stays on your server
 > 
 > The Login is Username: `demo`, Password: `password123`
 
-torq is a free, open-source (MIT) web app for people who maintain their own vehicles: cars, motorcycles, and machinery tracked by operating hours. It keeps the service logbook, DIY repair projects, spec sheet and accessories of every vehicle, reminds you of due maintenance by webhook or email, and creates the service history as a PDF for a buyer or a warranty claim. A household, club or small shop can share one garage with roles, per-vehicle access and two-factor sign-in. It runs as one small Docker container with SQLite, offline and without any cloud service, in English and German, with metric, US or UK units.
+torq is a free, open-source (MIT) web app for people who maintain their own vehicles: cars, motorcycles, and machinery tracked by operating hours. It keeps the service logbook, DIY repair projects, spec sheet and accessories of every vehicle, reminds you of due maintenance by webhook or email, and creates the service history as a PDF for a buyer or a warranty claim. A household, club or small shop can share one garage with roles, per-vehicle access, two-factor sign-in and single sign-on. It runs as one small Docker container with SQLite, offline and without any cloud service, in English and German, with metric, US or UK units.
 
 ## Features
 
@@ -52,6 +52,7 @@ torq is a free, open-source (MIT) web app for people who maintain their own vehi
 - 📱 **On your phone like an app**: add torq to the home screen, no app store and no extra install.
 - 👥 **Roles and permissions**: several users share one garage; administrators decide per role what may be changed (read only, add service entries but not delete them, …) whether a user sees every vehicle or only the ones assigned to them, and what they see on a vehicle: a role can hide costs, notes, attachments, VIN and license plate, or the Service Logbook, projects, reminders and reports altogether. With permission, users share their own vehicles with others themselves.
 - 🔐 **Two-factor sign-in and passkeys**: authenticator apps with recovery codes, and passkeys that sign you in with a fingerprint or face, no password needed. Administrators can require a second factor per role or per user.
+- 🪪 **Single sign-on** with the identity provider you already run (Authentik, Keycloak, Authelia, Pocket ID or any OpenID Connect provider): users link their account or get one at their first sign-in, groups can decide the role, and password sign-in can be limited to administrators.
 - 🔌 **REST API** with token sign-in for apps and scripts, documented in [`openapi.yaml`](openapi.yaml) and [`docs/api.md`](docs/api.md); signed-in devices are listed and can be signed out.
 - 🌍 English and German; metric, US or UK units per user (each vehicle keeps its own km or mile odometer); multiple users per garage.
 
@@ -85,10 +86,11 @@ All settings are optional environment variables. The most common ones:
 | Variable | Default | Purpose |
 |---|---|---|
 | `TZ` | `UTC` | Time zone for reminder dates and digests |
-| `TORQ_BASE_URL` | *(empty)* | Public URL, e.g. `https://torq.example.com`. Enables links in notifications, passkeys, password reset and invitations by email and, with https, `Secure` cookies (also set for any request that arrives over HTTPS) |
+| `TORQ_BASE_URL` | *(empty)* | Public URL, e.g. `https://torq.example.com`. Enables links in notifications, passkeys, single sign-on, password reset and invitations by email and, with https, `Secure` cookies (also set for any request that arrives over HTTPS) |
 | `TORQ_TRUSTED_PROXIES` | *(empty)* | CIDRs of your reverse proxy, so login throttling sees real client IPs and `X-Forwarded-Proto` is trusted |
 | `TORQ_MAX_UPLOAD_MB` | `25` | Per-file upload limit (JPEG, PNG, WebP, HEIC, PDF) |
 | `TAVILY_API_KEY`, `GEMINI_API_KEY` | *(empty)* | Both together enable the optional spec-sheet auto-fill |
+| `TORQ_OIDC_ISSUER`, `TORQ_OIDC_CLIENT_ID`, `TORQ_OIDC_CLIENT_SECRET` (or `TORQ_OIDC_CLIENT_SECRET_FILE`) | *(empty)* | Single sign-on with an OpenID Connect provider; needs `TORQ_BASE_URL`. Register `<TORQ_BASE_URL>/api/v1/auth/oidc/callback` as the redirect URI. More options (button label, account creation, role mapping, access for mapped groups only, `TORQ_LOCAL_SIGNIN`) are in the documentation |
 | `TORQ_SMTP_HOST`, `TORQ_SMTP_PORT`, `TORQ_SMTP_SECURITY`, `TORQ_SMTP_USERNAME`, `TORQ_SMTP_PASSWORD` (or `TORQ_SMTP_PASSWORD_FILE`), `TORQ_SMTP_FROM`, `TORQ_SMTP_FROM_NAME` | *(empty)* | Set the mail server for notification emails instead of **Settings → Email server** (security `starttls` by default, or `tls`/`none`) |
 
 The full list, including logging, cookies, the Gemini model and catalog updates, is in the documentation under [Configuration](https://docs.torq-app.tech/docs/getting-started/configuration).

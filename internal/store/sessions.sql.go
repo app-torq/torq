@@ -7,11 +7,12 @@ package store
 
 import (
 	"context"
+	"database/sql"
 )
 
 const createSession = `-- name: CreateSession :one
-INSERT INTO sessions (user_id, token_hash, created_at, last_seen_at, expires_at, user_agent, ip, device_name)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO sessions (user_id, token_hash, created_at, last_seen_at, expires_at, user_agent, ip, device_name, identity_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -24,6 +25,7 @@ type CreateSessionParams struct {
 	UserAgent  string
 	Ip         string
 	DeviceName string
+	IdentityID sql.NullInt64
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (int64, error) {
@@ -36,6 +38,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (i
 		arg.UserAgent,
 		arg.Ip,
 		arg.DeviceName,
+		arg.IdentityID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -104,7 +107,7 @@ func (q *Queries) DeleteUserSessionsExcept(ctx context.Context, arg DeleteUserSe
 }
 
 const getSessionByTokenHash = `-- name: GetSessionByTokenHash :one
-SELECT sessions.id, sessions.user_id, sessions.token_hash, sessions.created_at, sessions.last_seen_at, sessions.expires_at, sessions.user_agent, sessions.ip, sessions.device_name, users.id, users.username, users.display_name, users.role, users.locale, users.date_format, users.number_format, users.currency_code, users.currency_symbol, users.disabled_at, users.created_at, users.updated_at, users.power_unit, users.time_format, users.distance_unit, users.volume_unit, users.torque_unit, users.pressure_unit, users.displacement_unit, users.priority_display, users.card_tag_limit, users.role_id, users.mfa_required, users.email, users.email_due_soon, users.email_overdue, users.email_weekly, users.email_monthly, users.email_weekly_sent_on, users.email_monthly_sent_on, users.email_confirmed_at, users.invited_at, users.invited_by
+SELECT sessions.id, sessions.user_id, sessions.token_hash, sessions.created_at, sessions.last_seen_at, sessions.expires_at, sessions.user_agent, sessions.ip, sessions.device_name, sessions.identity_id, users.id, users.username, users.display_name, users.role, users.locale, users.date_format, users.number_format, users.currency_code, users.currency_symbol, users.disabled_at, users.created_at, users.updated_at, users.power_unit, users.time_format, users.distance_unit, users.volume_unit, users.torque_unit, users.pressure_unit, users.displacement_unit, users.priority_display, users.card_tag_limit, users.role_id, users.mfa_required, users.email, users.email_due_soon, users.email_overdue, users.email_weekly, users.email_monthly, users.email_weekly_sent_on, users.email_monthly_sent_on, users.email_confirmed_at, users.invited_at, users.invited_by
 FROM sessions
 JOIN users ON users.id = sessions.user_id
 WHERE sessions.token_hash = ? AND users.disabled_at IS NULL
@@ -128,6 +131,7 @@ func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (
 		&i.Session.UserAgent,
 		&i.Session.Ip,
 		&i.Session.DeviceName,
+		&i.Session.IdentityID,
 		&i.User.ID,
 		&i.User.Username,
 		&i.User.DisplayName,
@@ -166,7 +170,7 @@ func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (
 }
 
 const listUserSessions = `-- name: ListUserSessions :many
-SELECT id, user_id, token_hash, created_at, last_seen_at, expires_at, user_agent, ip, device_name FROM sessions
+SELECT id, user_id, token_hash, created_at, last_seen_at, expires_at, user_agent, ip, device_name, identity_id FROM sessions
 WHERE user_id = ? AND expires_at > ?
 ORDER BY last_seen_at DESC, id DESC
 `
@@ -195,6 +199,7 @@ func (q *Queries) ListUserSessions(ctx context.Context, arg ListUserSessionsPara
 			&i.UserAgent,
 			&i.Ip,
 			&i.DeviceName,
+			&i.IdentityID,
 		); err != nil {
 			return nil, err
 		}

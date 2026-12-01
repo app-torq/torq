@@ -82,6 +82,17 @@ func (q *Queries) CountEnabledAdmins(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countLocalIdentities = `-- name: CountLocalIdentities :one
+SELECT COUNT(*) FROM user_identities WHERE user_id = ? AND provider = 'local'
+`
+
+func (q *Queries) CountLocalIdentities(ctx context.Context, userID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countLocalIdentities, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUsers = `-- name: CountUsers :one
 SELECT COUNT(*) FROM users
 `
@@ -113,6 +124,35 @@ func (q *Queries) CreateLocalIdentity(ctx context.Context, arg CreateLocalIdenti
 		arg.CreatedAt,
 	)
 	return err
+}
+
+const createOIDCIdentity = `-- name: CreateOIDCIdentity :one
+INSERT INTO user_identities (user_id, provider, subject, issuer, label, created_at, last_login_at)
+VALUES (?, 'oidc', ?, ?, ?, ?, ?)
+RETURNING id
+`
+
+type CreateOIDCIdentityParams struct {
+	UserID      int64
+	Subject     string
+	Issuer      sql.NullString
+	Label       string
+	CreatedAt   string
+	LastLoginAt sql.NullString
+}
+
+func (q *Queries) CreateOIDCIdentity(ctx context.Context, arg CreateOIDCIdentityParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, createOIDCIdentity,
+		arg.UserID,
+		arg.Subject,
+		arg.Issuer,
+		arg.Label,
+		arg.CreatedAt,
+		arg.LastLoginAt,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const createPendingUser = `-- name: CreatePendingUser :one
@@ -309,8 +349,20 @@ func (q *Queries) DeleteUser(ctx context.Context, id int64) error {
 	return err
 }
 
+const deleteUserOIDCIdentity = `-- name: DeleteUserOIDCIdentity :execrows
+DELETE FROM user_identities WHERE user_id = ? AND provider = 'oidc'
+`
+
+func (q *Queries) DeleteUserOIDCIdentity(ctx context.Context, userID int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteUserOIDCIdentity, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getLocalIdentityByUser = `-- name: GetLocalIdentityByUser :one
-SELECT id, user_id, provider, subject, issuer, password_hash, created_at, last_login_at FROM user_identities WHERE user_id = ? AND provider = 'local'
+SELECT id, user_id, provider, subject, issuer, password_hash, label, created_at, last_login_at FROM user_identities WHERE user_id = ? AND provider = 'local'
 `
 
 func (q *Queries) GetLocalIdentityByUser(ctx context.Context, userID int64) (UserIdentity, error) {
@@ -323,6 +375,7 @@ func (q *Queries) GetLocalIdentityByUser(ctx context.Context, userID int64) (Use
 		&i.Subject,
 		&i.Issuer,
 		&i.PasswordHash,
+		&i.Label,
 		&i.CreatedAt,
 		&i.LastLoginAt,
 	)
@@ -346,6 +399,74 @@ func (q *Queries) GetLocalIdentityByUsername(ctx context.Context, subject string
 	row := q.db.QueryRowContext(ctx, getLocalIdentityByUsername, subject)
 	var i GetLocalIdentityByUsernameRow
 	err := row.Scan(&i.IdentityID, &i.PasswordHash, &i.UserID)
+	return i, err
+}
+
+const getOIDCIdentity = `-- name: GetOIDCIdentity :one
+SELECT user_identities.id, user_identities.user_id, user_identities.provider, user_identities.subject, user_identities.issuer, user_identities.password_hash, user_identities.label, user_identities.created_at, user_identities.last_login_at, users.id, users.username, users.display_name, users.role, users.locale, users.date_format, users.number_format, users.currency_code, users.currency_symbol, users.disabled_at, users.created_at, users.updated_at, users.power_unit, users.time_format, users.distance_unit, users.volume_unit, users.torque_unit, users.pressure_unit, users.displacement_unit, users.priority_display, users.card_tag_limit, users.role_id, users.mfa_required, users.email, users.email_due_soon, users.email_overdue, users.email_weekly, users.email_monthly, users.email_weekly_sent_on, users.email_monthly_sent_on, users.email_confirmed_at, users.invited_at, users.invited_by
+FROM user_identities
+JOIN users ON users.id = user_identities.user_id
+WHERE user_identities.provider = 'oidc' AND user_identities.issuer = ? AND user_identities.subject = ?
+`
+
+type GetOIDCIdentityParams struct {
+	Issuer  sql.NullString
+	Subject string
+}
+
+type GetOIDCIdentityRow struct {
+	UserIdentity UserIdentity
+	User         User
+}
+
+// A provider identity and its user (#46).
+func (q *Queries) GetOIDCIdentity(ctx context.Context, arg GetOIDCIdentityParams) (GetOIDCIdentityRow, error) {
+	row := q.db.QueryRowContext(ctx, getOIDCIdentity, arg.Issuer, arg.Subject)
+	var i GetOIDCIdentityRow
+	err := row.Scan(
+		&i.UserIdentity.ID,
+		&i.UserIdentity.UserID,
+		&i.UserIdentity.Provider,
+		&i.UserIdentity.Subject,
+		&i.UserIdentity.Issuer,
+		&i.UserIdentity.PasswordHash,
+		&i.UserIdentity.Label,
+		&i.UserIdentity.CreatedAt,
+		&i.UserIdentity.LastLoginAt,
+		&i.User.ID,
+		&i.User.Username,
+		&i.User.DisplayName,
+		&i.User.Role,
+		&i.User.Locale,
+		&i.User.DateFormat,
+		&i.User.NumberFormat,
+		&i.User.CurrencyCode,
+		&i.User.CurrencySymbol,
+		&i.User.DisabledAt,
+		&i.User.CreatedAt,
+		&i.User.UpdatedAt,
+		&i.User.PowerUnit,
+		&i.User.TimeFormat,
+		&i.User.DistanceUnit,
+		&i.User.VolumeUnit,
+		&i.User.TorqueUnit,
+		&i.User.PressureUnit,
+		&i.User.DisplacementUnit,
+		&i.User.PriorityDisplay,
+		&i.User.CardTagLimit,
+		&i.User.RoleID,
+		&i.User.MfaRequired,
+		&i.User.Email,
+		&i.User.EmailDueSoon,
+		&i.User.EmailOverdue,
+		&i.User.EmailWeekly,
+		&i.User.EmailMonthly,
+		&i.User.EmailWeeklySentOn,
+		&i.User.EmailMonthlySentOn,
+		&i.User.EmailConfirmedAt,
+		&i.User.InvitedAt,
+		&i.User.InvitedBy,
+	)
 	return i, err
 }
 
@@ -437,6 +558,91 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.InvitedBy,
 	)
 	return i, err
+}
+
+const getUserOIDCIdentity = `-- name: GetUserOIDCIdentity :one
+SELECT id, user_id, provider, subject, issuer, password_hash, label, created_at, last_login_at FROM user_identities WHERE user_id = ? AND provider = 'oidc'
+`
+
+func (q *Queries) GetUserOIDCIdentity(ctx context.Context, userID int64) (UserIdentity, error) {
+	row := q.db.QueryRowContext(ctx, getUserOIDCIdentity, userID)
+	var i UserIdentity
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Provider,
+		&i.Subject,
+		&i.Issuer,
+		&i.PasswordHash,
+		&i.Label,
+		&i.CreatedAt,
+		&i.LastLoginAt,
+	)
+	return i, err
+}
+
+const listLocalIdentityUsers = `-- name: ListLocalIdentityUsers :many
+SELECT user_id FROM user_identities WHERE provider = 'local'
+`
+
+func (q *Queries) ListLocalIdentityUsers(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listLocalIdentityUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var user_id int64
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOIDCIdentities = `-- name: ListOIDCIdentities :many
+SELECT id, user_id, provider, subject, issuer, password_hash, label, created_at, last_login_at FROM user_identities WHERE provider = 'oidc'
+`
+
+func (q *Queries) ListOIDCIdentities(ctx context.Context) ([]UserIdentity, error) {
+	rows, err := q.db.QueryContext(ctx, listOIDCIdentities)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UserIdentity{}
+	for rows.Next() {
+		var i UserIdentity
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Provider,
+			&i.Subject,
+			&i.Issuer,
+			&i.PasswordHash,
+			&i.Label,
+			&i.CreatedAt,
+			&i.LastLoginAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listUsers = `-- name: ListUsers :many
@@ -676,6 +882,21 @@ type TouchLastLoginParams struct {
 
 func (q *Queries) TouchLastLogin(ctx context.Context, arg TouchLastLoginParams) error {
 	_, err := q.db.ExecContext(ctx, touchLastLogin, arg.LastLoginAt, arg.ID)
+	return err
+}
+
+const touchOIDCIdentity = `-- name: TouchOIDCIdentity :exec
+UPDATE user_identities SET label = ?, last_login_at = ? WHERE id = ?
+`
+
+type TouchOIDCIdentityParams struct {
+	Label       string
+	LastLoginAt sql.NullString
+	ID          int64
+}
+
+func (q *Queries) TouchOIDCIdentity(ctx context.Context, arg TouchOIDCIdentityParams) error {
+	_, err := q.db.ExecContext(ctx, touchOIDCIdentity, arg.Label, arg.LastLoginAt, arg.ID)
 	return err
 }
 

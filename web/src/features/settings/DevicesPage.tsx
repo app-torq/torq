@@ -82,6 +82,7 @@ export function DevicesPage() {
                   <td className="text-zinc-100">
                     {deviceLabel(s, t)}
                     {s.current && <span className="ml-2"><Badge tone="emerald">{t('devices.thisDevice')}</Badge></span>}
+                    {s.sign_in_method === 'oidc' && <div className="text-xs text-zinc-400">{t('devices.viaOidc')}</div>}
                   </td>
                   <td className="text-zinc-400">{fmt.dateTime(s.created_at)}</td>
                   <td className="text-zinc-400">{fmt.dateTime(s.last_seen_at)}</td>

@@ -543,3 +543,35 @@ func (s *Roles) VehicleUsers(ctx context.Context, vehicleID int64) ([]VehicleUse
 	}
 	return out, nil
 }
+
+// FindRoleByName returns the role an operator named in configuration (#46):
+// a built-in key (admin, member, viewer), a built-in role's name in any
+// language, or a custom role's name, ignoring case.
+func FindRoleByName(ctx context.Context, q *store.Queries, name string) (store.Role, error) {
+	name = strings.TrimSpace(name)
+	roles, err := q.ListRoles(ctx)
+	if err != nil {
+		return store.Role{}, err
+	}
+	for _, row := range roles {
+		r := store.Role{
+			ID: row.ID, BuiltinKey: row.BuiltinKey, CustomName: row.CustomName, Description: row.Description,
+			AllVehicles: row.AllVehicles, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, RequireMfa: row.RequireMfa,
+		}
+		if r.CustomName.Valid {
+			if strings.EqualFold(r.CustomName.String, name) {
+				return r, nil
+			}
+			continue
+		}
+		if strings.EqualFold(r.BuiltinKey.String, name) {
+			return r, nil
+		}
+		for _, n := range builtinNames[r.BuiltinKey.String] {
+			if strings.EqualFold(n, name) {
+				return r, nil
+			}
+		}
+	}
+	return store.Role{}, apperr.NotFound()
+}

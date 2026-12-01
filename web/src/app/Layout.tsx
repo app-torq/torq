@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 import { LogOut, Menu, Search, X } from 'lucide-react'
 import { api } from '../lib/api'
 import { QUICK_ACTIONS_HOTKEY } from '../lib/brand'
-import { queryKeys } from '../lib/queryKeys'
 import { IconButton } from '../components/Button'
 import { HomeLink } from '../components/Logo'
 import { LegalLinks } from '../components/LegalLinks'
@@ -17,6 +16,7 @@ import { useSession } from './session'
 import { markClean } from './pwa/dirty'
 import { getUpdater } from './pwa/register'
 import { UpdateBanner } from './pwa/UpdateBanner'
+import { signedOut } from './signOut'
 
 export function Layout() {
   const { t } = useTranslation()
@@ -37,11 +37,7 @@ export function Layout() {
 
   const logout = useMutation({
     mutationFn: () => api.post('/auth/logout'),
-    onSettled: () => {
-      qc.clear()
-      qc.setQueryData(queryKeys.setupStatus, { setup_required: false })
-      qc.setQueryData(queryKeys.me, null)
-    },
+    onSettled: () => { signedOut(qc) },
   })
 
   const nav = (

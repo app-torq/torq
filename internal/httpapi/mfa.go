@@ -160,6 +160,10 @@ func (s *Server) passkeySignIn(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if s.Config.LocalSignInAdminsOnly && !user.IsAdmin() {
+		s.throttle.Fail(ip)
+		return &apperr.Error{Status: http.StatusUnauthorized, Code: "auth.invalid_credentials"}
+	}
 	return s.finishSignIn(w, r, user, in.signIn)
 }
 
@@ -257,6 +261,9 @@ func (s *Server) newRecoveryCodes(w http.ResponseWriter, r *http.Request) error 
 }
 
 func (s *Server) passkeyRegistrationOptions(w http.ResponseWriter, r *http.Request) error {
+	if err := s.requireLocalSignIn(currentUser(r)); err != nil {
+		return err
+	}
 	id, opts, err := s.mfa.BeginPasskeyRegistration(r.Context(), currentUser(r).ID)
 	if err != nil {
 		return err

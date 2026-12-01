@@ -1088,3 +1088,85 @@ func TestHistoryEmailMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestOIDCMigration covers migration 00031: local identities and sessions
+// survive the rebuild, provider identities are unique per issuer, and
+// removing one ends the sessions started with it.
+func TestOIDCMigration(t *testing.T) {
+	ctx := context.Background()
+	d, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 30); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO users (id, username, display_name, role, created_at, updated_at) VALUES (5, 'anna', 'Anna', 'member', 'x', 'x'), (6, 'ben', 'Ben', 'member', 'x', 'x')`,
+		`INSERT INTO user_identities (id, user_id, provider, subject, password_hash, created_at, last_login_at) VALUES (1, 5, 'local', 'anna', 'hash', 'x', 'y')`,
+		`INSERT INTO sessions (id, user_id, token_hash, created_at, last_seen_at, expires_at) VALUES (1, 5, x'01', 'x', 'x', 'z')`,
+	} {
+		if _, err := d.Writer.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var subject, hash, label, last string
+	if err := d.Writer.QueryRowContext(ctx, `SELECT subject, password_hash, label, last_login_at FROM user_identities WHERE id = 1`).Scan(&subject, &hash, &label, &last); err != nil {
+		t.Fatal(err)
+	}
+	if subject != "anna" || hash != "hash" || label != "" || last != "y" {
+		t.Fatalf("identity %q %q %q %q", subject, hash, label, last)
+	}
+	var identity sql.NullInt64
+	if err := d.Writer.QueryRowContext(ctx, `SELECT identity_id FROM sessions WHERE id = 1`).Scan(&identity); err != nil {
+		t.Fatal(err)
+	}
+	if identity.Valid {
+		t.Fatal("existing session has an identity")
+	}
+
+	exec := func(stmt string) error { _, err := d.Writer.ExecContext(ctx, stmt); return err }
+	if err := exec(`INSERT INTO user_identities (id, user_id, provider, subject, issuer, label, created_at) VALUES (2, 5, 'oidc', 'sub-1', 'https://a.test', 'anna@a.test', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	// The same subject at another issuer is another identity; at the same
+	// issuer, or a second link for one user, it is refused.
+	if err := exec(`INSERT INTO user_identities (user_id, provider, subject, issuer, created_at) VALUES (6, 'oidc', 'sub-1', 'https://b.test', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO user_identities (user_id, provider, subject, issuer, created_at) VALUES (6, 'oidc', 'sub-1', 'https://a.test', 'x')`,
+		`INSERT INTO user_identities (user_id, provider, subject, issuer, created_at) VALUES (5, 'oidc', 'sub-2', 'https://b.test', 'x')`,
+		`INSERT INTO user_identities (user_id, provider, subject, created_at) VALUES (6, 'oidc', 'sub-3', 'x')`,
+		`INSERT INTO user_identities (user_id, provider, subject, issuer, created_at) VALUES (6, 'saml', 'sub-4', 'x', 'x')`,
+	} {
+		if exec(stmt) == nil {
+			t.Fatalf("accepted %s", stmt)
+		}
+	}
+	if err := exec(`INSERT INTO sessions (id, user_id, token_hash, created_at, last_seen_at, expires_at, identity_id) VALUES (2, 5, x'02', 'x', 'x', 'z', 2)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec(`DELETE FROM user_identities WHERE id = 2`); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := d.Writer.QueryRowContext(ctx, `SELECT COUNT(*) FROM sessions`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("%d sessions after unlinking, want 1", n)
+	}
+}

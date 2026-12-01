@@ -23,7 +23,18 @@
     "mfa_invalid": "That code didn't work.",
     "mfa_challenge_expired": "The sign-in timed out. Please sign in again.",
     "mfa_setup_required": "Set up two-factor sign-in first.",
-    "link_invalid": "This link is no longer valid. Links work once and expire after a while."
+    "link_invalid": "This link is no longer valid. Links work once and expire after a while.",
+    "throttled_later": "Too many attempts. Try again in a few minutes.",
+    "oidc_not_configured": "Single sign-on is not set up on this server.",
+    "oidc_unavailable": "The sign-in provider can't be reached right now. Try again later.",
+    "oidc_failed": "Sign-in with the provider failed. Please try again.",
+    "oidc_cancelled": "Sign-in was cancelled.",
+    "oidc_expired": "The sign-in took too long or was already used. Please start again.",
+    "oidc_not_linked": "No torq account is linked to this identity. Sign in with your password and link it under Settings → Sign-in & security, or ask an administrator.",
+    "oidc_not_allowed": "Your account at the sign-in provider isn't in a group that may use torq. Ask an administrator.",
+    "oidc_already_linked": "This identity is already linked to a torq account, or your account already has a link.",
+    "oidc_last_method": "This is your only way to sign in, so it can't be removed.",
+    "local_signin_disabled": "On this server you sign in through single sign-on, so passwords and passkeys can't be used."
   },
   "setup": {
     "already_completed": "This instance is already set up."

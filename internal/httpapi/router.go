@@ -10,12 +10,14 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/app-torq/torq/internal/accessories"
 	"github.com/app-torq/torq/internal/attachments"
 	"github.com/app-torq/torq/internal/auth"
 	"github.com/app-torq/torq/internal/auth/local"
 	"github.com/app-torq/torq/internal/auth/mfa"
+	"github.com/app-torq/torq/internal/auth/oidc"
 	"github.com/app-torq/torq/internal/catalog"
 	"github.com/app-torq/torq/internal/catalog/catalogsync"
 	"github.com/app-torq/torq/internal/clock"
@@ -41,6 +43,9 @@ type Deps struct {
 	// Box encrypts authenticator secrets; when nil, NewServer opens the key
 	// in the data directory (main opens it first to report errors).
 	Box *mfa.Box
+	// OIDCClient talks to the single sign-on provider; nil uses a default
+	// client with a timeout.
+	OIDCClient *http.Client
 }
 
 // level is who may call a route at all.
@@ -92,7 +97,7 @@ func onVehicle(p auth.Permission) access { return access{level: levelMember, per
 // info.version in openapi.yaml. Within /api/v1 changes are additive only, and
 // every release that adds operations, fields or capabilities raises it by one
 // so clients can detect features (research M7).
-const APIVersion = 19
+const APIVersion = 20
 
 // Server holds the handler dependencies, domain services and the route table.
 type Server struct {
@@ -121,6 +126,12 @@ type Server struct {
 	reset  resetLimits
 	// invites limits the mails each invitation can send (#61).
 	invites *auth.RateLimit
+	// oidc is the single sign-on provider, nil unless configured (#46);
+	// flows are its started sign-ins and oidcStarts limits them per IP.
+	oidc       *oidc.Provider
+	flows      *oidc.Flows
+	oidcStarts *auth.RateLimit
+	identities *auth.Identities
 	// historyMails limits the history PDFs a user mails themselves (#62).
 	historyMails *auth.RateLimit
 	// pdfLogo is the logo prepared for history PDFs.
@@ -176,6 +187,14 @@ func NewServer(d Deps) *Server {
 	s.reset = newResetLimits(d.Clock.Now)
 	s.invites = auth.NewRateLimit(d.Clock.Now, invitesPerHour, inviteWindow)
 	s.historyMails = auth.NewRateLimit(d.Clock.Now, historyMailsPerHour, historyMailWindow)
+	s.identities = &auth.Identities{DB: d.DB, Clock: d.Clock}
+	s.flows = oidc.NewFlows(d.Clock.Now)
+	s.oidcStarts = auth.NewRateLimit(d.Clock.Now, oidcStartsPerIP, oidcStartWindow)
+	if d.Config.OIDC != nil {
+		// Token expiry is checked against the real time: the provider signs
+		// with its own clock, not torq's (which tests may fake).
+		s.oidc = oidc.New(*d.Config.OIDC, d.Config.BaseURL, d.OIDCClient, time.Now)
+	}
 	s.vehicles = &vehicles.Service{DB: d.DB, Clock: d.Clock}
 	s.notify = notify.New(d.DB, d.Clock, d.Config.BaseURL, d.Version, d.Log)
 	s.notify.Box, s.notify.SMTPEnv, s.notify.Demo = box, d.Config.SMTP, d.Config.DemoMode

@@ -1,12 +1,13 @@
 import { useState, type SubmitEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { KeyRound } from 'lucide-react'
+import { KeyRound, LogIn } from 'lucide-react'
 import { api, isApiError } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import type { MeResponse, MfaMethod } from '../../lib/types'
 import { useErrorText } from '../../lib/errors'
 import { getPasskey, passkeysSupported } from '../../lib/webauthn'
+import { startOidc, useCallbackErrorText, useCallbackParams, useOidcLabel } from '../../lib/oidc'
 import { useServerInfo } from '../../app/branding'
 import { Button } from '../../components/Button'
 import { TextField } from '../../components/Field'
@@ -19,16 +20,21 @@ interface Challenge {
 }
 
 export function LoginPage() {
-  const { t } = useTranslation('auth')
+  const { t, i18n } = useTranslation('auth')
   const qc = useQueryClient()
   const errorText = useErrorText()
   const info = useServerInfo()
-  // After accepting an invitation (#61) the username comes in the address.
-  const [welcome] = useState(() => {
-    const name = new URLSearchParams(window.location.search).get('username') ?? ''
-    if (name) window.history.replaceState(null, '', window.location.pathname)
-    return name
-  })
+  // After accepting an invitation (#61) the username comes in the address;
+  // after single sign-on (#46) a failure comes as ?error=.
+  const callback = useCallbackParams('username', 'accepted')
+  const welcome = callback.username
+  const callbackError = useCallbackErrorText()
+  const oidcLabel = useOidcLabel(info.data)
+  const oidc = Boolean(info.data?.oidc)
+  // Without local sign-in only administrators use the password form (#46).
+  const adminsOnly = oidc && info.data?.local_sign_in === false
+  const [adminForm, setAdminForm] = useState(false)
+  const showPassword = !adminsOnly || adminForm
   const [username, setUsername] = useState(welcome)
   const [password, setPassword] = useState('')
   const [challenge, setChallenge] = useState<Challenge | null>(null)
@@ -51,6 +57,7 @@ export function LoginPage() {
     },
     onSuccess: signedIn,
   })
+  const provider = useMutation({ mutationFn: () => startOidc('sign_in', { locale: i18n.language }) })
 
   if (challenge) {
     return <SecondFactor challenge={challenge} onDone={signedIn} onBack={() => { setChallenge(null); setPassword(''); login.reset() }} />
@@ -64,27 +71,51 @@ export function LoginPage() {
   // A cancelled or timed-out browser prompt isn't worth an error message.
   const passkeyError = passkey.isError && isApiError(passkey.error)
 
+  const providerButton = oidc && (
+    <Button variant={adminsOnly ? 'primary' : 'secondary'} className="w-full" disabled={provider.isPending} onClick={() => { provider.mutate() }}>
+      <LogIn size={16} />
+      {t('oidc.signIn', { name: oidcLabel })}
+    </Button>
+  )
+
   return (
     <AuthCard title={t('login.title')} onSubmit={submit}>
-      {welcome && !login.isError && <Notice tone="emerald">{t('login.welcome')}</Notice>}
-      {loginError && <ErrorBanner message={errorText(login.error)} />}
+      {welcome && !login.isError && (
+        <Notice tone="emerald">{callback.accepted ? t('oidc.welcome', { name: oidcLabel }) : t('login.welcome')}</Notice>
+      )}
+      {callback.error && !login.isError && !provider.isError && <ErrorBanner message={callbackError(callback.error)} />}
+      {provider.isError && <ErrorBanner message={errorText(provider.error)} />}
+      {loginError && (
+        <ErrorBanner message={adminsOnly && isApiError(login.error, 'auth.invalid_credentials') ? t('oidc.adminsOnlyFailed') : errorText(login.error)} />
+      )}
       {passkeyError && <ErrorBanner message={errorText(passkey.error)} />}
-      <TextField label={t('fields.username')} value={username} onChange={setUsername} autoComplete="username webauthn" autoFocus={!welcome} required />
-      <TextField label={t('fields.password')} type="password" value={password} onChange={setPassword} autoComplete="current-password" autoFocus={Boolean(welcome)} required />
-      <Button type="submit" variant="primary" className="w-full" disabled={login.isPending || !username || !password}>
-        {t('login.submit')}
-      </Button>
-      {info.data?.password_reset && (
-        <div className="text-right">
-          <a href="/forgot-password" className="focus-ring text-sm text-sky-300 hover:underline">{t('login.forgot')}</a>
-        </div>
+      {adminsOnly && providerButton}
+      {showPassword ? (
+        <>
+          {adminsOnly && <p className="text-sm text-zinc-400">{t('oidc.adminsOnly')}</p>}
+          <TextField label={t('fields.username')} value={username} onChange={setUsername} autoComplete="username webauthn" autoFocus={!welcome && !adminsOnly} required />
+          <TextField label={t('fields.password')} type="password" value={password} onChange={setPassword} autoComplete="current-password" autoFocus={Boolean(welcome)} required />
+          <Button type="submit" variant={adminsOnly ? 'secondary' : 'primary'} className="w-full" disabled={login.isPending || !username || !password}>
+            {t('login.submit')}
+          </Button>
+          {info.data?.password_reset && (
+            <div className="text-right">
+              <a href="/forgot-password" className="focus-ring text-sm text-sky-300 hover:underline">{t('login.forgot')}</a>
+            </div>
+          )}
+          {info.data?.passkeys && passkeysSupported() && (
+            <Button className="w-full" disabled={passkey.isPending} onClick={() => { passkey.mutate() }}>
+              <KeyRound size={16} />
+              {t('login.passkey')}
+            </Button>
+          )}
+        </>
+      ) : (
+        <button type="button" className="focus-ring text-sm text-zinc-400 hover:underline" onClick={() => { setAdminForm(true) }}>
+          {t('oidc.adminSignIn')}
+        </button>
       )}
-      {info.data?.passkeys && passkeysSupported() && (
-        <Button className="w-full" disabled={passkey.isPending} onClick={() => { passkey.mutate() }}>
-          <KeyRound size={16} />
-          {t('login.passkey')}
-        </Button>
-      )}
+      {!adminsOnly && providerButton}
     </AuthCard>
   )
 }

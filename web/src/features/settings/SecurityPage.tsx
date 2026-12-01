@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Copy, KeyRound, Pencil, Printer, Trash2 } from 'lucide-react'
+import { Copy, KeyRound, Link2, Pencil, Printer, Trash2 } from 'lucide-react'
 import { api, isApiError } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { fieldErrors, useErrorText } from '../../lib/errors'
 import { useFormat } from '../../lib/useFormat'
 import type { MfaStatus, Passkey } from '../../lib/types'
 import { createPasskey, passkeysSupported } from '../../lib/webauthn'
+import { startOidc, useCallbackErrorText, useCallbackParams, useOidcLabel } from '../../lib/oidc'
 import { useSession } from '../../app/session'
 import { Button, IconButton } from '../../components/Button'
 import { TextField } from '../../components/Field'
@@ -29,6 +30,8 @@ export function SecurityPage() {
   // New recovery codes are shown once, right after they were made.
   const [codes, setCodes] = useState<string[] | null>(null)
   const showCodes = (c: string[]) => { if (c.length > 0) setCodes(c) }
+  // Without local sign-in only administrators use passwords and passkeys (#46).
+  const localAllowed = instance.local_sign_in || user.role === 'admin'
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -41,11 +44,12 @@ export function SecurityPage() {
       {status.data && (
         <>
           <TotpCard status={status.data} onCodes={showCodes} />
-          <PasskeysCard status={status.data} onCodes={showCodes} />
+          <PasskeysCard status={status.data} onCodes={showCodes} canAdd={localAllowed} />
           <RecoveryCard status={status.data} onCodes={showCodes} />
         </>
       )}
-      {!user.mfa_setup_required && <PasswordCard />}
+      {(instance.oidc ?? user.oidc) && <SignInMethodsCard />}
+      {!user.mfa_setup_required && user.has_password && localAllowed && <PasswordCard />}
     </div>
   )
 }
@@ -126,7 +130,69 @@ function TotpCard({ status, onCodes }: { status: MfaStatus; onCodes: (c: string[
   )
 }
 
-function PasskeysCard({ status, onCodes }: { status: MfaStatus; onCodes: (c: string[]) => void }) {
+/** The account's link to the single sign-on provider (#46). */
+function SignInMethodsCard() {
+  const { t } = useTranslation(['settings', 'common'])
+  const errorText = useErrorText()
+  const callbackError = useCallbackErrorText()
+  const fmt = useFormat()
+  const qc = useQueryClient()
+  const { user, instance } = useSession()
+  const label = useOidcLabel(instance)
+  const callback = useCallbackParams('oidc')
+  const [unlinking, setUnlinking] = useState(false)
+  const link = useMutation({ mutationFn: () => startOidc('link') })
+  const unlink = useMutation({
+    mutationFn: () => api.del('/me/oidc'),
+    onSuccess: async () => { setUnlinking(false); await qc.invalidateQueries({ queryKey: queryKeys.me }) },
+  })
+  const linked = user.oidc
+
+  return (
+    <Card
+      title={t('security.oidc.title')}
+      actions={!linked && instance.oidc && !instance.demo_mode && (
+        <Button size="sm" disabled={link.isPending} onClick={() => { link.mutate() }}>
+          <Link2 size={15} />
+          {t('security.oidc.link', { name: label })}
+        </Button>
+      )}
+    >
+      {callback.oidc === 'linked' && linked && <Notice tone="emerald">{t('security.oidc.linked', { name: label })}</Notice>}
+      {callback.error && <ErrorBanner message={callbackError(callback.error)} />}
+      {link.isError && <ErrorBanner message={errorText(link.error)} />}
+      {linked ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-sm text-zinc-100">{t('security.oidc.linkedAs', { name: label, account: linked.label })}</div>
+            <div className="text-xs text-zinc-400">
+              {[t('security.oidc.since', { date: fmt.date(linked.linked_at.slice(0, 10)) }),
+                linked.last_login_at ? t('security.oidc.lastUsed', { date: fmt.dateTime(linked.last_login_at) }) : t('security.oidc.neverUsed')].join(' · ')}
+            </div>
+          </div>
+          {!instance.demo_mode && (
+            <Button size="sm" variant="ghost" onClick={() => { setUnlinking(true) }}>{t('security.oidc.unlink')}</Button>
+          )}
+        </div>
+      ) : (
+        <p className="text-sm text-zinc-400">{t('security.oidc.intro', { name: label })}</p>
+      )}
+      <ConfirmDialog
+        open={unlinking}
+        title={t('security.oidc.unlinkTitle', { name: label })}
+        body={t('security.oidc.unlinkBody', { name: label })}
+        confirmLabel={t('security.oidc.unlink')}
+        danger
+        busy={unlink.isPending}
+        error={unlink.isError ? errorText(unlink.error) : undefined}
+        onConfirm={() => { unlink.mutate() }}
+        onClose={() => { setUnlinking(false); unlink.reset() }}
+      />
+    </Card>
+  )
+}
+
+function PasskeysCard({ status, onCodes, canAdd }: { status: MfaStatus; onCodes: (c: string[]) => void; canAdd: boolean }) {
   const { t } = useTranslation(['settings', 'common'])
   const errorText = useErrorText()
   const fmt = useFormat()
@@ -142,7 +208,7 @@ function PasskeysCard({ status, onCodes }: { status: MfaStatus; onCodes: (c: str
   return (
     <Card
       title={t('security.passkeys.title')}
-      actions={status.passkeys_available && passkeysSupported() && (
+      actions={canAdd && status.passkeys_available && passkeysSupported() && (
         <Button size="sm" onClick={() => { setNaming(true) }}>
           <KeyRound size={15} />
           {t('security.passkeys.add')}

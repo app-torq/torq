@@ -377,6 +377,7 @@ func TestInstance(t *testing.T) {
 		"email_available": false,
 		"password_reset":  false,
 		"invitations":     false,
+		"local_sign_in":   true,
 	}
 	for k, v := range want {
 		if info[k] != v {
@@ -387,7 +388,10 @@ func TestInstance(t *testing.T) {
 	if b, ok := info["branding"].(map[string]any); !ok || b["name"] != "" || b["logo_url"] != nil || b["contact"] != nil {
 		t.Errorf("branding = %v", info["branding"])
 	}
-	if len(info) != len(want)+3 { // branding (above), public_links (shares_test.go), legal (legal_test.go)
+	if v, ok := info["oidc"]; !ok || v != nil {
+		t.Errorf("oidc = %v, want null", v)
+	}
+	if len(info) != len(want)+4 { // branding (above), public_links (shares_test.go), legal (legal_test.go), oidc (oidc_test.go)
 		t.Errorf("unexpected fields: %v", info)
 	}
 

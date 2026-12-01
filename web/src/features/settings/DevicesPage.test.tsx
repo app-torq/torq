@@ -13,3 +13,15 @@ describe('DevicesPage', () => {
     fetchSpy.mockRestore()
   })
 })
+
+describe('DevicesPage single sign-on', () => {
+  it('marks sessions started through the provider', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ items: [
+      { id: 1, device_name: '', browser: 'Firefox', os: 'macOS', created_at: '2026-11-30T10:00:00Z', last_seen_at: '2026-11-30T10:00:00Z', ip: '10.0.0.1', current: true, sign_in_method: 'oidc' },
+      { id: 2, device_name: '', browser: 'Safari', os: 'iOS', created_at: '2026-11-30T10:00:00Z', last_seen_at: '2026-11-30T10:00:00Z', ip: '10.0.0.2', current: false, sign_in_method: 'local' },
+    ], total: 2 }), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+    renderWithApp(<DevicesPage />)
+    expect(await screen.findAllByText('via single sign-on')).toHaveLength(1)
+    fetchSpy.mockRestore()
+  })
+})

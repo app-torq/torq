@@ -159,6 +159,13 @@
       "revoke": "Revoke",
       "revokeTitle": "Revoke invitation",
       "revokeBody": "Revoke the invitation to {{email}}? The link stops working and the prepared account is deleted."
+    },
+    "oidc": {
+      "badge": "SSO",
+      "title": "Signs in with {{name}} as {{account}}",
+      "remove": "Remove single sign-on",
+      "removeBody": "Remove the link between {{name}} and {{account}} at {{provider}}? Sessions started with it are signed out.",
+      "removeLastMethod": "This user has no password. Without the link they can't sign in until you set a password or they link again."
     }
   },
   "devices": {
@@ -179,7 +186,8 @@
     "revokeOthersTitle": "Sign out all other devices",
     "revokeOthersBody": "Every device except this one will be signed out.",
     "none": "No other devices are signed in.",
-    "demo": "The device list is not available in the demo, because every visitor shares the demo account."
+    "demo": "The device list is not available in the demo, because every visitor shares the demo account.",
+    "viaOidc": "via single sign-on"
   },
   "instance": {
     "title": "Instance",
@@ -413,6 +421,19 @@
       "copied": "Copied",
       "print": "Print",
       "saved": "I saved them"
+    },
+    "oidc": {
+      "title": "Single sign-on",
+      "intro": "Link your account with {{name}} to sign in there instead of with your password here.",
+      "link": "Link {{name}}",
+      "linked": "Your account is now linked with {{name}}.",
+      "linkedAs": "Linked with {{name}} as {{account}}",
+      "since": "Linked on {{date}}",
+      "lastUsed": "last used {{date}}",
+      "neverUsed": "not used yet",
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink {{name}}",
+      "unlinkBody": "You will no longer be able to sign in with {{name}}. Sessions you started with it are signed out."
     }
   }
 }

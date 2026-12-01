@@ -60,6 +60,8 @@ test('V28: two-factor sign-in and passkeys', async ({ page, browser }) => {
   await u.page.getByRole('button', { name: 'I saved them' }).click()
   await expect(u.page.getByText('10 unused codes left.')).toBeVisible()
   await u.page.getByRole('button', { name: 'Sign out' }).click()
+  // The sign-in page replaces the app right away, without a reload.
+  await expect(u.page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 
   // Password, then a code from the app (the next interval: the setup code is used up).
   await signInUI(u.page, u.username)

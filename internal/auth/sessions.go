@@ -60,6 +60,13 @@ func CleanDeviceName(name string) string {
 // Create starts a session for userID and returns the raw token, which the
 // client keeps as a cookie or a bearer token. deviceName is an optional label.
 func (s *Sessions) Create(ctx context.Context, userID int64, userAgent, ip, deviceName string) (string, error) {
+	return s.CreateVia(ctx, userID, 0, userAgent, ip, deviceName)
+}
+
+// CreateVia is Create for a sign-in through the provider identity
+// identityID; removing the identity ends the session (#46). Zero means a
+// local sign-in.
+func (s *Sessions) CreateVia(ctx context.Context, userID, identityID int64, userAgent, ip, deviceName string) (string, error) {
 	b := make([]byte, tokenBytes)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
@@ -78,6 +85,7 @@ func (s *Sessions) Create(ctx context.Context, userID int64, userAgent, ip, devi
 		UserAgent:  userAgent,
 		Ip:         ip,
 		DeviceName: CleanDeviceName(deviceName),
+		IdentityID: sql.NullInt64{Int64: identityID, Valid: identityID != 0},
 	})
 	if err != nil {
 		return "", err
@@ -114,6 +122,7 @@ func (s *Sessions) Lookup(ctx context.Context, raw, ip string) (User, int64, err
 		}
 	}
 	u := FromStore(row.User)
+	u.ViaProvider = row.Session.IdentityID.Valid
 	if u.Access, err = LoadAccess(ctx, store.New(s.DB.Reader), u); err != nil {
 		return User{}, 0, err
 	}
@@ -129,6 +138,8 @@ type SessionInfo struct {
 	CreatedAt  string
 	LastSeenAt string
 	IP         string
+	// ViaProvider is set for sign-ins through the OpenID Connect provider.
+	ViaProvider bool
 }
 
 // List returns the user's unexpired sessions, most recently active first.
@@ -144,7 +155,7 @@ func (s *Sessions) List(ctx context.Context, userID int64) ([]SessionInfo, error
 		browser, os := ParseUserAgent(r.UserAgent)
 		out[i] = SessionInfo{
 			ID: r.ID, DeviceName: r.DeviceName, Browser: browser, OS: os,
-			CreatedAt: r.CreatedAt, LastSeenAt: r.LastSeenAt, IP: r.Ip,
+			CreatedAt: r.CreatedAt, LastSeenAt: r.LastSeenAt, IP: r.Ip, ViaProvider: r.IdentityID.Valid,
 		}
 	}
 	return out, nil

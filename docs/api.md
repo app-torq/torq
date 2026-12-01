@@ -415,6 +415,28 @@ mobile app) and for email.
   never notes, repairs or attachments, in the garage's default formats. `lang` (`en` or `de`) picks the
   language, else `Accept-Language`. It answers and is throttled exactly like `GET /shared/{token}`.
 
+### Single sign-on (API level 20)
+
+An operator can connect torq to one OpenID Connect provider (Authentik, Keycloak, Authelia, Pocket ID, …) with the
+`TORQ_OIDC_*` variables. For now the provider sign-in is for the web app only: it runs in the browser and ends with
+the session cookie. Apps keep signing in with a password and token; a flow that ends in a bearer token can follow in
+a later API level.
+
+- `instance.oidc` is `{"label"}` (the button's name, `null` for the client's default text) or `null` when no
+  provider is configured. `instance.local_sign_in` is `false` when only administrators may sign in with a password
+  or passkey. Then `POST /auth/login` and `POST /auth/passkey` answer `401 auth.invalid_credentials` for everyone
+  else, also with the right password, so an app should tell the user to sign in in the browser.
+- The browser flow: `POST /auth/oidc/start` with `{"purpose": "sign_in" | "link" | "invitation", …}` answers
+  `{"redirect_url"}`, and the provider sends the browser back to `GET /auth/oidc/callback`, which always redirects
+  into the web app (see `openapi.yaml` for the targets and error codes).
+- Users: `oidc` is the account's link (`{"label", "linked_at", "last_login_at"}`) or `null`; `has_password` says
+  whether the account has a password (accounts created through the provider have none). `DELETE /me/oidc` removes
+  the caller's link while another way in remains (`409 auth.oidc_last_method` otherwise); administrators use
+  `DELETE /users/{id}/oidc`. Removing a link signs out the sessions started with it.
+- `GET /me/sessions` items have `sign_in_method`: `oidc` or `local`.
+- With `instance.local_sign_in` false, `POST /auth/password`, `POST /me/passkeys/options` and
+  `POST /auth/invitation/accept` answer `409 auth.local_signin_disabled` for users who aren't administrators.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

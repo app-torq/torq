@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -94,6 +95,8 @@ type client struct {
 	// token, when set, is sent as a bearer token instead of the cookie.
 	token     string
 	userAgent string
+	// flow is the single sign-on flow cookie, sent only to the callback.
+	flow *http.Cookie
 }
 
 func (e *env) client() *client { return &client{e: e} }
@@ -127,6 +130,9 @@ func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
 	} else if c.cookie != nil {
 		req.AddCookie(c.cookie)
 	}
+	if c.flow != nil && strings.HasPrefix(req.URL.Path, c.flow.Path) {
+		req.AddCookie(c.flow)
+	}
 	rec := httptest.NewRecorder()
 	c.e.h.ServeHTTP(rec, req)
 	// Every response must match openapi.yaml (research M10).
@@ -134,6 +140,13 @@ func (c *client) do(method, path string, body any) *httptest.ResponseRecorder {
 		c.e.t.Errorf("%s %s → %d does not match openapi.yaml: %v\nbody: %s", method, path, rec.Code, err, rec.Body)
 	}
 	for _, ck := range rec.Result().Cookies() {
+		if ck.Name == flowCookie {
+			if ck.MaxAge < 0 {
+				c.flow = nil
+			} else {
+				c.flow = ck
+			}
+		}
 		if ck.Name == sessionCookie {
 			if ck.MaxAge < 0 {
 				c.cookie = nil
