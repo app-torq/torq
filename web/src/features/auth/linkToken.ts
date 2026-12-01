@@ -7,7 +7,7 @@ import { useState } from 'react'
 export function useLinkToken(): string {
   const [token] = useState(() => {
     const raw = window.location.hash.slice(1)
-    if (raw) window.history.replaceState(null, '', window.location.pathname)
+    if (raw) window.history.replaceState(null, '', window.location.pathname + window.location.search)
     return raw
   })
   return token

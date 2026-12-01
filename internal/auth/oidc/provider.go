@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -121,6 +122,11 @@ func (p *Provider) Exchange(ctx context.Context, code string, f *Flow) (Claims, 
 	var fields map[string]any
 	if err := idt.Claims(&fields); err != nil {
 		return Claims{}, fmt.Errorf("%w: claims: %v", ErrInvalid, err) //nolint:errorlint // one wrapped sentinel
+	}
+	// Accounts are found by (issuer, subject): an empty or oversized subject
+	// can't name one.
+	if strings.TrimSpace(idt.Subject) == "" || len(idt.Subject) > 255 {
+		return Claims{}, fmt.Errorf("%w: subject", ErrInvalid)
 	}
 	c := Claims{Issuer: idt.Issuer, Subject: idt.Subject}
 	c.fill(fields, p.cfg.GroupsClaim)

@@ -566,6 +566,18 @@ func TestOIDCInvitation(t *testing.T) {
 		t.Fatalf("bad link: %s", code)
 	}
 
+	// A callback in another browser doesn't get the invitation link.
+	var started struct {
+		RedirectURL string `json:"redirect_url"`
+	}
+	pub.call(http.MethodPost, "/auth/oidc/start", map[string]any{"purpose": "invitation", "invitation": token, "username": "ben", "display_name": "Ben"}, http.StatusOK, &started)
+	other := e.clientFrom("10.0.0.7").callback(fake.Approve(t, started.RedirectURL).RawQuery)
+	wantError(t, other, "/accept-invitation", "auth.oidc_failed")
+	if other.Fragment != "" {
+		t.Fatal("invitation link sent to another browser")
+	}
+	pub.flow = nil
+
 	// An identity linked elsewhere leaves the invitation pending.
 	fake.SetIdentity(identity("admin-sub", nil))
 	adm.oidcFlow(fake, map[string]any{"purpose": "link"})
@@ -719,5 +731,18 @@ func TestOIDCLinkIgnoresCookieWithBearer(t *testing.T) {
 	e.h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("link with bearer and cookie: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// TestOIDCRejectsEmptySubject: an identity without a subject can't name an
+// account, so it signs in and creates nothing.
+func TestOIDCRejectsEmptySubject(t *testing.T) {
+	e, fake := oidcEnv(t, func(c *config.Config) { c.OIDC.AutoCreate = true })
+	e.admin()
+	fake.SetIdentity(identity("", map[string]any{"preferred_username": "nobody"}))
+	b := e.client()
+	wantError(t, oidcSignIn(b, fake), "/", "auth.oidc_failed")
+	if b.cookie != nil {
+		t.Fatal("signed in without a subject")
 	}
 }

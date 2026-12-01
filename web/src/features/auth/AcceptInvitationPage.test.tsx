@@ -56,7 +56,18 @@ describe('AcceptInvitationPage', () => {
     expect(await screen.findByText(/Ask your administrator for a new one/)).toBeInTheDocument()
   })
 
-  it('fills in the username on the sign-in page afterwards', () => {
+  it('shows the error the provider sign-in came back with', async () => {
+    window.history.replaceState(null, '', '/accept-invitation?error=auth.oidc_already_linked#tok123')
+    vi.spyOn(globalThis, 'fetch').mockImplementation((url) =>
+      typeof url === 'string' && url.endsWith('/auth/invitation')
+        ? json(200, { email: 'ben@example.test', display_name: 'ben', expires_at: '2026-12-06T10:00:00Z' })
+        : json(200, { passkeys: false, branding: { name: 'Werkstatt', logo_url: null } }))
+    renderWithApp(<AcceptInvitationPage />)
+    expect(await screen.findByText(/already linked to a torq account/)).toBeInTheDocument()
+    expect(window.location.search + window.location.hash).toBe('')
+  })
+
+    it('fills in the username on the sign-in page afterwards', () => {
     window.history.replaceState(null, '', '/?username=ben')
     vi.spyOn(globalThis, 'fetch').mockImplementation(() => json(200, { passkeys: false, branding: { name: '', logo_url: null } }))
     renderWithApp(<LoginPage />)

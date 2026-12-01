@@ -215,7 +215,9 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) error {
 	}
 	if c, err := r.Cookie(flowCookie); err != nil || !f.Bound(c.Value) {
 		s.Log.Warn("oidc callback from another browser", "ip", ip, "purpose", f.Purpose)
-		return fail(f, "auth.oidc_failed", true)
+		// Another browser: send it to the start page without the flow's
+		// invitation link.
+		return fail(&oidc.Flow{Purpose: f.Purpose}, "auth.oidc_failed", true)
 	}
 	if e := q.Get("error"); e != "" {
 		if e == "access_denied" {
