@@ -191,7 +191,12 @@ func (u *Users) AcceptInvitation(ctx context.Context, tokens *AccountTokens, raw
 	if err := v.Err(); err != nil {
 		return User{}, err
 	}
-	hash, err := local.Hash(password)
+	// Check the link before the password hash, so made-up links can't occupy
+	// the hash slots that sign-in needs.
+	if _, err := u.PeekInvitation(ctx, tokens, raw); err != nil {
+		return User{}, err
+	}
+	hash, err := local.HashCtx(ctx, password)
 	if err != nil {
 		return User{}, err
 	}

@@ -108,3 +108,31 @@ func TestVerifyStopsWaitingWhenCancelled(t *testing.T) {
 		t.Fatal("verify kept waiting after cancel")
 	}
 }
+
+// TestHashCtxStopsWaitingWhenCancelled: setting a password gives up its place
+// in the queue like Verify does.
+func TestHashCtxStopsWaitingWhenCancelled(t *testing.T) {
+	for range cap(hashSlots) {
+		hashSlots <- struct{}{}
+	}
+	defer func() {
+		for range cap(hashSlots) {
+			<-hashSlots
+		}
+	}()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() {
+		_, err := HashCtx(ctx, "correct horse battery")
+		done <- err
+	}()
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("err %v, want context.Canceled", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("hash kept waiting after cancel")
+	}
+}

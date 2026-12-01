@@ -107,10 +107,15 @@ func (s *Server) completePasswordReset(w http.ResponseWriter, r *http.Request) e
 	if wait := s.throttle.RetryAfter(ip); wait > 0 {
 		return throttledFor(wait)
 	}
+	// Like sign-in: a few password hashes per IP at a time, and a client
+	// that gives up still counts as a failure.
+	if !s.loginGate.Enter(ip) {
+		return apperr.Throttled(1)
+	}
+	defer s.loginGate.Leave(ip)
 	user, err := s.users.ResetWithToken(r.Context(), s.tokens, strings.TrimSpace(in.Token), in.NewPassword)
-	if err == auth.ErrLinkInvalid {
+	if err == auth.ErrLinkInvalid || r.Context().Err() != nil {
 		s.throttle.Fail(ip)
-		return err
 	}
 	if err != nil {
 		return err

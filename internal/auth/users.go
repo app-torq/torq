@@ -182,7 +182,7 @@ func (u *Users) create(ctx context.Context, tx *sql.Tx, in NewUser) (User, error
 	if in.noPassword {
 		return FromStore(row), nil
 	}
-	hash, err := local.Hash(in.Password)
+	hash, err := local.HashCtx(ctx, in.Password)
 	if err != nil {
 		return User{}, err
 	}
@@ -384,7 +384,7 @@ func (u *Users) ResetPassword(ctx context.Context, id int64, password string) er
 		v.Add("new_password", code)
 		return v.Err()
 	}
-	hash, err := local.Hash(password)
+	hash, err := local.HashCtx(ctx, password)
 	if err != nil {
 		return err
 	}
@@ -430,7 +430,7 @@ func (u *Users) ChangeOwnPassword(ctx context.Context, userID, keepSessionID int
 		v.Add("new_password", code)
 		return v.Err()
 	}
-	hash, err := local.Hash(next)
+	hash, err := local.HashCtx(ctx, next)
 	if err != nil {
 		return err
 	}
@@ -561,7 +561,12 @@ func (u *Users) ResetWithToken(ctx context.Context, tokens *AccountTokens, raw, 
 		v.Add("new_password", code)
 		return User{}, v.Err()
 	}
-	hash, err := local.Hash(password)
+	// A made-up link must not cost a password hash (it would let anyone
+	// occupy the hash slots that sign-in needs), so check it first.
+	if _, err := tokens.Peek(ctx, store.New(u.DB.Reader), PurposePasswordReset, raw); err != nil {
+		return User{}, err
+	}
+	hash, err := local.HashCtx(ctx, password)
 	if err != nil {
 		return User{}, err
 	}

@@ -250,8 +250,13 @@ func (s *Server) invitationLink(r *http.Request, fn func() error) error {
 	if wait := s.throttle.RetryAfter(ip); wait > 0 {
 		return throttledFor(wait)
 	}
+	// Accepting hashes a password: a few at a time per IP, as for sign-in.
+	if !s.loginGate.Enter(ip) {
+		return apperr.Throttled(1)
+	}
+	defer s.loginGate.Leave(ip)
 	err := fn()
-	if err == auth.ErrLinkInvalid {
+	if err == auth.ErrLinkInvalid || r.Context().Err() != nil {
 		s.throttle.Fail(ip)
 	}
 	return err
