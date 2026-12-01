@@ -260,3 +260,43 @@ func TestSharedRecordPDF(t *testing.T) {
 		t.Errorf("guessing not throttled: %d", last.Code)
 	}
 }
+
+// TestSharedRecordPDFHidesWhatThePageHides: the public PDF shows no more than
+// the public page: no accessory supplier, purchase date, costs or notes, and
+// no instance contact details, whatever the link's options.
+func TestSharedRecordPDFHidesWhatThePageHides(t *testing.T) {
+	e := newEnv(t)
+	c := e.admin()
+	id := sharedVehicle(t, e, c)
+	c.call(http.MethodPatch, "/settings/instance", map[string]any{"branding": map[string]string{
+		"name": "Garage Nord", "address": "Secret Alley 42", "phone": "+49 000 111222",
+		"email": "private-contact@garage.test", "website": "internal.garage.test",
+	}}, http.StatusOK, nil)
+	c.call(http.MethodPost, "/vehicles/"+itoa(id)+"/accessories", map[string]any{
+		"name": "Tow bar", "manufacturer": "Westfalia", "supplier": "SecretSupplierAutohaus", "purchased_on": "2026-03-01",
+		"installed_on": "2026-03-15", "installed_odometer_km": 84000, "part_cost_cents": 45000,
+		"installation_cost_cents": 20000, "notes": "SecretAccessoryNote",
+	}, http.StatusCreated, nil)
+	path := "/vehicles/" + itoa(id) + "/share"
+	var got shareResp
+	c.call(http.MethodPut, path, map[string]any{"include_accessories": true}, http.StatusCreated, &got)
+	hidden := []string{"SecretSupplierAutohaus", "SecretAccessoryNote", "450.00", "200.00", "650.00",
+		"Secret Alley", "111222", "private-contact", "internal.garage.test"}
+	for _, costs := range []bool{false, true} {
+		c.call(http.MethodPut, path, map[string]any{"include_accessories": true, "include_costs": costs}, http.StatusOK, &got)
+		text := pdfText(t, publicPDF(e, "198.51.100.1", got.Share.Token, "", ""))
+		if !strings.Contains(text, "Tow bar") {
+			t.Fatalf("accessory missing (costs %v):\n%s", costs, text)
+		}
+		for _, h := range hidden {
+			if strings.Contains(text, h) {
+				t.Errorf("public PDF (costs %v) shows %q", costs, h)
+			}
+		}
+	}
+	// Signed in, the history PDF keeps the contact details.
+	rec := c.do(http.MethodGet, "/vehicles/"+itoa(id)+"/history?format=pdf", nil)
+	if text := pdfText(t, rec); !strings.Contains(text, "Secret Alley 42") {
+		t.Errorf("signed-in PDF lacks the contact details:\n%s", text)
+	}
+}

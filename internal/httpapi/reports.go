@@ -127,7 +127,7 @@ func (s *Server) userHistory(r *http.Request, id int64, costs, notes bool) (repo
 // and units, with the sections their role sees (#62).
 func (s *Server) renderUserHistory(r *http.Request, h reports.History) ([]byte, error) {
 	v := visibilityOf(r.Context())
-	in, err := s.pdfInput(r.Context(), h, userLocale(currentUser(r)))
+	in, err := s.pdfInput(r.Context(), h, userLocale(currentUser(r)), true)
 	if err != nil {
 		return nil, err
 	}
