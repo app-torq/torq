@@ -6779,7 +6779,7 @@ components:
           type:
             - string
             - "null"
-          description: "Error code of the last attempt (see EmailResult.error; also email.not_configured, and email.link_expired for a reset or confirmation mail whose link expired before it could be sent), null after success."
+          description: "Error code of the last attempt (see EmailResult.error; also email.not_configured, email.link_expired for a reset or confirmation mail whose link expired before it could be sent, and since v1.21.1 email.recipient_changed for a reminder, summary or history mail whose recipient was disabled or deleted, changed their address or lost access before it could be sent), null after success."
         last_detail:
           type: string
           description: "The mail server's reply to the last failed attempt, for administrators."
