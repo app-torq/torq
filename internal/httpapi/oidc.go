@@ -149,6 +149,11 @@ func isLinkInvalid(err error) bool {
 // cookieSession returns the user and session of the browser's session
 // cookie. Linking is for the web app, so bearer tokens don't count.
 func (s *Server) cookieSession(r *http.Request) (auth.User, int64, error) {
+	// A request with a bearer token isn't a browser session; the CSRF
+	// header check is skipped for it, so its cookie must not count either.
+	if r.Header.Get("Authorization") != "" {
+		return auth.User{}, 0, apperr.Unauthenticated()
+	}
 	c, err := r.Cookie(sessionCookie)
 	if err != nil || c.Value == "" {
 		return auth.User{}, 0, apperr.Unauthenticated()

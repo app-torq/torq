@@ -413,6 +413,13 @@ func (u *Users) ResetPassword(ctx context.Context, id int64, password string) er
 // other session of the user (FR-003).
 func (u *Users) ChangeOwnPassword(ctx context.Context, userID, keepSessionID int64, current, next string) error {
 	identity, err := store.New(u.DB.Reader).GetLocalIdentityByUser(ctx, userID)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && !identity.PasswordHash.Valid {
+		// An account without a password (single sign-on only) has none to
+		// change; answer like a wrong current password, not with a 500.
+		var v apperr.Validation
+		v.Add("current_password", "auth.invalid_credentials")
+		return v.Err()
+	}
 	if err != nil {
 		return err
 	}

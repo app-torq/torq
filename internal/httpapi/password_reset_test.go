@@ -10,6 +10,7 @@ import (
 
 	"github.com/app-torq/torq/internal/auth"
 	"github.com/app-torq/torq/internal/auth/local"
+	"github.com/app-torq/torq/internal/auth/mfa"
 )
 
 // resetEnv is a server with TORQ_BASE_URL and email set up, signed in as the
@@ -408,5 +409,19 @@ func TestCancelledResetCountsAsFailure(t *testing.T) {
 	}
 	if code := e.clientFrom("198.51.100.32").errorCode(http.MethodPost, "/auth/password-reset/complete", map[string]string{"token": "made-up", "new_password": "brand-new-password"}, http.StatusTooManyRequests); code != "auth.throttled" {
 		t.Fatalf("after cancelled attempts: %s", code)
+	}
+}
+
+// TestPasswordChangeEndsChallenges: a second-factor challenge started with
+// the old password can't be completed after the password changed.
+func TestPasswordChangeEndsChallenges(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+	secret, _ := setUpTOTP(t, e, adm)
+	id, _ := challenge(t, e, "marek", nil)
+	adm.call(http.MethodPost, "/auth/password", map[string]string{"current_password": testPassword, "new_password": "brand-new-password"}, http.StatusNoContent, nil)
+	code := mfa.CodeAt(secret, mfa.Step(e.clock.Now())+1)
+	if got := e.client().errorCode(http.MethodPost, "/auth/mfa", map[string]any{"challenge": id, "code": code}, http.StatusUnauthorized); got != "auth.mfa_challenge_expired" {
+		t.Fatalf("old challenge: %s", got)
 	}
 }

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -368,6 +369,10 @@ func TestOIDCCreatesAccounts(t *testing.T) {
 		u.RoleBuiltinKey == nil || *u.RoleBuiltinKey != "member" || u.HasPassword || u.Locale != "de" || u.OIDC == nil {
 		t.Fatalf("created %+v", u)
 	}
+	// Without a password there is none to change (not a 500).
+	if code := b.errorCode(http.MethodPost, "/auth/password", map[string]string{"current_password": "anything-at-all", "new_password": "brand-new-password"}, http.StatusUnprocessableEntity); code != "validation.failed" {
+		t.Fatalf("password change: %s", code)
+	}
 	// Created through the provider only: unlinking would lock them out.
 	if code := b.errorCode(http.MethodDelete, "/me/oidc", nil, http.StatusConflict); code != "auth.oidc_last_method" {
 		t.Fatalf("unlink: %s", code)
@@ -698,4 +703,21 @@ func TestOIDCDefaultRoleNone(t *testing.T) {
 	fake.SetIdentity(identity("dora-sub", nil))
 	u := e.client().oidcFlow(fake, map[string]any{"purpose": "invitation", "invitation": token, "username": "dora", "display_name": "Dora"})
 	wantError(t, u, "/accept-invitation", "auth.oidc_not_allowed")
+}
+
+// TestOIDCLinkIgnoresCookieWithBearer: a request with a bearer token skips
+// the CSRF header check, so the session cookie it carries must not count.
+func TestOIDCLinkIgnoresCookieWithBearer(t *testing.T) {
+	e, _ := oidcEnv(t, nil)
+	adm := e.admin()
+	app := e.tokenLogin("marek", testPassword, "phone")
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/oidc/start", strings.NewReader(`{"purpose":"link"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+app.token)
+	req.AddCookie(adm.cookie)
+	rec := httptest.NewRecorder()
+	e.h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("link with bearer and cookie: %d %s", rec.Code, rec.Body)
+	}
 }

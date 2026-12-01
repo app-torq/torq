@@ -29,6 +29,13 @@ func (s *Server) startChallenge(r *http.Request, userID int64, in signIn) error 
 	return &apperr.Error{Status: http.StatusUnauthorized, Code: "auth.mfa_required", Params: map[string]any{"challenge": id, "methods": methods}}
 }
 
+// dropChallenges ends the second-factor challenges a user's password
+// started: once the password changes, a challenge started with the old one
+// must not still lead to a session.
+func (s *Server) dropChallenges(userID int64) {
+	s.mfa.Challenges.Drop(func(c *mfa.Challenge) bool { return c.UserID == userID })
+}
+
 // throttleKeys are the login throttle keys for a user signing in from r.
 func (s *Server) throttleKeys(r *http.Request, username string) (ipKeys, userKeys []string) {
 	ip := "ip:" + auth.ClientIP(r, s.Config.TrustedProxies)

@@ -448,6 +448,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) error {
 	if err := s.users.ChangeOwnPassword(r.Context(), currentUser(r).ID, sessionID, in.CurrentPassword, in.NewPassword); err != nil {
 		return err
 	}
+	s.dropChallenges(currentUser(r).ID)
 	s.notifyPasswordChanged(r.Context(), currentUser(r).ID)
 	w.WriteHeader(http.StatusNoContent)
 	return nil

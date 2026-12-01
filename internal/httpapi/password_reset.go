@@ -122,6 +122,7 @@ func (s *Server) completePasswordReset(w http.ResponseWriter, r *http.Request) e
 	}
 	// The forgotten password may have locked the account; the new one starts fresh.
 	s.userThrottle.Succeed("user:" + strings.ToLower(user.Username))
+	s.dropChallenges(user.ID)
 	s.notifyPasswordChanged(r.Context(), user.ID)
 	w.WriteHeader(http.StatusNoContent)
 	return nil
