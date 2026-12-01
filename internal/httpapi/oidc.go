@@ -123,7 +123,10 @@ func (s *Server) startOIDC(w http.ResponseWriter, r *http.Request) error {
 		return v.Err()
 	}
 	f.Locale = in.Locale
-	state := s.flows.Put(f)
+	state, err := s.flows.Put(f)
+	if err != nil {
+		return err
+	}
 	target, err := s.oidc.AuthURL(f, state)
 	if err != nil {
 		s.flows.Take(state)

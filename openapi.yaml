@@ -324,10 +324,12 @@ paths:
     post:
       operationId: passkeySignInOptions
       summary: Start a sign-in with a passkey, without username or password
+      description: "Each IP may start a limited number of passkey sign-ins per ten minutes; more answer 429 auth.throttled (since v1.21.1)."
       x-torq-access: public
       security: []
       x-torq-error-codes:
         - passkey.unavailable
+        - auth.throttled
       responses:
         "200":
           description: Success.

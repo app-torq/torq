@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/auth"
@@ -21,7 +22,10 @@ func (s *Server) startChallenge(r *http.Request, userID int64, in signIn) error 
 	if err != nil || len(methods) == 0 {
 		return err
 	}
-	id := s.mfa.Challenges.Put(&mfa.Challenge{UserID: userID, Methods: methods, Token: in.Token, DeviceName: in.DeviceName})
+	id, err := s.mfa.Challenges.Put(&mfa.Challenge{UserID: userID, Methods: methods, Token: in.Token, DeviceName: in.DeviceName})
+	if err != nil {
+		return err
+	}
 	return &apperr.Error{Status: http.StatusUnauthorized, Code: "auth.mfa_required", Params: map[string]any{"challenge": id, "methods": methods}}
 }
 
@@ -124,8 +128,22 @@ func (s *Server) challengePasskeyOptions(w http.ResponseWriter, r *http.Request)
 	return nil
 }
 
+// passkeyStartsPerIP limits the passkey sign-ins one IP may start in
+// passkeyStartWindow; each one is kept in memory until it expires.
+const (
+	passkeyStartsPerIP = 30
+	passkeyStartWindow = 10 * time.Minute
+)
+
 // passkeySignInOptions starts a sign-in with a passkey and no username.
-func (s *Server) passkeySignInOptions(w http.ResponseWriter, _ *http.Request) error {
+func (s *Server) passkeySignInOptions(w http.ResponseWriter, r *http.Request) error {
+	ip := auth.ClientIP(r, s.Config.TrustedProxies)
+	if wait := s.throttle.RetryAfter("ip:" + ip); wait > 0 {
+		return apperr.Throttled(int(math.Ceil(wait.Seconds())))
+	}
+	if ok, wait := s.passkeyStarts.Allow(ip); !ok {
+		return apperr.Throttled(int(math.Ceil(wait.Seconds())))
+	}
 	id, opts, err := s.mfa.BeginPasskeySignIn()
 	if err != nil {
 		return err

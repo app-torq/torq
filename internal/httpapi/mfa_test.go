@@ -425,3 +425,20 @@ func TestPasswordSignInKeepsMFAFailures(t *testing.T) {
 		t.Fatalf("51st wrong code: %s", code)
 	}
 }
+
+// TestPasskeySignInStartsAreLimited: anonymous passkey sign-ins are kept in
+// memory until they expire, so one IP may start only a few, and a full store
+// turns everyone away until old ones expire.
+func TestPasskeySignInStartsAreLimited(t *testing.T) {
+	e := passkeyEnv(t)
+	c := e.clientFrom("198.51.100.50")
+	for range passkeyStartsPerIP {
+		c.call(http.MethodPost, "/auth/passkey/options", nil, http.StatusOK, nil)
+	}
+	if code := c.errorCode(http.MethodPost, "/auth/passkey/options", nil, http.StatusTooManyRequests); code != "auth.throttled" {
+		t.Fatalf("over the limit: %s", code)
+	}
+	e.clientFrom("198.51.100.51").call(http.MethodPost, "/auth/passkey/options", nil, http.StatusOK, nil)
+	e.clock.Advance(passkeyStartWindow)
+	c.call(http.MethodPost, "/auth/passkey/options", nil, http.StatusOK, nil)
+}

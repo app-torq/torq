@@ -147,12 +147,12 @@ func TestFlowsExpire(t *testing.T) {
 	now := time.Now()
 	flows := oidc.NewFlows(func() time.Time { return now })
 	f, _ := oidc.NewFlow(oidc.PurposeSignIn)
-	state := flows.Put(f)
+	state, _ := flows.Put(f)
 	now = now.Add(oidc.FlowTTL)
 	if _, ok := flows.Take(state); ok {
 		t.Fatal("expired flow taken")
 	}
-	state = flows.Put(f)
+	state, _ = flows.Put(f)
 	if _, ok := flows.Take(state); !ok {
 		t.Fatal("fresh flow missing")
 	}

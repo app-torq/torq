@@ -126,8 +126,8 @@ func (s *Service) BeginPasskeyRegistration(ctx context.Context, userID int64) (s
 		if err != nil {
 			return err
 		}
-		id = s.Passkeys.ceremonies.Put(&ceremony{userID: userID, session: *session})
-		return nil
+		id, err = s.Passkeys.ceremonies.Put(&ceremony{userID: userID, session: *session})
+		return err
 	})
 	return id, opts, err
 }
@@ -289,7 +289,11 @@ func (s *Service) BeginPasskeySignIn() (string, *protocol.CredentialAssertion, e
 	if err != nil {
 		return "", nil, err
 	}
-	return s.Passkeys.ceremonies.Put(&ceremony{session: *session}), opts, nil
+	id, err := s.Passkeys.ceremonies.Put(&ceremony{session: *session})
+	if err != nil {
+		return "", nil, err
+	}
+	return id, opts, nil
 }
 
 // FinishPasskeySignIn verifies a sign-in without username and returns the
