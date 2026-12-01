@@ -46,26 +46,43 @@ func (s *Server) renameTag(w http.ResponseWriter, r *http.Request) error {
 		v.Add("name", "validation.required")
 		return v.Err()
 	}
+	if _, err := s.visibleTag(r, id); err != nil {
+		return err
+	}
 	if _, err := s.repairs.RenameTag(r.Context(), id, *in.Name); err != nil {
 		return err
 	}
 	// Answer with the project count, like the list.
-	rows, err := s.repairs.ListTags(r.Context(), visibleVehicles(r))
+	t, err := s.visibleTag(r, id)
 	if err != nil {
 		return err
 	}
+	writeJSON(w, http.StatusOK, map[string]any{"tag": toTagJSON(t)})
+	return nil
+}
+
+// visibleTag returns the tag as the list shows it to the user; a user who
+// sees only some vehicles doesn't see, rename or delete tags without a
+// project on them (404).
+func (s *Server) visibleTag(r *http.Request, id int64) (repairs.Tag, error) {
+	rows, err := s.repairs.ListTags(r.Context(), visibleVehicles(r))
+	if err != nil {
+		return repairs.Tag{}, err
+	}
 	for _, t := range rows {
 		if t.ID == id {
-			writeJSON(w, http.StatusOK, map[string]any{"tag": toTagJSON(t)})
-			return nil
+			return t, nil
 		}
 	}
-	return apperr.NotFound()
+	return repairs.Tag{}, apperr.NotFound()
 }
 
 func (s *Server) deleteTag(w http.ResponseWriter, r *http.Request) error {
 	id, err := pathID(r, "id")
 	if err != nil {
+		return err
+	}
+	if _, err := s.visibleTag(r, id); err != nil {
 		return err
 	}
 	if err := s.repairs.DeleteTag(r.Context(), id); err != nil {

@@ -112,6 +112,20 @@ type CostReport struct {
 // the whole garage, limited to visible vehicles (nil = all); its distance is
 // the sum of per-vehicle distances.
 func (s *Service) CostReport(ctx context.Context, vehicleID int64, from, to string, visible []int64) (CostReport, error) {
+	return s.CostReportFrom(ctx, vehicleID, from, to, visible, AllSources)
+}
+
+// CostSources picks the areas a cost report adds up, so a role that doesn't
+// see e.g. projects doesn't learn their costs from the totals (#49).
+type CostSources struct {
+	Services, Repairs, Accessories bool
+}
+
+// AllSources adds up everything.
+var AllSources = CostSources{Services: true, Repairs: true, Accessories: true}
+
+// CostReportFrom is CostReport limited to the areas in src.
+func (s *Service) CostReportFrom(ctx context.Context, vehicleID int64, from, to string, visible []int64, src CostSources) (CostReport, error) {
 	lo, hi, err := bounds(from, to)
 	if err != nil {
 		return CostReport{}, err
@@ -137,42 +151,48 @@ func (s *Service) CostReport(ctx context.Context, vehicleID int64, from, to stri
 		}
 	}
 
-	svc, err := q.ServiceCostsByType(ctx, store.ServiceCostsByTypeParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
-	if err != nil {
-		return CostReport{}, err
+	if src.Services {
+		svc, err := q.ServiceCostsByType(ctx, store.ServiceCostsByTypeParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
+		if err != nil {
+			return CostReport{}, err
+		}
+		for _, r := range svc {
+			c := get(r.VehicleID)
+			c.RoutineServiceCents += r.Cents
+			addType(c, r.CostType, r.Cents)
+		}
+		extra, err := q.ServiceExtraCosts(ctx, store.ServiceExtraCostsParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
+		if err != nil {
+			return CostReport{}, err
+		}
+		for _, r := range extra {
+			c := get(r.VehicleID)
+			c.RoutineServiceCents += r.Cents
+			c.OtherCents += r.Cents
+		}
 	}
-	for _, r := range svc {
-		c := get(r.VehicleID)
-		c.RoutineServiceCents += r.Cents
-		addType(c, r.CostType, r.Cents)
+	if src.Repairs {
+		rep, err := q.RepairCostsByType(ctx, store.RepairCostsByTypeParams{VehicleID: vehicleID, FromDate: sqlStr(lo), ToDate: sqlStr(hi)})
+		if err != nil {
+			return CostReport{}, err
+		}
+		for _, r := range rep {
+			c := get(r.VehicleID)
+			c.SelfRepairCents += r.Cents
+			addType(c, r.CostType, r.Cents)
+		}
 	}
-	extra, err := q.ServiceExtraCosts(ctx, store.ServiceExtraCostsParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
-	if err != nil {
-		return CostReport{}, err
-	}
-	for _, r := range extra {
-		c := get(r.VehicleID)
-		c.RoutineServiceCents += r.Cents
-		c.OtherCents += r.Cents
-	}
-	rep, err := q.RepairCostsByType(ctx, store.RepairCostsByTypeParams{VehicleID: vehicleID, FromDate: sqlStr(lo), ToDate: sqlStr(hi)})
-	if err != nil {
-		return CostReport{}, err
-	}
-	for _, r := range rep {
-		c := get(r.VehicleID)
-		c.SelfRepairCents += r.Cents
-		addType(c, r.CostType, r.Cents)
-	}
-	acc, err := q.AccessoryCosts(ctx, store.AccessoryCostsParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
-	if err != nil {
-		return CostReport{}, err
-	}
-	for _, r := range acc {
-		c := get(r.VehicleID)
-		c.AccessoriesCents += r.PartCents + r.InstallationCents
-		c.PartsCents += r.PartCents
-		c.OtherCents += r.InstallationCents
+	if src.Accessories {
+		acc, err := q.AccessoryCosts(ctx, store.AccessoryCostsParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
+		if err != nil {
+			return CostReport{}, err
+		}
+		for _, r := range acc {
+			c := get(r.VehicleID)
+			c.AccessoriesCents += r.PartCents + r.InstallationCents
+			c.PartsCents += r.PartCents
+			c.OtherCents += r.InstallationCents
+		}
 	}
 	ranges, err := q.ReadingRange(ctx, store.ReadingRangeParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
 	if err != nil {

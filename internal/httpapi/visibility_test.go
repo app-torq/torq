@@ -232,3 +232,30 @@ func TestShareLinkNeedsEverythingItShows(t *testing.T) {
 	}
 	c.call(http.MethodPost, shared+"/renew", nil, http.StatusOK, nil)
 }
+
+// TestCostReportOnlySumsVisibleAreas: a role that sees costs but not an area
+// doesn't learn that area's costs from the report's totals.
+func TestCostReportOnlySumsVisibleAreas(t *testing.T) {
+	e, adm, _, _, _, _, _ := accessUsers(t)
+	type report struct {
+		TotalCents int64            `json:"total_cents"`
+		BySource   map[string]int64 `json:"by_source"`
+	}
+	get := func(c *client) report {
+		var r report
+		c.call(http.MethodGet, "/reports/costs?from=2026-01-01&to=2026-12-31", nil, http.StatusOK, &r)
+		return r
+	}
+	all := get(adm)
+	if all.TotalCents != 2*(43219+45000) {
+		t.Fatalf("admin %+v", all)
+	}
+	noAcc := get(roleUser(t, e, adm, "NoAccessories", without(auth.PermAccessoriesView)))
+	if noAcc.TotalCents != 2*43219 || noAcc.BySource["accessories_cents"] != 0 {
+		t.Errorf("without accessories.view: %+v", noAcc)
+	}
+	noLogs := get(roleUser(t, e, adm, "NoServices", without(auth.PermServiceLogsView)))
+	if noLogs.TotalCents != 2*45000 || noLogs.BySource["routine_service_cents"] != 0 {
+		t.Errorf("without service_logs.view: %+v", noLogs)
+	}
+}

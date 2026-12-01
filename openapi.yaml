@@ -6065,6 +6065,7 @@ components:
           type:
             - string
             - "null"
+          description: "Why the last update failed; since v1.21.1 null for users without the catalog.update permission."
         finished_at:
           type:
             - string
