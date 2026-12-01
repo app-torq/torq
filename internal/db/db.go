@@ -22,10 +22,11 @@ type DB struct {
 
 // Open creates dataDir if needed and opens <dataDir>/torq.db.
 func Open(dataDir string) (*DB, error) {
-	if err := os.MkdirAll(dataDir, 0o750); err != nil {
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
 	}
 	path := filepath.Join(dataDir, "torq.db")
+	restrict(dataDir, path)
 
 	writer, err := sql.Open("sqlite", dsn(path, true))
 	if err != nil {
@@ -47,6 +48,21 @@ func Open(dataDir string) (*DB, error) {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 	return &DB{Writer: writer, Reader: reader, Path: path}, nil
+}
+
+// restrict keeps the data directory and the database (password hashes,
+// sessions, sealed secrets) readable by torq's own user only, also on
+// installs created before this was the default. It is best effort: a data
+// directory owned by someone else keeps its mode. SQLite gives the -wal and
+// -shm files the database file's mode.
+func restrict(dataDir, path string) {
+	_ = os.Chmod(dataDir, 0o700)
+	if f, err := os.OpenFile(path, os.O_RDONLY|os.O_CREATE, 0o600); err == nil { //nolint:gosec // our own data directory
+		_ = f.Close()
+	}
+	for _, p := range []string{path, path + "-wal", path + "-shm"} {
+		_ = os.Chmod(p, 0o600)
+	}
 }
 
 func dsn(path string, write bool) string {

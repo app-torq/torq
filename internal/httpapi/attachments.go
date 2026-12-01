@@ -208,7 +208,9 @@ func (s *Server) getAttachment(w http.ResponseWriter, r *http.Request) error {
 	h.Set("Content-Type", a.MimeType)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "sandbox")
-	h.Set("Cache-Control", "private, max-age=86400")
+	// Revalidated on every use (cheap: Last-Modified), so a shared device
+	// keeps no files of a user who signed out.
+	h.Set("Cache-Control", "private, no-cache")
 	h.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": a.OriginalName}))
 	modified, _ := time.Parse(time.RFC3339, a.CreatedAt)
 	http.ServeContent(w, r, "", modified, f)
