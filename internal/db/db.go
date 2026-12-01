@@ -56,7 +56,7 @@ func Open(dataDir string) (*DB, error) {
 // directory owned by someone else keeps its mode. SQLite gives the -wal and
 // -shm files the database file's mode.
 func restrict(dataDir, path string) {
-	_ = os.Chmod(dataDir, 0o700)
+	_ = os.Chmod(dataDir, 0o700)                                                 //nolint:gosec // a directory needs the execute bit
 	if f, err := os.OpenFile(path, os.O_RDONLY|os.O_CREATE, 0o600); err == nil { //nolint:gosec // our own data directory
 		_ = f.Close()
 	}
