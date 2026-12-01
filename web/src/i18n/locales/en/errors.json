@@ -197,6 +197,7 @@
     "managed_by_environment": "The mail server is set by environment variables.",
     "reset_unavailable": "Password reset by email isn't available on this server.",
     "link_expired": "The link expired before the email could be sent.",
+    "recipient_changed": "Not sent: the recipient was disabled or deleted, changed their address or lost access before it could be sent.",
     "invitations_unavailable": "Invitations need email switched on and TORQ_BASE_URL set.",
     "address_unconfirmed": "Confirm your email address first: open the link torq sent you, or ask an administrator to set your address."
   }

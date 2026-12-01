@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"slices"
 	"testing"
+
+	"github.com/app-torq/torq/internal/auth"
 )
 
 func tags(t *testing.T, c *client) map[string]tagJSON {
@@ -135,4 +137,43 @@ func TestCardTagLimitPreference(t *testing.T) {
 	if code := c.errorCode(http.MethodPatch, "/me/preferences", map[string]any{"card_tag_limit": 21}, http.StatusUnprocessableEntity); code != "validation.failed" {
 		t.Fatalf("code %q", code)
 	}
+}
+
+// TestScopedUsersOnlyManageTheirTags: with repair_lists.manage, a user who
+// sees some vehicles can't rename or delete tags only used on others.
+func TestScopedUsersOnlyManageTheirTags(t *testing.T) {
+	_, adm, scoped, _, _, _, _ := accessUsers(t)
+	var roles struct {
+		Items []roleJSON `json:"items"`
+	}
+	adm.call(http.MethodGet, "/roles", nil, http.StatusOK, &roles)
+	for _, r := range roles.Items {
+		if r.Name == "Customer" {
+			adm.call(http.MethodPatch, "/roles/"+itoa(r.ID), map[string]any{"permissions": append(r.Permissions, auth.PermRepairListsManage)}, http.StatusOK, nil)
+		}
+	}
+	var tags struct {
+		Items []tagJSON `json:"items"`
+	}
+	adm.call(http.MethodGet, "/repair-tags", nil, http.StatusOK, &tags)
+	ids := map[string]int64{}
+	for _, tg := range tags.Items {
+		ids[tg.Name] = tg.ID
+	}
+	if ids["Bravo-tag"] == 0 || ids["Alpha-tag"] == 0 {
+		t.Fatalf("tags %v", ids)
+	}
+	bravo := itoa(ids["Bravo-tag"])
+	scoped.call(http.MethodPatch, "/repair-tags/"+bravo, map[string]any{"name": "renamed"}, http.StatusNotFound, nil)
+	scoped.call(http.MethodDelete, "/repair-tags/"+bravo, nil, http.StatusNotFound, nil)
+	adm.call(http.MethodGet, "/repair-tags", nil, http.StatusOK, &tags)
+	for _, tg := range tags.Items {
+		if tg.ID == ids["Bravo-tag"] && tg.Name != "Bravo-tag" {
+			t.Fatalf("renamed to %q", tg.Name)
+		}
+	}
+	if len(tags.Items) != len(ids) {
+		t.Fatal("tag deleted")
+	}
+	scoped.call(http.MethodPatch, "/repair-tags/"+itoa(ids["Alpha-tag"]), map[string]any{"name": "alpha-renamed"}, http.StatusOK, nil)
 }

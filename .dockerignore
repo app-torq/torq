@@ -14,3 +14,9 @@ web/test-results/
 .env*
 Dockerfile*
 .dockerignore
+deploy/
+.audit-results/
+*.db
+*.db-*
+*.pem
+*.key

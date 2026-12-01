@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -368,6 +369,10 @@ func TestOIDCCreatesAccounts(t *testing.T) {
 		u.RoleBuiltinKey == nil || *u.RoleBuiltinKey != "member" || u.HasPassword || u.Locale != "de" || u.OIDC == nil {
 		t.Fatalf("created %+v", u)
 	}
+	// Without a password there is none to change (not a 500).
+	if code := b.errorCode(http.MethodPost, "/auth/password", map[string]string{"current_password": "anything-at-all", "new_password": "brand-new-password"}, http.StatusUnprocessableEntity); code != "validation.failed" {
+		t.Fatalf("password change: %s", code)
+	}
 	// Created through the provider only: unlinking would lock them out.
 	if code := b.errorCode(http.MethodDelete, "/me/oidc", nil, http.StatusConflict); code != "auth.oidc_last_method" {
 		t.Fatalf("unlink: %s", code)
@@ -561,6 +566,18 @@ func TestOIDCInvitation(t *testing.T) {
 		t.Fatalf("bad link: %s", code)
 	}
 
+	// A callback in another browser doesn't get the invitation link.
+	var started struct {
+		RedirectURL string `json:"redirect_url"`
+	}
+	pub.call(http.MethodPost, "/auth/oidc/start", map[string]any{"purpose": "invitation", "invitation": token, "username": "ben", "display_name": "Ben"}, http.StatusOK, &started)
+	other := e.clientFrom("10.0.0.7").callback(fake.Approve(t, started.RedirectURL).RawQuery)
+	wantError(t, other, "/accept-invitation", "auth.oidc_failed")
+	if other.Fragment != "" {
+		t.Fatal("invitation link sent to another browser")
+	}
+	pub.flow = nil
+
 	// An identity linked elsewhere leaves the invitation pending.
 	fake.SetIdentity(identity("admin-sub", nil))
 	adm.oidcFlow(fake, map[string]any{"purpose": "link"})
@@ -698,4 +715,34 @@ func TestOIDCDefaultRoleNone(t *testing.T) {
 	fake.SetIdentity(identity("dora-sub", nil))
 	u := e.client().oidcFlow(fake, map[string]any{"purpose": "invitation", "invitation": token, "username": "dora", "display_name": "Dora"})
 	wantError(t, u, "/accept-invitation", "auth.oidc_not_allowed")
+}
+
+// TestOIDCLinkIgnoresCookieWithBearer: a request with a bearer token skips
+// the CSRF header check, so the session cookie it carries must not count.
+func TestOIDCLinkIgnoresCookieWithBearer(t *testing.T) {
+	e, _ := oidcEnv(t, nil)
+	adm := e.admin()
+	app := e.tokenLogin("marek", testPassword, "phone")
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/oidc/start", strings.NewReader(`{"purpose":"link"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+app.token)
+	req.AddCookie(adm.cookie)
+	rec := httptest.NewRecorder()
+	e.h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("link with bearer and cookie: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// TestOIDCRejectsEmptySubject: an identity without a subject can't name an
+// account, so it signs in and creates nothing.
+func TestOIDCRejectsEmptySubject(t *testing.T) {
+	e, fake := oidcEnv(t, func(c *config.Config) { c.OIDC.AutoCreate = true })
+	e.admin()
+	fake.SetIdentity(identity("", map[string]any{"preferred_username": "nobody"}))
+	b := e.client()
+	wantError(t, oidcSignIn(b, fake), "/", "auth.oidc_failed")
+	if b.cookie != nil {
+		t.Fatal("signed in without a subject")
+	}
 }

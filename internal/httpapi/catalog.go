@@ -6,6 +6,7 @@ import (
 	"regexp"
 
 	"github.com/app-torq/torq/internal/apperr"
+	"github.com/app-torq/torq/internal/auth"
 	"github.com/app-torq/torq/internal/catalog"
 	"github.com/app-torq/torq/internal/store"
 )
@@ -255,6 +256,11 @@ func (s *Server) getCatalogMeta(w http.ResponseWriter, r *http.Request) error {
 	out := catalogMetaJSON{
 		Source: cmp.Or(m.Source, catalog.SourceBundled), Datasets: m.Header.Datasets, Counts: m.Header.Counts,
 		Update: s.catalogUpdate.status(s.Config.CatalogOnlineUpdates),
+	}
+	// The failure text may quote the upstream server; it is for those who
+	// can run the update. Others see only that it failed.
+	if !currentUser(r).Access.Can(auth.PermCatalogUpdate) {
+		out.Update.Error = nil
 	}
 	if m.ImportedAt != "" {
 		out.ImportedAt = &m.ImportedAt

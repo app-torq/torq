@@ -43,6 +43,7 @@ afterEach(() => {
 describe('SharePage', () => {
   it('reads the token from the path', () => {
     expect(shareToken('/s/abc-DEF_123')).toBe('abc-DEF_123')
+    expect(shareToken('/s/%ZZ')).toBe('%ZZ')
   })
 
   it('offers the PDF in the page language', async () => {

@@ -407,3 +407,38 @@ func TestPasskeysNeedBaseURL(t *testing.T) {
 		t.Fatal("passkeys reported available")
 	}
 }
+
+// TestPasswordSignInKeepsMFAFailures: signing in with the password again
+// must not reset the account's count of wrong second-factor codes, or
+// someone with the password could guess codes without that limit.
+func TestPasswordSignInKeepsMFAFailures(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+	setUpTOTP(t, e, adm)
+	// Failures collected from many addresses, just under the free amount.
+	for range 49 {
+		e.srv.userThrottle.Fail("user:marek")
+	}
+	id, _ := challenge(t, e, "marek", nil)
+	e.clientFrom("198.51.100.40").errorCode(http.MethodPost, "/auth/mfa", map[string]any{"challenge": id, "code": "111111"}, http.StatusUnauthorized)
+	if code := e.clientFrom("198.51.100.41").errorCode(http.MethodPost, "/auth/mfa", map[string]any{"challenge": id, "code": "111111"}, http.StatusTooManyRequests); code != "auth.throttled" {
+		t.Fatalf("51st wrong code: %s", code)
+	}
+}
+
+// TestPasskeySignInStartsAreLimited: anonymous passkey sign-ins are kept in
+// memory until they expire, so one IP may start only a few, and a full store
+// turns everyone away until old ones expire.
+func TestPasskeySignInStartsAreLimited(t *testing.T) {
+	e := passkeyEnv(t)
+	c := e.clientFrom("198.51.100.50")
+	for range passkeyStartsPerIP {
+		c.call(http.MethodPost, "/auth/passkey/options", nil, http.StatusOK, nil)
+	}
+	if code := c.errorCode(http.MethodPost, "/auth/passkey/options", nil, http.StatusTooManyRequests); code != "auth.throttled" {
+		t.Fatalf("over the limit: %s", code)
+	}
+	e.clientFrom("198.51.100.51").call(http.MethodPost, "/auth/passkey/options", nil, http.StatusOK, nil)
+	e.clock.Advance(passkeyStartWindow)
+	c.call(http.MethodPost, "/auth/passkey/options", nil, http.StatusOK, nil)
+}

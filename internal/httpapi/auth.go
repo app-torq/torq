@@ -368,18 +368,20 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	// The IP key stays: logging into one account must not wipe the failures
-	// collected against others.
-	s.throttle.Succeed(ipKeys[1:]...)
-	s.userThrottle.Succeed(userKeys...)
 	user, err := s.users.Get(r.Context(), userID)
 	if err != nil {
 		return err
 	}
-	// A second factor: no session yet, but a challenge to complete.
+	// A second factor: no session yet, but a challenge to complete. The
+	// failure counters stay until it is completed, or signing in with the
+	// password would reset the limit on guessing codes.
 	if err := s.startChallenge(r, userID, in.signIn); err != nil {
 		return err
 	}
+	// The IP key stays: logging into one account must not wipe the failures
+	// collected against others.
+	s.throttle.Succeed(ipKeys[1:]...)
+	s.userThrottle.Succeed(userKeys...)
 	token, err := s.startSession(w, r, userID, in.signIn)
 	if err != nil {
 		return err
@@ -446,6 +448,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) error {
 	if err := s.users.ChangeOwnPassword(r.Context(), currentUser(r).ID, sessionID, in.CurrentPassword, in.NewPassword); err != nil {
 		return err
 	}
+	s.dropChallenges(currentUser(r).ID)
 	s.notifyPasswordChanged(r.Context(), currentUser(r).ID)
 	w.WriteHeader(http.StatusNoContent)
 	return nil

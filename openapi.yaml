@@ -324,10 +324,12 @@ paths:
     post:
       operationId: passkeySignInOptions
       summary: Start a sign-in with a passkey, without username or password
+      description: "Each IP may start a limited number of passkey sign-ins per ten minutes; more answer 429 auth.throttled (since v1.21.1)."
       x-torq-access: public
       security: []
       x-torq-error-codes:
         - passkey.unavailable
+        - auth.throttled
       responses:
         "200":
           description: Success.
@@ -1353,7 +1355,7 @@ paths:
     post:
       operationId: testMyEmail
       summary: Send yourself a test email
-      description: "Sends right away to your saved address. API level 16."
+      description: "Sends right away to your saved address. API level 16. Since v1.21.1 at most five per hour; more answer 429 auth.throttled."
       x-torq-access: member
       security:
         - cookieAuth: []
@@ -1362,6 +1364,7 @@ paths:
         - demo.email_locked
         - email.not_configured
         - validation.failed
+        - auth.throttled
       responses:
         "200":
           description: "The attempt was made; result.ok tells whether the mail server accepted it."
@@ -4566,6 +4569,8 @@ paths:
       security:
         - cookieAuth: []
         - bearerAuth: []
+      x-torq-error-codes:
+        - demo.shares_locked
       parameters:
         - $ref: "#/components/parameters/id"
       responses:
@@ -4651,6 +4656,8 @@ paths:
       security:
         - cookieAuth: []
         - bearerAuth: []
+      x-torq-error-codes:
+        - demo.uploads_locked
       parameters:
         - $ref: "#/components/parameters/id"
       responses:
@@ -5334,6 +5341,7 @@ paths:
       x-torq-error-codes:
         - demo.branding_locked
         - demo.legal_locked
+        - demo.shares_locked
         - validation.failed
         - validation.length
         - validation.range
@@ -6063,6 +6071,7 @@ components:
           type:
             - string
             - "null"
+          description: "Why the last update failed; since v1.21.1 null for users without the catalog.update permission."
         finished_at:
           type:
             - string
@@ -6777,7 +6786,7 @@ components:
           type:
             - string
             - "null"
-          description: "Error code of the last attempt (see EmailResult.error; also email.not_configured, and email.link_expired for a reset or confirmation mail whose link expired before it could be sent), null after success."
+          description: "Error code of the last attempt (see EmailResult.error; also email.not_configured, email.link_expired for a reset or confirmation mail whose link expired before it could be sent, and since v1.21.1 email.recipient_changed for a reminder, summary or history mail whose recipient was disabled or deleted, changed their address or lost access before it could be sent), null after success."
         last_detail:
           type: string
           description: "The mail server's reply to the last failed attempt, for administrators."
@@ -9439,6 +9448,7 @@ components:
           type: integer
         last_error:
           type: string
+          description: "Empty after success; otherwise timeout, connection_refused, dns, tls or other, and since v1.21.1 disabled for a delivery that was not sent because the webhook was turned off."
         last_status_code:
           type:
             - integer

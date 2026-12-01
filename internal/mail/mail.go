@@ -52,6 +52,10 @@ const (
 	// CodeLinkExpired: a reset or confirmation mail whose link expired or was
 	// lost in a restart before it could be sent (#60).
 	CodeLinkExpired = "email.link_expired"
+	// CodeRecipientChanged: a queued reminder, digest or history mail whose
+	// recipient was disabled or deleted, changed their address or lost
+	// access before it could be sent.
+	CodeRecipientChanged = "email.recipient_changed"
 )
 
 // detailLimit caps the server reply kept for the delivery log.

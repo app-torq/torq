@@ -57,6 +57,7 @@
     "noResponse": "(leere Antwort)"
   },
   "errors": {
+    "disabled": "Webhook ausgeschaltet",
     "timeout": "Zeitüberschreitung",
     "connection_refused": "Verbindung abgelehnt",
     "dns": "Host nicht gefunden",

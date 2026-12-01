@@ -3,11 +3,14 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/app-torq/torq/internal/auth"
+	"github.com/app-torq/torq/internal/auth/local"
+	"github.com/app-torq/torq/internal/auth/mfa"
 )
 
 // resetEnv is a server with TORQ_BASE_URL and email set up, signed in as the
@@ -353,5 +356,72 @@ func TestPasswordResetDemo(t *testing.T) {
 		if code := e.client().errorCode(http.MethodPost, p, map[string]string{"login": "x", "token": "x", "new_password": "x"}, http.StatusForbidden); code != "demo.accounts_locked" {
 			t.Errorf("%s: %s", p, code)
 		}
+	}
+}
+
+// TestMadeUpLinksDontHash: completing a reset or an invitation with a
+// made-up link fails before the password is hashed, so such requests can't
+// occupy the hash slots sign-in needs, and an IP gets only a few at once.
+func TestMadeUpLinksDontHash(t *testing.T) {
+	e, _, _ := resetEnv(t)
+	before := local.HashRuns()
+	c := e.clientFrom("198.51.100.30")
+	if code := c.errorCode(http.MethodPost, "/auth/password-reset/complete", map[string]string{"token": "made-up", "new_password": "brand-new-password"}, http.StatusBadRequest); code != "auth.link_invalid" {
+		t.Fatalf("reset: %s", code)
+	}
+	if code := c.errorCode(http.MethodPost, "/auth/invitation/accept", map[string]string{"token": "made-up", "username": "bob", "display_name": "Bob", "password": "brand-new-password"}, http.StatusBadRequest); code != "auth.link_invalid" {
+		t.Fatalf("invitation: %s", code)
+	}
+	if n := local.HashRuns() - before; n != 0 {
+		t.Fatalf("%d password hashes for made-up links", n)
+	}
+
+	// While the IP runs its share of password checks, further ones wait.
+	busy := "ip:198.51.100.31"
+	for range loginsPerIP {
+		e.srv.loginGate.Enter(busy)
+	}
+	b := e.clientFrom("198.51.100.31")
+	if code := b.errorCode(http.MethodPost, "/auth/password-reset/complete", map[string]string{"token": "made-up", "new_password": "brand-new-password"}, http.StatusTooManyRequests); code != "auth.throttled" {
+		t.Fatalf("reset gate: %s", code)
+	}
+	if code := b.errorCode(http.MethodPost, "/auth/invitation/accept", map[string]string{"token": "made-up", "username": "bob", "display_name": "Bob", "password": "brand-new-password"}, http.StatusTooManyRequests); code != "auth.throttled" {
+		t.Fatalf("invitation gate: %s", code)
+	}
+	for range loginsPerIP {
+		e.srv.loginGate.Leave(busy)
+	}
+}
+
+// TestCancelledResetCountsAsFailure: a client that gives up still counts
+// towards the throttle, so cancelled bursts get throttled too.
+func TestCancelledResetCountsAsFailure(t *testing.T) {
+	e, _, _ := resetEnv(t)
+	body := `{"token":"made-up","new_password":"brand-new-password"}`
+	for range 5 {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/v1/auth/password-reset/complete", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Torq-Request", "1")
+		req.RemoteAddr = "198.51.100.32:1234"
+		e.h.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	if code := e.clientFrom("198.51.100.32").errorCode(http.MethodPost, "/auth/password-reset/complete", map[string]string{"token": "made-up", "new_password": "brand-new-password"}, http.StatusTooManyRequests); code != "auth.throttled" {
+		t.Fatalf("after cancelled attempts: %s", code)
+	}
+}
+
+// TestPasswordChangeEndsChallenges: a second-factor challenge started with
+// the old password can't be completed after the password changed.
+func TestPasswordChangeEndsChallenges(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+	secret, _ := setUpTOTP(t, e, adm)
+	id, _ := challenge(t, e, "marek", nil)
+	adm.call(http.MethodPost, "/auth/password", map[string]string{"current_password": testPassword, "new_password": "brand-new-password"}, http.StatusNoContent, nil)
+	code := mfa.CodeAt(secret, mfa.Step(e.clock.Now())+1)
+	if got := e.client().errorCode(http.MethodPost, "/auth/mfa", map[string]any{"challenge": id, "code": code}, http.StatusUnauthorized); got != "auth.mfa_challenge_expired" {
+		t.Fatalf("old challenge: %s", got)
 	}
 }

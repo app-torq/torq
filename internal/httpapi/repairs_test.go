@@ -204,3 +204,22 @@ func TestAvatarUpload(t *testing.T) {
 		t.Fatal("avatar not removed")
 	}
 }
+
+// TestRepairInputBounds: out-of-range numbers are validation errors, not
+// database failures.
+func TestRepairInputBounds(t *testing.T) {
+	e := newEnv(t)
+	c := e.admin()
+	v := createVehicle(t, c, 215200)
+	var created repairResp
+	c.call(http.MethodPost, "/repairs", map[string]any{"vehicle_id": v.ID, "title": "Bounds"}, http.StatusCreated, &created)
+	base := "/repairs/" + itoa(created.Repair.ID)
+	for _, body := range []map[string]any{
+		{"name": "Many", "quantity": 1_000_001},
+		{"name": "Dear", "unit_cost_cents": int64(10_000_000_001)},
+	} {
+		c.errorCode(http.MethodPost, base+"/parts", body, http.StatusUnprocessableEntity)
+	}
+	c.call(http.MethodPost, base+"/status", map[string]any{"status": "completed", "completed_on": "2026-10-30", "completion_odometer_km": 216000}, http.StatusOK, nil)
+	c.errorCode(http.MethodPatch, base, map[string]any{"title": "Bounds", "completion_odometer_km": -5}, http.StatusUnprocessableEntity)
+}

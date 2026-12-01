@@ -372,7 +372,7 @@ function SourceBadge({ meta }: { meta: SpecMeta | undefined }) {
       </span>
     )
   }
-  const name = meta.source_name || new URL(meta.source_url).hostname.replace(/^www\./, '')
+  const name = meta.source_name || sourceHost(meta.source_url)
   return (
     <a
       href={meta.source_url}
@@ -506,4 +506,13 @@ function EntryDialog({ vehicleId, entry, onClose }: { vehicleId: number; entry: 
       </div>
     </Dialog>
   )
+}
+
+/** The host of a source address, or the address itself when it can't be parsed. */
+function sourceHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
 }

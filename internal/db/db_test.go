@@ -111,3 +111,32 @@ func TestPruneBackupsKeepsNewest(t *testing.T) {
 		t.Fatalf("expected %d backups, got %d", keepBackups, len(entries))
 	}
 }
+
+// TestOpenRestrictsPermissions: the data directory and the database are
+// private to torq's user, also when an older install made them readable.
+func TestOpenRestrictsPermissions(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "torq.db"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if _, err := d.Writer.Exec("CREATE TABLE t (x)"); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]os.FileMode{dir: 0o700, d.Path: 0o600, d.Path + "-wal": 0o600} {
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode().Perm(); got != want {
+			t.Errorf("%s: mode %o, want %o", filepath.Base(path), got, want)
+		}
+	}
+}

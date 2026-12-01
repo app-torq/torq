@@ -17,7 +17,13 @@ import { specLines } from '../vehicles/specLines'
 
 /** The share token from a /s/<token> path. */
 export function shareToken(pathname: string): string {
-  return decodeURIComponent(pathname.slice('/s/'.length).split('/')[0] ?? '')
+  const raw = pathname.slice('/s/'.length).split('/')[0] ?? ''
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    // A malformed address (/s/%ZZ) is just an unknown link.
+    return raw
+  }
 }
 
 /**

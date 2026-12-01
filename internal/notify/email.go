@@ -12,6 +12,7 @@ import (
 	"strings"
 	texttemplate "text/template"
 	"time"
+	"unicode"
 
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/auth"
@@ -481,10 +482,17 @@ func userLocale(u store.User) i18n.Locale {
 }
 
 func subject(brand, title string) string {
-	if brand == "" {
-		return title
+	if brand != "" {
+		title = "[" + brand + "] " + title
 	}
-	return "[" + brand + "] " + title
+	// Names typed elsewhere (brand, make, model, reminder) may hold line
+	// breaks, which a mail header can't carry.
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, title)
 }
 
 func (s *Service) render(c emailContent, brand, to string, loc i18n.Locale) (mail.Message, error) {
@@ -771,11 +779,22 @@ func (s *Service) processDueEmails(ctx context.Context) error {
 				token, live = s.links.get(d.ID, now)
 				text, html = strings.ReplaceAll(text, tokenPlaceholder, token), strings.ReplaceAll(html, tokenPlaceholder, token)
 			}
+			subj, current := d.Subject, true
+			if ready && live {
+				var m mail.Message
+				if m, current, err = s.current(ctx, q, d, cfgRow); err != nil {
+					return err
+				} else if current && m.Subject != "" {
+					subj, text, html = m.Subject, m.Text, m.HTML
+				}
+			}
 			switch {
 			case !live:
 				sendErr = &mail.Error{Code: mail.CodeLinkExpired}
+			case !current:
+				sendErr = &mail.Error{Code: mail.CodeRecipientChanged}
 			case ready:
-				sendErr = s.sendMail(ctx, cfg, mail.Message{To: d.Address, Subject: d.Subject, Text: text, HTML: html, Date: now})
+				sendErr = s.sendMail(ctx, cfg, mail.Message{To: d.Address, Subject: subj, Text: text, HTML: html, Date: now})
 				s.recordStatus(ctx, q, sendErr)
 			default:
 				sendErr = &mail.Error{Code: mail.CodeNotConfigured}
@@ -792,6 +811,73 @@ func (s *Service) processDueEmails(ctx context.Context) error {
 			return nil
 		}
 	}
+}
+
+// current checks a queued reminder, digest or history mail against its
+// recipient as they are now, since roles, vehicle access and addresses can
+// change while it waits or retries. It reports false when the mail must not
+// go out: the user is gone, disabled or has another address, no longer opts
+// in, or no longer sees the reminder. Reminder and digest mails are rendered
+// again with the current access, so e.g. a plate the role no longer sees is
+// left out; other kinds come back with an empty message and are sent as
+// queued.
+func (s *Service) current(ctx context.Context, q *store.Queries, d store.EmailDelivery, cfg store.InstanceSetting) (mail.Message, bool, error) {
+	switch d.Kind {
+	case EventDueSoon, EventOverdue, EventDigestWeekly, EventDigestMonthly, KindHistory:
+	default:
+		return mail.Message{}, true, nil
+	}
+	if !d.UserID.Valid {
+		return mail.Message{}, false, nil
+	}
+	u, err := q.GetUser(ctx, d.UserID.Int64)
+	if errors.Is(err, sql.ErrNoRows) {
+		return mail.Message{}, false, nil
+	} else if err != nil {
+		return mail.Message{}, false, err
+	}
+	if u.DisabledAt.Valid || u.InvitedAt.Valid || !strings.EqualFold(u.Email, d.Address) {
+		return mail.Message{}, false, nil
+	}
+	if d.Kind == KindHistory {
+		return mail.Message{}, true, nil
+	}
+	a, err := auth.LoadAccess(ctx, q, auth.FromStore(u))
+	if err != nil {
+		return mail.Message{}, false, err
+	}
+	rc := recipient{user: u, access: a}
+	if !rc.wants(d.Kind) {
+		return mail.Message{}, false, nil
+	}
+	loc := userLocale(u)
+	var content emailContent
+	if d.Kind == EventDueSoon || d.Kind == EventOverdue {
+		if !d.ReminderID.Valid {
+			return mail.Message{}, false, nil
+		}
+		r, err := loadReminder(ctx, q, d.ReminderID.Int64)
+		if errors.Is(err, sql.ErrNoRows) {
+			return mail.Message{}, false, nil
+		} else if err != nil {
+			return mail.Message{}, false, err
+		}
+		if !rc.sees(r.VehicleID) {
+			return mail.Message{}, false, nil
+		}
+		content = s.reminderEmail(ctx, q, d.Kind, r, a, loc, cfg.BrandName)
+	} else {
+		rows, err := q.ListDueReminders(ctx)
+		if err != nil {
+			return mail.Message{}, false, err
+		}
+		var n int
+		if content, n = s.digestEmail(ctx, q, d.Kind, rows, rc, loc, cfg.BrandName); n == 0 {
+			return mail.Message{}, false, nil
+		}
+	}
+	m, err := s.render(content, cfg.BrandName, d.Address, loc)
+	return m, err == nil, err
 }
 
 // recordEmailAttempt stores an attempt's result and reports whether it was

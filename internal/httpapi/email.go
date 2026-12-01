@@ -202,6 +202,9 @@ func (s *Server) testMyEmail(w http.ResponseWriter, r *http.Request) error {
 		v.Add("email", "validation.required")
 		return v.Err()
 	}
+	if ok, wait := s.testMails.Allow("test-mail:" + strconv.FormatInt(u.ID, 10)); !ok {
+		return throttledFor(wait)
+	}
 	res, err := s.notify.SendTestEmail(r.Context(), u.Email, u, true)
 	if err != nil {
 		return err
@@ -209,6 +212,9 @@ func (s *Server) testMyEmail(w http.ResponseWriter, r *http.Request) error {
 	writeEmailResult(w, res)
 	return nil
 }
+
+// testMailsPerHour limits the test mails one user sends themselves.
+const testMailsPerHour = 5
 
 // afterAddressChange sends the notice to a previously confirmed address and,
 // when confirm is set, the confirmation mail to the new one (#60). Failures

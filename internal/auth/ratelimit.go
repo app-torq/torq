@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"maps"
 	"sync"
 	"time"
 )
@@ -32,15 +33,13 @@ func (l *RateLimit) Allow(key string) (bool, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
-	l.checks++
-	if l.checks%256 == 0 {
-		for k, e := range l.entries {
-			if now.Sub(e.start) >= l.window {
-				delete(l.entries, k)
-			}
-		}
+	if l.checks++; l.checks%256 == 0 {
+		l.sweep(now)
 	}
 	e, ok := l.entries[key]
+	if !ok {
+		l.makeRoom()
+	}
 	if !ok || now.Sub(e.start) >= l.window {
 		e = &rateEntry{start: now}
 		l.entries[key] = e
@@ -50,4 +49,31 @@ func (l *RateLimit) Allow(key string) (bool, time.Duration) {
 	}
 	e.count++
 	return true, 0
+}
+
+func (l *RateLimit) sweep(now time.Time) {
+	before := len(l.entries)
+	for k, e := range l.entries {
+		if now.Sub(e.start) >= l.window {
+			delete(l.entries, k)
+		}
+	}
+	if before > 1024 && len(l.entries) < before/4 {
+		l.entries = maps.Clone(l.entries)
+	}
+}
+
+// makeRoom keeps the limit under maxKeys before a new key is added. Expired
+// entries go at the regular sweep; a flood that fills it up loses some of its
+// own entries.
+func (l *RateLimit) makeRoom() {
+	if len(l.entries) < maxKeys {
+		return
+	}
+	for k := range l.entries {
+		if len(l.entries) < maxKeys {
+			return
+		}
+		delete(l.entries, k)
+	}
 }

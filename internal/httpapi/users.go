@@ -175,6 +175,7 @@ func (s *Server) resetUserPassword(w http.ResponseWriter, r *http.Request) error
 	if err := s.users.ResetPassword(r.Context(), id, in.NewPassword); err != nil {
 		return err
 	}
+	s.dropChallenges(id)
 	s.notifyPasswordChanged(r.Context(), id)
 	w.WriteHeader(http.StatusNoContent)
 	return nil

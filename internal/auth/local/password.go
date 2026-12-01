@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
+	"sync/atomic"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -34,6 +35,12 @@ var errMalformedHash = errors.New("malformed argon2id hash")
 // a burst of logins would otherwise exhaust a small host's RAM.
 var hashSlots = make(chan struct{}, max(runtime.NumCPU(), 2))
 
+// hashRuns counts argon2id runs, so tests can tell that a request didn't hash.
+var hashRuns atomic.Int64
+
+// HashRuns returns how many argon2id runs the process has done.
+func HashRuns() int64 { return hashRuns.Load() }
+
 // idKey waits for a hash slot, giving up when ctx ends: a request whose client
 // has gone must not keep its place in the queue.
 func idKey(ctx context.Context, password string, salt []byte, iterations, memory uint32, parallelism uint8, keyLen uint32) ([]byte, error) {
@@ -43,6 +50,7 @@ func idKey(ctx context.Context, password string, salt []byte, iterations, memory
 		return nil, ctx.Err()
 	}
 	defer func() { <-hashSlots }()
+	hashRuns.Add(1)
 	return argon2.IDKey([]byte(password), salt, iterations, memory, parallelism, keyLen), nil
 }
 
@@ -56,11 +64,16 @@ type params struct {
 
 // Hash returns a PHC-formatted argon2id hash of password.
 func Hash(password string) (string, error) {
+	return HashCtx(context.Background(), password)
+}
+
+// HashCtx is Hash, giving up when ctx ends while waiting for a hash slot.
+func HashCtx(ctx context.Context, password string) (string, error) {
 	salt := make([]byte, saltLen)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	key, err := idKey(context.Background(), password, salt, iterations, memoryKiB, parallelism, keyLen)
+	key, err := idKey(ctx, password, salt, iterations, memoryKiB, parallelism, keyLen)
 	if err != nil {
 		return "", err
 	}

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -147,12 +148,12 @@ func TestFlowsExpire(t *testing.T) {
 	now := time.Now()
 	flows := oidc.NewFlows(func() time.Time { return now })
 	f, _ := oidc.NewFlow(oidc.PurposeSignIn)
-	state := flows.Put(f)
+	state, _ := flows.Put(f)
 	now = now.Add(oidc.FlowTTL)
 	if _, ok := flows.Take(state); ok {
 		t.Fatal("expired flow taken")
 	}
-	state = flows.Put(f)
+	state, _ = flows.Put(f)
 	if _, ok := flows.Take(state); !ok {
 		t.Fatal("fresh flow missing")
 	}
@@ -174,6 +175,7 @@ func TestClaims(t *testing.T) {
 		{oidc.Claims{Subject: "s1"}, "user", "fallback", "s1"},
 		{oidc.Claims{PreferredUsername: "ünï"}, "n-user", "fallback", "ünï"},
 		{oidc.Claims{PreferredUsername: "a-very-long-preferred-username-from-keycloak"}, "a-very-long-preferred-username-f", "fallback", "a-very-long-preferred-username-from-keycloak"},
+		{oidc.Claims{PreferredUsername: "ab" + strings.Repeat("-", 40) + "c"}, "ab-user", "fallback", "ab" + strings.Repeat("-", 40) + "c"},
 	}
 	for _, c := range cases {
 		if got := c.c.UsernameCandidate(); got != c.username {

@@ -216,6 +216,13 @@ func TestCatalogUpdate(t *testing.T) {
 	if meta.Update.State != "failed" || meta.Update.Error == nil || !strings.Contains(*meta.Update.Error, "HTTP 503") || !meta.Update.Enabled {
 		t.Fatalf("failed update %+v", meta.Update)
 	}
+	// Users who can't run the update see that it failed, not the details.
+	adm.call(http.MethodPost, "/users", map[string]any{"username": "olga", "display_name": "Olga", "password": testPassword, "role": "member"}, http.StatusCreated, nil)
+	var memberMeta catalogMetaJSON
+	e.login("olga", testPassword).call(http.MethodGet, "/catalog/meta", nil, http.StatusOK, &memberMeta)
+	if memberMeta.Update.State != "failed" || memberMeta.Update.Error != nil {
+		t.Fatalf("member sees %+v", memberMeta.Update)
+	}
 	adm.call(http.MethodPost, "/catalog/update", nil, http.StatusAccepted, nil)
 	wait()
 	adm.call(http.MethodGet, "/catalog/meta", nil, http.StatusOK, &meta)

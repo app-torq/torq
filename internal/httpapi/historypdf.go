@@ -77,7 +77,7 @@ func unitsOf(f auth.Formats) i18n.Units {
 }
 
 // pdfInput adds branding to a history ready for the PDF.
-func (s *Server) pdfInput(ctx context.Context, h reports.History, loc i18n.Locale) (reports.PDFInput, error) {
+func (s *Server) pdfInput(ctx context.Context, h reports.History, loc i18n.Locale, withContact bool) (reports.PDFInput, error) {
 	settings, err := store.New(s.DB.Reader).GetInstanceSettings(ctx)
 	if err != nil {
 		return reports.PDFInput{}, err
@@ -86,9 +86,12 @@ func (s *Server) pdfInput(ctx context.Context, h reports.History, loc i18n.Local
 	if err != nil {
 		return reports.PDFInput{}, err
 	}
-	c := contactOf(settings)
-	return reports.PDFInput{History: h, Locale: loc, Brand: settings.BrandName, Logo: logo, Generated: s.Clock.Now(),
-		Contact: []string{c.Address, c.Phone, c.Email, c.Website}}, nil
+	in := reports.PDFInput{History: h, Locale: loc, Brand: settings.BrandName, Logo: logo, Generated: s.Clock.Now()}
+	if withContact {
+		c := contactOf(settings)
+		in.Contact = []string{c.Address, c.Phone, c.Email, c.Website}
+	}
+	return in, nil
 }
 
 // writePDF sends a rendered history as a download.
@@ -183,13 +186,9 @@ func (s *Server) getSharedRecordPDF(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
-	if sh.IncludeVin != 1 {
-		h.Vehicle.VIN = nil
-	}
-	if sh.IncludeLicensePlate != 1 {
-		h.Vehicle.LicensePlate = nil
-	}
-	in, err := s.pdfInput(ctx, h, loc)
+	h = publicHistory(h, sh)
+	// Contact details are for signed-in users, like on the public page.
+	in, err := s.pdfInput(ctx, h, loc, false)
 	if err != nil {
 		return err
 	}

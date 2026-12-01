@@ -20,7 +20,20 @@ var ErrUnsupportedImage = errors.New("pdf: unsupported image format")
 const (
 	maxImageWidth  = 600
 	maxImageHeight = 200
+	// maxSourcePixels bounds what is decoded at all: a small file can claim
+	// huge dimensions and make decoding allocate gigabytes.
+	maxSourcePixels = 40_000_000
 )
+
+// ErrImageTooLarge is returned for images with more than maxSourcePixels.
+var ErrImageTooLarge = errors.New("pdf: image too large")
+
+func checkSize(c image.Config) error {
+	if c.Width <= 0 || c.Height <= 0 || int64(c.Width)*int64(c.Height) > maxSourcePixels {
+		return ErrImageTooLarge
+	}
+	return nil
+}
 
 // Image is a picture ready to be embedded.
 type Image struct {
@@ -36,6 +49,13 @@ type Image struct {
 func NewImage(data []byte) (*Image, error) {
 	switch {
 	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
+		cfg, err := png.DecodeConfig(bytes.NewReader(data))
+		if err != nil {
+			return nil, err
+		}
+		if err := checkSize(cfg); err != nil {
+			return nil, err
+		}
 		img, err := png.Decode(bytes.NewReader(data))
 		if err != nil {
 			return nil, err
@@ -44,6 +64,9 @@ func NewImage(data []byte) (*Image, error) {
 	case bytes.HasPrefix(data, []byte{0xFF, 0xD8, 0xFF}):
 		cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
 		if err != nil {
+			return nil, err
+		}
+		if err := checkSize(cfg); err != nil {
 			return nil, err
 		}
 		if cfg.ColorModel != nil && cfg.Width <= maxImageWidth && cfg.Height <= maxImageHeight && isRGBorGray(data) {

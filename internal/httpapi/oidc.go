@@ -123,7 +123,10 @@ func (s *Server) startOIDC(w http.ResponseWriter, r *http.Request) error {
 		return v.Err()
 	}
 	f.Locale = in.Locale
-	state := s.flows.Put(f)
+	state, err := s.flows.Put(f)
+	if err != nil {
+		return err
+	}
 	target, err := s.oidc.AuthURL(f, state)
 	if err != nil {
 		s.flows.Take(state)
@@ -146,6 +149,11 @@ func isLinkInvalid(err error) bool {
 // cookieSession returns the user and session of the browser's session
 // cookie. Linking is for the web app, so bearer tokens don't count.
 func (s *Server) cookieSession(r *http.Request) (auth.User, int64, error) {
+	// A request with a bearer token isn't a browser session; the CSRF
+	// header check is skipped for it, so its cookie must not count either.
+	if r.Header.Get("Authorization") != "" {
+		return auth.User{}, 0, apperr.Unauthenticated()
+	}
 	c, err := r.Cookie(sessionCookie)
 	if err != nil || c.Value == "" {
 		return auth.User{}, 0, apperr.Unauthenticated()
@@ -207,7 +215,9 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) error {
 	}
 	if c, err := r.Cookie(flowCookie); err != nil || !f.Bound(c.Value) {
 		s.Log.Warn("oidc callback from another browser", "ip", ip, "purpose", f.Purpose)
-		return fail(f, "auth.oidc_failed", true)
+		// Another browser: send it to the start page without the flow's
+		// invitation link.
+		return fail(&oidc.Flow{Purpose: f.Purpose}, "auth.oidc_failed", true)
 	}
 	if e := q.Get("error"); e != "" {
 		if e == "access_denied" {

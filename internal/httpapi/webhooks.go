@@ -288,6 +288,10 @@ func (s *Server) patchInstanceSettings(w http.ResponseWriter, r *http.Request) e
 	if in.Legal != nil && s.Config.DemoMode {
 		return apperr.Forbidden(legalLocked)
 	}
+	// Turning public links off would break the demo's links for everyone.
+	if in.PublicLinksEnabled != nil && *in.PublicLinksEnabled != (cur.PublicLinksEnabled == 1) && s.Config.DemoMode {
+		return apperr.Forbidden(sharesLocked)
+	}
 	var v apperr.Validation
 	if in.Branding != nil {
 		in.Branding.validate(&v)

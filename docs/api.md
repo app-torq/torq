@@ -437,6 +437,23 @@ a later API level.
 - With `instance.local_sign_in` false, `POST /auth/password`, `POST /me/passkeys/options` and
   `POST /auth/invitation/accept` answer `409 auth.local_signin_disabled` for users who aren't administrators.
 
+### Changed behavior in v1.21.1 (API level 20)
+
+A security release; no new operations or fields, so the API level stays 20. Clients should expect:
+
+- `429 auth.throttled` (with `retry_after_s`) from `POST /auth/passkey/options` (30 starts per IP in ten
+  minutes), `POST /me/email/test` (five per hour), and from `POST /auth/password-reset/complete` and
+  `POST /auth/invitation/accept` while the same IP already runs password checks.
+- A second-factor challenge started with a password ends when that password is changed or reset.
+- Email deliveries can end as `failed` with `last_error` `email.recipient_changed`: a queued reminder, summary or
+  history mail whose recipient was disabled, deleted, changed their address or lost access. Webhook deliveries can
+  end with `last_error` `disabled` when the webhook was turned off while they waited.
+- `GET /catalog/meta` gives `update.error` only to users with `catalog.update`; others get `null`.
+- `GET /reports/costs` adds up only the areas the user's role sees (`service_logs.view`, `repairs.view`,
+  `accessories.view`).
+- `POST /auth/password` for an account without a password answers `422` with `current_password:
+  auth.invalid_credentials`.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

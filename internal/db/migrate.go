@@ -55,7 +55,7 @@ func Migrate(ctx context.Context, d *DB, dataDir string) error {
 
 func backup(ctx context.Context, d *DB, dataDir string, fromVersion int64) error {
 	dir := filepath.Join(dataDir, "backups")
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	name := fmt.Sprintf("torq-%05d-%s.db", fromVersion, time.Now().UTC().Format("20060102T150405Z"))

@@ -40,12 +40,14 @@ func (s *Server) costReport(w http.ResponseWriter, r *http.Request) error {
 	if vehicleID != 0 && !currentUser(r).Access.Sees(vehicleID) {
 		return apperr.NotFound()
 	}
-	// The report is all costs.
-	if !visibilityOf(r.Context()).costs {
+	// The report is all costs, and only of the areas the role sees.
+	vis := visibilityOf(r.Context())
+	if !vis.costs {
 		return apperr.Forbidden("auth.forbidden")
 	}
 	q := r.URL.Query()
-	rep, err := s.reports.CostReport(r.Context(), vehicleID, q.Get("from"), q.Get("to"), visibleVehicles(r))
+	src := reports.CostSources{Services: vis.serviceLogs, Repairs: vis.repairs, Accessories: vis.accessories}
+	rep, err := s.reports.CostReportFrom(r.Context(), vehicleID, q.Get("from"), q.Get("to"), visibleVehicles(r), src)
 	if err != nil {
 		return err
 	}
@@ -127,7 +129,7 @@ func (s *Server) userHistory(r *http.Request, id int64, costs, notes bool) (repo
 // and units, with the sections their role sees (#62).
 func (s *Server) renderUserHistory(r *http.Request, h reports.History) ([]byte, error) {
 	v := visibilityOf(r.Context())
-	in, err := s.pdfInput(r.Context(), h, userLocale(currentUser(r)))
+	in, err := s.pdfInput(r.Context(), h, userLocale(currentUser(r)), true)
 	if err != nil {
 		return nil, err
 	}

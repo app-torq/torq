@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"maps"
 	"net"
 	"net/http"
 	"net/netip"
@@ -12,6 +13,10 @@ import (
 const (
 	maxLockout = 15 * time.Minute
 	staleAfter = time.Hour
+	// maxKeys bounds the keys a throttle or rate limit keeps, so a flood
+	// from many addresses or made-up usernames can't grow memory without
+	// bound. When full, entries that block nobody are dropped first.
+	maxKeys = 100_000
 )
 
 // Throttle slows down repeated failed logins per key, such as a username or a
@@ -42,14 +47,7 @@ func (t *Throttle) RetryAfter(keys ...string) time.Duration {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	now := t.now()
-	t.checks++
-	if t.checks%256 == 0 {
-		for k, e := range t.entries {
-			if now.Sub(e.lastFailure) > staleAfter && now.After(e.blockedUntil) {
-				delete(t.entries, k)
-			}
-		}
-	}
+	t.tick(now)
 	var wait time.Duration
 	for _, k := range keys {
 		if e, ok := t.entries[k]; ok && now.Before(e.blockedUntil) {
@@ -67,9 +65,11 @@ func (t *Throttle) Fail(keys ...string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	now := t.now()
+	t.tick(now)
 	for _, k := range keys {
 		e, ok := t.entries[k]
 		if !ok {
+			t.makeRoom(now)
 			e = &throttleEntry{}
 			t.entries[k] = e
 		}
@@ -82,6 +82,52 @@ func (t *Throttle) Fail(keys ...string) {
 			}
 			e.blockedUntil = now.Add(delay)
 		}
+	}
+}
+
+// tick sweeps stale entries every 256th call; t.mu must be held.
+func (t *Throttle) tick(now time.Time) {
+	if t.checks++; t.checks%256 == 0 {
+		t.sweep(now)
+	}
+}
+
+func (t *Throttle) sweep(now time.Time) {
+	before := len(t.entries)
+	for k, e := range t.entries {
+		if now.Sub(e.lastFailure) > staleAfter && now.After(e.blockedUntil) {
+			delete(t.entries, k)
+		}
+	}
+	// A Go map keeps its memory after deletes; copy it once a flood is gone.
+	if before > 1024 && len(t.entries) < before/4 {
+		t.entries = maps.Clone(t.entries)
+	}
+}
+
+// makeRoom keeps the throttle under maxKeys before a new key is added:
+// entries that block nobody right now go first, then any.
+func (t *Throttle) makeRoom(now time.Time) {
+	if len(t.entries) < maxKeys {
+		return
+	}
+	// Look at a few entries only, so a full throttle doesn't make every
+	// request walk it (map order is random).
+	n := 0
+	for k, e := range t.entries {
+		if len(t.entries) < maxKeys || n == 64 {
+			break
+		}
+		n++
+		if !now.Before(e.blockedUntil) {
+			delete(t.entries, k)
+		}
+	}
+	for k := range t.entries {
+		if len(t.entries) < maxKeys {
+			return
+		}
+		delete(t.entries, k)
 	}
 }
 
@@ -141,7 +187,9 @@ func ClientIP(r *http.Request, trusted []netip.Prefix) string {
 	if err != nil || !isTrusted(peer, trusted) {
 		return host
 	}
-	parts := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
+	// Every header line counts: a proxy may append its own line instead of
+	// extending the client's, and the client controls the first one.
+	parts := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
 	for i := len(parts) - 1; i >= 0; i-- {
 		addr, err := netip.ParseAddr(strings.TrimSpace(parts[i]))
 		if err != nil {

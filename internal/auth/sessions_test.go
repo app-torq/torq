@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -205,6 +206,45 @@ func TestClientIP(t *testing.T) {
 		if got := ClientIP(req(c.remote, c.xff), trusted); got != c.want {
 			t.Errorf("ClientIP(%s, %q) = %s, want %s", c.remote, c.xff, got, c.want)
 		}
+	}
+	// A proxy that appends its own header line: the client's line is ignored.
+	r := req("10.0.0.2:1234", "6.6.6.6")
+	r.Header.Add("X-Forwarded-For", "198.51.100.7")
+	if got := ClientIP(r, trusted); got != "198.51.100.7" {
+		t.Errorf("two header lines: %s", got)
+	}
+}
+
+// TestThrottleAndRateLimitAreBounded: a flood of new keys can't grow either
+// beyond maxKeys, and keys that block someone survive it.
+func TestThrottleAndRateLimitAreBounded(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	clock := func() time.Time { return now }
+	th := NewThrottle(clock, 2)
+	th.Fail("ip:blocked", "ip:blocked")
+	for i := range maxKeys + 10 {
+		th.Fail(fmt.Sprintf("user:%d", i))
+	}
+	if n := len(th.entries); n > maxKeys {
+		t.Fatalf("throttle holds %d keys", n)
+	}
+	if th.RetryAfter("ip:blocked") == 0 {
+		t.Fatal("blocked key dropped")
+	}
+	rl := NewRateLimit(clock, 1, time.Hour)
+	for i := range maxKeys + 10 {
+		rl.Allow(fmt.Sprintf("ip:%d", i))
+	}
+	if n := len(rl.entries); n > maxKeys {
+		t.Fatalf("rate limit holds %d keys", n)
+	}
+	// Stale entries go at the next sweep, and the map is rebuilt.
+	now = now.Add(2 * staleAfter)
+	for range 256 {
+		th.RetryAfter("y")
+	}
+	if n := len(th.entries); n != 0 {
+		t.Fatalf("%d stale entries left", n)
 	}
 }
 

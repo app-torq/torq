@@ -112,7 +112,7 @@ func (s *Store) path(key string) string { return filepath.Join(s.Dir, filepath.F
 // Save streams r to disk, validates type and size, and inserts the metadata
 // row. For avatars, the previous avatar of the vehicle is replaced.
 func (s *Store) Save(ctx context.Context, r io.Reader, originalName string, owner Owner, purpose, caption string, uploadedBy int64) (store.Attachment, error) {
-	if err := os.MkdirAll(filepath.Join(s.Dir, "tmp"), 0o750); err != nil {
+	if err := os.MkdirAll(filepath.Join(s.Dir, "tmp"), 0o700); err != nil {
 		return store.Attachment{}, err
 	}
 	tmp, err := os.CreateTemp(filepath.Join(s.Dir, "tmp"), "upload-*")
@@ -160,7 +160,7 @@ func (s *Store) Save(ctx context.Context, r io.Reader, originalName string, owne
 	now := s.Clock.Now()
 	key := fmt.Sprintf("%04d/%02d/%s", now.Year(), int(now.Month()), hex.EncodeToString(rnd[:]))
 	final := s.path(key)
-	if err := os.MkdirAll(filepath.Dir(final), 0o750); err != nil {
+	if err := os.MkdirAll(filepath.Dir(final), 0o700); err != nil {
 		return store.Attachment{}, err
 	}
 	if err := os.Rename(tmpName, final); err != nil {

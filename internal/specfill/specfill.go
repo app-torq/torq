@@ -215,7 +215,8 @@ func (c *Client) lookup(ctx context.Context, v Vehicle) (map[string]Value, error
 			u := strings.TrimSpace(r.URL)
 			// Only web addresses: the edit dialog offers sources as links.
 			pu, err := url.ParseRequestURI(u)
-			if err != nil || (pu.Scheme != "http" && pu.Scheme != "https") || seen[u] || strings.TrimSpace(r.Content) == "" {
+			// The same rule as saving a source (vehicles.validateMeta).
+			if err != nil || (pu.Scheme != "http" && pu.Scheme != "https") || pu.Host == "" || len(u) > 2048 || seen[u] || strings.TrimSpace(r.Content) == "" {
 				continue
 			}
 			seen[u] = true

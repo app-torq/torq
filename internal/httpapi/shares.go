@@ -346,6 +346,49 @@ func (s *Server) getSharedRecord(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// publicHistory keeps only what a public link shows of a vehicle's history:
+// the same allow-list for the public page and its PDF. Never notes, repairs,
+// attachments, accessory costs or suppliers; costs, VIN, plate and
+// accessories only when the owner included them.
+func publicHistory(h reports.History, sh store.VehicleShare) reports.History {
+	out := reports.History{Schema: h.Schema, Instance: h.Instance, Vehicle: h.Vehicle, Specs: h.Specs,
+		Entries: h.Entries, Services: []reports.HistoryService{}, Repairs: []reports.HistoryRepair{},
+		Accessories: []reports.HistoryAccessory{}}
+	if sh.IncludeVin != 1 {
+		out.Vehicle.VIN = nil
+	}
+	if sh.IncludeLicensePlate != 1 {
+		out.Vehicle.LicensePlate = nil
+	}
+	costs := sh.IncludeCosts == 1
+	for _, sv := range h.Services {
+		p := reports.HistoryService{ID: sv.ID, Date: sv.Date, OdometerKm: sv.OdometerKm, OdometerRecorded: sv.OdometerRecorded,
+			MeterReadings: sv.MeterReadings, Items: []reports.HistoryServiceItem{}, Attachments: []reports.HistoryAttachment{}}
+		if costs {
+			p.ExtraCostCents, p.ExtraCostLabel, p.TotalCents = sv.ExtraCostCents, sv.ExtraCostLabel, sv.TotalCents
+		}
+		for _, it := range sv.Items {
+			pi := reports.HistoryServiceItem{Category: it.Category, Brand: it.Brand, Specification: it.Specification,
+				QuantityMl: it.QuantityMl, QuantityUnit: it.QuantityUnit, OEMPartNumber: it.OEMPartNumber,
+				AftermarketPartNumber: it.AftermarketPartNumber}
+			if costs {
+				pi.CostCents, pi.CostType = it.CostCents, it.CostType
+			}
+			p.Items = append(p.Items, pi)
+		}
+		out.Services = append(out.Services, p)
+	}
+	if sh.IncludeAccessories == 1 {
+		for _, a := range h.Accessories {
+			out.Accessories = append(out.Accessories, reports.HistoryAccessory{ID: a.ID, Name: a.Name,
+				Manufacturer: a.Manufacturer, Model: a.Model, PartNumber: a.PartNumber, InstalledOn: a.InstalledOn,
+				RemovedOn: a.RemovedOn, WarrantyUntil: a.WarrantyUntil, InstalledOdometerKm: a.InstalledOdometerKm,
+				InstalledHours: a.InstalledHours, Attachments: []reports.HistoryAttachment{}})
+		}
+	}
+	return out
+}
+
 func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRecordJSON, error) {
 	ctx := r.Context()
 	q := store.New(s.DB.Reader)
@@ -359,6 +402,7 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 	if err != nil {
 		return publicRecordJSON{}, err
 	}
+	h = publicHistory(h, sh)
 	v := h.Vehicle
 	rec := publicRecordJSON{
 		Vehicle: publicVehicleJSON{

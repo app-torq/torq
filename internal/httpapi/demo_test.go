@@ -53,6 +53,9 @@ func TestDemoModeLocksAccountsAndWebhooks(t *testing.T) {
 		{http.MethodDelete, "/settings/instance/logo", nil, brandingLocked},
 		{http.MethodPut, "/vehicles/1/share", map[string]any{}, sharesLocked},
 		{http.MethodPost, "/vehicles/1/share/renew", nil, sharesLocked},
+		{http.MethodDelete, "/vehicles/1/share", nil, sharesLocked},
+		{http.MethodDelete, "/vehicles/1/avatar", nil, uploadsLocked},
+		{http.MethodPatch, "/settings/instance", map[string]any{"public_links_enabled": false}, sharesLocked},
 		{http.MethodPut, "/vehicles/1/shared-with", map[string]any{"username": "lena", "level": "view"}, accountsLocked},
 	}
 	for _, c := range locked {

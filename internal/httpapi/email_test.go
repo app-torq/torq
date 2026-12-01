@@ -273,6 +273,13 @@ func TestMyEmail(t *testing.T) {
 	if !res.Result.OK || len(box.to("lena.b@example.test")) != 1 {
 		t.Fatalf("test %+v", res.Result)
 	}
+	// A few per hour: the address may not be confirmed.
+	for i := 0; member.do(http.MethodPost, "/me/email/test", nil).Code != http.StatusTooManyRequests; i++ {
+		if i > testMailsPerHour {
+			t.Fatal("test mails not limited")
+		}
+	}
+	e.clock.Advance(time.Hour)
 	member.call(http.MethodPut, "/me/email", map[string]any{"email": "", "due_soon": true, "overdue": false, "weekly": false, "monthly": false}, http.StatusOK, nil)
 	if code := member.errorCode(http.MethodPost, "/me/email/test", nil, http.StatusUnprocessableEntity); code != "validation.failed" {
 		t.Fatalf("no address %q", code)
@@ -465,5 +472,68 @@ func TestEmailRetries(t *testing.T) {
 	adm.call(http.MethodGet, "/settings/email/deliveries", nil, http.StatusOK, &log)
 	if log.Items[0].Status != "failed" || log.Items[0].LastError == nil || *log.Items[0].LastError != "email.rejected" {
 		t.Fatalf("permanent failure %+v", log.Items[0])
+	}
+}
+
+// TestQueuedEmailsFollowTheRecipient: a queued reminder mail is checked
+// against its recipient when it is sent, not only when it was queued.
+func TestQueuedEmailsFollowTheRecipient(t *testing.T) {
+	e := newEnv(t)
+	box := withMailbox(e)
+	adm := e.admin()
+	adm.call(http.MethodPut, "/settings/email", smtpSettings, http.StatusOK, nil)
+	var veh struct {
+		Vehicle vehicleJSON `json:"vehicle"`
+	}
+	adm.call(http.MethodPost, "/vehicles", map[string]any{"make": "Volvo", "model": "V70", "current_odometer_km": 1000, "license_plate": "V70-SECRET-99"}, http.StatusCreated, &veh)
+	car := veh.Vehicle.ID
+	role := func(name string, without auth.Permission) int64 {
+		p := []string{}
+		for _, x := range auth.Permissions {
+			if (x.Scope == auth.ScopeVehicle || x.Scope == auth.ScopeView) && x.Key != without {
+				p = append(p, string(x.Key))
+			}
+		}
+		var r struct {
+			Role roleJSON `json:"role"`
+		}
+		adm.call(http.MethodPost, "/roles", map[string]any{"name": name, "all_vehicles": false, "permissions": p}, http.StatusCreated, &r)
+		return r.Role.ID
+	}
+	customer, noIDs := role("Customer", ""), role("No IDs", auth.PermVehicleIDsView)
+	ids := map[string]int64{}
+	for _, name := range []string{"anna", "ben", "carl", "dora", "emil"} {
+		var u struct {
+			User userJSON `json:"user"`
+		}
+		adm.call(http.MethodPost, "/users", map[string]any{"username": name, "display_name": name, "password": testPassword, "role_id": customer}, http.StatusCreated, &u)
+		adm.call(http.MethodPut, "/users/"+itoa(u.User.ID)+"/vehicle-access", map[string]any{"items": []map[string]any{{"vehicle_id": car, "level": "view"}}}, http.StatusOK, nil)
+		e.login(name, testPassword).call(http.MethodPut, "/me/email", map[string]any{"email": name + "@example.test", "due_soon": true, "overdue": true, "weekly": false, "monthly": false}, http.StatusOK, nil)
+		ids[name] = u.User.ID
+	}
+	// Queued for everyone; then things change before the worker runs.
+	adm.call(http.MethodPost, "/reminders", map[string]any{"vehicle_id": car, "title": "Timing belt", "interval_km": 500, "start_odometer_km": 0}, http.StatusCreated, nil)
+	adm.call(http.MethodPut, "/users/"+itoa(ids["anna"])+"/vehicle-access", map[string]any{"items": []map[string]any{}}, http.StatusOK, nil)
+	adm.call(http.MethodDelete, "/users/"+itoa(ids["ben"]), nil, http.StatusNoContent, nil)
+	adm.call(http.MethodPatch, "/users/"+itoa(ids["carl"]), map[string]any{"email": "carl-new@example.test"}, http.StatusOK, nil)
+	adm.call(http.MethodPatch, "/users/"+itoa(ids["dora"]), map[string]any{"role_id": noIDs}, http.StatusOK, nil)
+	if err := e.srv.notify.ProcessDue(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, addr := range []string{"anna@example.test", "ben@example.test", "carl@example.test", "carl-new@example.test"} {
+		if n := len(box.to(addr)); n != 0 {
+			t.Errorf("%s got %d mails", addr, n)
+		}
+	}
+	dora := box.to("dora@example.test")
+	if len(dora) != 1 || !strings.Contains(dora[0].Subject, "Timing belt") || strings.Contains(dora[0].Subject+dora[0].Text+dora[0].HTML, "V70-SECRET-99") {
+		t.Errorf("dora: %+v", dora)
+	}
+	emil := box.to("emil@example.test")
+	if len(emil) != 1 || !strings.Contains(emil[0].Subject, "V70-SECRET-99") {
+		t.Errorf("emil: %+v", emil)
+	}
+	if body := adm.do(http.MethodGet, "/settings/email/deliveries", nil).Body.String(); strings.Count(body, `"email.recipient_changed"`) != 3 {
+		t.Errorf("log: %s", body)
 	}
 }

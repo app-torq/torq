@@ -104,7 +104,7 @@ func (s *Server) routes() {
 	s.route("GET /vehicles/{id}/share", onVehicle(""), s.getShare)
 	s.route("PUT /vehicles/{id}/share", onVehicle(auth.PermSharesManage), s.demoLocked(sharesLocked, s.putShare))
 	s.route("POST /vehicles/{id}/share/renew", onVehicle(auth.PermSharesManage), s.demoLocked(sharesLocked, s.renewShare))
-	s.route("DELETE /vehicles/{id}/share", onVehicle(auth.PermSharesManage), s.deleteShare)
+	s.route("DELETE /vehicles/{id}/share", onVehicle(auth.PermSharesManage), s.demoLocked(sharesLocked, s.deleteShare))
 
 	// Spec sheet
 	s.route("GET /vehicles/{id}/specs", onVehicle(""), s.getSpecs)
@@ -174,7 +174,7 @@ func (s *Server) routes() {
 	s.route("POST /spec-entries/{id}/attachments", onVehicle(auth.PermSpecsEdit).seeing(auth.PermAttachmentsView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{SpecEntryID: id} })))
 	s.route("POST /accessories/{id}/attachments", onVehicle(auth.PermAccessoriesWrite).seeing(auth.PermAccessoriesView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{AccessoryID: id} })))
 	s.route("PUT /vehicles/{id}/avatar", onVehicle(auth.PermVehiclesEdit), s.demoLocked(uploadsLocked, s.putAvatar))
-	s.route("DELETE /vehicles/{id}/avatar", onVehicle(auth.PermVehiclesEdit), s.deleteAvatar)
+	s.route("DELETE /vehicles/{id}/avatar", onVehicle(auth.PermVehiclesEdit), s.demoLocked(uploadsLocked, s.deleteAvatar))
 	s.route("GET /attachments/{id}", onVehicle(""), s.getAttachment)
 	s.route("PATCH /attachments/{id}", onVehicle(""), s.patchAttachment)
 	s.route("DELETE /attachments/{id}", onVehicle(""), s.deleteAttachment)

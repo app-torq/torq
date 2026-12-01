@@ -119,6 +119,9 @@ func (c Claims) UsernameCandidate() string {
 	}
 	if len(name) > maxUsername {
 		name = strings.TrimRight(name[:maxUsername], "-.")
+		if len(name) < minUsername {
+			name += "-user"
+		}
 	}
 	return name
 }

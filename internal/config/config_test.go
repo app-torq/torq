@@ -66,11 +66,13 @@ func TestTrustedProxies(t *testing.T) {
 }
 
 func TestLoadDemoModeDisablesUploads(t *testing.T) {
-	cfg, err := Load(env(map[string]string{"TORQ_DEMO_MODE": "true", "TORQ_MAX_UPLOAD_MB": "50"}))
+	cfg, err := Load(env(map[string]string{"TORQ_DEMO_MODE": "true", "TORQ_MAX_UPLOAD_MB": "50",
+		"TORQ_CATALOG_ONLINE_UPDATES": "true", "GEMINI_API_KEY": "g", "TAVILY_API_KEY": "t"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.DemoMode || cfg.MaxUploadMB != 0 {
+	// Nothing that reaches other servers on a visitor's behalf either.
+	if !cfg.DemoMode || cfg.MaxUploadMB != 0 || cfg.CatalogOnlineUpdates || cfg.GeminiAPIKey != "" || cfg.TavilyAPIKey != "" {
 		t.Fatalf("got %+v", cfg)
 	}
 }

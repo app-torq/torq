@@ -69,7 +69,7 @@ jobs:
           done
           test "$status" = healthy
           curl -fsS http://localhost:8080/healthz | grep '"ok"'
-          docker run --rm -v torq-ci-data:/data busybox test -f /data/torq.db
+          docker run --rm -v torq-ci-data:/data busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec test -f /data/torq.db
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
