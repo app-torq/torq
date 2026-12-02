@@ -41,7 +41,8 @@ export function Field({ label, labelAside, error, hint, optional, className = ''
   const labelElement = (
     <label htmlFor={id} className="block text-sm font-medium text-zinc-300">
       {label}
-      {optional && <span className="ml-1.5 font-normal text-zinc-400">({t('common:state.optional')})</span>}
+      {/* A real space, so a narrow field wraps "(optional)" onto the next line (#85). */}
+      {optional && <>{' '}<span className="ml-0.5 font-normal text-zinc-400">({t('common:state.optional')})</span></>}
     </label>
   )
   return (

@@ -243,7 +243,7 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
                         value={it.unit}
                         onChange={(v) => { update(it.key, { unit: v as QuantityUnit, initialQuantity: { text: '', value: null } }) }}
                         options={quantityOptions(it.unit)}
-                        className="w-24"
+                        className="w-20"
                       />
                     </FieldPair>
                     {seesCosts && <NumberField label={t('fields.cost')} value={it.cost} onChange={(v) => { update(it.key, { cost: v }) }} error={fe[`${p}cost_cents`]} optional />}
