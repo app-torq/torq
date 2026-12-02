@@ -158,6 +158,10 @@ type hoursReadingJSON struct {
 	Hours       float64 `json:"hours"`
 	Source      string  `json:"source"`
 	CreatedAt   string  `json:"created_at"`
+	readingLinks
+	// Shown only with mark_reading_corrections (#80).
+	OriginalHours *float64 `json:"original_hours,omitempty"`
+	readingTrail
 }
 
 func (s *Server) listHourMeterReadings(w http.ResponseWriter, r *http.Request) error {
@@ -166,15 +170,28 @@ func (s *Server) listHourMeterReadings(w http.ResponseWriter, r *http.Request) e
 		return err
 	}
 	q := r.URL.Query()
-	rows, err := s.vehicles.HoursReadings(r.Context(), id, q.Get("from"), q.Get("to"))
+	mark, err := s.markReadingCorrections(r.Context())
+	if err != nil {
+		return err
+	}
+	rows, err := s.vehicles.HoursReadings(r.Context(), id, q.Get("from"), q.Get("to"), mark)
 	if err != nil {
 		return err
 	}
 	items := make([]hoursReadingJSON, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, hoursReadingJSON{
+		it := hoursReadingJSON{
 			ID: row.ID, ReadingDate: row.ReadingDate, Hours: vehicles.TenthsToHours(row.HoursTenths), Source: row.Source, CreatedAt: row.CreatedAt,
-		})
+			readingLinks: linksOf(row.ServiceLogID, row.RepairLogID),
+		}
+		if mark {
+			if row.OriginalHoursTenths.Valid {
+				h := vehicles.TenthsToHours(row.OriginalHoursTenths.Int64)
+				it.OriginalHours = &h
+			}
+			it.readingTrail = trailOf(row.OriginalReadingDate, row.CorrectedAt, row.DeletedAt)
+		}
+		items = append(items, it)
 	}
 	writeJSON(w, http.StatusOK, newList(items, int64(len(items))))
 	return nil

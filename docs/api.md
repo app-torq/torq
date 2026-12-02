@@ -454,6 +454,28 @@ A security release; no new operations or fields, so the API level stays 20. Clie
 - `POST /auth/password` for an account without a password answers `422` with `current_password:
   auth.invalid_credentials`.
 
+### Corrected readings (API level 21)
+
+Odometer and hour meter readings that came from the initial value, a manual update or a completed reminder can be
+corrected or deleted.
+
+- `PATCH /vehicles/{id}/odometer-readings/{reading_id}` with `{"odometer_km"?, "reading_date"?, "confirm_decrease"?,
+  "confirm_large_jump"?}` and `DELETE` on the same path (optional body `{"confirm_decrease"}`), both with
+  `vehicles.edit`; `PATCH`/`DELETE /hour-meters/{id}/readings/{reading_id}` take `hours` instead. They answer
+  `{vehicle, reminders}` like the manual update.
+- Afterwards the current value is worked out from the readings that are left: the newest manual update or initial
+  value, or a higher reading recorded after it. When that lowers the current value, the request needs
+  `confirm_decrease` (`409 odometer.decrease_requires_confirmation` / `hour_meter.…`, same params as the manual
+  update); a large jump needs `confirm_large_jump`.
+- Readings with `service_log_id` or `repair_log_id` belong to that record: `409 odometer.reading_linked` /
+  `hour_meter.reading_linked`. Change them by editing the service entry or project.
+- The last remaining reading can't be deleted: `409 odometer.last_reading` / `hour_meter.last_reading`.
+- Deleted readings no longer count anywhere, including the cost report's distance and hours.
+- The instance setting `mark_reading_corrections` (`GET`/`PATCH /settings/instance`, default `false`) decides what the
+  lists show. Off: only readings that count, without correction fields. On: corrected readings carry
+  `original_odometer_km` / `original_hours`, `original_reading_date` and `corrected_at`, and deleted readings are
+  listed with `deleted_at`. Show them struck through and without actions.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

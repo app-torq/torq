@@ -13,6 +13,8 @@ import (
 type garageFixture struct {
 	vehicle, meter, entry, entryFile, log, logFile, reminder, repair, part, repairFile int64
 	accessory, accessoryFile                                                           int64
+	// odoReading and hourReading are the initial readings (#80).
+	odoReading, hourReading int64
 	// sharee is a user the vehicle can be shared with (set by accessUsers).
 	sharee int64
 }
@@ -34,6 +36,22 @@ func buildVehicle(t *testing.T, c *client, name string, category int64) garageFi
 	}
 	c.call(http.MethodPost, base+"/hour-meters", map[string]any{"name": name + " meter", "hours": 10}, http.StatusCreated, &meter)
 	f.meter = meter.HourMeter.ID
+	initial := func(path string) int64 {
+		var rs listResponse[struct {
+			ID     int64  `json:"id"`
+			Source string `json:"source"`
+		}]
+		c.call(http.MethodGet, path, nil, http.StatusOK, &rs)
+		for _, r := range rs.Items {
+			if r.Source == "initial" {
+				return r.ID
+			}
+		}
+		t.Fatalf("no initial reading in %s", path)
+		return 0
+	}
+	f.odoReading = initial(base + "/odometer-readings")
+	f.hourReading = initial("/hour-meters/" + itoa(f.meter) + "/readings")
 
 	var entry struct {
 		Entry specEntryJSON `json:"entry"`
@@ -125,6 +143,14 @@ var (
 	accOf      = func(f garageFixture) int64 { return f.accessory }
 )
 
+func odoReadingPath(f garageFixture) string {
+	return "/vehicles/" + itoa(f.vehicle) + "/odometer-readings/" + itoa(f.odoReading)
+}
+
+func hourReadingPath(f garageFixture) string {
+	return "/hour-meters/" + itoa(f.meter) + "/readings/" + itoa(f.hourReading)
+}
+
 // accessRoutes lists every API route. Routes about a vehicle's data run in
 // this order against the editable vehicle, so deletes come last, children
 // before their parents.
@@ -162,6 +188,10 @@ var accessRoutes = []accessRoute{
 	{pattern: "PATCH /hour-meters/{id}", path: id("/hour-meters/", meterOf, ""), body: func(garageFixture) any { return map[string]any{"name": "Renamed"} }},
 	{pattern: "POST /hour-meters/{id}/readings", path: id("/hour-meters/", meterOf, "/readings"), body: func(garageFixture) any { return map[string]any{"hours": 12} }},
 	{pattern: "GET /hour-meters/{id}/readings", path: id("/hour-meters/", meterOf, "/readings")},
+	{pattern: "PATCH /vehicles/{id}/odometer-readings/{reading_id}", path: odoReadingPath, body: func(garageFixture) any { return map[string]any{"odometer_km": 1001} }},
+	{pattern: "DELETE /vehicles/{id}/odometer-readings/{reading_id}", path: odoReadingPath},
+	{pattern: "PATCH /hour-meters/{id}/readings/{reading_id}", path: hourReadingPath, body: func(garageFixture) any { return map[string]any{"hours": 11} }},
+	{pattern: "DELETE /hour-meters/{id}/readings/{reading_id}", path: hourReadingPath},
 	{pattern: "GET /vehicles/{id}/access", path: id("/vehicles/", vehicleOf, "/access")},
 	{pattern: "GET /vehicles/{id}/shared-with", path: id("/vehicles/", vehicleOf, "/shared-with")},
 	{pattern: "PUT /vehicles/{id}/shared-with", path: id("/vehicles/", vehicleOf, "/shared-with"), body: func(garageFixture) any { return map[string]any{"username": "sharee", "level": "view"} }},

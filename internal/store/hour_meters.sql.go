@@ -28,6 +28,32 @@ func (q *Queries) ClearRemindersHourMeter(ctx context.Context, arg ClearReminder
 	return err
 }
 
+const correctHourMeterReading = `-- name: CorrectHourMeterReading :exec
+UPDATE hour_meter_readings
+SET original_hours_tenths = COALESCE(original_hours_tenths, hours_tenths),
+    original_reading_date = COALESCE(original_reading_date, reading_date),
+    hours_tenths = ?1, reading_date = ?2, corrected_at = ?3
+WHERE id = ?4
+`
+
+type CorrectHourMeterReadingParams struct {
+	HoursTenths int64
+	ReadingDate string
+	CorrectedAt sql.NullString
+	ID          int64
+}
+
+// The first correction keeps the original value and date (#80).
+func (q *Queries) CorrectHourMeterReading(ctx context.Context, arg CorrectHourMeterReadingParams) error {
+	_, err := q.db.ExecContext(ctx, correctHourMeterReading,
+		arg.HoursTenths,
+		arg.ReadingDate,
+		arg.CorrectedAt,
+		arg.ID,
+	)
+	return err
+}
+
 const countHourMeterEntryReadings = `-- name: CountHourMeterEntryReadings :one
 SELECT CAST(COUNT(service_log_id) AS INTEGER) AS service_logs, CAST(COUNT(repair_log_id) AS INTEGER) AS repairs
 FROM hour_meter_readings WHERE hour_meter_id = ?
@@ -136,6 +162,35 @@ func (q *Queries) GetHourMeter(ctx context.Context, id int64) (HourMeter, error)
 	return i, err
 }
 
+const getHourMeterReading = `-- name: GetHourMeterReading :one
+SELECT id, hour_meter_id, reading_date, hours_tenths, source, service_log_id, repair_log_id, created_at, original_hours_tenths, original_reading_date, corrected_at, deleted_at FROM hour_meter_readings WHERE id = ? AND hour_meter_id = ? AND deleted_at IS NULL
+`
+
+type GetHourMeterReadingParams struct {
+	ID          int64
+	HourMeterID int64
+}
+
+func (q *Queries) GetHourMeterReading(ctx context.Context, arg GetHourMeterReadingParams) (HourMeterReading, error) {
+	row := q.db.QueryRowContext(ctx, getHourMeterReading, arg.ID, arg.HourMeterID)
+	var i HourMeterReading
+	err := row.Scan(
+		&i.ID,
+		&i.HourMeterID,
+		&i.ReadingDate,
+		&i.HoursTenths,
+		&i.Source,
+		&i.ServiceLogID,
+		&i.RepairLogID,
+		&i.CreatedAt,
+		&i.OriginalHoursTenths,
+		&i.OriginalReadingDate,
+		&i.CorrectedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const insertHourMeterReading = `-- name: InsertHourMeterReading :one
 INSERT INTO hour_meter_readings (hour_meter_id, reading_date, hours_tenths, source, service_log_id, repair_log_id, created_at)
 VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -202,31 +257,47 @@ func (q *Queries) ListAllHourMeters(ctx context.Context) ([]HourMeter, error) {
 }
 
 const listHourMeterReadings = `-- name: ListHourMeterReadings :many
-SELECT id, hour_meter_id, reading_date, hours_tenths, source, created_at FROM hour_meter_readings
+SELECT id, hour_meter_id, reading_date, hours_tenths, source, created_at, service_log_id, repair_log_id,
+       original_hours_tenths, original_reading_date, corrected_at, deleted_at
+FROM hour_meter_readings
 WHERE hour_meter_id = ?1
-  AND (?2 IS NULL OR reading_date >= ?2)
-  AND (?3 IS NULL OR reading_date <= ?3)
+  AND (deleted_at IS NULL OR CAST(?2 AS INTEGER) = 1)
+  AND (?3 IS NULL OR reading_date >= ?3)
+  AND (?4 IS NULL OR reading_date <= ?4)
 ORDER BY reading_date DESC, hours_tenths DESC, id DESC
 LIMIT 500
 `
 
 type ListHourMeterReadingsParams struct {
-	HourMeterID int64
-	FromDate    interface{}
-	ToDate      interface{}
+	HourMeterID    int64
+	IncludeDeleted int64
+	FromDate       interface{}
+	ToDate         interface{}
 }
 
 type ListHourMeterReadingsRow struct {
-	ID          int64
-	HourMeterID int64
-	ReadingDate string
-	HoursTenths int64
-	Source      string
-	CreatedAt   string
+	ID                  int64
+	HourMeterID         int64
+	ReadingDate         string
+	HoursTenths         int64
+	Source              string
+	CreatedAt           string
+	ServiceLogID        sql.NullInt64
+	RepairLogID         sql.NullInt64
+	OriginalHoursTenths sql.NullInt64
+	OriginalReadingDate sql.NullString
+	CorrectedAt         sql.NullString
+	DeletedAt           sql.NullString
 }
 
+// Deleted readings only with include_deleted (mark_reading_corrections, #80).
 func (q *Queries) ListHourMeterReadings(ctx context.Context, arg ListHourMeterReadingsParams) ([]ListHourMeterReadingsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listHourMeterReadings, arg.HourMeterID, arg.FromDate, arg.ToDate)
+	rows, err := q.db.QueryContext(ctx, listHourMeterReadings,
+		arg.HourMeterID,
+		arg.IncludeDeleted,
+		arg.FromDate,
+		arg.ToDate,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -241,6 +312,12 @@ func (q *Queries) ListHourMeterReadings(ctx context.Context, arg ListHourMeterRe
 			&i.HoursTenths,
 			&i.Source,
 			&i.CreatedAt,
+			&i.ServiceLogID,
+			&i.RepairLogID,
+			&i.OriginalHoursTenths,
+			&i.OriginalReadingDate,
+			&i.CorrectedAt,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -285,6 +362,48 @@ func (q *Queries) ListHourMetersForVehicles(ctx context.Context, ids []int64) ([
 			&i.CurrentHoursTenths,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveHourMeterReadings = `-- name: ListLiveHourMeterReadings :many
+SELECT id, reading_date, hours_tenths, source FROM hour_meter_readings
+WHERE hour_meter_id = ? AND deleted_at IS NULL
+ORDER BY reading_date DESC, hours_tenths DESC, id DESC
+`
+
+type ListLiveHourMeterReadingsRow struct {
+	ID          int64
+	ReadingDate string
+	HoursTenths int64
+	Source      string
+}
+
+// A meter's readings that count, newest first (history order).
+func (q *Queries) ListLiveHourMeterReadings(ctx context.Context, hourMeterID int64) ([]ListLiveHourMeterReadingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveHourMeterReadings, hourMeterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveHourMeterReadingsRow{}
+	for rows.Next() {
+		var i ListLiveHourMeterReadingsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ReadingDate,
+			&i.HoursTenths,
+			&i.Source,
 		); err != nil {
 			return nil, err
 		}
@@ -425,5 +544,19 @@ type SetHourMeterCurrentParams struct {
 
 func (q *Queries) SetHourMeterCurrent(ctx context.Context, arg SetHourMeterCurrentParams) error {
 	_, err := q.db.ExecContext(ctx, setHourMeterCurrent, arg.CurrentHoursTenths, arg.UpdatedAt, arg.ID)
+	return err
+}
+
+const softDeleteHourMeterReading = `-- name: SoftDeleteHourMeterReading :exec
+UPDATE hour_meter_readings SET deleted_at = ? WHERE id = ?
+`
+
+type SoftDeleteHourMeterReadingParams struct {
+	DeletedAt sql.NullString
+	ID        int64
+}
+
+func (q *Queries) SoftDeleteHourMeterReading(ctx context.Context, arg SoftDeleteHourMeterReadingParams) error {
+	_, err := q.db.ExecContext(ctx, softDeleteHourMeterReading, arg.DeletedAt, arg.ID)
 	return err
 }

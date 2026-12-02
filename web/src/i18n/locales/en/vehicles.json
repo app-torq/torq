@@ -251,5 +251,22 @@
     "levelLabel": "Access for {{name}}",
     "noPermission": "Your role no longer allows sharing. You can still take back what you shared.",
     "sharedByYou": "Shared with you by {{name}}"
+  },
+  "readings": {
+    "edit": "Correct reading",
+    "delete": "Delete reading",
+    "editTitle": "Correct reading",
+    "editHint": "Fix a typo in the value or the date. The current reading is worked out again from the history.",
+    "value": "Value",
+    "deleteTitle": "Delete reading?",
+    "deleteBody": "Delete the reading of {{value}} from {{date}}? It no longer counts anywhere.",
+    "decreaseTitle": "Lower the current reading?",
+    "decreaseBody": "This change lowers the current reading from {{current}}. Continue?",
+    "jumpBody": "This change raises the current reading a lot from {{current}}. Is that correct?",
+    "lastReading": "A vehicle keeps at least one reading. Correct it instead.",
+    "corrected": "Corrected, was {{value}} on {{date}}",
+    "deleted": "Deleted",
+    "openService": "Open the service entry to change this reading",
+    "openRepair": "Open the project to change this reading"
   }
 }

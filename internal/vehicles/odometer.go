@@ -112,8 +112,9 @@ func (s *Service) QuickUpdate(ctx context.Context, vehicleID int64, in QuickUpda
 	return out, err
 }
 
-// Readings lists a vehicle's odometer history, newest first.
-func (s *Service) Readings(ctx context.Context, vehicleID int64, from, to string) ([]store.ListOdometerReadingsRow, error) {
+// Readings lists a vehicle's odometer history, newest first; deleted readings
+// only with includeDeleted (#80).
+func (s *Service) Readings(ctx context.Context, vehicleID int64, from, to string, includeDeleted bool) ([]store.OdometerReading, error) {
 	if _, err := s.Get(ctx, vehicleID); err != nil {
 		return nil, err
 	}
@@ -124,5 +125,5 @@ func (s *Service) Readings(ctx context.Context, vehicleID int64, from, to string
 	if to != "" {
 		toArg = to
 	}
-	return store.New(s.DB.Reader).ListOdometerReadings(ctx, store.ListOdometerReadingsParams{VehicleID: vehicleID, FromDate: fromArg, ToDate: toArg})
+	return store.New(s.DB.Reader).ListOdometerReadings(ctx, store.ListOdometerReadingsParams{VehicleID: vehicleID, IncludeDeleted: boolInt(includeDeleted), FromDate: fromArg, ToDate: toArg})
 }

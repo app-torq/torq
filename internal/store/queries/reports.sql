@@ -28,7 +28,8 @@ SELECT vehicle_id,
        CAST(MAX(odometer_km) AS INTEGER) AS max_km,
        COUNT(*) AS readings
 FROM odometer_readings
-WHERE (CAST(sqlc.arg(vehicle_id) AS INTEGER) = 0 OR vehicle_id = sqlc.arg(vehicle_id))
+WHERE deleted_at IS NULL
+  AND (CAST(sqlc.arg(vehicle_id) AS INTEGER) = 0 OR vehicle_id = sqlc.arg(vehicle_id))
   AND reading_date >= sqlc.arg(from_date) AND reading_date <= sqlc.arg(to_date)
 GROUP BY vehicle_id;
 
@@ -41,7 +42,7 @@ SELECT m.vehicle_id,
 FROM hour_meter_readings hr
 JOIN hour_meters m ON m.id = hr.hour_meter_id
 JOIN vehicles v ON v.id = m.vehicle_id
-WHERE v.has_odometer = 0
+WHERE v.has_odometer = 0 AND hr.deleted_at IS NULL
   AND (CAST(sqlc.arg(vehicle_id) AS INTEGER) = 0 OR m.vehicle_id = sqlc.arg(vehicle_id))
   AND hr.reading_date >= sqlc.arg(from_date) AND hr.reading_date <= sqlc.arg(to_date)
 GROUP BY m.vehicle_id;

@@ -41,12 +41,36 @@ VALUES (?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: ListOdometerReadings :many
-SELECT id, vehicle_id, reading_date, odometer_km, source, created_at FROM odometer_readings
+-- Deleted readings only with include_deleted (mark_reading_corrections, #80).
+SELECT id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id, repair_log_id,
+       original_odometer_km, original_reading_date, corrected_at, deleted_at
+FROM odometer_readings
 WHERE vehicle_id = sqlc.arg(vehicle_id)
+  AND (deleted_at IS NULL OR CAST(sqlc.arg(include_deleted) AS INTEGER) = 1)
   AND (sqlc.narg(from_date) IS NULL OR reading_date >= sqlc.narg(from_date))
   AND (sqlc.narg(to_date) IS NULL OR reading_date <= sqlc.narg(to_date))
 ORDER BY reading_date DESC, odometer_km DESC, id DESC
 LIMIT 500;
+
+-- name: GetOdometerReading :one
+SELECT * FROM odometer_readings WHERE id = ? AND vehicle_id = ? AND deleted_at IS NULL;
+
+-- name: CorrectOdometerReading :exec
+-- The first correction keeps the original value and date (#80).
+UPDATE odometer_readings
+SET original_odometer_km  = COALESCE(original_odometer_km, odometer_km),
+    original_reading_date = COALESCE(original_reading_date, reading_date),
+    odometer_km = sqlc.arg(odometer_km), reading_date = sqlc.arg(reading_date), corrected_at = sqlc.arg(corrected_at)
+WHERE id = sqlc.arg(id);
+
+-- name: SoftDeleteOdometerReading :exec
+UPDATE odometer_readings SET deleted_at = ? WHERE id = ?;
+
+-- name: ListLiveOdometerReadings :many
+-- A vehicle's readings that count, newest first (history order).
+SELECT id, reading_date, odometer_km, source FROM odometer_readings
+WHERE vehicle_id = ? AND deleted_at IS NULL
+ORDER BY reading_date DESC, odometer_km DESC, id DESC;
 
 -- name: CreateVehicleSpecs :exec
 INSERT INTO vehicle_specs (vehicle_id, updated_at) VALUES (?, ?);

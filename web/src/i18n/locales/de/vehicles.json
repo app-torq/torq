@@ -251,5 +251,22 @@
     "levelLabel": "Zugriff für {{name}}",
     "noPermission": "Deine Rolle erlaubt das Teilen nicht mehr. Was du geteilt hast, kannst du weiterhin zurücknehmen.",
     "sharedByYou": "Mit dir geteilt von {{name}}"
+  },
+  "readings": {
+    "edit": "Ablesung korrigieren",
+    "delete": "Ablesung löschen",
+    "editTitle": "Ablesung korrigieren",
+    "editHint": "Korrigiere einen Tippfehler im Wert oder im Datum. Der aktuelle Stand wird danach aus den Ablesungen neu ermittelt.",
+    "value": "Wert",
+    "deleteTitle": "Ablesung löschen?",
+    "deleteBody": "Die Ablesung {{value}} vom {{date}} löschen? Sie zählt danach nirgends mehr.",
+    "decreaseTitle": "Aktuellen Stand verringern?",
+    "decreaseBody": "Diese Änderung verringert den aktuellen Stand von {{current}}. Fortfahren?",
+    "jumpBody": "Diese Änderung erhöht den aktuellen Stand von {{current}} sehr stark. Stimmt das?",
+    "lastReading": "Ein Fahrzeug behält mindestens eine Ablesung. Korrigiere sie stattdessen.",
+    "corrected": "Korrigiert, vorher {{value}} am {{date}}",
+    "deleted": "Gelöscht",
+    "openService": "Serviceeintrag öffnen, um diese Ablesung zu ändern",
+    "openRepair": "Projekt öffnen, um diese Ablesung zu ändern"
   }
 }

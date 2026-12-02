@@ -92,7 +92,9 @@
   },
   "odometer": {
     "decrease_requires_confirmation": "Das Verringern des Kilometerstands muss bestätigt werden.",
-    "large_jump_requires_confirmation": "Dieser große Sprung muss bestätigt werden."
+    "large_jump_requires_confirmation": "Dieser große Sprung muss bestätigt werden.",
+    "reading_linked": "Diese Ablesung gehört zu einem Serviceeintrag oder Projekt. Ändere sie dort.",
+    "last_reading": "Ein Fahrzeug behält mindestens eine Kilometer-Ablesung."
   },
   "spec_entries": {
     "order_mismatch": "Die Liste hat sich inzwischen geändert. Neu laden und erneut versuchen."
@@ -158,7 +160,9 @@
     "in_use": "Serviceeinträge, Reparaturen oder Erinnerungen nutzen diesen Zähler. Benenne ihn stattdessen um.",
     "required": "Ein Fahrzeug ohne Kilometerzähler braucht seinen Betriebsstundenzähler.",
     "decrease_requires_confirmation": "Das Verringern der Betriebsstunden muss bestätigt werden.",
-    "large_jump_requires_confirmation": "Dieser große Sprung muss bestätigt werden."
+    "large_jump_requires_confirmation": "Dieser große Sprung muss bestätigt werden.",
+    "reading_linked": "Diese Ablesung gehört zu einem Serviceeintrag oder Projekt. Ändere sie dort.",
+    "last_reading": "Ein Betriebsstundenzähler behält mindestens eine Ablesung."
   },
   "instance": {
     "logo_type_not_allowed": "Das Logo muss ein PNG-, JPEG- oder SVG-Bild sein.",

@@ -138,14 +138,18 @@ type HourMeter struct {
 }
 
 type HourMeterReading struct {
-	ID           int64
-	HourMeterID  int64
-	ReadingDate  string
-	HoursTenths  int64
-	Source       string
-	ServiceLogID sql.NullInt64
-	RepairLogID  sql.NullInt64
-	CreatedAt    string
+	ID                  int64
+	HourMeterID         int64
+	ReadingDate         string
+	HoursTenths         int64
+	Source              string
+	ServiceLogID        sql.NullInt64
+	RepairLogID         sql.NullInt64
+	CreatedAt           string
+	OriginalHoursTenths sql.NullInt64
+	OriginalReadingDate sql.NullString
+	CorrectedAt         sql.NullString
+	DeletedAt           sql.NullString
 }
 
 type InstanceLogo struct {
@@ -193,17 +197,22 @@ type InstanceSetting struct {
 	EmailLastError          string
 	EmailLastErrorAt        sql.NullString
 	PasswordResetEnabled    int64
+	MarkReadingCorrections  int64
 }
 
 type OdometerReading struct {
-	ID           int64
-	VehicleID    int64
-	ReadingDate  string
-	OdometerKm   int64
-	Source       string
-	CreatedAt    string
-	ServiceLogID sql.NullInt64
-	RepairLogID  sql.NullInt64
+	ID                  int64
+	VehicleID           int64
+	ReadingDate         string
+	OdometerKm          int64
+	Source              string
+	CreatedAt           string
+	ServiceLogID        sql.NullInt64
+	RepairLogID         sql.NullInt64
+	OriginalOdometerKm  sql.NullInt64
+	OriginalReadingDate sql.NullString
+	CorrectedAt         sql.NullString
+	DeletedAt           sql.NullString
 }
 
 type Reminder struct {

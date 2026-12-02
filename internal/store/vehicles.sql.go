@@ -10,6 +10,32 @@ import (
 	"database/sql"
 )
 
+const correctOdometerReading = `-- name: CorrectOdometerReading :exec
+UPDATE odometer_readings
+SET original_odometer_km  = COALESCE(original_odometer_km, odometer_km),
+    original_reading_date = COALESCE(original_reading_date, reading_date),
+    odometer_km = ?1, reading_date = ?2, corrected_at = ?3
+WHERE id = ?4
+`
+
+type CorrectOdometerReadingParams struct {
+	OdometerKm  int64
+	ReadingDate string
+	CorrectedAt sql.NullString
+	ID          int64
+}
+
+// The first correction keeps the original value and date (#80).
+func (q *Queries) CorrectOdometerReading(ctx context.Context, arg CorrectOdometerReadingParams) error {
+	_, err := q.db.ExecContext(ctx, correctOdometerReading,
+		arg.OdometerKm,
+		arg.ReadingDate,
+		arg.CorrectedAt,
+		arg.ID,
+	)
+	return err
+}
+
 const createSpecEntry = `-- name: CreateSpecEntry :one
 INSERT INTO vehicle_spec_entries (vehicle_id, label, value, sort_order, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?)
@@ -167,6 +193,35 @@ func (q *Queries) DeleteVehicle(ctx context.Context, id int64) error {
 	return err
 }
 
+const getOdometerReading = `-- name: GetOdometerReading :one
+SELECT id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id, repair_log_id, original_odometer_km, original_reading_date, corrected_at, deleted_at FROM odometer_readings WHERE id = ? AND vehicle_id = ? AND deleted_at IS NULL
+`
+
+type GetOdometerReadingParams struct {
+	ID        int64
+	VehicleID int64
+}
+
+func (q *Queries) GetOdometerReading(ctx context.Context, arg GetOdometerReadingParams) (OdometerReading, error) {
+	row := q.db.QueryRowContext(ctx, getOdometerReading, arg.ID, arg.VehicleID)
+	var i OdometerReading
+	err := row.Scan(
+		&i.ID,
+		&i.VehicleID,
+		&i.ReadingDate,
+		&i.OdometerKm,
+		&i.Source,
+		&i.CreatedAt,
+		&i.ServiceLogID,
+		&i.RepairLogID,
+		&i.OriginalOdometerKm,
+		&i.OriginalReadingDate,
+		&i.CorrectedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const getSpecEntry = `-- name: GetSpecEntry :one
 SELECT id, vehicle_id, label, value, sort_order, created_at, updated_at FROM vehicle_spec_entries WHERE id = ?
 `
@@ -291,39 +346,82 @@ func (q *Queries) InsertOdometerReading(ctx context.Context, arg InsertOdometerR
 	return id, err
 }
 
+const listLiveOdometerReadings = `-- name: ListLiveOdometerReadings :many
+SELECT id, reading_date, odometer_km, source FROM odometer_readings
+WHERE vehicle_id = ? AND deleted_at IS NULL
+ORDER BY reading_date DESC, odometer_km DESC, id DESC
+`
+
+type ListLiveOdometerReadingsRow struct {
+	ID          int64
+	ReadingDate string
+	OdometerKm  int64
+	Source      string
+}
+
+// A vehicle's readings that count, newest first (history order).
+func (q *Queries) ListLiveOdometerReadings(ctx context.Context, vehicleID int64) ([]ListLiveOdometerReadingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveOdometerReadings, vehicleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveOdometerReadingsRow{}
+	for rows.Next() {
+		var i ListLiveOdometerReadingsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ReadingDate,
+			&i.OdometerKm,
+			&i.Source,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOdometerReadings = `-- name: ListOdometerReadings :many
-SELECT id, vehicle_id, reading_date, odometer_km, source, created_at FROM odometer_readings
+SELECT id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id, repair_log_id,
+       original_odometer_km, original_reading_date, corrected_at, deleted_at
+FROM odometer_readings
 WHERE vehicle_id = ?1
-  AND (?2 IS NULL OR reading_date >= ?2)
-  AND (?3 IS NULL OR reading_date <= ?3)
+  AND (deleted_at IS NULL OR CAST(?2 AS INTEGER) = 1)
+  AND (?3 IS NULL OR reading_date >= ?3)
+  AND (?4 IS NULL OR reading_date <= ?4)
 ORDER BY reading_date DESC, odometer_km DESC, id DESC
 LIMIT 500
 `
 
 type ListOdometerReadingsParams struct {
-	VehicleID int64
-	FromDate  interface{}
-	ToDate    interface{}
+	VehicleID      int64
+	IncludeDeleted int64
+	FromDate       interface{}
+	ToDate         interface{}
 }
 
-type ListOdometerReadingsRow struct {
-	ID          int64
-	VehicleID   int64
-	ReadingDate string
-	OdometerKm  int64
-	Source      string
-	CreatedAt   string
-}
-
-func (q *Queries) ListOdometerReadings(ctx context.Context, arg ListOdometerReadingsParams) ([]ListOdometerReadingsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listOdometerReadings, arg.VehicleID, arg.FromDate, arg.ToDate)
+// Deleted readings only with include_deleted (mark_reading_corrections, #80).
+func (q *Queries) ListOdometerReadings(ctx context.Context, arg ListOdometerReadingsParams) ([]OdometerReading, error) {
+	rows, err := q.db.QueryContext(ctx, listOdometerReadings,
+		arg.VehicleID,
+		arg.IncludeDeleted,
+		arg.FromDate,
+		arg.ToDate,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListOdometerReadingsRow{}
+	items := []OdometerReading{}
 	for rows.Next() {
-		var i ListOdometerReadingsRow
+		var i OdometerReading
 		if err := rows.Scan(
 			&i.ID,
 			&i.VehicleID,
@@ -331,6 +429,12 @@ func (q *Queries) ListOdometerReadings(ctx context.Context, arg ListOdometerRead
 			&i.OdometerKm,
 			&i.Source,
 			&i.CreatedAt,
+			&i.ServiceLogID,
+			&i.RepairLogID,
+			&i.OriginalOdometerKm,
+			&i.OriginalReadingDate,
+			&i.CorrectedAt,
+			&i.DeletedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -525,6 +629,20 @@ func (q *Queries) SetVehicleArchived(ctx context.Context, arg SetVehicleArchived
 		&i.VehicleType,
 	)
 	return i, err
+}
+
+const softDeleteOdometerReading = `-- name: SoftDeleteOdometerReading :exec
+UPDATE odometer_readings SET deleted_at = ? WHERE id = ?
+`
+
+type SoftDeleteOdometerReadingParams struct {
+	DeletedAt sql.NullString
+	ID        int64
+}
+
+func (q *Queries) SoftDeleteOdometerReading(ctx context.Context, arg SoftDeleteOdometerReadingParams) error {
+	_, err := q.db.ExecContext(ctx, softDeleteOdometerReading, arg.DeletedAt, arg.ID)
+	return err
 }
 
 const updateMotorcycleSpecs = `-- name: UpdateMotorcycleSpecs :one

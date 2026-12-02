@@ -6,13 +6,14 @@ import { Archive, ArchiveRestore, Trash2 } from 'lucide-react'
 import { api } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { useFormat } from '../../lib/useFormat'
-import { powerW } from '../../lib/format'
+import { distanceField, powerW, readDistance } from '../../lib/format'
 import { useErrorText } from '../../lib/errors'
 import { canOn, useCan, useIsAdmin } from '../../lib/permissions'
 import { vehicleName, type ListResponse, type OdometerReading } from '../../lib/types'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/Dialog'
-import { Card, DefinitionList, ErrorBanner, Notice, Table } from '../../components/ui'
+import { Card, DefinitionList, ErrorBanner, Notice } from '../../components/ui'
+import { useSession } from '../../app/session'
 import { invalidateOdometerDependents } from './hooks'
 import { OdometerQuickUpdate } from './OdometerQuickUpdate'
 import { VehicleQrCard } from './VehicleQrCard'
@@ -20,11 +21,13 @@ import { VehicleAccessCard } from './VehicleAccessCard'
 import { SharedWithCard } from './SharedWithCard'
 import { AddHourMeter, HourMeterCard } from './HourMeterCard'
 import { useVehicleContext } from './VehicleDetailLayout'
+import { ReadingHistory, type ReadingKind } from './ReadingHistory'
 
 export function VehicleOverview() {
   const v = useVehicleContext()
   const { t } = useTranslation('vehicles')
   const fmt = useFormat()
+  const { user } = useSession()
   const qc = useQueryClient()
   const navigate = useNavigate()
   const errorText = useErrorText()
@@ -52,6 +55,18 @@ export function VehicleOverview() {
       void navigate('/vehicles')
     },
   })
+
+  const odometerKind: ReadingKind = {
+    path: `/vehicles/${v.id}/odometer-readings`,
+    field: 'odometer_km',
+    codePrefix: 'odometer',
+    unitLabel: t(`common:units.${v.odometer_unit}`),
+    decimal: false,
+    format: (km) => fmt.distance(km, v.odometer_unit),
+    toInput: (km) => distanceField(km, v.odometer_unit, user.number_format).text,
+    parse: (text, km) => readDistance(text, distanceField(km, v.odometer_unit, user.number_format), v.odometer_unit, user.number_format),
+    current: v.current_odometer_km,
+  }
 
   const none = t('common:state.none')
   return (
@@ -91,19 +106,11 @@ export function VehicleOverview() {
             <h3 className="mb-2 text-xs uppercase tracking-wide text-zinc-400">{t('odometer.history')}</h3>
             {readings.isError && <ErrorBanner message={errorText(readings.error)} />}
             {readings.data && (
-              <div className="max-h-72 overflow-y-auto">
-                <Table>
-                  <tbody>
-                    {readings.data.items.map((r) => (
-                      <tr key={r.id}>
-                        <td className="tabular-nums text-zinc-400">{fmt.date(r.reading_date)}</td>
-                        <td className="tabular-nums text-zinc-100">{fmt.distance(r.odometer_km, v.odometer_unit)}</td>
-                        <td className="text-zinc-400">{t(`odometer.sources.${r.source}`)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              </div>
+              <ReadingHistory
+                rows={readings.data.items.map((r) => ({ ...r, value: r.odometer_km, original_value: r.original_odometer_km }))}
+                kind={odometerKind}
+                editable={!v.archived && canEdit}
+              />
             )}
           </div>
         </div>

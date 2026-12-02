@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Plus, Trash2, Upload } from 'lucide-react'
 import { api } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
+import { invalidateOdometerDependents } from '../vehicles/hooks'
 import { fieldErrors, useErrorText } from '../../lib/errors'
 import type { Branding, Contact, Formats, InstanceSettings, LegalLink, LegalSettings, ShareListItem } from '../../lib/types'
 import { useFormat } from '../../lib/useFormat'
@@ -83,6 +84,7 @@ function InstanceForm({ settings }: { settings: InstanceSettings }) {
         </div>
       </Card>
       <PublicLinksCard enabled={settings.public_links_enabled} />
+      <ReadingCorrectionsCard enabled={settings.mark_reading_corrections} />
       <Card title={t('instance.about')}>
         <DefinitionList
           items={[
@@ -261,6 +263,29 @@ function LegalCard({ legal }: { legal: LegalSettings }) {
           )}
           <Button variant="primary" onClick={() => { save.mutate() }} disabled={locked || save.isPending}>{t('common:actions.save')}</Button>
         </div>
+      </div>
+    </Card>
+  )
+}
+
+/** The switch that shows corrected and deleted odometer and hour readings (#80). */
+function ReadingCorrectionsCard({ enabled }: { enabled: boolean }) {
+  const { t } = useTranslation('settings')
+  const qc = useQueryClient()
+  const errorText = useErrorText()
+  const toggle = useMutation({
+    mutationFn: (on: boolean) => api.patch<InstanceSettings>('/settings/instance', { mark_reading_corrections: on }),
+    onSuccess: async (data) => {
+      qc.setQueryData(queryKeys.instance, data)
+      await invalidateOdometerDependents(qc)
+    },
+  })
+  return (
+    <Card title={t('instance.readingCorrections.title')}>
+      <div className="space-y-4">
+        <p className="text-sm text-zinc-400">{t('instance.readingCorrections.intro')}</p>
+        <Checkbox label={t('instance.readingCorrections.enabled')} checked={enabled} disabled={toggle.isPending} onChange={(v) => { toggle.mutate(v) }} />
+        {toggle.isError && <ErrorBanner message={errorText(toggle.error)} />}
       </div>
     </Card>
   )
