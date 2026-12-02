@@ -73,7 +73,10 @@ export function TimelinePage() {
                 </div>
                 <div className="mt-1 flex items-center justify-between gap-2">
                   <span className="text-sm text-zinc-100">{label}</span>
-                  {seesCosts && amount !== null && <span className="text-sm tabular-nums text-zinc-300">{fmt.money(amount)}</span>}
+                  {seesCosts && amount !== null && (it.kind === 'accessory_removed'
+                    // The API counts a refund as a negative cost; "received back" says that already (#79).
+                    ? <span className="text-sm tabular-nums text-emerald-400">{t('accessories:refundBack', { amount: fmt.money(-amount) })}</span>
+                    : <span className="text-sm tabular-nums text-zinc-300">{fmt.money(amount)}</span>)}
                 </div>
               </Link>
             </li>

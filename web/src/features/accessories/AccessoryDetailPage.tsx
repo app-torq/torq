@@ -102,7 +102,7 @@ export function AccessoryDetailPage() {
                   { label: t('fields.partCost'), value: money(a.part_cost_cents) },
                   { label: t('fields.installationCost'), value: money(a.installation_cost_cents) },
                   { label: t('fields.totalCost'), value: <span className="tabular-nums">{fmt.money(a.total_cents)}</span> },
-                  ...(a.refund_cents !== null ? [{ label: t('fields.refund'), value: <span className="tabular-nums">{fmt.money(-a.refund_cents)}</span> }] : []),
+                  ...(a.refund_cents !== null ? [{ label: t('fields.refund'), value: <span className="tabular-nums">{fmt.money(a.refund_cents)}</span> }] : []),
                 ]
               : []),
           ]}

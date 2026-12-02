@@ -39,7 +39,7 @@
     "removedOdometer": "Odometer when removed",
     "removedHours": "{{name}} when removed",
     "refund": "Amount received back",
-    "refundHint": "If you sold or returned it. Shown as a negative amount and counted against the cost.",
+    "refundHint": "If you sold or returned it. Counted against the accessory costs in the month it was removed.",
     "removedReading": "Reading when removed"
   },
   "removal": {
