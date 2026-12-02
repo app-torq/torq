@@ -355,8 +355,8 @@ func Layout(in PDFInput) Document {
 				}
 				refund := ""
 				if a.RefundCents != nil && *a.RefundCents > 0 {
-					back := -*a.RefundCents
-					refund = t("pdf.accessories.refund", "amount", money(&back))
+					// "received back" already says which way the money went.
+					refund = t("pdf.accessories.refund", "amount", money(a.RefundCents))
 				}
 				if line := join(reading(removedKm, a.RemovedOdometerKm != nil, a.RemovedHours), refund); line != "" {
 					e.Lines = append(e.Lines, t("pdf.accessories.removedLine", "date", l.Date(*a.RemovedOn), "details", line))

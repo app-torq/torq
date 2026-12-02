@@ -143,7 +143,7 @@ func TestAccessoriesInTimelineAndCosts(t *testing.T) {
 	if body := rec.Body.String(); !strings.Contains(body, "accessory_removal,2026-10-01,91000,Roof rack") || !strings.Contains(body, "-150.00") {
 		t.Fatalf("csv:\n%s", body)
 	}
-	if text := pdfText(t, c.do(http.MethodGet, "/vehicles/"+itoa(v.ID)+"/history?format=pdf", nil)); !strings.Contains(text, "received back") {
+	if text := pdfText(t, c.do(http.MethodGet, "/vehicles/"+itoa(v.ID)+"/history?format=pdf", nil)); !strings.Contains(text, "received back") || !strings.Contains(text, "received back €150.00") {
 		t.Fatalf("pdf:\n%s", text)
 	}
 }

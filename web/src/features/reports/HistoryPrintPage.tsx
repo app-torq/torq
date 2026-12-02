@@ -236,7 +236,7 @@ export function HistoryPrintPage() {
                         date: fmt.date(a.removed_on),
                         details: [
                           entryReading(fmt, h.vehicle.odometer_unit, a.removed_odometer_km ?? 0, a.removed_odometer_km != null, a.removed_meter_readings ?? []),
-                          (a.refund_cents ?? 0) > 0 ? t('accessories:refundBack', { amount: fmt.money(-(a.refund_cents ?? 0)) }) : null,
+                          (a.refund_cents ?? 0) > 0 ? t('accessories:refundBack', { amount: fmt.money(a.refund_cents ?? 0) }) : null,
                         ].filter(Boolean).join(' · '),
                       })}
                     </p>
