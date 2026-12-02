@@ -3,8 +3,9 @@
 -- name: CreateAccessory :one
 INSERT INTO accessories (vehicle_id, name, manufacturer, model, part_number, supplier, purchased_on, installed_on,
                          removed_on, warranty_until, installed_odometer_km, installed_hour_meter_id, installed_hours_tenths,
-                         part_cost_cents, installation_cost_cents, notes, created_by, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         part_cost_cents, installation_cost_cents, notes, created_by, created_at, updated_at,
+                         refund_cents, removed_odometer_km, removed_hour_meter_id, removed_hours_tenths)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetAccessory :one
@@ -14,7 +15,8 @@ SELECT * FROM accessories WHERE id = ?;
 UPDATE accessories
 SET name = ?, manufacturer = ?, model = ?, part_number = ?, supplier = ?, purchased_on = ?, installed_on = ?,
     removed_on = ?, warranty_until = ?, installed_odometer_km = ?, installed_hour_meter_id = ?, installed_hours_tenths = ?,
-    part_cost_cents = ?, installation_cost_cents = ?, notes = ?, updated_at = ?
+    part_cost_cents = ?, installation_cost_cents = ?, notes = ?, updated_at = ?,
+    refund_cents = ?, removed_odometer_km = ?, removed_hour_meter_id = ?, removed_hours_tenths = ?
 WHERE id = ?
 RETURNING *;
 
@@ -34,4 +36,14 @@ FROM accessories
 WHERE (CAST(sqlc.arg(vehicle_id) AS INTEGER) = 0 OR vehicle_id = sqlc.arg(vehicle_id))
   AND COALESCE(purchased_on, installed_on) >= CAST(sqlc.arg(from_date) AS TEXT)
   AND COALESCE(purchased_on, installed_on) <= CAST(sqlc.arg(to_date) AS TEXT)
+GROUP BY vehicle_id;
+
+-- name: AccessoryRefunds :many
+-- What was received back for accessories removed in the period (#79).
+SELECT vehicle_id, CAST(COALESCE(SUM(refund_cents), 0) AS INTEGER) AS refund_cents
+FROM accessories
+WHERE (CAST(sqlc.arg(vehicle_id) AS INTEGER) = 0 OR vehicle_id = sqlc.arg(vehicle_id))
+  AND refund_cents IS NOT NULL
+  AND removed_on >= CAST(sqlc.arg(from_date) AS TEXT)
+  AND removed_on <= CAST(sqlc.arg(to_date) AS TEXT)
 GROUP BY vehicle_id;

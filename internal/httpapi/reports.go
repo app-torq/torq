@@ -20,6 +20,9 @@ type costsJSON struct {
 	// Hours and CostPerHourCents are set for vehicles tracked by hours only.
 	Hours            *float64 `json:"hours"`
 	CostPerHourCents *float64 `json:"cost_per_hour_cents"`
+	// AccessoryRefundsCents is what was received back for removed
+	// accessories; accessories_cents already has it subtracted (#79).
+	AccessoryRefundsCents int64 `json:"accessory_refunds_cents"`
 }
 
 func toCostsJSON(c reports.Costs) costsJSON {
@@ -29,6 +32,7 @@ func toCostsJSON(c reports.Costs) costsJSON {
 		ByCostType: map[string]int64{"parts_cents": c.PartsCents, "fluids_cents": c.FluidsCents, "other_cents": c.OtherCents},
 		DistanceKm: c.DistanceKm, CostPerKmCents: c.CostPerKmCents(),
 		Hours: hoursOf(c.HoursTenths), CostPerHourCents: c.CostPerHourCents(),
+		AccessoryRefundsCents: c.AccessoryRefundsCents,
 	}
 }
 
@@ -95,7 +99,7 @@ func (s *Server) timeline(w http.ResponseWriter, r *http.Request) error {
 	}
 	q := r.URL.Query()
 	v := visibilityOf(r.Context())
-	items, total, err := s.reports.Timeline(r.Context(), id, q.Get("from"), q.Get("to"), limit, offset, reports.TimelineKinds{Services: v.serviceLogs, Repairs: v.repairs})
+	items, total, err := s.reports.Timeline(r.Context(), id, q.Get("from"), q.Get("to"), limit, offset, reports.TimelineKinds{Services: v.serviceLogs, Repairs: v.repairs, Accessories: v.accessories})
 	if err != nil {
 		return err
 	}

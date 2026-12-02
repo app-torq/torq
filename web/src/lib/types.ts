@@ -866,6 +866,8 @@ export interface Costs {
   total_cents: number
   by_source: { routine_service_cents: number; self_repair_cents: number; accessories_cents?: number }
   by_cost_type: { parts_cents: number; fluids_cents: number; other_cents: number }
+  /** Received back for removed accessories, already subtracted (API level 21, #79). */
+  accessory_refunds_cents?: number
   distance_km: number | null
   cost_per_km_cents: number | null
   /** Only for vehicles tracked by hours only. */
@@ -880,7 +882,8 @@ export interface CostReport extends Costs {
 }
 
 export interface TimelineItem {
-  kind: 'service' | 'repair'
+  /** Accessory kinds since API level 21 (#79); id is then the accessory. */
+  kind: 'service' | 'repair' | 'accessory_installed' | 'accessory_removed'
   id: number
   date: string
   odometer_km: number
@@ -945,6 +948,10 @@ export interface VehicleHistory {
     warranty_until: string | null
     installed_odometer_km: number | null
     installed_meter_readings: MeterReading[]
+    /** API level 21 (#79). */
+    removed_odometer_km?: number | null
+    removed_meter_readings?: MeterReading[]
+    refund_cents?: number
     part_cost_cents?: number | null
     installation_cost_cents?: number | null
     total_cents?: number
@@ -974,6 +981,10 @@ export interface Accessory {
   installation_cost_cents: number | null
   /** 0 when the role doesn't see costs. */
   total_cents: number
+  /** What was received back on removal; null when not entered or hidden by the role (#79). */
+  refund_cents: number | null
+  removed_odometer_km: number | null
+  removed_hours: MeterReading | null
   notes: string
   /** Only on single-accessory responses. */
   attachments?: Attachment[]

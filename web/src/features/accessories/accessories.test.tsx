@@ -21,7 +21,8 @@ function accessory(p: Partial<Accessory>): Accessory {
   return {
     id: 1, vehicle_id: 4, name: 'Tow bar', manufacturer: 'Westfalia', model: '', part_number: '', supplier: '', purchased_on: null,
     installed_on: '2026-03-15', removed_on: null, warranty_until: null, warranty_expired: false, installed_odometer_km: 84000,
-    installed_hours: null, part_cost_cents: 45000, installation_cost_cents: 20000, total_cents: 65000, notes: '', created_at: 'x', updated_at: 'x', ...p,
+    installed_hours: null, part_cost_cents: 45000, installation_cost_cents: 20000, total_cents: 65000, refund_cents: null,
+    removed_odometer_km: null, removed_hours: null, notes: '', created_at: 'x', updated_at: 'x', ...p,
   }
 }
 
@@ -89,6 +90,29 @@ describe('AccessoryForm', () => {
     expect(JSON.parse(post?.[1]?.body as string)).toMatchObject({
       name: 'Tow bar', installed_on: '2026-03-15', installed_odometer_km: 84000, part_cost_cents: 45000,
       installation_cost_cents: null, purchased_on: null, removed_on: null, warranty_until: null, installed_hours: null,
+      refund_cents: null, removed_odometer_km: null, removed_hours: null,
     })
+  })
+
+  it('asks for the removal details once a removal date is set (#79)', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ accessory: accessory({}) }))
+    inVehicle(vehicle(['accessories.write']), <AccessoryForm vehicle={vehicle(['accessories.write'])} accessory={accessory({})} />)
+    expect(screen.queryByLabelText(/Amount received back/)).toBeNull()
+    await userEvent.type(screen.getByLabelText(/Removed on/), '2026-10-01')
+    await userEvent.type(screen.getByLabelText(/Odometer when removed/), '91000')
+    await userEvent.type(screen.getByLabelText(/Amount received back/), '150')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const put = fetchSpy.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(put?.[1]?.body as string)).toMatchObject({ removed_on: '2026-10-01', removed_odometer_km: 91000, refund_cents: 15000 })
+  })
+
+  it('leaves the amount out for a role without costs, so the stored one stays', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ accessory: accessory({}) }))
+    const session = { ...testSession, user: { ...testSession.user, role: 'member' as const, permissions: (testSession.user.permissions ?? []).filter((p) => p !== 'costs.view') } }
+    inVehicle(vehicle(['accessories.write']), <AccessoryForm vehicle={vehicle(['accessories.write'])} accessory={accessory({ removed_on: '2026-10-01' })} />, session)
+    expect(screen.queryByLabelText(/Amount received back/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const put = fetchSpy.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(put?.[1]?.body as string)).not.toHaveProperty('refund_cents')
   })
 })

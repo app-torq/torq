@@ -35,6 +35,16 @@
     "partCost": "Teilekosten",
     "installationCost": "Einbaukosten",
     "totalCost": "Gesamt",
-    "notes": "Notizen"
-  }
+    "notes": "Notizen",
+    "removedOdometer": "Kilometerstand beim Ausbau",
+    "removedHours": "{{name}} beim Ausbau",
+    "refund": "Zurückerhaltener Betrag",
+    "refundHint": "Wenn du es verkauft oder zurückgegeben hast. Wird als negativer Betrag gezeigt und mit den Kosten verrechnet.",
+    "removedReading": "Stand beim Ausbau"
+  },
+  "removal": {
+    "title": "Ausbau"
+  },
+  "removedLine": "Ausgebaut {{date}}: {{details}}",
+  "refundBack": "zurückerhalten {{amount}}"
 }

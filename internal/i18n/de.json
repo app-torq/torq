@@ -140,6 +140,8 @@
   "pdf.accessories.installedOn": "Eingebaut {date}",
   "pdf.accessories.installedToRemoved": "Eingebaut {from} – ausgebaut {to}",
   "pdf.accessories.warrantyUntil": "Garantie bis {date}",
+  "pdf.accessories.removedLine": "Ausgebaut {date}: {details}",
+  "pdf.accessories.refund": "zurückerhalten {amount}",
   "pdf.page": "Seite {page} von {total}",
   "pdf.attachments": "Anhänge",
   "pdf.none": "—",

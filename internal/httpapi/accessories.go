@@ -1,7 +1,9 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"github.com/app-torq/torq/internal/accessories"
@@ -30,10 +32,14 @@ type accessoryJSON struct {
 	PartCostCents         *int64            `json:"part_cost_cents"`
 	InstallationCostCents *int64            `json:"installation_cost_cents"`
 	TotalCents            int64             `json:"total_cents"`
-	Notes                 string            `json:"notes"`
-	Attachments           []attachmentJSON  `json:"attachments,omitempty"`
-	CreatedAt             string            `json:"created_at"`
-	UpdatedAt             string            `json:"updated_at"`
+	// What was received back and the readings at removal (#79).
+	RefundCents       *int64            `json:"refund_cents"`
+	RemovedOdometerKm *int64            `json:"removed_odometer_km"`
+	RemovedHours      *meterReadingJSON `json:"removed_hours"`
+	Notes             string            `json:"notes"`
+	Attachments       []attachmentJSON  `json:"attachments,omitempty"`
+	CreatedAt         string            `json:"created_at"`
+	UpdatedAt         string            `json:"updated_at"`
 }
 
 func (s *Server) toAccessoryJSON(a accessories.Accessory) accessoryJSON {
@@ -48,7 +54,33 @@ func (s *Server) toAccessoryJSON(a accessories.Accessory) accessoryJSON {
 	if h := a.Hours(); h != nil {
 		j.InstalledHours = &meterReadingJSON{HourMeterID: h.MeterID, Hours: vehicles.TenthsToHours(h.HoursTenths)}
 	}
+	j.RefundCents, j.RemovedOdometerKm = intPtr(a.RefundCents), intPtr(a.RemovedOdometerKm)
+	if h := a.RemovedHours(); h != nil {
+		j.RemovedHours = &meterReadingJSON{HourMeterID: h.MeterID, Hours: vehicles.TenthsToHours(h.HoursTenths)}
+	}
 	return j
+}
+
+// optional is a JSON value that tells "absent" from null: Set is false when
+// the field was omitted, Value is nil for null. Fields added to a request that
+// replaces a record use it, so older clients don't clear them.
+type optional[T any] struct {
+	Set   bool
+	Value *T
+}
+
+func (o *optional[T]) UnmarshalJSON(b []byte) error {
+	o.Set = true
+	if bytes.Equal(b, []byte("null")) {
+		o.Value = nil
+		return nil
+	}
+	var v T
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	o.Value = &v
+	return nil
 }
 
 type accessoryInput struct {
@@ -66,32 +98,50 @@ type accessoryInput struct {
 	PartCostCents         *int64            `json:"part_cost_cents"`
 	InstallationCostCents *int64            `json:"installation_cost_cents"`
 	Notes                 string            `json:"notes"`
+	// Added in API level 21 (#79): omitted keeps the stored value.
+	RefundCents       optional[int64]            `json:"refund_cents"`
+	RemovedOdometerKm optional[int64]            `json:"removed_odometer_km"`
+	RemovedHours      optional[meterReadingJSON] `json:"removed_hours"`
 }
 
-func (in accessoryInput) domain() (accessories.Input, error) {
+// domain converts the input; cur is the stored accessory for a replace (nil
+// on create), whose values fill in the fields an older client leaves out.
+func (in accessoryInput) domain(cur *accessories.Accessory) (accessories.Input, error) {
 	out := accessories.Input{
 		Name: in.Name, Manufacturer: in.Manufacturer, Model: in.Model, PartNumber: in.PartNumber, Supplier: in.Supplier,
 		Notes: in.Notes, InstalledOn: in.InstalledOn, PurchasedOn: in.PurchasedOn, RemovedOn: in.RemovedOn,
 		WarrantyUntil: in.WarrantyUntil, InstalledOdometerKm: in.InstalledOdometerKm,
 		PartCostCents: in.PartCostCents, InstallationCostCents: in.InstallationCostCents,
 	}
+	var v apperr.Validation
 	if in.InstalledHours != nil {
-		var v apperr.Validation
 		out.InstalledHours = &vehicles.HoursReading{MeterID: in.InstalledHours.HourMeterID, HoursTenths: hoursField(in.InstalledHours.Hours, "installed_hours", &v)}
-		if err := v.Err(); err != nil {
-			return accessories.Input{}, err
+	}
+	out.RefundCents, out.RemovedOdometerKm = in.RefundCents.Value, in.RemovedOdometerKm.Value
+	if h := in.RemovedHours.Value; h != nil {
+		out.RemovedHours = &vehicles.HoursReading{MeterID: h.HourMeterID, HoursTenths: hoursField(h.Hours, "removed_hours", &v)}
+	}
+	if cur != nil {
+		if !in.RefundCents.Set {
+			out.RefundCents = intPtr(cur.RefundCents)
+		}
+		if !in.RemovedOdometerKm.Set {
+			out.RemovedOdometerKm = intPtr(cur.RemovedOdometerKm)
+		}
+		if !in.RemovedHours.Set {
+			out.RemovedHours = cur.RemovedHours()
 		}
 	}
-	return out, nil
+	return out, v.Err()
 }
 
 // keepHiddenAccessoryFields stops a user from changing what they can't see:
 // costs and notes come from the stored accessory (cur, nil for a new one).
 func keepHiddenAccessoryFields(v visibility, d *accessories.Input, cur *accessories.Accessory) {
 	if !v.costs {
-		d.PartCostCents, d.InstallationCostCents = nil, nil
+		d.PartCostCents, d.InstallationCostCents, d.RefundCents = nil, nil, nil
 		if cur != nil {
-			d.PartCostCents, d.InstallationCostCents = intPtr(cur.PartCostCents), intPtr(cur.InstallationCostCents)
+			d.PartCostCents, d.InstallationCostCents, d.RefundCents = intPtr(cur.PartCostCents), intPtr(cur.InstallationCostCents), intPtr(cur.RefundCents)
 		}
 	}
 	if !v.notes {
@@ -158,7 +208,7 @@ func (s *Server) createAccessory(w http.ResponseWriter, r *http.Request) error {
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	d, err := in.domain()
+	d, err := in.domain(nil)
 	if err != nil {
 		return err
 	}
@@ -187,7 +237,7 @@ func (s *Server) replaceAccessory(w http.ResponseWriter, r *http.Request) error 
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	d, err := in.domain()
+	d, err := in.domain(&cur)
 	if err != nil {
 		return err
 	}

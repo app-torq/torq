@@ -16,7 +16,7 @@ import { AttachmentGallery } from '../../components/AttachmentGallery'
 import { FileDrop } from '../../components/FileDrop'
 import { BackLink } from '../../components/BackLink'
 import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
-import { accessoryReading } from './reading'
+import { accessoryReading, accessoryRemovalReading } from './reading'
 
 export function AccessoryDetailPage() {
   const { accessoryId } = useParams()
@@ -87,7 +87,10 @@ export function AccessoryDetailPage() {
             { label: t('fields.purchasedOn'), value: date(a.purchased_on) },
             { label: t('fields.installedOn'), value: date(a.installed_on) },
             { label: t('fields.reading'), value: <span className="tabular-nums">{accessoryReading(fmt, vehicle, a) || none}</span> },
-            ...(a.removed_on ? [{ label: t('fields.removedOn'), value: date(a.removed_on) }] : []),
+            ...(a.removed_on ? [
+              { label: t('fields.removedOn'), value: date(a.removed_on) },
+              ...(accessoryRemovalReading(fmt, vehicle, a) ? [{ label: t('fields.removedReading'), value: <span className="tabular-nums">{accessoryRemovalReading(fmt, vehicle, a)}</span> }] : []),
+            ] : []),
             {
               label: t('fields.warrantyUntil'),
               value: a.warranty_until
@@ -99,6 +102,7 @@ export function AccessoryDetailPage() {
                   { label: t('fields.partCost'), value: money(a.part_cost_cents) },
                   { label: t('fields.installationCost'), value: money(a.installation_cost_cents) },
                   { label: t('fields.totalCost'), value: <span className="tabular-nums">{fmt.money(a.total_cents)}</span> },
+                  ...(a.refund_cents !== null ? [{ label: t('fields.refund'), value: <span className="tabular-nums">{fmt.money(-a.refund_cents)}</span> }] : []),
                 ]
               : []),
           ]}

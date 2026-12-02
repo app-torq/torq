@@ -35,6 +35,16 @@
     "partCost": "Part cost",
     "installationCost": "Installation cost",
     "totalCost": "Total",
-    "notes": "Notes"
-  }
+    "notes": "Notes",
+    "removedOdometer": "Odometer when removed",
+    "removedHours": "{{name}} when removed",
+    "refund": "Amount received back",
+    "refundHint": "If you sold or returned it. Shown as a negative amount and counted against the cost.",
+    "removedReading": "Reading when removed"
+  },
+  "removal": {
+    "title": "Removal"
+  },
+  "removedLine": "Removed {{date}}: {{details}}",
+  "refundBack": "received back {{amount}}"
 }

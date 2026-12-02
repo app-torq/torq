@@ -37,7 +37,8 @@
     "accessories": "Zubehör",
     "parts": "Teile",
     "fluids": "Flüssigkeiten & Verbrauchsmaterial",
-    "other": "Sonstiges"
+    "other": "Sonstiges",
+    "refunds": "Beim Zubehör sind {{amount}} abgezogen, die du für ausgebaute Teile zurückerhalten hast."
   },
   "byVehicle": "Nach Fahrzeug",
   "empty": "Keine Ausgaben in diesem Zeitraum.",
@@ -46,7 +47,9 @@
     "empty": "Noch keine Wartungseinträge oder abgeschlossenen Reparaturen.",
     "service": "Wartung",
     "repair": "Reparatur",
-    "export": "Export & Druck"
+    "export": "Export & Druck",
+    "accessory_installed": "Zubehör eingebaut",
+    "accessory_removed": "Zubehör ausgebaut"
   },
   "history": {
     "title": "Fahrzeughistorie",

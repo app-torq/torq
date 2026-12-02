@@ -37,7 +37,8 @@
     "accessories": "Accessories",
     "parts": "Parts",
     "fluids": "Fluids & consumables",
-    "other": "Other"
+    "other": "Other",
+    "refunds": "Accessories include {{amount}} received back for removed ones."
   },
   "byVehicle": "By vehicle",
   "empty": "No spending in this period.",
@@ -46,7 +47,9 @@
     "empty": "No service entries or completed repairs yet.",
     "service": "Service",
     "repair": "Repair",
-    "export": "Export & print"
+    "export": "Export & print",
+    "accessory_installed": "Accessory fitted",
+    "accessory_removed": "Accessory removed"
   },
   "history": {
     "title": "Vehicle history report",

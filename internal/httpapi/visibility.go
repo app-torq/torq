@@ -51,7 +51,7 @@ func (v visibility) serviceLog(j *serviceLogJSON) {
 
 func (v visibility) accessory(j *accessoryJSON) {
 	if !v.costs {
-		j.PartCostCents, j.InstallationCostCents, j.TotalCents = nil, nil, 0
+		j.PartCostCents, j.InstallationCostCents, j.TotalCents, j.RefundCents = nil, nil, 0, nil
 	}
 	if !v.notes {
 		j.Notes = ""

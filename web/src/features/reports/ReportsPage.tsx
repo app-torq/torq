@@ -106,6 +106,9 @@ export function ReportsPage() {
                     { label: t('breakdown.accessories'), value: r.by_source.accessories_cents ?? 0, color: 'bg-violet-400' },
                   ]}
                 />
+                {(r.accessory_refunds_cents ?? 0) > 0 && (
+                  <p className="mt-3 text-xs text-zinc-400">{t('breakdown.refunds', { amount: fmt.money(r.accessory_refunds_cents ?? 0) })}</p>
+                )}
               </Card>
               <Card title={t('breakdown.byType')}>
                 <Meter
