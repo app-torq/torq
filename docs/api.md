@@ -467,6 +467,12 @@ corrected or deleted.
   value, or a higher reading recorded after it. When that lowers the current value, the request needs
   `confirm_decrease` (`409 odometer.decrease_requires_confirmation` / `hour_meter.…`, same params as the manual
   update); a large jump needs `confirm_large_jump`.
+- A corrected value below the reading before it (the newest other reading on or before its date) also needs
+  `confirm_decrease`. That error adds `previous_km` / `previous_hours` and `previous_date`, so a client can say which
+  reading it is below and offer a note (an instrument cluster or engine was replaced).
+- Readings carry an optional `note` (up to 200 characters), shown to callers with `notes.view`. `PATCH` takes `note`
+  (absent keeps it, `""` clears it; a note alone is not a correction), and so do the manual updates
+  (`POST /vehicles/{id}/odometer`, `POST /hour-meters/{id}/readings`). Without `notes.view` a sent note is ignored.
 - Readings with `service_log_id` or `repair_log_id` belong to that record: `409 odometer.reading_linked` /
   `hour_meter.reading_linked`. Change them by editing the service entry or project.
 - The last remaining reading can't be deleted: `409 odometer.last_reading` / `hour_meter.last_reading`.

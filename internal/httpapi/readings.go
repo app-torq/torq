@@ -26,6 +26,23 @@ type readingTrail struct {
 	DeletedAt           *string `json:"deleted_at,omitempty"`
 }
 
+// readingNote is the note sent with a correction or quick update; roles
+// without notes.view can't change it (#80).
+func readingNote(r *http.Request, note *string) *string {
+	if !visibilityOf(r.Context()).notes {
+		return nil
+	}
+	return note
+}
+
+// shownNote is a reading's note for the response: empty or hidden notes are left out.
+func shownNote(r *http.Request, note string) string {
+	if !visibilityOf(r.Context()).notes {
+		return ""
+	}
+	return note
+}
+
 func linksOf(serviceLogID, repairLogID sql.NullInt64) readingLinks {
 	return readingLinks{ServiceLogID: intPtr(serviceLogID), RepairLogID: intPtr(repairLogID)}
 }
@@ -65,6 +82,7 @@ func (s *Server) patchOdometerReading(w http.ResponseWriter, r *http.Request) er
 	var in struct {
 		OdometerKm       *int64  `json:"odometer_km"`
 		ReadingDate      *string `json:"reading_date"`
+		Note             *string `json:"note"`
 		ConfirmDecrease  bool    `json:"confirm_decrease"`
 		ConfirmLargeJump bool    `json:"confirm_large_jump"`
 	}
@@ -72,7 +90,7 @@ func (s *Server) patchOdometerReading(w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 	v, err := s.vehicles.CorrectReading(r.Context(), id, readingID, vehicles.ReadingCorrection{
-		Value: in.OdometerKm, ReadingDate: in.ReadingDate, ConfirmDecrease: in.ConfirmDecrease, ConfirmLargeJump: in.ConfirmLargeJump,
+		Value: in.OdometerKm, ReadingDate: in.ReadingDate, Note: readingNote(r, in.Note), ConfirmDecrease: in.ConfirmDecrease, ConfirmLargeJump: in.ConfirmLargeJump,
 	})
 	if err != nil {
 		return err
@@ -112,6 +130,7 @@ func (s *Server) patchHoursReading(w http.ResponseWriter, r *http.Request) error
 	var in struct {
 		Hours            *float64 `json:"hours"`
 		ReadingDate      *string  `json:"reading_date"`
+		Note             *string  `json:"note"`
 		ConfirmDecrease  bool     `json:"confirm_decrease"`
 		ConfirmLargeJump bool     `json:"confirm_large_jump"`
 	}
@@ -128,7 +147,7 @@ func (s *Server) patchHoursReading(w http.ResponseWriter, r *http.Request) error
 		tenths = &t
 	}
 	v, err := s.vehicles.CorrectHoursReading(r.Context(), id, readingID, vehicles.ReadingCorrection{
-		Value: tenths, ReadingDate: in.ReadingDate, ConfirmDecrease: in.ConfirmDecrease, ConfirmLargeJump: in.ConfirmLargeJump,
+		Value: tenths, ReadingDate: in.ReadingDate, Note: readingNote(r, in.Note), ConfirmDecrease: in.ConfirmDecrease, ConfirmLargeJump: in.ConfirmLargeJump,
 	})
 	if err != nil {
 		return err
@@ -161,4 +180,12 @@ func boolInt(b bool) int64 {
 		return 1
 	}
 	return 0
+}
+
+// deref is the string or "" for nil.
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

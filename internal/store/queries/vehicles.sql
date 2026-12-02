@@ -36,14 +36,14 @@ DELETE FROM vehicles WHERE id = ?;
 UPDATE vehicles SET current_odometer_km = ?, updated_at = ? WHERE id = ?;
 
 -- name: InsertOdometerReading :one
-INSERT INTO odometer_readings (vehicle_id, reading_date, odometer_km, source, created_at)
-VALUES (?, ?, ?, ?, ?)
+INSERT INTO odometer_readings (vehicle_id, reading_date, odometer_km, source, created_at, note)
+VALUES (?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: ListOdometerReadings :many
 -- Deleted readings only with include_deleted (mark_reading_corrections, #80).
 SELECT id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id, repair_log_id,
-       original_odometer_km, original_reading_date, corrected_at, deleted_at
+       original_odometer_km, original_reading_date, corrected_at, deleted_at, note
 FROM odometer_readings
 WHERE vehicle_id = sqlc.arg(vehicle_id)
   AND (deleted_at IS NULL OR CAST(sqlc.arg(include_deleted) AS INTEGER) = 1)
@@ -60,7 +60,8 @@ SELECT * FROM odometer_readings WHERE id = ? AND vehicle_id = ? AND deleted_at I
 UPDATE odometer_readings
 SET original_odometer_km  = COALESCE(original_odometer_km, odometer_km),
     original_reading_date = COALESCE(original_reading_date, reading_date),
-    odometer_km = sqlc.arg(odometer_km), reading_date = sqlc.arg(reading_date), corrected_at = sqlc.arg(corrected_at)
+    odometer_km = sqlc.arg(odometer_km), reading_date = sqlc.arg(reading_date), corrected_at = sqlc.arg(corrected_at),
+    note = sqlc.arg(note)
 WHERE id = sqlc.arg(id);
 
 -- name: SoftDeleteOdometerReading :exec
@@ -124,3 +125,7 @@ UPDATE vehicle_spec_entries SET sort_order = ? WHERE id = ? AND vehicle_id = ?;
 
 -- name: MaxSpecEntryOrder :one
 SELECT CAST(COALESCE(MAX(sort_order), 0) AS INTEGER) FROM vehicle_spec_entries WHERE vehicle_id = ?;
+
+-- name: SetOdometerReadingNote :exec
+-- A note alone doesn't count as a correction (#80).
+UPDATE odometer_readings SET note = ? WHERE id = ?;

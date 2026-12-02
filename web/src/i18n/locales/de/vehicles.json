@@ -69,7 +69,7 @@
     "current": "Aktuell: {{value}}",
     "updated": "Kilometerstand aktualisiert.",
     "decreaseTitle": "Kilometerstand verringern?",
-    "decreaseBody": "Der aktuelle Stand ist {{current}}. Auf {{next}} setzen? Nur zum Korrigieren von Tippfehlern verwenden.",
+    "decreaseBody": "Der aktuelle Stand ist {{current}}. Auf {{next}} setzen? Nur zum Korrigieren von Tippfehlern oder nach dem Tausch des Kombiinstruments oder des Motors. Eine Notiz erklärt es in der Historie.",
     "jumpTitle": "Großer Sprung",
     "jumpBody": "{{next}} ist ein großer Sprung gegenüber {{current}}. Stimmt das?",
     "history": "Ablesungen",
@@ -168,7 +168,7 @@
     "update": "Stunden aktualisieren",
     "newValue": "Neuer Stand ({{name}})",
     "decreaseTitle": "Stunden verringern?",
-    "decreaseBody": "Der aktuelle Stand ist {{current}}. Auf {{next}} setzen? Nur zum Korrigieren von Tippfehlern oder nach einem Zählertausch verwenden.",
+    "decreaseBody": "Der aktuelle Stand ist {{current}}. Auf {{next}} setzen? Nur zum Korrigieren von Tippfehlern oder nach dem Tausch des Zählers oder des Motors. Eine Notiz erklärt es in der Historie.",
     "jumpTitle": "Großer Sprung",
     "jumpBody": "{{next}} ist ein großer Sprung gegenüber {{current}}. Stimmt das?",
     "rename": "Zähler umbenennen",
@@ -264,9 +264,15 @@
     "decreaseBody": "Diese Änderung verringert den aktuellen Stand von {{current}}. Fortfahren?",
     "jumpBody": "Diese Änderung erhöht den aktuellen Stand von {{current}} sehr stark. Stimmt das?",
     "lastReading": "Ein Fahrzeug behält mindestens eine Ablesung. Korrigiere sie stattdessen.",
-    "corrected": "Korrigiert, vorher {{value}} am {{date}}",
+    "corrected": "Korrigiert",
     "deleted": "Gelöscht",
     "openService": "Serviceeintrag öffnen, um diese Ablesung zu ändern",
-    "openRepair": "Projekt öffnen, um diese Ablesung zu ändern"
+    "openRepair": "Projekt öffnen, um diese Ablesung zu ändern",
+    "correctedDetail": "War {{value}} am {{date}}, korrigiert am {{at}}.",
+    "showCorrection": "Ursprünglichen Stand zeigen",
+    "belowPrevious": "{{value}} liegt unter dem Stand davor, {{previous}} am {{date}}. Wenn das stimmt, etwa nach dem Tausch des Kombiinstruments, des Zählers oder des Motors, füge eine Notiz hinzu, damit die Historie es erklärt.",
+    "note": "Notiz",
+    "notePlaceholder": "z. B. Kombiinstrument getauscht",
+    "belowPreviousTitle": "Niedriger als der Stand davor?"
   }
 }

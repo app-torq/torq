@@ -57,6 +57,7 @@ func (s *Service) AfterHistoryChange(ctx context.Context, tx *sql.Tx, vehicleID 
 type QuickUpdateInput struct {
 	OdometerKm       int64
 	ReadingDate      string // default today
+	Note             string // e.g. why the odometer went down (#80)
 	ConfirmDecrease  bool
 	ConfirmLargeJump bool
 }
@@ -75,6 +76,7 @@ func (s *Service) QuickUpdate(ctx context.Context, vehicleID int64, in QuickUpda
 	} else {
 		v.Check(in.ReadingDate > today, "reading_date", "validation.future_date")
 	}
+	checkNote(&in.Note, &v)
 	if err := v.Err(); err != nil {
 		return store.Vehicle{}, err
 	}
@@ -96,7 +98,7 @@ func (s *Service) QuickUpdate(ctx context.Context, vehicleID int64, in QuickUpda
 		}
 		now := clock.Timestamp(s.Clock.Now())
 		if _, err := q.InsertOdometerReading(ctx, store.InsertOdometerReadingParams{
-			VehicleID: vehicleID, ReadingDate: in.ReadingDate, OdometerKm: in.OdometerKm, Source: SourceQuickUpdate, CreatedAt: now,
+			VehicleID: vehicleID, ReadingDate: in.ReadingDate, OdometerKm: in.OdometerKm, Source: SourceQuickUpdate, CreatedAt: now, Note: in.Note,
 		}); err != nil {
 			return err
 		}

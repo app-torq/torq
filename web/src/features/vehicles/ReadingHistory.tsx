@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { ExternalLink, Pencil, Trash2 } from 'lucide-react'
+import { ExternalLink, MessageSquareText, Pencil, Trash2 } from 'lucide-react'
 import { api, isApiError } from '../../lib/api'
 import { fieldErrors, useErrorText } from '../../lib/errors'
+import { useCan } from '../../lib/permissions'
 import { useFormat } from '../../lib/useFormat'
 import type { ReadingSource } from '../../lib/types'
 import { IconButton, Button } from '../../components/Button'
@@ -23,6 +24,7 @@ export interface HistoryRow {
   service_log_id?: number
   repair_log_id?: number
   original_value?: number | undefined
+  note?: string
   original_reading_date?: string
   corrected_at?: string
   deleted_at?: string
@@ -44,7 +46,28 @@ export interface ReadingKind {
   current: number
 }
 
-type Pending = { kind: 'decrease' | 'jump'; send: () => void }
+/** The reading a corrected value would fall below, from the error params. */
+type Previous = { value: number; date: string }
+
+type Pending = { kind: 'decrease' | 'jump'; previous?: Previous; send: () => void }
+
+/** A reading's note, e.g. why it is lower than the one before (#80). */
+export function ReadingNoteField({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string | undefined }) {
+  const { t } = useTranslation('vehicles')
+  return (
+    <TextField
+      label={t('readings.note')}
+      value={value}
+      onChange={onChange}
+      placeholder={t('readings.notePlaceholder')}
+      maxLength={200}
+      error={error}
+      optional
+      // Enter would submit the quick update form behind the dialog.
+      onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }}
+    />
+  )
+}
 
 /**
  * A reading history with corrections (#80): readings of the initial value, a
@@ -56,6 +79,15 @@ export function ReadingHistory({ rows, kind, editable }: { rows: HistoryRow[]; k
   const fmt = useFormat()
   const [editing, setEditing] = useState<HistoryRow | null>(null)
   const [deleting, setDeleting] = useState<HistoryRow | null>(null)
+  const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
+  const toggle = (id: number) => {
+    setOpen((cur) => {
+      const next = new Set(cur)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
   return (
     <>
       <div className="max-h-72 overflow-y-auto">
@@ -64,22 +96,25 @@ export function ReadingHistory({ rows, kind, editable }: { rows: HistoryRow[]; k
             {rows.map((r) => {
               const deleted = r.deleted_at !== undefined
               const linkTo = r.service_log_id ? `/service/${r.service_log_id}` : r.repair_log_id ? `/repairs/${r.repair_log_id}` : null
+              const corrected = r.corrected_at !== undefined
+              const expanded = corrected && open.has(r.id)
+              const note = r.note ?? ''
               return (
-                <tr key={r.id}>
+                <Fragment key={r.id}>
+                <tr>
                   <td className={`tabular-nums ${deleted ? 'text-zinc-500 line-through' : 'text-zinc-400'}`}>{fmt.date(r.reading_date)}</td>
                   <td className={`tabular-nums ${deleted ? 'text-zinc-500 line-through' : 'text-zinc-100'}`}>{kind.format(r.value)}</td>
                   <td className="text-zinc-400">
                     <span className="flex flex-wrap items-center gap-1.5">
                       {t(`odometer.sources.${r.source}`)}
                       {deleted && <Badge tone="red">{t('readings.deleted')}</Badge>}
-                      {r.corrected_at !== undefined && (
-                        <Badge tone="amber">
-                          {t('readings.corrected', {
-                            value: r.original_value !== undefined ? kind.format(r.original_value) : '',
-                            date: r.original_reading_date ? fmt.date(r.original_reading_date) : '',
-                          })}
-                        </Badge>
+                      {corrected && (
+                        // Compact; the original value opens below the row.
+                        <button type="button" className="focus-ring rounded" aria-expanded={expanded} title={t('readings.showCorrection')} onClick={() => { toggle(r.id) }}>
+                          <Badge tone="amber">{t('readings.corrected')}</Badge>
+                        </button>
                       )}
+                      {note !== '' && <MessageSquareText size={13} className="text-zinc-500" aria-hidden />}
                     </span>
                   </td>
                   <td className="w-0 whitespace-nowrap text-right">
@@ -105,6 +140,26 @@ export function ReadingHistory({ rows, kind, editable }: { rows: HistoryRow[]; k
                     )}
                   </td>
                 </tr>
+                {(expanded || note !== '') && (
+                  <tr>
+                    <td colSpan={4} className="border-t-0! pt-0! text-xs text-zinc-400">
+                      {/* No intrinsic width, so a long note wraps instead of widening the table. */}
+                      <div className="space-y-0.5 [contain:inline-size]">
+                        {expanded && (
+                          <p>
+                            {t('readings.correctedDetail', {
+                              value: r.original_value !== undefined ? kind.format(r.original_value) : kind.format(r.value),
+                              date: fmt.date(r.original_reading_date ?? r.reading_date),
+                              at: r.corrected_at ? fmt.dateTime(r.corrected_at) : '',
+                            })}
+                          </p>
+                        )}
+                        {note !== '' && <p className="break-words text-zinc-300"><span className="sr-only">{t('readings.note')}: </span>{note}</p>}
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               )
             })}
           </tbody>
@@ -121,7 +176,11 @@ function useConfirmations(kind: ReadingKind) {
   const [pending, setPending] = useState<Pending | null>(null)
   const ask = (err: unknown, retry: (confirm: { decrease: boolean; jump: boolean }) => void, sent: { decrease: boolean; jump: boolean }) => {
     if (isApiError(err, `${kind.codePrefix}.decrease_requires_confirmation`)) {
-      setPending({ kind: 'decrease', send: () => { retry({ ...sent, decrease: true }) } })
+      // Below the reading before: the server names it (previous_km / previous_hours).
+      const value = err.params[kind.field === 'odometer_km' ? 'previous_km' : 'previous_hours']
+      const date = err.params.previous_date
+      const previous = typeof value === 'number' && typeof date === 'string' ? { value, date } : undefined
+      setPending({ kind: 'decrease', ...(previous ? { previous } : {}), send: () => { retry({ ...sent, decrease: true }) } })
       return true
     }
     if (isApiError(err, `${kind.codePrefix}.large_jump_requires_confirmation`)) {
@@ -133,14 +192,37 @@ function useConfirmations(kind: ReadingKind) {
   return { pending, setPending, ask }
 }
 
-function ConfirmChange({ pending, kind, busy, onClose }: { pending: Pending | null; kind: ReadingKind; busy: boolean; onClose: () => void }) {
+function ConfirmChange({ pending, kind, busy, value, note, onClose }: {
+  pending: Pending | null
+  kind: ReadingKind
+  busy: boolean
+  /** The corrected value, for the warning about the reading before. */
+  value?: number | undefined
+  /** A note field, offered when the value goes down. */
+  note?: ReactNode
+  onClose: () => void
+}) {
   const { t } = useTranslation('vehicles')
+  const fmt = useFormat()
   const current = kind.format(kind.current)
+  const previous = pending?.previous
+  const decreaseBody = (
+    <div className="space-y-4">
+      {previous && value !== undefined ? (
+        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-200">
+          {t('readings.belowPrevious', { value: kind.format(value), previous: kind.format(previous.value), date: fmt.date(previous.date) })}
+        </p>
+      ) : (
+        <p>{t('readings.decreaseBody', { current })}</p>
+      )}
+      {note}
+    </div>
+  )
   return (
     <ConfirmDialog
       open={pending !== null}
-      title={pending?.kind === 'jump' ? t('odometer.jumpTitle') : t('readings.decreaseTitle')}
-      body={pending?.kind === 'jump' ? t('readings.jumpBody', { current }) : t('readings.decreaseBody', { current })}
+      title={pending?.kind === 'jump' ? t('odometer.jumpTitle') : previous && value !== undefined ? t('readings.belowPreviousTitle') : t('readings.decreaseTitle')}
+      body={pending?.kind === 'jump' ? t('readings.jumpBody', { current }) : decreaseBody}
       confirmLabel={t('common:actions.confirm')}
       danger={pending?.kind === 'decrease'}
       busy={busy}
@@ -156,11 +238,19 @@ function EditReadingDialog({ row, kind, onClose }: { row: HistoryRow; kind: Read
   const errorText = useErrorText()
   const [text, setText] = useState(() => kind.toInput(row.value))
   const [date, setDate] = useState(row.reading_date)
+  const seesNotes = useCan('notes.view')
+  const [note, setNote] = useState(row.note ?? '')
   const [local, setLocal] = useState<string | undefined>()
   const { pending, setPending, ask } = useConfirmations(kind)
   const save = useMutation({
     mutationFn: (p: { value: number; decrease: boolean; jump: boolean }) =>
-      api.patch(`${kind.path}/${row.id}`, { [kind.field]: p.value, reading_date: date, confirm_decrease: p.decrease, confirm_large_jump: p.jump }),
+      api.patch(`${kind.path}/${row.id}`, {
+        [kind.field]: p.value,
+        reading_date: date,
+        ...(seesNotes ? { note } : {}),
+        confirm_decrease: p.decrease,
+        confirm_large_jump: p.jump,
+      }),
     onSuccess: async () => {
       setPending(null)
       await invalidateOdometerDependents(qc)
@@ -200,9 +290,17 @@ function EditReadingDialog({ row, kind, onClose }: { row: HistoryRow; kind: Read
           {generic && <ErrorBanner message={errorText(save.error)} />}
           <NumberField label={t('readings.value')} value={text} onChange={setText} unit={kind.unitLabel} decimal={kind.decimal} error={local ?? fe[kind.field]} autoFocus />
           <TextField label={t('odometer.date')} type="date" value={date} onChange={setDate} error={fe.reading_date} />
+          {seesNotes && <ReadingNoteField value={note} onChange={setNote} error={fe.note} />}
         </div>
       </Dialog>
-      <ConfirmChange pending={pending} kind={kind} busy={save.isPending} onClose={() => { setPending(null); save.reset() }} />
+      <ConfirmChange
+        pending={pending}
+        kind={kind}
+        busy={save.isPending}
+        value={save.variables?.value}
+        note={seesNotes ? <ReadingNoteField value={note} onChange={setNote} /> : undefined}
+        onClose={() => { setPending(null); save.reset() }}
+      />
     </>
   )
 }

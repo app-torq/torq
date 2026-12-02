@@ -2483,7 +2483,7 @@ paths:
     patch:
       operationId: correctOdometerReading
       summary: Correct a reading
-      description: "API level 21. Changes the value or date of a reading from the initial value, a manual update or a completed reminder. Readings of a service entry or project are changed through that record (odometer.reading_linked). The current odometer becomes the newest reading again; lowering it needs confirm_decrease, a large jump confirm_large_jump. The first original value is kept."
+      description: "API level 21. Changes the value or date of a reading from the initial value, a manual update or a completed reminder. Readings of a service entry or project are changed through that record (odometer.reading_linked). The current odometer becomes the newest reading again; lowering it needs confirm_decrease, a large jump confirm_large_jump. A value below the reading before also needs confirm_decrease; that error carries previous_km and previous_date. Changing only the note is not a correction. The first original value is kept."
       x-torq-access: member
       x-torq-permission: vehicles.edit
       security:
@@ -2509,6 +2509,9 @@ paths:
                 reading_date:
                   type: string
                   description: YYYY-MM-DD, not in the future.
+                note:
+                  type: string
+                  description: "API level 21. Absent keeps the stored note, an empty string clears it. Up to 200 characters, e.g. why the value is lower than the reading before. Ignored without notes.view."
                 confirm_decrease:
                   type: boolean
                 confirm_large_jump:
@@ -2627,6 +2630,9 @@ paths:
             schema:
               type: object
               properties:
+                note:
+                  type: string
+                  description: "API level 21. Up to 200 characters, e.g. why the value is lower than the reading before. Ignored without notes.view."
                 confirm_decrease:
                   type: boolean
                 confirm_large_jump:
@@ -2863,6 +2869,9 @@ paths:
             schema:
               type: object
               properties:
+                note:
+                  type: string
+                  description: "API level 21. Up to 200 characters, e.g. why the value is lower than the reading before. Ignored without notes.view."
                 confirm_decrease:
                   type: boolean
                 confirm_large_jump:
@@ -2901,7 +2910,7 @@ paths:
     patch:
       operationId: correctHoursReading
       summary: Correct a reading
-      description: "API level 21. Changes the value or date of a reading from the initial value, a manual update or a completed reminder. Readings of a service entry or project are changed through that record (hour_meter.reading_linked). The current hours becomes the newest reading again; lowering it needs confirm_decrease, a large jump confirm_large_jump. The first original value is kept."
+      description: "API level 21. Changes the value or date of a reading from the initial value, a manual update or a completed reminder. Readings of a service entry or project are changed through that record (hour_meter.reading_linked). The current hours becomes the newest reading again; lowering it needs confirm_decrease, a large jump confirm_large_jump. A value below the reading before also needs confirm_decrease; that error carries previous_hours and previous_date. Changing only the note is not a correction. The first original value is kept."
       x-torq-access: member
       x-torq-permission: vehicles.edit
       security:
@@ -2927,6 +2936,9 @@ paths:
                 reading_date:
                   type: string
                   description: YYYY-MM-DD, not in the future.
+                note:
+                  type: string
+                  description: "API level 21. Absent keeps the stored note, an empty string clears it. Up to 200 characters, e.g. why the value is lower than the reading before. Ignored without notes.view."
                 confirm_decrease:
                   type: boolean
                 confirm_large_jump:
@@ -6972,6 +6984,9 @@ components:
         source:
           type: string
           description: "initial, quick_update, service_log, repair_completion or reminder_done."
+        note:
+          type: string
+          description: "API level 21. Note on the reading; left out when empty or without notes.view."
         original_hours:
           type: number
           description: "API level 21. Value before the first correction; only while mark_reading_corrections is on."
@@ -7560,6 +7575,9 @@ components:
         source:
           type: string
           description: initial, quick_update, service_log, reminder_done or repair_completion.
+        note:
+          type: string
+          description: "API level 21. Note on the reading; left out when empty or without notes.view."
         original_odometer_km:
           type: integer
           description: "API level 21. Value before the first correction; only while mark_reading_corrections is on."

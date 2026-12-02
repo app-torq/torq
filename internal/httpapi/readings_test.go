@@ -2,7 +2,10 @@ package httpapi
 
 import (
 	"net/http"
+	"strings"
 	"testing"
+
+	"github.com/app-torq/torq/internal/auth"
 )
 
 // Corrected and deleted readings (#80).
@@ -179,5 +182,63 @@ func TestCorrectHourMeterReadings(t *testing.T) {
 	c.call(http.MethodDelete, path, map[string]any{"confirm_decrease": true}, http.StatusOK, nil)
 	if code := c.errorCode(http.MethodDelete, base+"/readings/"+itoa(rs.Items[1].ID), nil, http.StatusConflict); code != "hour_meter.last_reading" {
 		t.Fatalf("last %q", code)
+	}
+}
+
+func TestReadingNotesAndPreviousReading(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+	v := createVehicle(t, adm, 1000)
+	base := "/vehicles/" + itoa(v.ID)
+	adm.call(http.MethodPost, base+"/odometer", map[string]any{"odometer_km": 2000, "confirm_large_jump": true}, http.StatusOK, nil)
+	adm.call(http.MethodPost, base+"/odometer", map[string]any{"odometer_km": 3000}, http.StatusOK, nil)
+	rs := odometerReadings(t, adm, v.ID)
+	path := base + "/odometer-readings/" + itoa(rs[0].ID)
+
+	// Below the reading before: the error names it.
+	var conflict struct {
+		Error struct {
+			Code   string         `json:"code"`
+			Params map[string]any `json:"params"`
+		} `json:"error"`
+	}
+	adm.call(http.MethodPatch, path, map[string]any{"odometer_km": 1500}, http.StatusConflict, &conflict)
+	if p := conflict.Error.Params; conflict.Error.Code != "odometer.decrease_requires_confirmation" || p["previous_km"] != float64(2000) || p["previous_date"] == nil {
+		t.Fatalf("conflict %+v", conflict.Error)
+	}
+	adm.call(http.MethodPatch, path, map[string]any{"odometer_km": 1500, "note": "Replaced the instrument cluster", "confirm_decrease": true}, http.StatusOK, nil)
+	if r := odometerReadings(t, adm, v.ID); r[1].Note != "Replaced the instrument cluster" && r[0].Note != "Replaced the instrument cluster" {
+		t.Fatalf("note %+v", r)
+	}
+	if code := adm.errorCode(http.MethodPatch, path, map[string]any{"note": strings.Repeat("x", 201)}, http.StatusUnprocessableEntity); code != "validation.failed" {
+		t.Fatalf("long note %q", code)
+	}
+
+	// Without notes.view the note is neither shown nor changed.
+	noNotes := roleUser(t, e, adm, "NoNotes", without(auth.PermNotesView))
+	for _, r := range odometerReadings(t, noNotes, v.ID) {
+		if r.Note != "" {
+			t.Fatalf("note shown without notes.view: %+v", r)
+		}
+	}
+	noNotes.call(http.MethodPatch, path, map[string]any{"note": ""}, http.StatusOK, nil)
+	found := false
+	for _, r := range odometerReadings(t, adm, v.ID) {
+		found = found || r.Note == "Replaced the instrument cluster"
+	}
+	if !found {
+		t.Fatal("note changed without notes.view")
+	}
+
+	// Hour meter quick updates take a note.
+	var meter struct {
+		HourMeter hourMeterJSON `json:"hour_meter"`
+	}
+	adm.call(http.MethodPost, base+"/hour-meters", map[string]any{"name": "Engine", "hours": 1000}, http.StatusCreated, &meter)
+	adm.call(http.MethodPost, "/hour-meters/"+itoa(meter.HourMeter.ID)+"/readings", map[string]any{"hours": 2, "note": "New engine", "confirm_decrease": true}, http.StatusOK, nil)
+	var hrs listResponse[hoursReadingJSON]
+	adm.call(http.MethodGet, "/hour-meters/"+itoa(meter.HourMeter.ID)+"/readings", nil, http.StatusOK, &hrs)
+	if len(hrs.Items) != 2 || hrs.Items[1].Hours != 2 || hrs.Items[1].Note != "New engine" {
+		t.Fatalf("hours note %+v", hrs.Items)
 	}
 }

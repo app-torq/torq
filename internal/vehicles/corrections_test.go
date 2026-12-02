@@ -2,7 +2,10 @@ package vehicles
 
 import (
 	"database/sql"
+	"strings"
 	"testing"
+
+	"github.com/app-torq/torq/internal/apperr"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -12,11 +15,11 @@ func TestCurrentFrom(t *testing.T) {
 		rs   []liveReading
 		want int64
 	}{
-		"newest manual":            {[]liveReading{{"2026-10-02", 1200, SourceQuickUpdate}, {"2026-10-01", 1000, SourceInitial}}, 1200},
-		"swap lowers":              {[]liveReading{{"2026-10-02", 50, SourceQuickUpdate}, {"2026-10-01", 1000, SourceInitial}}, 50},
-		"service after manual":     {[]liveReading{{"2026-10-03", 1300, SourceServiceLog}, {"2026-10-02", 1200, SourceQuickUpdate}}, 1300},
-		"backdated service higher": {[]liveReading{{"2026-10-02", 1200, SourceQuickUpdate}, {"2026-10-01", 1250, SourceServiceLog}, {"2026-09-01", 900, SourceInitial}}, 1200},
-		"no set point":             {[]liveReading{{"2026-10-02", 1200, SourceReminderDone}, {"2026-10-01", 1250, SourceServiceLog}}, 1250},
+		"newest manual":            {[]liveReading{{0, "2026-10-02", 1200, SourceQuickUpdate}, {0, "2026-10-01", 1000, SourceInitial}}, 1200},
+		"swap lowers":              {[]liveReading{{0, "2026-10-02", 50, SourceQuickUpdate}, {0, "2026-10-01", 1000, SourceInitial}}, 50},
+		"service after manual":     {[]liveReading{{0, "2026-10-03", 1300, SourceServiceLog}, {0, "2026-10-02", 1200, SourceQuickUpdate}}, 1300},
+		"backdated service higher": {[]liveReading{{0, "2026-10-02", 1200, SourceQuickUpdate}, {0, "2026-10-01", 1250, SourceServiceLog}, {0, "2026-09-01", 900, SourceInitial}}, 1200},
+		"no set point":             {[]liveReading{{0, "2026-10-02", 1200, SourceReminderDone}, {0, "2026-10-01", 1250, SourceServiceLog}}, 1250},
 	} {
 		if got, _ := currentFrom(tc.rs); got != tc.want {
 			t.Errorf("%s: %d, want %d", name, got, tc.want)
@@ -166,5 +169,59 @@ func TestCorrectHoursReading(t *testing.T) {
 	}
 	if _, err := s.DeleteHoursReading(ctx, m.ID, rs[1].ID, true); conflictCode(t, err) != "hour_meter.last_reading" {
 		t.Fatalf("last: %v", err)
+	}
+}
+
+func TestCorrectionBelowPreviousReading(t *testing.T) {
+	s, ctx := newService(t)
+	v := createS203(t, s, 1000)
+	for _, km := range []int64{2000, 3000} {
+		if _, err := s.QuickUpdate(ctx, v.ID, QuickUpdateInput{OdometerKm: km, ConfirmLargeJump: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rs, _ := s.Readings(ctx, v.ID, "", "", false)
+	newest, middle := rs[0], rs[1]
+
+	// Going below the reading before asks first and names that reading.
+	_, err := s.CorrectReading(ctx, v.ID, newest.ID, ReadingCorrection{Value: ptr[int64](1500)})
+	e, ok := apperr.As(err)
+	if !ok || e.Code != "odometer.decrease_requires_confirmation" || e.Params["previous_km"] != int64(2000) || e.Params["previous_date"] != "2026-10-30" {
+		t.Fatalf("below previous: %+v", err)
+	}
+	// Confirmed with a note that explains it.
+	if _, err := s.CorrectReading(ctx, v.ID, newest.ID, ReadingCorrection{Value: ptr[int64](1500), Note: ptr("  Replaced the instrument cluster "), ConfirmDecrease: true}); err != nil {
+		t.Fatal(err)
+	}
+	// A note alone is not a correction.
+	if _, err := s.CorrectReading(ctx, v.ID, middle.ID, ReadingCorrection{Note: ptr("Checked at the MOT")}); err != nil {
+		t.Fatal(err)
+	}
+	rs, _ = s.Readings(ctx, v.ID, "", "", true)
+	byID := map[int64]int{}
+	for i, r := range rs {
+		byID[r.ID] = i
+	}
+	if r := rs[byID[newest.ID]]; r.Note != "Replaced the instrument cluster" || !r.CorrectedAt.Valid {
+		t.Fatalf("noted correction %+v", r)
+	}
+	if r := rs[byID[middle.ID]]; r.Note != "Checked at the MOT" || r.CorrectedAt.Valid || r.OdometerKm != 2000 {
+		t.Fatalf("note only %+v", r)
+	}
+	long := strings.Repeat("x", MaxReadingNote+1)
+	if _, err := s.CorrectReading(ctx, v.ID, middle.ID, ReadingCorrection{Note: &long}); err == nil {
+		t.Fatal("long note accepted")
+	}
+	// Quick updates take a note too.
+	if _, err := s.QuickUpdate(ctx, v.ID, QuickUpdateInput{OdometerKm: 100, ConfirmDecrease: true, Note: "New engine"}); err != nil {
+		t.Fatal(err)
+	}
+	rs, _ = s.Readings(ctx, v.ID, "", "", false)
+	found := false
+	for _, r := range rs {
+		found = found || (r.OdometerKm == 100 && r.Note == "New engine")
+	}
+	if !found {
+		t.Fatalf("quick update note %+v", rs)
 	}
 }

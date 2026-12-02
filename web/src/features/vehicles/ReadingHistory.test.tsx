@@ -19,7 +19,7 @@ const kind: ReadingKind = {
 
 const rows: HistoryRow[] = [
   { id: 3, reading_date: '2026-10-30', value: 1520300, source: 'quick_update' },
-  { id: 2, reading_date: '2026-10-20', value: 1200, source: 'service_log', service_log_id: 9 },
+  { id: 2, reading_date: '2026-10-20', value: 1200, source: 'service_log', service_log_id: 9, note: 'Checked at the MOT' },
   { id: 1, reading_date: '2026-10-01', value: 1000, source: 'initial', corrected_at: '2026-10-02T10:00:00Z', original_value: 100, original_reading_date: '2026-09-30' },
   { id: 0, reading_date: '2026-09-01', value: 900, source: 'quick_update', deleted_at: '2026-10-02T10:00:00Z' },
 ]
@@ -46,9 +46,40 @@ describe('ReadingHistory', () => {
     expect(within(rowAt(0)).getByRole('button', { name: 'Correct reading' })).toBeInTheDocument()
     expect(within(rowAt(1)).queryByRole('button')).toBeNull()
     expect(within(rowAt(1)).getByRole('link')).toHaveAttribute('href', '/service/9')
-    expect(within(rowAt(2)).getByText(/Corrected, was 100 km/)).toBeInTheDocument()
-    expect(within(rowAt(3)).getByText('Deleted')).toBeInTheDocument()
-    expect(within(rowAt(3)).queryByRole('button')).toBeNull()
+    // A note shows on its own line below its reading.
+    expect(within(rowAt(2)).getByText('Checked at the MOT')).toBeInTheDocument()
+    expect(within(rowAt(4)).getByText('Deleted')).toBeInTheDocument()
+    expect(within(rowAt(4)).queryByRole('button')).toBeNull()
+  })
+
+  it('keeps a correction compact and shows the original value on request', async () => {
+    renderWithApp(<MemoryRouter><ReadingHistory rows={rows} kind={kind} editable /></MemoryRouter>)
+    const badge = within(rowAt(3)).getByRole('button', { name: 'Corrected' })
+    expect(badge).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText(/Was 100 km/)).toBeNull()
+    await userEvent.click(badge)
+    expect(badge).toHaveAttribute('aria-expanded', 'true')
+    expect(within(rowAt(4)).getByText(/Was 100 km on 2026-09-30, corrected on 2026-10-02/)).toBeInTheDocument()
+  })
+
+  it('warns when a correction goes below the reading before and sends a note', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((_, init) => {
+      const body = bodyOf(init) as { confirm_decrease: boolean }
+      return Promise.resolve(body.confirm_decrease
+        ? json({ vehicle: {}, reminders: [] })
+        : json({ error: { code: 'odometer.decrease_requires_confirmation', params: { current_km: 1520300, previous_km: 1200, previous_date: '2026-10-20' } } }, 409))
+    })
+    renderWithApp(<MemoryRouter><ReadingHistory rows={rows} kind={kind} editable /></MemoryRouter>)
+    await userEvent.click(within(rowAt(0)).getByRole('button', { name: 'Correct reading' }))
+    const value = screen.getByLabelText('Value')
+    await userEvent.clear(value)
+    await userEvent.type(value, '50')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/50 km is below the reading before it, 1200 km on 2026-10-20/)).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText(/Note/), 'Replaced the instrument cluster')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    await vi.waitFor(() => { expect(fetchSpy).toHaveBeenCalledTimes(2) })
+    expect(bodyOf(fetchSpy.mock.calls[1]?.[1])).toMatchObject({ odometer_km: 50, note: 'Replaced the instrument cluster', confirm_decrease: true })
   })
 
   it('hides the actions without edit rights', () => {
@@ -75,6 +106,6 @@ describe('ReadingHistory', () => {
     const [url, init] = fetchSpy.mock.calls[1] ?? []
     expect(url).toBe('/api/v1/vehicles/4/odometer-readings/3')
     expect(init?.method).toBe('PATCH')
-    expect(bodyOf(init)).toEqual({ odometer_km: 152030, reading_date: '2026-10-30', confirm_decrease: true, confirm_large_jump: false })
+    expect(bodyOf(init)).toEqual({ odometer_km: 152030, reading_date: '2026-10-30', note: '', confirm_decrease: true, confirm_large_jump: false })
   })
 })

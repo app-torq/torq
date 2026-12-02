@@ -69,7 +69,7 @@
     "current": "Current: {{value}}",
     "updated": "Odometer updated.",
     "decreaseTitle": "Lower the odometer?",
-    "decreaseBody": "The current reading is {{current}}. Set it to {{next}}? Use this only to fix a typo.",
+    "decreaseBody": "The current reading is {{current}}. Set it to {{next}}? Use this to fix a typo, or after replacing the instrument cluster or the engine. A note explains it in the history.",
     "jumpTitle": "Large jump",
     "jumpBody": "{{next}} is a big jump from {{current}}. Is that correct?",
     "history": "Reading history",
@@ -168,7 +168,7 @@
     "update": "Update hours",
     "newValue": "New reading ({{name}})",
     "decreaseTitle": "Lower the hours?",
-    "decreaseBody": "The current reading is {{current}}. Set it to {{next}}? Use this only to fix a typo or after replacing the meter.",
+    "decreaseBody": "The current reading is {{current}}. Set it to {{next}}? Use this to fix a typo, or after replacing the meter or the engine. A note explains it in the history.",
     "jumpTitle": "Large jump",
     "jumpBody": "{{next}} is a big jump from {{current}}. Is that correct?",
     "rename": "Rename hour meter",
@@ -264,9 +264,15 @@
     "decreaseBody": "This change lowers the current reading from {{current}}. Continue?",
     "jumpBody": "This change raises the current reading a lot from {{current}}. Is that correct?",
     "lastReading": "A vehicle keeps at least one reading. Correct it instead.",
-    "corrected": "Corrected, was {{value}} on {{date}}",
+    "corrected": "Corrected",
     "deleted": "Deleted",
     "openService": "Open the service entry to change this reading",
-    "openRepair": "Open the project to change this reading"
+    "openRepair": "Open the project to change this reading",
+    "correctedDetail": "Was {{value}} on {{date}}, corrected on {{at}}.",
+    "showCorrection": "Show the original reading",
+    "belowPrevious": "{{value}} is below the reading before it, {{previous}} on {{date}}. If that is right, for example after replacing the instrument cluster, the meter or the engine, add a note so the history explains it.",
+    "note": "Note",
+    "notePlaceholder": "e.g. Replaced the instrument cluster",
+    "belowPreviousTitle": "Lower than the reading before?"
   }
 }
