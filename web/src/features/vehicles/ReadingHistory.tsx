@@ -11,6 +11,7 @@ import type { ReadingSource } from '../../lib/types'
 import { IconButton, Button } from '../../components/Button'
 import { ConfirmDialog, Dialog } from '../../components/Dialog'
 import { TextField } from '../../components/Field'
+import { DateField } from '../../components/DateField'
 import { NumberField } from '../../components/NumberField'
 import { Badge, ErrorBanner, Table } from '../../components/ui'
 import { invalidateOdometerDependents } from './hooks'
@@ -289,7 +290,7 @@ function EditReadingDialog({ row, kind, onClose }: { row: HistoryRow; kind: Read
           <p className="text-sm text-zinc-400">{t('readings.editHint')}</p>
           {generic && <ErrorBanner message={errorText(save.error)} />}
           <NumberField label={t('readings.value')} value={text} onChange={setText} unit={kind.unitLabel} decimal={kind.decimal} error={local ?? fe[kind.field]} autoFocus />
-          <TextField label={t('odometer.date')} type="date" value={date} onChange={setDate} error={fe.reading_date} />
+          <DateField label={t('odometer.date')} value={date} onChange={setDate} error={fe.reading_date} />
           {seesNotes && <ReadingNoteField value={note} onChange={setNote} error={fe.note} />}
         </div>
       </Dialog>

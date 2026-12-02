@@ -11,6 +11,7 @@ import type { Accessory, Vehicle } from '../../lib/types'
 import { useSession } from '../../app/session'
 import { Button } from '../../components/Button'
 import { TextAreaField, TextField } from '../../components/Field'
+import { DateField } from '../../components/DateField'
 import { NumberField } from '../../components/NumberField'
 import { Card, ErrorBanner, Loading, PageHeader } from '../../components/ui'
 import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
@@ -140,16 +141,16 @@ export function AccessoryForm({ vehicle, accessory }: { vehicle: Vehicle; access
         </Card>
         <Card>
           <div className="form-grid grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <TextField label={t('fields.purchasedOn')} type="date" value={purchasedOn} onChange={setPurchasedOn} error={fe.purchased_on} optional />
-            <TextField label={t('fields.installedOn')} type="date" value={installedOn} onChange={setInstalledOn} error={fe.installed_on} />
+            <DateField label={t('fields.purchasedOn')} value={purchasedOn} onChange={setPurchasedOn} error={fe.purchased_on} optional />
+            <DateField label={t('fields.installedOn')} value={installedOn} onChange={setInstalledOn} error={fe.installed_on} />
             {vehicle.has_odometer && <NumberField label={t('fields.odometer')} unit={t(`common:units.${unit}`)} decimal={false} value={odometer} onChange={setOdometer} error={fe.installed_odometer_km} optional />}
             {meter && <NumberField label={t('fields.hours', { name: meter.name })} unit={t('common:units.h')} value={hours} onChange={setHours} error={fe.installed_hours} optional />}
-            <TextField label={t('fields.warrantyUntil')} type="date" value={warrantyUntil} onChange={setWarrantyUntil} error={fe.warranty_until} optional />
+            <DateField label={t('fields.warrantyUntil')} value={warrantyUntil} onChange={setWarrantyUntil} error={fe.warranty_until} optional />
           </div>
         </Card>
         <Card title={t('removal.title')}>
           <div className="form-grid grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <TextField label={t('fields.removedOn')} type="date" value={removedOn} onChange={setRemovedOn} hint={t('fields.removedHint')} error={fe.removed_on} optional />
+            <DateField label={t('fields.removedOn')} value={removedOn} onChange={setRemovedOn} hint={t('fields.removedHint')} error={fe.removed_on} optional />
             {removedOn !== '' && <>
               {vehicle.has_odometer && <NumberField label={t('fields.removedOdometer')} unit={t(`common:units.${unit}`)} decimal={false} value={removedOdometer} onChange={setRemovedOdometer} error={fe.removed_odometer_km} optional />}
               {meter && <NumberField label={t('fields.removedHours', { name: meter.name })} unit={t('common:units.h')} value={removedHours} onChange={setRemovedHours} error={fe.removed_hours} optional />}

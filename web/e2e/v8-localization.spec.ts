@@ -13,6 +13,15 @@ test('V8: German with DD.MM.YYYY and comma decimals', async ({ page }) => {
 
   await page.goto('/service')
   await expect(page.getByRole('heading', { name: 'Wartungsheft' })).toBeVisible()
+
+  // Date fields take the chosen format, not the browser's (#84).
+  await page.goto('/service/new')
+  const date = page.getByLabel('Datum', { exact: true })
+  await expect(date).toHaveAttribute('placeholder', 'TT.MM.JJJJ')
+  await expect(date).toHaveValue(/^\d{2}\.\d{2}\.\d{4}$/)
+  await date.fill('15.10.2026')
+  await date.blur()
+  await expect(date).toHaveValue('15.10.2026')
   // Restore English for later runs against the same instance.
   await page.request.patch('/api/v1/me/preferences', { data: { locale: 'en', date_format: 'YYYY-MM-DD', number_format: 'point' }, headers: { 'X-Torq-Request': '1' } })
 })

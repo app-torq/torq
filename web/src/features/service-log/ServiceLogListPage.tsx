@@ -10,6 +10,7 @@ import { useErrorText } from '../../lib/errors'
 import { vehicleName, type ListResponse, type ServiceLog } from '../../lib/types'
 import { Button } from '../../components/Button'
 import { inputClass } from '../../components/Field'
+import { DateInput, isFilterDate } from '../../components/DateField'
 import { Badge, EmptyState, ErrorBanner, Loading, PageHeader, Table } from '../../components/ui'
 import { useAnyVehicleCan, useOdometerUnit, useVehicles } from '../vehicles/hooks'
 import { canOn, useCan } from '../../lib/permissions'
@@ -97,8 +98,8 @@ export function ServiceLogListPage({ vehicleId }: { vehicleId?: number }) {
           <option value="">{t('filters.allCategories')}</option>
           {categories.data?.items.map((c) => <option key={c.id} value={c.id}>{categoryLabel(c, t)}</option>)}
         </select>
-        <input type="date" aria-label={t('filters.from')} className={inputClass} value={params.get('from') ?? ''} onChange={(e) => { setParam('from', e.target.value) }} />
-        <input type="date" aria-label={t('filters.to')} className={inputClass} value={params.get('to') ?? ''} onChange={(e) => { setParam('to', e.target.value) }} />
+        <DateInput aria-label={t('filters.from')} value={params.get('from') ?? ''} onChange={(v) => { if (isFilterDate(v)) setParam('from', v) }} />
+        <DateInput aria-label={t('filters.to')} value={params.get('to') ?? ''} onChange={(v) => { if (isFilterDate(v)) setParam('to', v) }} />
         <input type="search" aria-label={t('filters.search')} placeholder={t('filters.search')} className={inputClass} value={q} onChange={(e) => { setQ(e.target.value) }} onBlur={() => { setParam('q', q.trim()) }} />
       </form>
       {logs.isPending && <Loading />}

@@ -132,5 +132,11 @@
     "nav": "Rechtliches",
     "notice": "Impressum",
     "privacy": "Datenschutzerklärung"
+  },
+  "dateInput": {
+    "pick": "Datum auswählen",
+    "dmy": "TT.MM.JJJJ",
+    "mdy": "MM/TT/JJJJ",
+    "ymd": "JJJJ-MM-TT"
   }
 }

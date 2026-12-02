@@ -9,6 +9,7 @@ import { vehicleName, type CostReport, type DistanceUnit } from '../../lib/types
 import { DISTANCE } from '../../lib/units'
 import { useSession } from '../../app/session'
 import { inputClass } from '../../components/Field'
+import { DateInput, isFilterDate } from '../../components/DateField'
 import { Card, ErrorBanner, Loading, PageHeader, Table } from '../../components/ui'
 import { useVehicles } from '../vehicles/hooks'
 
@@ -70,8 +71,8 @@ export function ReportsPage() {
         </select>
         {preset === 'custom' && (
           <>
-            <input type="date" aria-label={t('filters.from')} className={`${inputClass} w-auto`} value={custom.from} onChange={(e) => { setCustom({ ...custom, from: e.target.value }) }} />
-            <input type="date" aria-label={t('filters.to')} className={`${inputClass} w-auto`} value={custom.to} onChange={(e) => { setCustom({ ...custom, to: e.target.value }) }} />
+            <DateInput aria-label={t('filters.from')} className="w-40" value={custom.from} onChange={(v) => { if (isFilterDate(v)) setCustom({ ...custom, from: v }) }} />
+            <DateInput aria-label={t('filters.to')} className="w-40" value={custom.to} onChange={(v) => { if (isFilterDate(v)) setCustom({ ...custom, to: v }) }} />
           </>
         )}
       </div>
