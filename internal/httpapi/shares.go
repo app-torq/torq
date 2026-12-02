@@ -268,6 +268,9 @@ type publicAccessoryJSON struct {
 	WarrantyUntil       *string            `json:"warranty_until"`
 	InstalledOdometerKm *int64             `json:"installed_odometer_km"`
 	InstalledHours      *publicReadingJSON `json:"installed_hours"`
+	// The readings at removal, as in the public PDF (#79); never the refund.
+	RemovedOdometerKm *int64             `json:"removed_odometer_km"`
+	RemovedHours      *publicReadingJSON `json:"removed_hours"`
 }
 
 type publicEntryJSON struct {
@@ -383,7 +386,8 @@ func publicHistory(h reports.History, sh store.VehicleShare) reports.History {
 			out.Accessories = append(out.Accessories, reports.HistoryAccessory{ID: a.ID, Name: a.Name,
 				Manufacturer: a.Manufacturer, Model: a.Model, PartNumber: a.PartNumber, InstalledOn: a.InstalledOn,
 				RemovedOn: a.RemovedOn, WarrantyUntil: a.WarrantyUntil, InstalledOdometerKm: a.InstalledOdometerKm,
-				InstalledHours: a.InstalledHours, Attachments: []reports.HistoryAttachment{}})
+				InstalledHours: a.InstalledHours, RemovedOdometerKm: a.RemovedOdometerKm, RemovedHours: a.RemovedHours,
+				Attachments: []reports.HistoryAttachment{}})
 		}
 	}
 	return out
@@ -458,6 +462,10 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 			}
 			if len(a.InstalledHours) > 0 {
 				out.InstalledHours = &publicReadingJSON{HourMeterID: a.InstalledHours[0].HourMeterID, Hours: a.InstalledHours[0].Hours}
+			}
+			out.RemovedOdometerKm = a.RemovedOdometerKm
+			if len(a.RemovedHours) > 0 {
+				out.RemovedHours = &publicReadingJSON{HourMeterID: a.RemovedHours[0].HourMeterID, Hours: a.RemovedHours[0].Hours}
 			}
 			rec.Accessories = append(rec.Accessories, out)
 		}

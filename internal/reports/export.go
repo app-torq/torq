@@ -173,23 +173,28 @@ type HistoryRepair struct {
 
 // HistoryAccessory is an accessory with its reading at installation.
 type HistoryAccessory struct {
-	ID                    int64               `json:"id"`
-	Name                  string              `json:"name"`
-	Manufacturer          string              `json:"manufacturer"`
-	Model                 string              `json:"model"`
-	PartNumber            string              `json:"part_number"`
-	Supplier              string              `json:"supplier"`
-	PurchasedOn           *string             `json:"purchased_on"`
-	InstalledOn           string              `json:"installed_on"`
-	RemovedOn             *string             `json:"removed_on"`
-	WarrantyUntil         *string             `json:"warranty_until"`
-	InstalledOdometerKm   *int64              `json:"installed_odometer_km"`
-	InstalledHours        []HistoryReading    `json:"installed_meter_readings"`
-	PartCostCents         *int64              `json:"part_cost_cents,omitempty"`
-	InstallationCostCents *int64              `json:"installation_cost_cents,omitempty"`
-	TotalCents            *int64              `json:"total_cents,omitempty"`
-	Notes                 string              `json:"notes,omitempty"`
-	Attachments           []HistoryAttachment `json:"attachments"`
+	ID                    int64            `json:"id"`
+	Name                  string           `json:"name"`
+	Manufacturer          string           `json:"manufacturer"`
+	Model                 string           `json:"model"`
+	PartNumber            string           `json:"part_number"`
+	Supplier              string           `json:"supplier"`
+	PurchasedOn           *string          `json:"purchased_on"`
+	InstalledOn           string           `json:"installed_on"`
+	RemovedOn             *string          `json:"removed_on"`
+	WarrantyUntil         *string          `json:"warranty_until"`
+	InstalledOdometerKm   *int64           `json:"installed_odometer_km"`
+	InstalledHours        []HistoryReading `json:"installed_meter_readings"`
+	PartCostCents         *int64           `json:"part_cost_cents,omitempty"`
+	InstallationCostCents *int64           `json:"installation_cost_cents,omitempty"`
+	TotalCents            *int64           `json:"total_cents,omitempty"`
+	// What was received back on removal (with costs) and the readings at
+	// removal (#79).
+	RefundCents       *int64              `json:"refund_cents,omitempty"`
+	RemovedOdometerKm *int64              `json:"removed_odometer_km"`
+	RemovedHours      []HistoryReading    `json:"removed_meter_readings"`
+	Notes             string              `json:"notes,omitempty"`
+	Attachments       []HistoryAttachment `json:"attachments"`
 }
 
 func ptrI(n sql.NullInt64) *int64 {
@@ -390,9 +395,12 @@ func (s *Service) addAccessories(ctx context.Context, q *store.Queries, vehicleI
 		ha := HistoryAccessory{ID: a.ID, Name: a.Name, Manufacturer: a.Manufacturer, Model: a.Model, PartNumber: a.PartNumber,
 			Supplier: a.Supplier, PurchasedOn: ptrS(a.PurchasedOn), InstalledOn: a.InstalledOn, RemovedOn: ptrS(a.RemovedOn),
 			WarrantyUntil: ptrS(a.WarrantyUntil), InstalledOdometerKm: ptrI(a.InstalledOdometerKm), InstalledHours: []HistoryReading{},
-			Attachments: attachmentsOf(atts)}
+			RemovedOdometerKm: ptrI(a.RemovedOdometerKm), RemovedHours: []HistoryReading{}, Attachments: attachmentsOf(atts)}
 		if r := a.Hours(); r != nil {
 			ha.InstalledHours = readingsOf([]vehicles.HoursReading{*r})
+		}
+		if r := a.RemovedHours(); r != nil {
+			ha.RemovedHours = readingsOf([]vehicles.HoursReading{*r})
 		}
 		if opt.IncludeNotes {
 			ha.Notes = a.Notes
@@ -400,6 +408,7 @@ func (s *Service) addAccessories(ctx context.Context, q *store.Queries, vehicleI
 		if opt.IncludeCosts {
 			total := a.TotalCents()
 			ha.PartCostCents, ha.InstallationCostCents, ha.TotalCents = ptrI(a.PartCostCents), ptrI(a.InstallationCostCents), &total
+			ha.RefundCents = ptrI(a.RefundCents)
 		}
 		h.Accessories = append(h.Accessories, ha)
 	}
@@ -592,6 +601,18 @@ func WriteCSV(w io.Writer, h History) error {
 		if err := write([]string{"accessory", a.InstalledOn, intOr(a.InstalledOdometerKm), a.Name, a.Model, a.Manufacturer, "",
 			"", "", a.PartNumber, "", money(a.TotalCents), "parts", status, a.Notes}, a.InstalledHours); err != nil {
 			return err
+		}
+		// The removal is a row of its own, with what was received back (#79).
+		if a.RemovedOn != nil {
+			var refund *int64
+			if a.RefundCents != nil {
+				r := -*a.RefundCents
+				refund = &r
+			}
+			if err := write([]string{"accessory_removal", *a.RemovedOn, intOr(a.RemovedOdometerKm), a.Name, a.Model, a.Manufacturer, "",
+				"", "", a.PartNumber, "", money(refund), "parts", "removed", ""}, a.RemovedHours); err != nil {
+				return err
+			}
 		}
 	}
 	cw.Flush()

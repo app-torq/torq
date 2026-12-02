@@ -476,6 +476,24 @@ corrected or deleted.
   `original_odometer_km` / `original_hours`, `original_reading_date` and `corrected_at`, and deleted readings are
   listed with `deleted_at`. Show them struck through and without actions.
 
+### Accessories in the history (API level 21)
+
+- `GET /vehicles/{id}/timeline` also lists accessories, for callers with `accessories.view`: `accessory_installed` on
+  `installed_on` and, once removed, `accessory_removed` on `removed_on`. `id` is the accessory (open it with
+  `GET /accessories/{id}`), `title` its name. `total_cents` is the part plus installation cost for the fitting and
+  minus `refund_cents` for the removal (0 without one, and 0 without `costs.view` as for every entry).
+  `odometer_recorded` is false when no reading was recorded. Show unknown kinds with a generic fallback.
+- Accessories have `refund_cents` (what was received back when it was removed, e.g. sold or returned),
+  `removed_odometer_km` and `removed_hours`. All three need `removed_on` (`removed_on: validation.required`
+  otherwise). On `PUT /accessories/{id}` a field you leave out keeps its stored value and `null` clears it, so
+  clients built before level 21 don't lose them. Roles without `costs.view` don't see or change `refund_cents`.
+- `GET /reports/costs` subtracts refunds in the period of the removal date: `accessories_cents`, `parts_cents` and
+  `total_cents` are net, and the new `accessory_refunds_cents` says how much was subtracted. A period with only a
+  removal can be negative.
+- History exports: accessories carry `refund_cents` (with costs), `removed_odometer_km` and
+  `removed_meter_readings`; the CSV has an `accessory_removal` row per removed accessory with the refund as a negative
+  cost. Public links show the reading at removal, never the refund.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

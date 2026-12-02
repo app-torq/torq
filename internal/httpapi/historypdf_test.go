@@ -276,17 +276,18 @@ func TestSharedRecordPDFHidesWhatThePageHides(t *testing.T) {
 		"name": "Tow bar", "manufacturer": "Westfalia", "supplier": "SecretSupplierAutohaus", "purchased_on": "2026-03-01",
 		"installed_on": "2026-03-15", "installed_odometer_km": 84000, "part_cost_cents": 45000,
 		"installation_cost_cents": 20000, "notes": "SecretAccessoryNote",
+		"removed_on": "2026-09-01", "removed_odometer_km": 91000, "refund_cents": 33300,
 	}, http.StatusCreated, nil)
 	path := "/vehicles/" + itoa(id) + "/share"
 	var got shareResp
 	c.call(http.MethodPut, path, map[string]any{"include_accessories": true}, http.StatusCreated, &got)
-	hidden := []string{"SecretSupplierAutohaus", "SecretAccessoryNote", "450.00", "200.00", "650.00",
+	hidden := []string{"SecretSupplierAutohaus", "SecretAccessoryNote", "450.00", "200.00", "650.00", "333.00",
 		"Secret Alley", "111222", "private-contact", "internal.garage.test"}
 	for _, costs := range []bool{false, true} {
 		c.call(http.MethodPut, path, map[string]any{"include_accessories": true, "include_costs": costs}, http.StatusOK, &got)
 		text := pdfText(t, publicPDF(e, "198.51.100.1", got.Share.Token, "", ""))
-		if !strings.Contains(text, "Tow bar") {
-			t.Fatalf("accessory missing (costs %v):\n%s", costs, text)
+		if !strings.Contains(text, "Tow bar") || !strings.Contains(text, "Removed") || !strings.Contains(text, "91,000") {
+			t.Fatalf("accessory or its removal missing (costs %v):\n%s", costs, text)
 		}
 		for _, h := range hidden {
 			if strings.Contains(text, h) {

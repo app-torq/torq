@@ -29,6 +29,10 @@ type Accessory struct {
 	CreatedBy             sql.NullInt64
 	CreatedAt             string
 	UpdatedAt             string
+	RefundCents           sql.NullInt64
+	RemovedOdometerKm     sql.NullInt64
+	RemovedHourMeterID    sql.NullInt64
+	RemovedHoursTenths    sql.NullInt64
 }
 
 type AccountToken struct {

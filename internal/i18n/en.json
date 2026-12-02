@@ -140,6 +140,8 @@
   "pdf.accessories.installedOn": "Fitted {date}",
   "pdf.accessories.installedToRemoved": "Fitted {from} – removed {to}",
   "pdf.accessories.warrantyUntil": "Warranty until {date}",
+  "pdf.accessories.removedLine": "Removed {date}: {details}",
+  "pdf.accessories.refund": "received back {amount}",
   "pdf.page": "Page {page} of {total}",
   "pdf.attachments": "Attachments",
   "pdf.none": "—",

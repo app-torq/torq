@@ -347,6 +347,21 @@ func Layout(in PDFInput) Document {
 			e := Entry{Title: join(a.Name, strings.TrimSpace(a.Manufacturer+" "+a.Model), a.PartNumber), Amount: money(a.TotalCents),
 				Lines: []string{join(fitted, reading(km, a.InstalledOdometerKm != nil, a.InstalledHours), a.Supplier, warranty)},
 				Notes: a.Notes, Attachments: attachments(a.Attachments)}
+			// The removal: its reading and what was received back (#79).
+			if a.RemovedOn != nil {
+				var removedKm int64
+				if a.RemovedOdometerKm != nil {
+					removedKm = *a.RemovedOdometerKm
+				}
+				refund := ""
+				if a.RefundCents != nil && *a.RefundCents > 0 {
+					back := -*a.RefundCents
+					refund = t("pdf.accessories.refund", "amount", money(&back))
+				}
+				if line := join(reading(removedKm, a.RemovedOdometerKm != nil, a.RemovedHours), refund); line != "" {
+					e.Lines = append(e.Lines, t("pdf.accessories.removedLine", "date", l.Date(*a.RemovedOn), "details", line))
+				}
+			}
 			add(Block{Kind: BlockEntry, Entry: e})
 		}
 	}

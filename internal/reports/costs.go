@@ -63,11 +63,14 @@ type Costs struct {
 	TotalCents          int64
 	RoutineServiceCents int64
 	SelfRepairCents     int64
-	// AccessoriesCents is the part and installation cost of accessories (#56).
+	// AccessoriesCents is the part and installation cost of accessories (#56),
+	// less what was received back for those removed in the period (#79).
 	AccessoriesCents int64
-	PartsCents       int64
-	FluidsCents      int64
-	OtherCents       int64
+	// AccessoryRefundsCents is what was received back, already subtracted.
+	AccessoryRefundsCents int64
+	PartsCents            int64
+	FluidsCents           int64
+	OtherCents            int64
 	// DistanceKm is nil when fewer than two readings exist or the distance is zero.
 	DistanceKm *int64
 	// HoursTenths is the operating hours of a vehicle tracked by hours only,
@@ -193,6 +196,16 @@ func (s *Service) CostReportFrom(ctx context.Context, vehicleID int64, from, to 
 			c.PartsCents += r.PartCents
 			c.OtherCents += r.InstallationCents
 		}
+		refunds, err := q.AccessoryRefunds(ctx, store.AccessoryRefundsParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
+		if err != nil {
+			return CostReport{}, err
+		}
+		for _, r := range refunds {
+			c := get(r.VehicleID)
+			c.AccessoriesCents -= r.RefundCents
+			c.PartsCents -= r.RefundCents
+			c.AccessoryRefundsCents += r.RefundCents
+		}
 	}
 	ranges, err := q.ReadingRange(ctx, store.ReadingRangeParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
 	if err != nil {
@@ -233,6 +246,7 @@ func (s *Service) CostReportFrom(ctx context.Context, vehicleID int64, from, to 
 		out.RoutineServiceCents += c.RoutineServiceCents
 		out.SelfRepairCents += c.SelfRepairCents
 		out.AccessoriesCents += c.AccessoriesCents
+		out.AccessoryRefundsCents += c.AccessoryRefundsCents
 		out.PartsCents += c.PartsCents
 		out.FluidsCents += c.FluidsCents
 		out.OtherCents += c.OtherCents

@@ -230,6 +230,17 @@ export function HistoryPrintPage() {
                       a.warranty_until ? t('accessories:warrantyUntil', { date: fmt.date(a.warranty_until) }) : null,
                     ].filter(Boolean).join(' · ')}
                   </p>
+                  {a.removed_on && (a.removed_odometer_km != null || (a.removed_meter_readings ?? []).length > 0 || (a.refund_cents ?? 0) > 0) && (
+                    <p>
+                      {t('accessories:removedLine', {
+                        date: fmt.date(a.removed_on),
+                        details: [
+                          entryReading(fmt, h.vehicle.odometer_unit, a.removed_odometer_km ?? 0, a.removed_odometer_km != null, a.removed_meter_readings ?? []),
+                          (a.refund_cents ?? 0) > 0 ? t('accessories:refundBack', { amount: fmt.money(-(a.refund_cents ?? 0)) }) : null,
+                        ].filter(Boolean).join(' · '),
+                      })}
+                    </p>
+                  )}
                   {a.notes && <p className="mt-1 whitespace-pre-wrap text-zinc-400 print:text-black">{a.notes}</p>}
                 </div>
               ))}

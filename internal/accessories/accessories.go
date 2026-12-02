@@ -38,6 +38,11 @@ type Input struct {
 	// InstalledHours is the reading of the vehicle's hour meter at installation.
 	InstalledHours                       *vehicles.HoursReading
 	PartCostCents, InstallationCostCents *int64
+	// RefundCents is what was received back on removal (#79); the removal
+	// readings mirror the installation ones. All need RemovedOn.
+	RefundCents       *int64
+	RemovedOdometerKm *int64
+	RemovedHours      *vehicles.HoursReading
 }
 
 // Accessory is a stored accessory.
@@ -58,10 +63,19 @@ func (a Accessory) WarrantyExpired(today string) bool {
 // Hours returns the reading at installation, or nil without one or when its
 // hour meter was deleted.
 func (a Accessory) Hours() *vehicles.HoursReading {
-	if !a.InstalledHourMeterID.Valid || !a.InstalledHoursTenths.Valid {
+	return hoursOf(a.InstalledHourMeterID, a.InstalledHoursTenths)
+}
+
+// RemovedHours returns the reading at removal, like Hours.
+func (a Accessory) RemovedHours() *vehicles.HoursReading {
+	return hoursOf(a.RemovedHourMeterID, a.RemovedHoursTenths)
+}
+
+func hoursOf(meter, tenths sql.NullInt64) *vehicles.HoursReading {
+	if !meter.Valid || !tenths.Valid {
 		return nil
 	}
-	return &vehicles.HoursReading{MeterID: a.InstalledHourMeterID.Int64, HoursTenths: a.InstalledHoursTenths.Int64}
+	return &vehicles.HoursReading{MeterID: meter.Int64, HoursTenths: tenths.Int64}
 }
 
 func trimLen(v *apperr.Validation, s *string, field string, maxLen int) {
@@ -114,14 +128,21 @@ func (s *Service) validate(ctx context.Context, q *store.Queries, vehicleID int6
 	}
 
 	if veh.HasOdometer != 1 {
-		in.InstalledOdometerKm = nil
+		in.InstalledOdometerKm, in.RemovedOdometerKm = nil, nil
 	}
 	v.Check(in.InstalledOdometerKm != nil && *in.InstalledOdometerKm < 0, "installed_odometer_km", "validation.non_negative")
-	if in.InstalledHours != nil {
-		if err := vehicles.ValidateReadings(ctx, q, vehicleID, []vehicles.HoursReading{*in.InstalledHours}, false, "installed_hours", &v); err != nil {
+	v.Check(in.RemovedOdometerKm != nil && *in.RemovedOdometerKm < 0, "removed_odometer_km", "validation.non_negative")
+	for field, r := range map[string]*vehicles.HoursReading{"installed_hours": in.InstalledHours, "removed_hours": in.RemovedHours} {
+		if r == nil {
+			continue
+		}
+		if err := vehicles.ValidateReadings(ctx, q, vehicleID, []vehicles.HoursReading{*r}, false, field, &v); err != nil {
 			return err
 		}
 	}
+	v.Check(in.RefundCents != nil && *in.RefundCents < 0, "refund_cents", "validation.non_negative")
+	// What happened at removal needs the removal date.
+	v.Check(in.RemovedOn == nil && (in.RefundCents != nil || in.RemovedOdometerKm != nil || in.RemovedHours != nil), "removed_on", "validation.required")
 	v.Check(in.PartCostCents != nil && *in.PartCostCents < 0, "part_cost_cents", "validation.non_negative")
 	v.Check(in.InstallationCostCents != nil && *in.InstallationCostCents < 0, "installation_cost_cents", "validation.non_negative")
 	return v.Err()
@@ -158,6 +179,7 @@ func (s *Service) Create(ctx context.Context, vehicleID int64, in Input, created
 		}
 		now := clock.Timestamp(s.Clock.Now())
 		meter, tenths := hoursCols(in.InstalledHours)
+		rMeter, rTenths := hoursCols(in.RemovedHours)
 		a, err := q.CreateAccessory(ctx, store.CreateAccessoryParams{
 			VehicleID: vehicleID, Name: in.Name, Manufacturer: in.Manufacturer, Model: in.Model, PartNumber: in.PartNumber,
 			Supplier: in.Supplier, PurchasedOn: nullStr(in.PurchasedOn), InstalledOn: in.InstalledOn, RemovedOn: nullStr(in.RemovedOn),
@@ -165,6 +187,8 @@ func (s *Service) Create(ctx context.Context, vehicleID int64, in Input, created
 			InstalledHourMeterID: meter, InstalledHoursTenths: tenths, PartCostCents: nullInt(in.PartCostCents),
 			InstallationCostCents: nullInt(in.InstallationCostCents), Notes: in.Notes,
 			CreatedBy: sql.NullInt64{Int64: createdBy, Valid: createdBy > 0}, CreatedAt: now, UpdatedAt: now,
+			RefundCents: nullInt(in.RefundCents), RemovedOdometerKm: nullInt(in.RemovedOdometerKm),
+			RemovedHourMeterID: rMeter, RemovedHoursTenths: rTenths,
 		})
 		out = Accessory{a}
 		return err
@@ -198,13 +222,15 @@ func (s *Service) Replace(ctx context.Context, id int64, in Input) (Accessory, e
 			return err
 		}
 		meter, tenths := hoursCols(in.InstalledHours)
+		rMeter, rTenths := hoursCols(in.RemovedHours)
 		a, err := q.UpdateAccessory(ctx, store.UpdateAccessoryParams{
 			Name: in.Name, Manufacturer: in.Manufacturer, Model: in.Model, PartNumber: in.PartNumber,
 			Supplier: in.Supplier, PurchasedOn: nullStr(in.PurchasedOn), InstalledOn: in.InstalledOn, RemovedOn: nullStr(in.RemovedOn),
 			WarrantyUntil: nullStr(in.WarrantyUntil), InstalledOdometerKm: nullInt(in.InstalledOdometerKm),
 			InstalledHourMeterID: meter, InstalledHoursTenths: tenths, PartCostCents: nullInt(in.PartCostCents),
 			InstallationCostCents: nullInt(in.InstallationCostCents), Notes: in.Notes,
-			UpdatedAt: clock.Timestamp(s.Clock.Now()), ID: id,
+			UpdatedAt: clock.Timestamp(s.Clock.Now()), RefundCents: nullInt(in.RefundCents),
+			RemovedOdometerKm: nullInt(in.RemovedOdometerKm), RemovedHourMeterID: rMeter, RemovedHoursTenths: rTenths, ID: id,
 		})
 		out = Accessory{a}
 		return err

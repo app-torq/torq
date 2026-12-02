@@ -58,6 +58,10 @@ export function AccessoryForm({ vehicle, accessory }: { vehicle: Vehicle; access
   const [initialOdometer] = useState(() => distanceField(accessory?.installed_odometer_km, unit, nf))
   const [odometer, setOdometer] = useState(initialOdometer.text)
   const [hours, setHours] = useState(() => hoursToInput(accessory?.installed_hours?.hours, nf))
+  const [initialRemovedOdometer] = useState(() => distanceField(accessory?.removed_odometer_km, unit, nf))
+  const [removedOdometer, setRemovedOdometer] = useState(initialRemovedOdometer.text)
+  const [removedHours, setRemovedHours] = useState(() => hoursToInput(accessory?.removed_hours?.hours, nf))
+  const [refund, setRefund] = useState(money(accessory?.refund_cents))
   const [partCost, setPartCost] = useState(money(accessory?.part_cost_cents))
   const [installationCost, setInstallationCost] = useState(money(accessory?.installation_cost_cents))
   const [notes, setNotes] = useState(accessory?.notes ?? '')
@@ -92,6 +96,15 @@ export function AccessoryForm({ vehicle, accessory }: { vehicle: Vehicle; access
     }
     const h = meter ? parseHours(hours, nf) : null
     if (h === undefined) errs.installed_hours = 'validation.number'
+    // What happened at removal only counts with a removal date (#79).
+    const removed = removedOn !== ''
+    let removedKm: number | null = null
+    if (removed && vehicle.has_odometer && removedOdometer.trim() !== '') {
+      removedKm = readDistance(removedOdometer, initialRemovedOdometer, unit, nf)
+      if (removedKm === null) errs.removed_odometer_km = 'validation.number'
+    }
+    const rh = removed && meter ? parseHours(removedHours, nf) : null
+    if (rh === undefined) errs.removed_hours = 'validation.number'
     const body: AccessoryBody = {
       name, manufacturer, model, part_number: partNumber, supplier,
       purchased_on: purchasedOn || null, installed_on: installedOn, removed_on: removedOn || null, warranty_until: warrantyUntil || null,
@@ -100,6 +113,10 @@ export function AccessoryForm({ vehicle, accessory }: { vehicle: Vehicle; access
       part_cost_cents: cents(partCost, 'part_cost_cents'),
       installation_cost_cents: cents(installationCost, 'installation_cost_cents'),
       notes,
+      removed_odometer_km: removedKm,
+      removed_hours: meter && rh != null ? { hour_meter_id: meter.id, hours: rh } : null,
+      // Without costs.view the field is left out, so the stored amount stays.
+      ...(seesCosts ? { refund_cents: removed ? cents(refund, 'refund_cents') : null } : {}),
     }
     setLocal(errs)
     if (Object.keys(errs).length > 0) return
@@ -128,7 +145,16 @@ export function AccessoryForm({ vehicle, accessory }: { vehicle: Vehicle; access
             {vehicle.has_odometer && <NumberField label={t('fields.odometer')} unit={t(`common:units.${unit}`)} decimal={false} value={odometer} onChange={setOdometer} error={fe.installed_odometer_km} optional />}
             {meter && <NumberField label={t('fields.hours', { name: meter.name })} unit={t('common:units.h')} value={hours} onChange={setHours} error={fe.installed_hours} optional />}
             <TextField label={t('fields.warrantyUntil')} type="date" value={warrantyUntil} onChange={setWarrantyUntil} error={fe.warranty_until} optional />
+          </div>
+        </Card>
+        <Card title={t('removal.title')}>
+          <div className="form-grid grid grid-cols-1 gap-4 sm:grid-cols-2">
             <TextField label={t('fields.removedOn')} type="date" value={removedOn} onChange={setRemovedOn} hint={t('fields.removedHint')} error={fe.removed_on} optional />
+            {removedOn !== '' && <>
+              {vehicle.has_odometer && <NumberField label={t('fields.removedOdometer')} unit={t(`common:units.${unit}`)} decimal={false} value={removedOdometer} onChange={setRemovedOdometer} error={fe.removed_odometer_km} optional />}
+              {meter && <NumberField label={t('fields.removedHours', { name: meter.name })} unit={t('common:units.h')} value={removedHours} onChange={setRemovedHours} error={fe.removed_hours} optional />}
+              {seesCosts && <NumberField label={t('fields.refund')} value={refund} onChange={setRefund} hint={t('fields.refundHint')} error={fe.refund_cents} optional />}
+            </>}
           </div>
         </Card>
         {(seesCosts || seesNotes) && (

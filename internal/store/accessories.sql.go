@@ -58,13 +58,59 @@ func (q *Queries) AccessoryCosts(ctx context.Context, arg AccessoryCostsParams) 
 	return items, nil
 }
 
+const accessoryRefunds = `-- name: AccessoryRefunds :many
+SELECT vehicle_id, CAST(COALESCE(SUM(refund_cents), 0) AS INTEGER) AS refund_cents
+FROM accessories
+WHERE (CAST(?1 AS INTEGER) = 0 OR vehicle_id = ?1)
+  AND refund_cents IS NOT NULL
+  AND removed_on >= CAST(?2 AS TEXT)
+  AND removed_on <= CAST(?3 AS TEXT)
+GROUP BY vehicle_id
+`
+
+type AccessoryRefundsParams struct {
+	VehicleID int64
+	FromDate  string
+	ToDate    string
+}
+
+type AccessoryRefundsRow struct {
+	VehicleID   int64
+	RefundCents int64
+}
+
+// What was received back for accessories removed in the period (#79).
+func (q *Queries) AccessoryRefunds(ctx context.Context, arg AccessoryRefundsParams) ([]AccessoryRefundsRow, error) {
+	rows, err := q.db.QueryContext(ctx, accessoryRefunds, arg.VehicleID, arg.FromDate, arg.ToDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AccessoryRefundsRow{}
+	for rows.Next() {
+		var i AccessoryRefundsRow
+		if err := rows.Scan(&i.VehicleID, &i.RefundCents); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createAccessory = `-- name: CreateAccessory :one
 
 INSERT INTO accessories (vehicle_id, name, manufacturer, model, part_number, supplier, purchased_on, installed_on,
                          removed_on, warranty_until, installed_odometer_km, installed_hour_meter_id, installed_hours_tenths,
-                         part_cost_cents, installation_cost_cents, notes, created_by, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, vehicle_id, name, manufacturer, model, part_number, supplier, purchased_on, installed_on, removed_on, warranty_until, installed_odometer_km, installed_hour_meter_id, installed_hours_tenths, part_cost_cents, installation_cost_cents, notes, created_by, created_at, updated_at
+                         part_cost_cents, installation_cost_cents, notes, created_by, created_at, updated_at,
+                         refund_cents, removed_odometer_km, removed_hour_meter_id, removed_hours_tenths)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, vehicle_id, name, manufacturer, model, part_number, supplier, purchased_on, installed_on, removed_on, warranty_until, installed_odometer_km, installed_hour_meter_id, installed_hours_tenths, part_cost_cents, installation_cost_cents, notes, created_by, created_at, updated_at, refund_cents, removed_odometer_km, removed_hour_meter_id, removed_hours_tenths
 `
 
 type CreateAccessoryParams struct {
@@ -87,6 +133,10 @@ type CreateAccessoryParams struct {
 	CreatedBy             sql.NullInt64
 	CreatedAt             string
 	UpdatedAt             string
+	RefundCents           sql.NullInt64
+	RemovedOdometerKm     sql.NullInt64
+	RemovedHourMeterID    sql.NullInt64
+	RemovedHoursTenths    sql.NullInt64
 }
 
 // Accessories fitted to a vehicle (#56).
@@ -111,6 +161,10 @@ func (q *Queries) CreateAccessory(ctx context.Context, arg CreateAccessoryParams
 		arg.CreatedBy,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.RefundCents,
+		arg.RemovedOdometerKm,
+		arg.RemovedHourMeterID,
+		arg.RemovedHoursTenths,
 	)
 	var i Accessory
 	err := row.Scan(
@@ -134,6 +188,10 @@ func (q *Queries) CreateAccessory(ctx context.Context, arg CreateAccessoryParams
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RefundCents,
+		&i.RemovedOdometerKm,
+		&i.RemovedHourMeterID,
+		&i.RemovedHoursTenths,
 	)
 	return i, err
 }
@@ -148,7 +206,7 @@ func (q *Queries) DeleteAccessory(ctx context.Context, id int64) error {
 }
 
 const getAccessory = `-- name: GetAccessory :one
-SELECT id, vehicle_id, name, manufacturer, model, part_number, supplier, purchased_on, installed_on, removed_on, warranty_until, installed_odometer_km, installed_hour_meter_id, installed_hours_tenths, part_cost_cents, installation_cost_cents, notes, created_by, created_at, updated_at FROM accessories WHERE id = ?
+SELECT id, vehicle_id, name, manufacturer, model, part_number, supplier, purchased_on, installed_on, removed_on, warranty_until, installed_odometer_km, installed_hour_meter_id, installed_hours_tenths, part_cost_cents, installation_cost_cents, notes, created_by, created_at, updated_at, refund_cents, removed_odometer_km, removed_hour_meter_id, removed_hours_tenths FROM accessories WHERE id = ?
 `
 
 func (q *Queries) GetAccessory(ctx context.Context, id int64) (Accessory, error) {
@@ -175,12 +233,16 @@ func (q *Queries) GetAccessory(ctx context.Context, id int64) (Accessory, error)
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RefundCents,
+		&i.RemovedOdometerKm,
+		&i.RemovedHourMeterID,
+		&i.RemovedHoursTenths,
 	)
 	return i, err
 }
 
 const listAccessoriesForVehicle = `-- name: ListAccessoriesForVehicle :many
-SELECT id, vehicle_id, name, manufacturer, model, part_number, supplier, purchased_on, installed_on, removed_on, warranty_until, installed_odometer_km, installed_hour_meter_id, installed_hours_tenths, part_cost_cents, installation_cost_cents, notes, created_by, created_at, updated_at FROM accessories WHERE vehicle_id = ? ORDER BY installed_on DESC, id DESC
+SELECT id, vehicle_id, name, manufacturer, model, part_number, supplier, purchased_on, installed_on, removed_on, warranty_until, installed_odometer_km, installed_hour_meter_id, installed_hours_tenths, part_cost_cents, installation_cost_cents, notes, created_by, created_at, updated_at, refund_cents, removed_odometer_km, removed_hour_meter_id, removed_hours_tenths FROM accessories WHERE vehicle_id = ? ORDER BY installed_on DESC, id DESC
 `
 
 func (q *Queries) ListAccessoriesForVehicle(ctx context.Context, vehicleID int64) ([]Accessory, error) {
@@ -213,6 +275,10 @@ func (q *Queries) ListAccessoriesForVehicle(ctx context.Context, vehicleID int64
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.RefundCents,
+			&i.RemovedOdometerKm,
+			&i.RemovedHourMeterID,
+			&i.RemovedHoursTenths,
 		); err != nil {
 			return nil, err
 		}
@@ -231,9 +297,10 @@ const updateAccessory = `-- name: UpdateAccessory :one
 UPDATE accessories
 SET name = ?, manufacturer = ?, model = ?, part_number = ?, supplier = ?, purchased_on = ?, installed_on = ?,
     removed_on = ?, warranty_until = ?, installed_odometer_km = ?, installed_hour_meter_id = ?, installed_hours_tenths = ?,
-    part_cost_cents = ?, installation_cost_cents = ?, notes = ?, updated_at = ?
+    part_cost_cents = ?, installation_cost_cents = ?, notes = ?, updated_at = ?,
+    refund_cents = ?, removed_odometer_km = ?, removed_hour_meter_id = ?, removed_hours_tenths = ?
 WHERE id = ?
-RETURNING id, vehicle_id, name, manufacturer, model, part_number, supplier, purchased_on, installed_on, removed_on, warranty_until, installed_odometer_km, installed_hour_meter_id, installed_hours_tenths, part_cost_cents, installation_cost_cents, notes, created_by, created_at, updated_at
+RETURNING id, vehicle_id, name, manufacturer, model, part_number, supplier, purchased_on, installed_on, removed_on, warranty_until, installed_odometer_km, installed_hour_meter_id, installed_hours_tenths, part_cost_cents, installation_cost_cents, notes, created_by, created_at, updated_at, refund_cents, removed_odometer_km, removed_hour_meter_id, removed_hours_tenths
 `
 
 type UpdateAccessoryParams struct {
@@ -253,6 +320,10 @@ type UpdateAccessoryParams struct {
 	InstallationCostCents sql.NullInt64
 	Notes                 string
 	UpdatedAt             string
+	RefundCents           sql.NullInt64
+	RemovedOdometerKm     sql.NullInt64
+	RemovedHourMeterID    sql.NullInt64
+	RemovedHoursTenths    sql.NullInt64
 	ID                    int64
 }
 
@@ -274,6 +345,10 @@ func (q *Queries) UpdateAccessory(ctx context.Context, arg UpdateAccessoryParams
 		arg.InstallationCostCents,
 		arg.Notes,
 		arg.UpdatedAt,
+		arg.RefundCents,
+		arg.RemovedOdometerKm,
+		arg.RemovedHourMeterID,
+		arg.RemovedHoursTenths,
 		arg.ID,
 	)
 	var i Accessory
@@ -298,6 +373,10 @@ func (q *Queries) UpdateAccessory(ctx context.Context, arg UpdateAccessoryParams
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RefundCents,
+		&i.RemovedOdometerKm,
+		&i.RemovedHourMeterID,
+		&i.RemovedHoursTenths,
 	)
 	return i, err
 }

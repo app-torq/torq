@@ -1,8 +1,6 @@
 package httpapi
 
 import (
-	"bytes"
-	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -11,26 +9,8 @@ import (
 	"github.com/app-torq/torq/internal/store"
 )
 
-// optionalID is a JSON id that tells "absent" from null: Set is false when
-// the field was omitted, Value is nil for null.
-type optionalID struct {
-	Set   bool
-	Value *int64
-}
-
-func (o *optionalID) UnmarshalJSON(b []byte) error {
-	o.Set = true
-	if bytes.Equal(b, []byte("null")) {
-		o.Value = nil
-		return nil
-	}
-	var v int64
-	if err := json.Unmarshal(b, &v); err != nil {
-		return err
-	}
-	o.Value = &v
-	return nil
-}
+// optionalID is a JSON id that tells "absent" from null.
+type optionalID = optional[int64]
 
 type priorityJSON struct {
 	ID           int64   `json:"id"`

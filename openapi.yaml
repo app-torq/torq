@@ -5891,6 +5891,21 @@ components:
         total_cents:
           type: integer
           description: Part plus installation cost; 0 without costs.view.
+        refund_cents:
+          type:
+            - integer
+            - "null"
+          description: "API level 21. What was received back on removal (sold, returned); null without one or without costs.view."
+        removed_odometer_km:
+          type:
+            - integer
+            - "null"
+          description: API level 21. Odometer at removal.
+        removed_hours:
+          description: API level 21. Hour meter reading at removal.
+          oneOf:
+            - $ref: "#/components/schemas/MeterReading"
+            - type: "null"
         notes:
           type: string
         attachments:
@@ -5963,6 +5978,21 @@ components:
           type:
             - integer
             - "null"
+        refund_cents:
+          type:
+            - integer
+            - "null"
+          description: "API level 21. 0 or more; needs removed_on (removed_on: validation.required). On PUT, leaving it out keeps the stored value; null clears it. Kept as stored without costs.view."
+        removed_odometer_km:
+          type:
+            - integer
+            - "null"
+          description: "API level 21. Needs removed_on; ignored for vehicles without an odometer. On PUT, leaving it out keeps the stored value."
+        removed_hours:
+          description: "API level 21. Needs removed_on. On PUT, leaving it out keeps the stored value."
+          oneOf:
+            - $ref: "#/components/schemas/MeterReading"
+            - type: "null"
         notes:
           type: string
           description: Up to 10000 characters.
@@ -6280,7 +6310,7 @@ components:
             type: integer
         by_source:
           type: object
-          description: "routine_service_cents, self_repair_cents and, since API level 15, accessories_cents."
+          description: "routine_service_cents, self_repair_cents and, since API level 15, accessories_cents (since API level 21 less accessory_refunds_cents)."
           additionalProperties:
             type: integer
         by_vehicle:
@@ -6306,6 +6336,9 @@ components:
                 type: object
                 additionalProperties:
                   type: integer
+              accessory_refunds_cents:
+                type: integer
+                description: API level 21. What was received back for accessories removed in the period; already subtracted from accessories_cents and the total.
               cost_per_hour_cents:
                 type:
                   - number
@@ -6328,6 +6361,9 @@ components:
                 type: integer
               vehicle_id:
                 type: integer
+        accessory_refunds_cents:
+          type: integer
+          description: API level 21. What was received back for accessories removed in the period; already subtracted from accessories_cents and the total.
         cost_per_hour_cents:
           type:
             - number
@@ -6464,6 +6500,21 @@ components:
           description: The hour meter reading at installation, if any.
           items:
             $ref: "#/components/schemas/MeterReading"
+        removed_odometer_km:
+          type:
+            - integer
+            - "null"
+          description: API level 21. Odometer at removal.
+        removed_meter_readings:
+          type: array
+          description: API level 21. The hour meter reading at removal, if any.
+          items:
+            $ref: "#/components/schemas/MeterReading"
+        refund_cents:
+          type:
+            - integer
+            - "null"
+          description: API level 21. What was received back on removal; only with costs.
         part_cost_cents:
           type:
             - integer
@@ -7795,6 +7846,16 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MeterReading"
             - type: "null"
+        removed_odometer_km:
+          type:
+            - integer
+            - "null"
+          description: API level 21. Odometer at removal.
+        removed_hours:
+          description: API level 21. Hour meter reading at removal.
+          oneOf:
+            - $ref: "#/components/schemas/MeterReading"
+            - type: "null"
     PublicVehicleRecord:
       type: object
       description: "The read-only record a share link shows. It never contains notes, attachments, repairs or user data."
@@ -9056,7 +9117,7 @@ components:
           type: integer
         kind:
           type: string
-          description: service or repair.
+          description: "service, repair, or since API level 21 accessory_installed or accessory_removed (only with accessories.view). For accessories, id is the accessory, title its name, total_cents the part plus installation cost (installed) or minus what was received back (removed)."
         meter_readings:
           type: array
           items:
@@ -9067,7 +9128,7 @@ components:
           type: string
         odometer_recorded:
           type: boolean
-          description: False for entries of a vehicle without an odometer; odometer_km is then 0.
+          description: False for entries of a vehicle without an odometer, and for accessory entries without a reading; odometer_km is then 0.
         total_cents:
           type: integer
     TorqueSpec:

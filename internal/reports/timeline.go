@@ -3,6 +3,8 @@ package reports
 import (
 	"context"
 	"database/sql"
+	"slices"
+	"sort"
 
 	"github.com/app-torq/torq/internal/store"
 	"github.com/app-torq/torq/internal/vehicles"
@@ -12,15 +14,19 @@ import (
 const (
 	KindService = "service"
 	KindRepair  = "repair"
+	// An accessory appears when fitted and, once removed, again (#79).
+	KindAccessoryInstalled = "accessory_installed"
+	KindAccessoryRemoved   = "accessory_removed"
 )
 
-// TimelineItem is one read-only entry: a service session or a completed repair (FR-046).
+// TimelineItem is one read-only entry: a service session, a completed repair
+// (FR-046), or an accessory fitted or removed (#79).
 type TimelineItem struct {
 	Kind        string
-	ID          int64
+	ID          int64 // the service entry, repair or accessory
 	Date        string
 	OdometerKm  int64
-	Title       string  // repairs
+	Title       string  // repairs and accessories
 	CategoryIDs []int64 // services
 	TotalCents  int64
 	// OdometerRecorded is false for entries of a vehicle without an odometer.
@@ -28,8 +34,8 @@ type TimelineItem struct {
 	MeterReadings    []vehicles.HoursReading
 }
 
-// Timeline merges service logs (by service_date) and completed repairs (by
-// completed_on), newest first.
+// Timeline merges service logs (by service_date), completed repairs (by
+// completed_on) and accessories (by installed_on and removed_on), newest first.
 //
 // Kinds the reader's role doesn't see are left out before paging (#49).
 func (s *Service) Timeline(ctx context.Context, vehicleID int64, from, to string, limit, offset int64, kinds TimelineKinds) ([]TimelineItem, int64, error) {
@@ -102,17 +108,15 @@ func (s *Service) Timeline(ctx context.Context, vehicleID int64, from, to string
 	if err := attachTimelineReadings(ctx, q, services, repairsOut); err != nil {
 		return nil, 0, err
 	}
-	merged := make([]TimelineItem, 0, len(services)+len(repairsOut))
-	i, j := 0, 0
-	for i < len(services) || j < len(repairsOut) {
-		if j >= len(repairsOut) || (i < len(services) && newer(services[i], repairsOut[j])) {
-			merged = append(merged, services[i])
-			i++
-		} else {
-			merged = append(merged, repairsOut[j])
-			j++
+	var acc []TimelineItem
+	if kinds.Accessories && s.Accessories != nil {
+		if acc, err = s.accessoryItems(ctx, vehicleID, lo, hi); err != nil {
+			return nil, 0, err
 		}
 	}
+	// On equal dates and readings, services come before repairs and accessories.
+	merged := slices.Concat(services, repairsOut, acc)
+	sort.SliceStable(merged, func(i, j int) bool { return before(merged[i], merged[j]) })
 	total := int64(len(merged))
 	if offset >= total {
 		return []TimelineItem{}, total, nil
@@ -122,16 +126,47 @@ func (s *Service) Timeline(ctx context.Context, vehicleID int64, from, to string
 }
 
 // TimelineKinds says which kinds of entries the timeline contains.
-type TimelineKinds struct{ Services, Repairs bool }
+type TimelineKinds struct{ Services, Repairs, Accessories bool }
 
 // AllKinds is a timeline with every kind of entry.
-var AllKinds = TimelineKinds{Services: true, Repairs: true}
+var AllKinds = TimelineKinds{Services: true, Repairs: true, Accessories: true}
 
-func newer(a, b TimelineItem) bool {
+// before orders entries newest first: by date, then by reading.
+func before(a, b TimelineItem) bool {
 	if a.Date != b.Date {
 		return a.Date > b.Date
 	}
-	return a.OdometerKm >= b.OdometerKm
+	return a.OdometerKm > b.OdometerKm
+}
+
+// accessoryItems lists the fitting and removal of the vehicle's accessories
+// within [lo, hi]. A removal counts what was received back as a negative sum.
+func (s *Service) accessoryItems(ctx context.Context, vehicleID int64, lo, hi string) ([]TimelineItem, error) {
+	list, err := s.Accessories.List(ctx, vehicleID)
+	if err != nil {
+		return nil, err
+	}
+	in := func(d string) bool { return d >= lo && d <= hi }
+	readings := func(r *vehicles.HoursReading) []vehicles.HoursReading {
+		if r == nil {
+			return nil
+		}
+		return []vehicles.HoursReading{*r}
+	}
+	var out []TimelineItem
+	for _, a := range list {
+		if in(a.InstalledOn) {
+			out = append(out, TimelineItem{Kind: KindAccessoryInstalled, ID: a.ID, Date: a.InstalledOn, Title: a.Name,
+				OdometerKm: a.InstalledOdometerKm.Int64, OdometerRecorded: a.InstalledOdometerKm.Valid,
+				TotalCents: a.TotalCents(), MeterReadings: readings(a.Hours())})
+		}
+		if a.RemovedOn.Valid && in(a.RemovedOn.String) {
+			out = append(out, TimelineItem{Kind: KindAccessoryRemoved, ID: a.ID, Date: a.RemovedOn.String, Title: a.Name,
+				OdometerKm: a.RemovedOdometerKm.Int64, OdometerRecorded: a.RemovedOdometerKm.Valid,
+				TotalCents: -a.RefundCents.Int64, MeterReadings: readings(a.RemovedHours())})
+		}
+	}
+	return out, nil
 }
 
 // attachTimelineReadings adds the hour meter readings of the entries.
