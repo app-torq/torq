@@ -37,7 +37,7 @@ func TestHoursOnlyVehicle(t *testing.T) {
 	if v.HasOdometer != 0 || v.CurrentOdometerKm != 0 {
 		t.Fatalf("vehicle %+v", v)
 	}
-	readings, err := s.Readings(ctx, v.ID, "", "")
+	readings, err := s.Readings(ctx, v.ID, "", "", false)
 	if err != nil || len(readings) != 0 {
 		t.Fatalf("odometer readings %v (%v)", readings, err)
 	}
@@ -95,7 +95,7 @@ func TestHoursQuickUpdateRules(t *testing.T) {
 	if _, err := s.QuickUpdateHours(ctx, m.ID, HoursUpdate{HoursTenths: 12000, ReadingDate: "2026-10-31"}); err == nil {
 		t.Fatal("future date accepted")
 	}
-	readings, err := s.HoursReadings(ctx, m.ID, "", "")
+	readings, err := s.HoursReadings(ctx, m.ID, "", "", false)
 	// Same-day readings are ordered by value, like odometer readings.
 	if err != nil || len(readings) != 3 || readings[0].HoursTenths != 12700 || readings[2].Source != SourceQuickUpdate {
 		t.Fatalf("readings %+v (%v)", readings, err)

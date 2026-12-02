@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "20"
+  version: "21"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -2479,6 +2479,86 @@ paths:
           description: Taken back.
         default:
           $ref: "#/components/responses/Error"
+  "/vehicles/{id}/odometer-readings/{reading_id}":
+    patch:
+      operationId: correctOdometerReading
+      summary: Correct a reading
+      description: "API level 21. Changes the value or date of a reading from the initial value, a manual update or a completed reminder. Readings of a service entry or project are changed through that record (odometer.reading_linked). The current odometer becomes the newest reading again; lowering it needs confirm_decrease, a large jump confirm_large_jump. The first original value is kept."
+      x-torq-access: member
+      x-torq-permission: vehicles.edit
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - name: reading_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                odometer_km:
+                  type: integer
+                  description: km, 0 or more.
+                reading_date:
+                  type: string
+                  description: YYYY-MM-DD, not in the future.
+                confirm_decrease:
+                  type: boolean
+                confirm_large_jump:
+                  type: boolean
+              additionalProperties: false
+      x-torq-error-codes:
+        - odometer.reading_linked
+        - odometer.decrease_requires_confirmation
+        - odometer.large_jump_requires_confirmation
+        - validation.failed
+      responses:
+        "200":
+          $ref: "#/components/responses/VehicleWithReminders"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteOdometerReading
+      summary: Delete a reading
+      description: "API level 21. Deletes a reading from the initial value, a manual update or a completed reminder. It stops counting anywhere and is listed as deleted only while mark_reading_corrections is on. The last remaining reading can't be deleted (odometer.last_reading). Lowering the current odometer needs confirm_decrease."
+      x-torq-access: member
+      x-torq-permission: vehicles.edit
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - name: reading_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm_decrease:
+                  type: boolean
+              additionalProperties: false
+      x-torq-error-codes:
+        - odometer.reading_linked
+        - odometer.last_reading
+        - odometer.decrease_requires_confirmation
+      responses:
+        "200":
+          $ref: "#/components/responses/VehicleWithReminders"
+        default:
+          $ref: "#/components/responses/Error"
   "/vehicles/{id}/archive":
     post:
       operationId: archiveVehicle
@@ -2815,6 +2895,86 @@ paths:
                       $ref: "#/components/schemas/Reminder"
                   vehicle:
                     $ref: "#/components/schemas/Vehicle"
+        default:
+          $ref: "#/components/responses/Error"
+  "/hour-meters/{id}/readings/{reading_id}":
+    patch:
+      operationId: correctHoursReading
+      summary: Correct a reading
+      description: "API level 21. Changes the value or date of a reading from the initial value, a manual update or a completed reminder. Readings of a service entry or project are changed through that record (hour_meter.reading_linked). The current hours becomes the newest reading again; lowering it needs confirm_decrease, a large jump confirm_large_jump. The first original value is kept."
+      x-torq-access: member
+      x-torq-permission: vehicles.edit
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - name: reading_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                hours:
+                  type: number
+                  description: Hours, one decimal is kept.
+                reading_date:
+                  type: string
+                  description: YYYY-MM-DD, not in the future.
+                confirm_decrease:
+                  type: boolean
+                confirm_large_jump:
+                  type: boolean
+              additionalProperties: false
+      x-torq-error-codes:
+        - hour_meter.reading_linked
+        - hour_meter.decrease_requires_confirmation
+        - hour_meter.large_jump_requires_confirmation
+        - validation.failed
+      responses:
+        "200":
+          $ref: "#/components/responses/VehicleWithReminders"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteHoursReading
+      summary: Delete a reading
+      description: "API level 21. Deletes a reading from the initial value, a manual update or a completed reminder. It stops counting anywhere and is listed as deleted only while mark_reading_corrections is on. The last remaining reading can't be deleted (hour_meter.last_reading). Lowering the current hours needs confirm_decrease."
+      x-torq-access: member
+      x-torq-permission: vehicles.edit
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - name: reading_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm_decrease:
+                  type: boolean
+              additionalProperties: false
+      x-torq-error-codes:
+        - hour_meter.reading_linked
+        - hour_meter.last_reading
+        - hour_meter.decrease_requires_confirmation
+      responses:
+        "200":
+          $ref: "#/components/responses/VehicleWithReminders"
         default:
           $ref: "#/components/responses/Error"
   "/vehicles/{id}/specs":
@@ -5327,6 +5487,8 @@ paths:
                   $ref: "#/components/schemas/FormatsInput"
                 public_links_enabled:
                   type: boolean
+                mark_reading_corrections:
+                  type: boolean
                 legal:
                   $ref: "#/components/schemas/LegalSettings"
                 monthly_digest_day:
@@ -5629,6 +5791,22 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    VehicleWithReminders:
+      description: The vehicle and its reminders after a reading changed.
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - reminders
+              - vehicle
+            properties:
+              reminders:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Reminder"
+              vehicle:
+                $ref: "#/components/schemas/Vehicle"
   schemas:
     Accessory:
       type: object
@@ -6743,6 +6921,24 @@ components:
         source:
           type: string
           description: "initial, quick_update, service_log, repair_completion or reminder_done."
+        original_hours:
+          type: number
+          description: "API level 21. Value before the first correction; only while mark_reading_corrections is on."
+        service_log_id:
+          type: integer
+          description: "API level 21. The service entry this reading belongs to; correct it there."
+        repair_log_id:
+          type: integer
+          description: "API level 21. The project this reading belongs to; correct it there."
+        original_reading_date:
+          type: string
+          description: "API level 21. Date before the first correction; only while mark_reading_corrections is on."
+        corrected_at:
+          type: string
+          description: "API level 21. Time of the last correction; only while mark_reading_corrections is on."
+        deleted_at:
+          type: string
+          description: "API level 21. Set on deleted readings, which are listed only while mark_reading_corrections is on."
     MeterReading:
       type: object
       description: An hour meter reading recorded on a service entry, a repair completion or a reminder completion.
@@ -7017,6 +7213,7 @@ components:
         - max_upload_mb
         - monthly_digest_day
         - monthly_digest_hour
+        - mark_reading_corrections
         - public_links_enabled
         - time_zone
         - version
@@ -7041,6 +7238,9 @@ components:
         public_links_enabled:
           type: boolean
           description: The switch for public vehicle links; off stops every link.
+        mark_reading_corrections:
+          type: boolean
+          description: "API level 21. Shows corrected odometer and hour meter readings with their original value, and deleted readings, in the histories."
         legal:
           $ref: "#/components/schemas/LegalSettings"
           description: "The legal links as entered, also while switched off; the demo always returns its fixed links. API level 14."
@@ -7309,6 +7509,24 @@ components:
         source:
           type: string
           description: initial, quick_update, service_log, reminder_done or repair_completion.
+        original_odometer_km:
+          type: integer
+          description: "API level 21. Value before the first correction; only while mark_reading_corrections is on."
+        service_log_id:
+          type: integer
+          description: "API level 21. The service entry this reading belongs to; correct it there."
+        repair_log_id:
+          type: integer
+          description: "API level 21. The project this reading belongs to; correct it there."
+        original_reading_date:
+          type: string
+          description: "API level 21. Date before the first correction; only while mark_reading_corrections is on."
+        corrected_at:
+          type: string
+          description: "API level 21. Time of the last correction; only while mark_reading_corrections is on."
+        deleted_at:
+          type: string
+          description: "API level 21. Set on deleted readings, which are listed only while mark_reading_corrections is on."
     PublicReading:
       type: object
       required:

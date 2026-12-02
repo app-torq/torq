@@ -500,11 +500,23 @@ export interface CatalogMeta {
   update: CatalogUpdate
 }
 
-export interface OdometerReading {
+export type ReadingSource = 'initial' | 'quick_update' | 'service_log' | 'repair_completion' | 'reminder_done'
+
+/** Links and, while corrections are marked (#80), the correction trail of a reading. */
+interface ReadingTrail {
+  service_log_id?: number
+  repair_log_id?: number
+  original_reading_date?: string
+  corrected_at?: string
+  deleted_at?: string
+}
+
+export interface OdometerReading extends ReadingTrail {
   id: number
   reading_date: string
   odometer_km: number
-  source: 'initial' | 'quick_update' | 'service_log' | 'repair_completion' | 'reminder_done'
+  source: ReadingSource
+  original_odometer_km?: number
 }
 
 export interface VehicleSpecs {
@@ -738,12 +750,13 @@ export interface MeterReading {
   hours: number
 }
 
-export interface HourMeterReading {
+export interface HourMeterReading extends ReadingTrail {
   id: number
   reading_date: string
   hours: number
-  source: OdometerReading['source']
+  source: ReadingSource
   created_at: string
+  original_hours?: number
 }
 
 /** A tag of the garage's shared tag list. */
@@ -844,6 +857,8 @@ export interface InstanceSettings {
   branding: Branding & { contact: Contact }
   /** The switch for public vehicle links. */
   public_links_enabled: boolean
+  /** Shows corrected and deleted readings in the histories (API level 21). */
+  mark_reading_corrections: boolean
   legal: LegalSettings
 }
 

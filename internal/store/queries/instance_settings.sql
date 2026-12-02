@@ -59,3 +59,6 @@ SET legal_enabled      = ?,
     legal_extra_links  = ?
 WHERE id = 1
 RETURNING *;
+
+-- name: SetMarkReadingCorrections :one
+UPDATE instance_settings SET mark_reading_corrections = ? WHERE id = 1 RETURNING *;

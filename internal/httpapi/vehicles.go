@@ -398,6 +398,10 @@ type readingJSON struct {
 	ReadingDate string `json:"reading_date"`
 	OdometerKm  int64  `json:"odometer_km"`
 	Source      string `json:"source"`
+	readingLinks
+	// Shown only with mark_reading_corrections (#80).
+	OriginalOdometerKm *int64 `json:"original_odometer_km,omitempty"`
+	readingTrail
 }
 
 func (s *Server) listOdometerReadings(w http.ResponseWriter, r *http.Request) error {
@@ -406,13 +410,23 @@ func (s *Server) listOdometerReadings(w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 	q := r.URL.Query()
-	rows, err := s.vehicles.Readings(r.Context(), id, q.Get("from"), q.Get("to"))
+	mark, err := s.markReadingCorrections(r.Context())
+	if err != nil {
+		return err
+	}
+	rows, err := s.vehicles.Readings(r.Context(), id, q.Get("from"), q.Get("to"), mark)
 	if err != nil {
 		return err
 	}
 	items := make([]readingJSON, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, readingJSON{ID: row.ID, ReadingDate: row.ReadingDate, OdometerKm: row.OdometerKm, Source: row.Source})
+		it := readingJSON{ID: row.ID, ReadingDate: row.ReadingDate, OdometerKm: row.OdometerKm, Source: row.Source,
+			readingLinks: linksOf(row.ServiceLogID, row.RepairLogID)}
+		if mark {
+			it.OriginalOdometerKm = intPtr(row.OriginalOdometerKm)
+			it.readingTrail = trailOf(row.OriginalReadingDate, row.CorrectedAt, row.DeletedAt)
+		}
+		items = append(items, it)
 	}
 	writeJSON(w, http.StatusOK, newList(items, int64(len(items))))
 	return nil

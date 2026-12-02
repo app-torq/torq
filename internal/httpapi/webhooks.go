@@ -236,6 +236,8 @@ type instanceSettingsJSON struct {
 	PublicLinksEnabled bool `json:"public_links_enabled"`
 	// Legal holds the legal notice and privacy links (#59).
 	Legal legalSettingsJSON `json:"legal"`
+	// MarkReadingCorrections shows corrected and deleted readings (#80).
+	MarkReadingCorrections bool `json:"mark_reading_corrections"`
 }
 
 func (s *Server) writeInstanceSettings(w http.ResponseWriter, r *http.Request, c store.InstanceSetting) error {
@@ -249,7 +251,7 @@ func (s *Server) writeInstanceSettings(w http.ResponseWriter, r *http.Request, c
 		BaseURLConfigured: s.Config.BaseURL != "", TimeZone: s.Clock.Now().Location().String(),
 		MaxUploadMB: s.Config.MaxUploadMB, Version: s.Version, Defaults: toFormatsJSON(auth.DefaultsFromStore(c)),
 		Branding: brandingJSON{Name: c.BrandName, LogoURL: logo, Contact: contactOf(c)}, PublicLinksEnabled: c.PublicLinksEnabled == 1,
-		Legal: s.legalSettings(c),
+		Legal: s.legalSettings(c), MarkReadingCorrections: c.MarkReadingCorrections == 1,
 	})
 	return nil
 }
@@ -276,7 +278,8 @@ func (s *Server) patchInstanceSettings(w http.ResponseWriter, r *http.Request) e
 		Branding            *brandingIn        `json:"branding"`
 		PublicLinksEnabled  *bool              `json:"public_links_enabled"`
 		Legal               *legalSettingsJSON `json:"legal"`
-	}{cur.WeeklyDigestWeekday, cur.WeeklyDigestHour, cur.MonthlyDigestDay, cur.MonthlyDigestHour, nil, nil, nil, nil}
+		MarkCorrections     *bool              `json:"mark_reading_corrections"`
+	}{cur.WeeklyDigestWeekday, cur.WeeklyDigestHour, cur.MonthlyDigestDay, cur.MonthlyDigestHour, nil, nil, nil, nil, nil}
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
@@ -331,6 +334,11 @@ func (s *Server) patchInstanceSettings(w http.ResponseWriter, r *http.Request) e
 				enabled = 1
 			}
 			if c, err = q.SetPublicLinksEnabled(r.Context(), enabled); err != nil {
+				return err
+			}
+		}
+		if in.MarkCorrections != nil {
+			if c, err = q.SetMarkReadingCorrections(r.Context(), boolInt(*in.MarkCorrections)); err != nil {
 				return err
 			}
 		}

@@ -343,7 +343,7 @@ func (q *Queries) RecordEmailAttempt(ctx context.Context, arg RecordEmailAttempt
 }
 
 const setEmailEnabled = `-- name: SetEmailEnabled :one
-UPDATE instance_settings SET email_enabled = ? WHERE id = 1 RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at, password_reset_enabled
+UPDATE instance_settings SET email_enabled = ? WHERE id = 1 RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at, password_reset_enabled, mark_reading_corrections
 `
 
 func (q *Queries) SetEmailEnabled(ctx context.Context, emailEnabled int64) (InstanceSetting, error) {
@@ -387,6 +387,7 @@ func (q *Queries) SetEmailEnabled(ctx context.Context, emailEnabled int64) (Inst
 		&i.EmailLastError,
 		&i.EmailLastErrorAt,
 		&i.PasswordResetEnabled,
+		&i.MarkReadingCorrections,
 	)
 	return i, err
 }
@@ -533,7 +534,7 @@ SET email_enabled      = ?,
     email_from_address = ?,
     email_from_name    = ?
 WHERE id = 1
-RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at, password_reset_enabled
+RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at, password_reset_enabled, mark_reading_corrections
 `
 
 type UpdateEmailSettingsParams struct {
@@ -597,6 +598,7 @@ func (q *Queries) UpdateEmailSettings(ctx context.Context, arg UpdateEmailSettin
 		&i.EmailLastError,
 		&i.EmailLastErrorAt,
 		&i.PasswordResetEnabled,
+		&i.MarkReadingCorrections,
 	)
 	return i, err
 }

@@ -260,6 +260,11 @@
       "turnOff": "Ausschalten",
       "offTitle": "Link von {{name}} ausschalten?",
       "offBody": "Der Link funktioniert sofort nicht mehr. Wird er wieder eingeschaltet, entsteht eine neue Adresse."
+    },
+    "readingCorrections": {
+      "title": "Korrigierte Ablesungen",
+      "intro": "Kilometer- und Betriebsstunden-Ablesungen lassen sich korrigieren oder löschen. Ist das eingeschaltet, zeigen die Verläufe korrigierte Ablesungen mit ihrem ursprünglichen Wert und gelöschte durchgestrichen an. Auch frühere Korrekturen werden angezeigt.",
+      "enabled": "Korrigierte und gelöschte Ablesungen kennzeichnen"
     }
   },
   "about": {

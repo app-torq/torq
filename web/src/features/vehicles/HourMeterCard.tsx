@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { api, isApiError } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
-import { parseHours } from '../../lib/format'
+import { hoursToInput, parseHours } from '../../lib/format'
 import { useFormat } from '../../lib/useFormat'
 import { fieldErrors, useErrorText } from '../../lib/errors'
 import type { HourMeter, HourMeterReading, ListResponse, Vehicle } from '../../lib/types'
@@ -14,13 +14,15 @@ import { canOn } from '../../lib/permissions'
 import { TextField } from '../../components/Field'
 import { NumberField } from '../../components/NumberField'
 import { ConfirmDialog, Dialog } from '../../components/Dialog'
-import { Card, ErrorBanner, Table } from '../../components/ui'
+import { Card, ErrorBanner } from '../../components/ui'
 import { invalidateOdometerDependents } from './hooks'
 import { HoursQuickUpdate } from './HoursQuickUpdate'
+import { ReadingHistory, type ReadingKind } from './ReadingHistory'
 
 /** An hour meter with quick update, reading history, rename and remove. */
 export function HourMeterCard({ vehicle, meter }: { vehicle: Vehicle; meter: HourMeter }) {
   const { t } = useTranslation('vehicles')
+  const { user } = useSession()
   const fmt = useFormat()
   const qc = useQueryClient()
   const errorText = useErrorText()
@@ -39,6 +41,20 @@ export function HourMeterCard({ vehicle, meter }: { vehicle: Vehicle; meter: Hou
   })
   const inUse = remove.error && isApiError(remove.error, 'hour_meter.in_use')
   const canEdit = canOn(vehicle, 'vehicles.edit')
+  const hoursKind: ReadingKind = {
+    path: `/hour-meters/${meter.id}/readings`,
+    field: 'hours',
+    codePrefix: 'hour_meter',
+    unitLabel: t('common:units.h'),
+    decimal: true,
+    format: (h) => fmt.hours(h),
+    toInput: (h) => hoursToInput(h, user.number_format),
+    parse: (text, h) => {
+      if (text.trim() === hoursToInput(h, user.number_format).trim()) return h
+      return parseHours(text, user.number_format) ?? null
+    },
+    current: meter.current_hours,
+  }
   const removeError = remove.isError ? (inUse ? t('hours.inUse') : errorText(remove.error)) : undefined
   return (
     <Card
@@ -63,19 +79,11 @@ export function HourMeterCard({ vehicle, meter }: { vehicle: Vehicle; meter: Hou
           <h3 className="mb-2 text-xs uppercase tracking-wide text-zinc-400">{t('odometer.history')}</h3>
           {readings.isError && <ErrorBanner message={errorText(readings.error)} />}
           {readings.data && (
-            <div className="max-h-72 overflow-y-auto">
-              <Table>
-                <tbody>
-                  {readings.data.items.map((r) => (
-                    <tr key={r.id}>
-                      <td className="tabular-nums text-zinc-400">{fmt.date(r.reading_date)}</td>
-                      <td className="tabular-nums text-zinc-100">{fmt.hours(r.hours)}</td>
-                      <td className="text-zinc-400">{t(`odometer.sources.${r.source}`)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            </div>
+            <ReadingHistory
+              rows={readings.data.items.map((r) => ({ ...r, value: r.hours, original_value: r.original_hours }))}
+              kind={hoursKind}
+              editable={!vehicle.archived && canEdit}
+            />
           )}
         </div>
       </div>

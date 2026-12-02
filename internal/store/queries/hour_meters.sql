@@ -31,8 +31,12 @@ VALUES (?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: ListHourMeterReadings :many
-SELECT id, hour_meter_id, reading_date, hours_tenths, source, created_at FROM hour_meter_readings
+-- Deleted readings only with include_deleted (mark_reading_corrections, #80).
+SELECT id, hour_meter_id, reading_date, hours_tenths, source, created_at, service_log_id, repair_log_id,
+       original_hours_tenths, original_reading_date, corrected_at, deleted_at
+FROM hour_meter_readings
 WHERE hour_meter_id = sqlc.arg(hour_meter_id)
+  AND (deleted_at IS NULL OR CAST(sqlc.arg(include_deleted) AS INTEGER) = 1)
   AND (sqlc.narg(from_date) IS NULL OR reading_date >= sqlc.narg(from_date))
   AND (sqlc.narg(to_date) IS NULL OR reading_date <= sqlc.narg(to_date))
 ORDER BY reading_date DESC, hours_tenths DESC, id DESC
@@ -63,3 +67,23 @@ WHERE hour_meter_id = ? AND interval_km IS NULL AND interval_months IS NULL AND 
 UPDATE reminders SET hour_meter_id = NULL, interval_hours = NULL, lead_hours = NULL, start_hours_tenths = NULL,
     last_done_hours_tenths = NULL, next_due_hours_tenths = NULL, updated_at = ?
 WHERE hour_meter_id = ?;
+
+-- name: GetHourMeterReading :one
+SELECT * FROM hour_meter_readings WHERE id = ? AND hour_meter_id = ? AND deleted_at IS NULL;
+
+-- name: CorrectHourMeterReading :exec
+-- The first correction keeps the original value and date (#80).
+UPDATE hour_meter_readings
+SET original_hours_tenths = COALESCE(original_hours_tenths, hours_tenths),
+    original_reading_date = COALESCE(original_reading_date, reading_date),
+    hours_tenths = sqlc.arg(hours_tenths), reading_date = sqlc.arg(reading_date), corrected_at = sqlc.arg(corrected_at)
+WHERE id = sqlc.arg(id);
+
+-- name: SoftDeleteHourMeterReading :exec
+UPDATE hour_meter_readings SET deleted_at = ? WHERE id = ?;
+
+-- name: ListLiveHourMeterReadings :many
+-- A meter's readings that count, newest first (history order).
+SELECT id, reading_date, hours_tenths, source FROM hour_meter_readings
+WHERE hour_meter_id = ? AND deleted_at IS NULL
+ORDER BY reading_date DESC, hours_tenths DESC, id DESC;

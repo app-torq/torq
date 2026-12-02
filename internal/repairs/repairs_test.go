@@ -51,7 +51,7 @@ func TestWorkflowAndCompletion(t *testing.T) {
 	if v.CurrentOdometerKm != 216000 {
 		t.Fatalf("odometer %d", v.CurrentOdometerKm)
 	}
-	readings, _ := veh.Readings(ctx, vid, "", "")
+	readings, _ := veh.Readings(ctx, vid, "", "", false)
 	if readings[0].Source != vehicles.SourceRepairCompletion {
 		t.Fatalf("latest reading %+v", readings[0])
 	}
@@ -64,7 +64,7 @@ func TestWorkflowAndCompletion(t *testing.T) {
 	if !r.CompletedOn.Valid || r.CompletionOdometerKm.Int64 != 216000 {
 		t.Fatalf("completion values lost: %+v", r.RepairLog)
 	}
-	readings, _ = veh.Readings(ctx, vid, "", "")
+	readings, _ = veh.Readings(ctx, vid, "", "", false)
 	for _, rd := range readings {
 		if rd.Source == vehicles.SourceRepairCompletion {
 			t.Fatal("completion reading not removed on reopen")

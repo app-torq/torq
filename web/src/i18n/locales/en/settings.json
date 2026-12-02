@@ -260,6 +260,11 @@
       "turnOff": "Turn off",
       "offTitle": "Turn off the link of {{name}}?",
       "offBody": "The link stops working at once. Turning it on again creates a new address."
+    },
+    "readingCorrections": {
+      "title": "Reading corrections",
+      "intro": "Odometer and hour meter readings can be corrected or deleted. When this is on, the histories show corrected readings with their original value and keep deleted readings, struck through. Corrections made earlier are shown too.",
+      "enabled": "Mark corrected and deleted readings"
     }
   },
   "about": {

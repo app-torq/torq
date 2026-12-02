@@ -92,7 +92,9 @@
   },
   "odometer": {
     "decrease_requires_confirmation": "Lowering the odometer needs confirmation.",
-    "large_jump_requires_confirmation": "This large jump needs confirmation."
+    "large_jump_requires_confirmation": "This large jump needs confirmation.",
+    "reading_linked": "This reading belongs to a service entry or project. Change it there.",
+    "last_reading": "A vehicle keeps at least one odometer reading."
   },
   "spec_entries": {
     "order_mismatch": "The list changed meanwhile. Reload and try again."
@@ -158,7 +160,9 @@
     "in_use": "Service entries, repairs or reminders use this hour meter. Rename it instead.",
     "required": "A vehicle without an odometer needs its hour meter.",
     "decrease_requires_confirmation": "Lowering the hours needs confirmation.",
-    "large_jump_requires_confirmation": "This large jump needs confirmation."
+    "large_jump_requires_confirmation": "This large jump needs confirmation.",
+    "reading_linked": "This reading belongs to a service entry or project. Change it there.",
+    "last_reading": "An hour meter keeps at least one reading."
   },
   "instance": {
     "logo_type_not_allowed": "The logo must be a PNG, JPEG or SVG image.",

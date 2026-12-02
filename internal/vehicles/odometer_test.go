@@ -63,7 +63,7 @@ func TestQuickUpdateRules(t *testing.T) {
 		t.Fatalf("confirmed decrease: %v %v", got.CurrentOdometerKm, err)
 	}
 
-	readings, err := s.Readings(ctx, v.ID, "", "")
+	readings, err := s.Readings(ctx, v.ID, "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}

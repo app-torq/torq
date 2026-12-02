@@ -283,7 +283,7 @@ func (s *Service) RecordHoursReading(ctx context.Context, tx *sql.Tx, date, sour
 }
 
 // HoursReadings lists a meter's history, newest first.
-func (s *Service) HoursReadings(ctx context.Context, meterID int64, from, to string) ([]store.ListHourMeterReadingsRow, error) {
+func (s *Service) HoursReadings(ctx context.Context, meterID int64, from, to string, includeDeleted bool) ([]store.ListHourMeterReadingsRow, error) {
 	q := store.New(s.DB.Reader)
 	if _, err := getMeter(ctx, q, meterID); err != nil {
 		return nil, err
@@ -295,7 +295,7 @@ func (s *Service) HoursReadings(ctx context.Context, meterID int64, from, to str
 	if to != "" {
 		toArg = to
 	}
-	return q.ListHourMeterReadings(ctx, store.ListHourMeterReadingsParams{HourMeterID: meterID, FromDate: fromArg, ToDate: toArg})
+	return q.ListHourMeterReadings(ctx, store.ListHourMeterReadingsParams{HourMeterID: meterID, IncludeDeleted: boolInt(includeDeleted), FromDate: fromArg, ToDate: toArg})
 }
 
 // MetersFor returns the hour meters of the given vehicles, keyed by vehicle.
