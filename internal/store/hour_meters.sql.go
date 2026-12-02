@@ -32,14 +32,16 @@ const correctHourMeterReading = `-- name: CorrectHourMeterReading :exec
 UPDATE hour_meter_readings
 SET original_hours_tenths = COALESCE(original_hours_tenths, hours_tenths),
     original_reading_date = COALESCE(original_reading_date, reading_date),
-    hours_tenths = ?1, reading_date = ?2, corrected_at = ?3
-WHERE id = ?4
+    hours_tenths = ?1, reading_date = ?2, corrected_at = ?3,
+    note = ?4
+WHERE id = ?5
 `
 
 type CorrectHourMeterReadingParams struct {
 	HoursTenths int64
 	ReadingDate string
 	CorrectedAt sql.NullString
+	Note        string
 	ID          int64
 }
 
@@ -49,6 +51,7 @@ func (q *Queries) CorrectHourMeterReading(ctx context.Context, arg CorrectHourMe
 		arg.HoursTenths,
 		arg.ReadingDate,
 		arg.CorrectedAt,
+		arg.Note,
 		arg.ID,
 	)
 	return err
@@ -163,7 +166,7 @@ func (q *Queries) GetHourMeter(ctx context.Context, id int64) (HourMeter, error)
 }
 
 const getHourMeterReading = `-- name: GetHourMeterReading :one
-SELECT id, hour_meter_id, reading_date, hours_tenths, source, service_log_id, repair_log_id, created_at, original_hours_tenths, original_reading_date, corrected_at, deleted_at FROM hour_meter_readings WHERE id = ? AND hour_meter_id = ? AND deleted_at IS NULL
+SELECT id, hour_meter_id, reading_date, hours_tenths, source, service_log_id, repair_log_id, created_at, original_hours_tenths, original_reading_date, corrected_at, deleted_at, note FROM hour_meter_readings WHERE id = ? AND hour_meter_id = ? AND deleted_at IS NULL
 `
 
 type GetHourMeterReadingParams struct {
@@ -187,13 +190,14 @@ func (q *Queries) GetHourMeterReading(ctx context.Context, arg GetHourMeterReadi
 		&i.OriginalReadingDate,
 		&i.CorrectedAt,
 		&i.DeletedAt,
+		&i.Note,
 	)
 	return i, err
 }
 
 const insertHourMeterReading = `-- name: InsertHourMeterReading :one
-INSERT INTO hour_meter_readings (hour_meter_id, reading_date, hours_tenths, source, service_log_id, repair_log_id, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO hour_meter_readings (hour_meter_id, reading_date, hours_tenths, source, service_log_id, repair_log_id, created_at, note)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -205,6 +209,7 @@ type InsertHourMeterReadingParams struct {
 	ServiceLogID sql.NullInt64
 	RepairLogID  sql.NullInt64
 	CreatedAt    string
+	Note         string
 }
 
 func (q *Queries) InsertHourMeterReading(ctx context.Context, arg InsertHourMeterReadingParams) (int64, error) {
@@ -216,6 +221,7 @@ func (q *Queries) InsertHourMeterReading(ctx context.Context, arg InsertHourMete
 		arg.ServiceLogID,
 		arg.RepairLogID,
 		arg.CreatedAt,
+		arg.Note,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -258,7 +264,7 @@ func (q *Queries) ListAllHourMeters(ctx context.Context) ([]HourMeter, error) {
 
 const listHourMeterReadings = `-- name: ListHourMeterReadings :many
 SELECT id, hour_meter_id, reading_date, hours_tenths, source, created_at, service_log_id, repair_log_id,
-       original_hours_tenths, original_reading_date, corrected_at, deleted_at
+       original_hours_tenths, original_reading_date, corrected_at, deleted_at, note
 FROM hour_meter_readings
 WHERE hour_meter_id = ?1
   AND (deleted_at IS NULL OR CAST(?2 AS INTEGER) = 1)
@@ -288,6 +294,7 @@ type ListHourMeterReadingsRow struct {
 	OriginalReadingDate sql.NullString
 	CorrectedAt         sql.NullString
 	DeletedAt           sql.NullString
+	Note                string
 }
 
 // Deleted readings only with include_deleted (mark_reading_corrections, #80).
@@ -318,6 +325,7 @@ func (q *Queries) ListHourMeterReadings(ctx context.Context, arg ListHourMeterRe
 			&i.OriginalReadingDate,
 			&i.CorrectedAt,
 			&i.DeletedAt,
+			&i.Note,
 		); err != nil {
 			return nil, err
 		}
@@ -544,6 +552,21 @@ type SetHourMeterCurrentParams struct {
 
 func (q *Queries) SetHourMeterCurrent(ctx context.Context, arg SetHourMeterCurrentParams) error {
 	_, err := q.db.ExecContext(ctx, setHourMeterCurrent, arg.CurrentHoursTenths, arg.UpdatedAt, arg.ID)
+	return err
+}
+
+const setHourMeterReadingNote = `-- name: SetHourMeterReadingNote :exec
+UPDATE hour_meter_readings SET note = ? WHERE id = ?
+`
+
+type SetHourMeterReadingNoteParams struct {
+	Note string
+	ID   int64
+}
+
+// A note alone doesn't count as a correction (#80).
+func (q *Queries) SetHourMeterReadingNote(ctx context.Context, arg SetHourMeterReadingNoteParams) error {
+	_, err := q.db.ExecContext(ctx, setHourMeterReadingNote, arg.Note, arg.ID)
 	return err
 }
 

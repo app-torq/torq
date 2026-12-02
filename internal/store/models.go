@@ -154,6 +154,7 @@ type HourMeterReading struct {
 	OriginalReadingDate sql.NullString
 	CorrectedAt         sql.NullString
 	DeletedAt           sql.NullString
+	Note                string
 }
 
 type InstanceLogo struct {
@@ -217,6 +218,7 @@ type OdometerReading struct {
 	OriginalReadingDate sql.NullString
 	CorrectedAt         sql.NullString
 	DeletedAt           sql.NullString
+	Note                string
 }
 
 type Reminder struct {

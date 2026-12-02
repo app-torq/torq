@@ -26,14 +26,14 @@ SELECT CAST(COUNT(service_log_id) AS INTEGER) AS service_logs, CAST(COUNT(repair
 FROM hour_meter_readings WHERE hour_meter_id = ?;
 
 -- name: InsertHourMeterReading :one
-INSERT INTO hour_meter_readings (hour_meter_id, reading_date, hours_tenths, source, service_log_id, repair_log_id, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO hour_meter_readings (hour_meter_id, reading_date, hours_tenths, source, service_log_id, repair_log_id, created_at, note)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: ListHourMeterReadings :many
 -- Deleted readings only with include_deleted (mark_reading_corrections, #80).
 SELECT id, hour_meter_id, reading_date, hours_tenths, source, created_at, service_log_id, repair_log_id,
-       original_hours_tenths, original_reading_date, corrected_at, deleted_at
+       original_hours_tenths, original_reading_date, corrected_at, deleted_at, note
 FROM hour_meter_readings
 WHERE hour_meter_id = sqlc.arg(hour_meter_id)
   AND (deleted_at IS NULL OR CAST(sqlc.arg(include_deleted) AS INTEGER) = 1)
@@ -76,7 +76,8 @@ SELECT * FROM hour_meter_readings WHERE id = ? AND hour_meter_id = ? AND deleted
 UPDATE hour_meter_readings
 SET original_hours_tenths = COALESCE(original_hours_tenths, hours_tenths),
     original_reading_date = COALESCE(original_reading_date, reading_date),
-    hours_tenths = sqlc.arg(hours_tenths), reading_date = sqlc.arg(reading_date), corrected_at = sqlc.arg(corrected_at)
+    hours_tenths = sqlc.arg(hours_tenths), reading_date = sqlc.arg(reading_date), corrected_at = sqlc.arg(corrected_at),
+    note = sqlc.arg(note)
 WHERE id = sqlc.arg(id);
 
 -- name: SoftDeleteHourMeterReading :exec
@@ -87,3 +88,7 @@ UPDATE hour_meter_readings SET deleted_at = ? WHERE id = ?;
 SELECT id, reading_date, hours_tenths, source FROM hour_meter_readings
 WHERE hour_meter_id = ? AND deleted_at IS NULL
 ORDER BY reading_date DESC, hours_tenths DESC, id DESC;
+
+-- name: SetHourMeterReadingNote :exec
+-- A note alone doesn't count as a correction (#80).
+UPDATE hour_meter_readings SET note = ? WHERE id = ?;

@@ -14,14 +14,16 @@ const correctOdometerReading = `-- name: CorrectOdometerReading :exec
 UPDATE odometer_readings
 SET original_odometer_km  = COALESCE(original_odometer_km, odometer_km),
     original_reading_date = COALESCE(original_reading_date, reading_date),
-    odometer_km = ?1, reading_date = ?2, corrected_at = ?3
-WHERE id = ?4
+    odometer_km = ?1, reading_date = ?2, corrected_at = ?3,
+    note = ?4
+WHERE id = ?5
 `
 
 type CorrectOdometerReadingParams struct {
 	OdometerKm  int64
 	ReadingDate string
 	CorrectedAt sql.NullString
+	Note        string
 	ID          int64
 }
 
@@ -31,6 +33,7 @@ func (q *Queries) CorrectOdometerReading(ctx context.Context, arg CorrectOdomete
 		arg.OdometerKm,
 		arg.ReadingDate,
 		arg.CorrectedAt,
+		arg.Note,
 		arg.ID,
 	)
 	return err
@@ -194,7 +197,7 @@ func (q *Queries) DeleteVehicle(ctx context.Context, id int64) error {
 }
 
 const getOdometerReading = `-- name: GetOdometerReading :one
-SELECT id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id, repair_log_id, original_odometer_km, original_reading_date, corrected_at, deleted_at FROM odometer_readings WHERE id = ? AND vehicle_id = ? AND deleted_at IS NULL
+SELECT id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id, repair_log_id, original_odometer_km, original_reading_date, corrected_at, deleted_at, note FROM odometer_readings WHERE id = ? AND vehicle_id = ? AND deleted_at IS NULL
 `
 
 type GetOdometerReadingParams struct {
@@ -218,6 +221,7 @@ func (q *Queries) GetOdometerReading(ctx context.Context, arg GetOdometerReading
 		&i.OriginalReadingDate,
 		&i.CorrectedAt,
 		&i.DeletedAt,
+		&i.Note,
 	)
 	return i, err
 }
@@ -320,8 +324,8 @@ func (q *Queries) GetVehicleSpecs(ctx context.Context, vehicleID int64) (Vehicle
 }
 
 const insertOdometerReading = `-- name: InsertOdometerReading :one
-INSERT INTO odometer_readings (vehicle_id, reading_date, odometer_km, source, created_at)
-VALUES (?, ?, ?, ?, ?)
+INSERT INTO odometer_readings (vehicle_id, reading_date, odometer_km, source, created_at, note)
+VALUES (?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -331,6 +335,7 @@ type InsertOdometerReadingParams struct {
 	OdometerKm  int64
 	Source      string
 	CreatedAt   string
+	Note        string
 }
 
 func (q *Queries) InsertOdometerReading(ctx context.Context, arg InsertOdometerReadingParams) (int64, error) {
@@ -340,6 +345,7 @@ func (q *Queries) InsertOdometerReading(ctx context.Context, arg InsertOdometerR
 		arg.OdometerKm,
 		arg.Source,
 		arg.CreatedAt,
+		arg.Note,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -390,7 +396,7 @@ func (q *Queries) ListLiveOdometerReadings(ctx context.Context, vehicleID int64)
 
 const listOdometerReadings = `-- name: ListOdometerReadings :many
 SELECT id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id, repair_log_id,
-       original_odometer_km, original_reading_date, corrected_at, deleted_at
+       original_odometer_km, original_reading_date, corrected_at, deleted_at, note
 FROM odometer_readings
 WHERE vehicle_id = ?1
   AND (deleted_at IS NULL OR CAST(?2 AS INTEGER) = 1)
@@ -435,6 +441,7 @@ func (q *Queries) ListOdometerReadings(ctx context.Context, arg ListOdometerRead
 			&i.OriginalReadingDate,
 			&i.CorrectedAt,
 			&i.DeletedAt,
+			&i.Note,
 		); err != nil {
 			return nil, err
 		}
@@ -571,6 +578,21 @@ type SetCurrentOdometerParams struct {
 
 func (q *Queries) SetCurrentOdometer(ctx context.Context, arg SetCurrentOdometerParams) error {
 	_, err := q.db.ExecContext(ctx, setCurrentOdometer, arg.CurrentOdometerKm, arg.UpdatedAt, arg.ID)
+	return err
+}
+
+const setOdometerReadingNote = `-- name: SetOdometerReadingNote :exec
+UPDATE odometer_readings SET note = ? WHERE id = ?
+`
+
+type SetOdometerReadingNoteParams struct {
+	Note string
+	ID   int64
+}
+
+// A note alone doesn't count as a correction (#80).
+func (q *Queries) SetOdometerReadingNote(ctx context.Context, arg SetOdometerReadingNoteParams) error {
+	_, err := q.db.ExecContext(ctx, setOdometerReadingNote, arg.Note, arg.ID)
 	return err
 }
 

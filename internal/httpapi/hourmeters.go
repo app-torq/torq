@@ -128,6 +128,7 @@ func (s *Server) quickUpdateHours(w http.ResponseWriter, r *http.Request) error 
 	var in struct {
 		Hours            *float64 `json:"hours"`
 		ReadingDate      string   `json:"reading_date"`
+		Note             string   `json:"note"`
 		ConfirmDecrease  bool     `json:"confirm_decrease"`
 		ConfirmLargeJump bool     `json:"confirm_large_jump"`
 	}
@@ -144,7 +145,7 @@ func (s *Server) quickUpdateHours(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	veh, err := s.vehicles.QuickUpdateHours(r.Context(), id, vehicles.HoursUpdate{
-		HoursTenths: tenths, ReadingDate: in.ReadingDate, ConfirmDecrease: in.ConfirmDecrease, ConfirmLargeJump: in.ConfirmLargeJump,
+		HoursTenths: tenths, ReadingDate: in.ReadingDate, Note: deref(readingNote(r, &in.Note)), ConfirmDecrease: in.ConfirmDecrease, ConfirmLargeJump: in.ConfirmLargeJump,
 	})
 	if err != nil {
 		return err
@@ -158,6 +159,7 @@ type hoursReadingJSON struct {
 	Hours       float64 `json:"hours"`
 	Source      string  `json:"source"`
 	CreatedAt   string  `json:"created_at"`
+	Note        string  `json:"note,omitempty"`
 	readingLinks
 	// Shown only with mark_reading_corrections (#80).
 	OriginalHours *float64 `json:"original_hours,omitempty"`
@@ -181,7 +183,7 @@ func (s *Server) listHourMeterReadings(w http.ResponseWriter, r *http.Request) e
 	items := make([]hoursReadingJSON, 0, len(rows))
 	for _, row := range rows {
 		it := hoursReadingJSON{
-			ID: row.ID, ReadingDate: row.ReadingDate, Hours: vehicles.TenthsToHours(row.HoursTenths), Source: row.Source, CreatedAt: row.CreatedAt,
+			ID: row.ID, ReadingDate: row.ReadingDate, Hours: vehicles.TenthsToHours(row.HoursTenths), Source: row.Source, CreatedAt: row.CreatedAt, Note: shownNote(r, row.Note),
 			readingLinks: linksOf(row.ServiceLogID, row.RepairLogID),
 		}
 		if mark {

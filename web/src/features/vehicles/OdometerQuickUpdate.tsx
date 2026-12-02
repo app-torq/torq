@@ -13,6 +13,8 @@ import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/Dialog'
 import { NumberField } from '../../components/NumberField'
 import { invalidateOdometerDependents } from './hooks'
+import { ReadingNoteField } from './ReadingHistory'
+import { useCan } from '../../lib/permissions'
 
 interface Props {
   vehicle: Vehicle
@@ -33,17 +35,22 @@ export function OdometerQuickUpdate({ vehicle, onDone, compact, autoFocus }: Pro
   const [value, setValue] = useState('')
   const [localError, setLocalError] = useState<string | undefined>()
   const [pending, setPending] = useState<Pending | null>(null)
+  const seesNotes = useCan('notes.view')
+  // Offered when the value goes down, e.g. after replacing the instrument cluster (#80).
+  const [note, setNote] = useState('')
   const unit = vehicle.odometer_unit
 
   const update = useMutation({
-    mutationFn: (p: { km: number; confirmDecrease: boolean; confirmJump: boolean }) =>
+    mutationFn: (p: { km: number; confirmDecrease: boolean; confirmJump: boolean; note?: string }) =>
       api.post<{ vehicle: Vehicle }>(`/vehicles/${vehicle.id}/odometer`, {
         odometer_km: p.km,
+        ...(p.note ? { note: p.note } : {}),
         confirm_decrease: p.confirmDecrease,
         confirm_large_jump: p.confirmJump,
       }),
     onSuccess: async () => {
       setValue('')
+      setNote('')
       setPending(null)
       await invalidateOdometerDependents(qc)
       onDone?.()
@@ -93,11 +100,16 @@ export function OdometerQuickUpdate({ vehicle, onDone, compact, autoFocus }: Pro
       <ConfirmDialog
         open={pending !== null}
         title={pending?.kind === 'decrease' ? t('odometer.decreaseTitle') : t('odometer.jumpTitle')}
-        body={pending?.kind === 'decrease' ? t('odometer.decreaseBody', vars) : t('odometer.jumpBody', vars)}
+        body={pending?.kind === 'decrease' ? (
+          <div className="space-y-4">
+            <p>{t('odometer.decreaseBody', vars)}</p>
+            {seesNotes && <ReadingNoteField value={note} onChange={setNote} />}
+          </div>
+        ) : t('odometer.jumpBody', vars)}
         confirmLabel={t('common:actions.confirm')}
         danger={pending?.kind === 'decrease'}
         busy={update.isPending}
-        onConfirm={() => { if (pending) update.mutate({ km: pending.km, confirmDecrease: pending.confirmDecrease, confirmJump: pending.confirmJump }) }}
+        onConfirm={() => { if (pending) update.mutate({ km: pending.km, confirmDecrease: pending.confirmDecrease, confirmJump: pending.confirmJump, note: note.trim() }) }}
         onClose={() => { setPending(null); update.reset() }}
       />
     </form>

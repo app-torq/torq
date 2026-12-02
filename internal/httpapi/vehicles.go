@@ -358,6 +358,7 @@ func (s *Server) quickUpdateOdometer(w http.ResponseWriter, r *http.Request) err
 	var in struct {
 		OdometerKm       *int64 `json:"odometer_km"`
 		ReadingDate      string `json:"reading_date"`
+		Note             string `json:"note"`
 		ConfirmDecrease  bool   `json:"confirm_decrease"`
 		ConfirmLargeJump bool   `json:"confirm_large_jump"`
 	}
@@ -370,7 +371,7 @@ func (s *Server) quickUpdateOdometer(w http.ResponseWriter, r *http.Request) err
 		return v.Err()
 	}
 	v, err := s.vehicles.QuickUpdate(r.Context(), id, vehicles.QuickUpdateInput{
-		OdometerKm: *in.OdometerKm, ReadingDate: in.ReadingDate,
+		OdometerKm: *in.OdometerKm, ReadingDate: in.ReadingDate, Note: deref(readingNote(r, &in.Note)),
 		ConfirmDecrease: in.ConfirmDecrease, ConfirmLargeJump: in.ConfirmLargeJump,
 	})
 	if err != nil {
@@ -398,6 +399,7 @@ type readingJSON struct {
 	ReadingDate string `json:"reading_date"`
 	OdometerKm  int64  `json:"odometer_km"`
 	Source      string `json:"source"`
+	Note        string `json:"note,omitempty"`
 	readingLinks
 	// Shown only with mark_reading_corrections (#80).
 	OriginalOdometerKm *int64 `json:"original_odometer_km,omitempty"`
@@ -420,7 +422,7 @@ func (s *Server) listOdometerReadings(w http.ResponseWriter, r *http.Request) er
 	}
 	items := make([]readingJSON, 0, len(rows))
 	for _, row := range rows {
-		it := readingJSON{ID: row.ID, ReadingDate: row.ReadingDate, OdometerKm: row.OdometerKm, Source: row.Source,
+		it := readingJSON{ID: row.ID, ReadingDate: row.ReadingDate, OdometerKm: row.OdometerKm, Source: row.Source, Note: shownNote(r, row.Note),
 			readingLinks: linksOf(row.ServiceLogID, row.RepairLogID)}
 		if mark {
 			it.OriginalOdometerKm = intPtr(row.OriginalOdometerKm)

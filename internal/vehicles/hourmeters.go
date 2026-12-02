@@ -46,6 +46,7 @@ type MeterInput struct {
 type HoursUpdate struct {
 	HoursTenths      int64
 	ReadingDate      string // default today
+	Note             string // e.g. why the hours went down (#80)
 	ConfirmDecrease  bool
 	ConfirmLargeJump bool
 }
@@ -191,6 +192,7 @@ func (s *Service) QuickUpdateHours(ctx context.Context, meterID int64, in HoursU
 	var v apperr.Validation
 	v.Check(in.HoursTenths < 0 || in.HoursTenths > MaxHoursTenths, "hours", "validation.range")
 	s.checkReadingDate(&in.ReadingDate, &v, "reading_date")
+	checkNote(&in.Note, &v)
 	if err := v.Err(); err != nil {
 		return store.Vehicle{}, err
 	}
@@ -212,7 +214,7 @@ func (s *Service) QuickUpdateHours(ctx context.Context, meterID int64, in HoursU
 		}
 		now := clock.Timestamp(s.Clock.Now())
 		if _, err := q.InsertHourMeterReading(ctx, store.InsertHourMeterReadingParams{
-			HourMeterID: meterID, ReadingDate: in.ReadingDate, HoursTenths: in.HoursTenths, Source: SourceQuickUpdate, CreatedAt: now,
+			HourMeterID: meterID, ReadingDate: in.ReadingDate, HoursTenths: in.HoursTenths, Source: SourceQuickUpdate, CreatedAt: now, Note: in.Note,
 		}); err != nil {
 			return err
 		}

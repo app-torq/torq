@@ -40,11 +40,27 @@ test('V38: correct and delete odometer readings', async ({ page }) => {
   await expect(page.getByText('A vehicle keeps at least one reading. Correct it instead.')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
 
+  // Below the reading before: a warning that names it, and a note that explains it.
+  await apiPost(page.request, `/vehicles/${String(id)}/odometer`, { odometer_km: 151000 })
+  await page.reload()
+  await history.getByRole('row').filter({ hasText: '151,000 km' }).getByRole('button', { name: 'Correct reading' }).click()
+  await page.getByRole('dialog').getByLabel('Value').fill('1200')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('1,200 km is below the reading before it, 150,000 km on', { exact: false })).toBeVisible()
+  await page.getByRole('dialog').getByLabel(/Note/).fill('Replaced the instrument cluster')
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click()
+  await expect(history.getByText('Replaced the instrument cluster')).toBeVisible()
+  await expect(history.getByRole('cell', { name: '1,200 km' })).toBeVisible()
+
   // With marking on, the trail shows: the corrected original and the deleted row.
   await markCorrections(page.request, true)
   try {
     await page.reload()
-    await expect(page.getByText('Corrected, was 1,520,300 km', { exact: false })).toBeVisible()
+    // Compact badge; the original value opens below the row.
+    const corrected = history.getByRole('row').filter({ hasText: '152,030 km' }).getByRole('button', { name: 'Corrected' })
+    await expect(page.getByText('Was 1,520,300 km', { exact: false })).toHaveCount(0)
+    await corrected.click()
+    await expect(page.getByText('Was 1,520,300 km', { exact: false })).toBeVisible()
     await expect(page.getByText('Deleted', { exact: true })).toBeVisible()
   } finally {
     await markCorrections(page.request, false)

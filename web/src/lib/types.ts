@@ -516,6 +516,8 @@ export interface OdometerReading extends ReadingTrail {
   reading_date: string
   odometer_km: number
   source: ReadingSource
+  /** Shown with notes.view (#80). */
+  note?: string
   original_odometer_km?: number
 }
 
@@ -756,6 +758,8 @@ export interface HourMeterReading extends ReadingTrail {
   hours: number
   source: ReadingSource
   created_at: string
+  /** Shown with notes.view (#80). */
+  note?: string
   original_hours?: number
 }
 

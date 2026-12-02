@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/clock"
@@ -15,17 +17,32 @@ import (
 // reading can be corrected or deleted. The first original value is kept and
 // deletes are soft, so an administrator can show the trail.
 
-// ReadingCorrection changes a reading's value, its date or both. Value is km
-// for the odometer and tenths of an hour for hour meters.
+// ReadingCorrection changes a reading's value, its date, its note or any of
+// them. Value is km for the odometer and tenths of an hour for hour meters;
+// a nil field keeps what is stored.
 type ReadingCorrection struct {
 	Value            *int64
 	ReadingDate      *string
+	Note             *string
 	ConfirmDecrease  bool
 	ConfirmLargeJump bool
 }
 
+// MaxReadingNote bounds a reading's note in characters.
+const MaxReadingNote = 200
+
+// checkNote trims a reading's note and checks its length.
+func checkNote(note *string, v *apperr.Validation) {
+	if note == nil {
+		return
+	}
+	*note = strings.TrimSpace(*note)
+	v.Check(utf8.RuneCountInString(*note) > MaxReadingNote, "note", "validation.length")
+}
+
 // liveReading is a reading that counts, in history order (newest first).
 type liveReading struct {
+	id     int64
 	date   string
 	value  int64
 	source string
@@ -55,6 +72,30 @@ func currentFrom(rs []liveReading) (int64, bool) {
 	return best, true
 }
 
+// previousReading is the reading a corrected reading follows in the history:
+// the newest other live reading dated on or before date.
+func previousReading(rs []liveReading, self int64, date string) (liveReading, bool) {
+	for _, r := range rs {
+		if r.id != self && r.date <= date {
+			return r, true
+		}
+	}
+	return liveReading{}, false
+}
+
+// checkBelowPrevious asks for confirmation before a corrected value goes below
+// the reading before it, e.g. after an instrument cluster or engine was
+// replaced; the client then offers a note that explains it.
+func checkBelowPrevious(prefix string, rs []liveReading, self int64, date string, value int64, in ReadingCorrection, params map[string]any, previousKey string, show func(int64) any) error {
+	prev, ok := previousReading(rs, self, date)
+	if !ok || value >= prev.value || in.ConfirmDecrease {
+		return nil
+	}
+	params[previousKey] = show(prev.value)
+	params["previous_date"] = prev.date
+	return apperr.Conflict(prefix+".decrease_requires_confirmation", params)
+}
+
 // checkCurrentChange asks for confirmation before the current value goes
 // down or jumps, with the quick update's codes (prefix "odometer" or
 // "hour_meter").
@@ -79,6 +120,7 @@ func (s *Service) validateCorrection(in ReadingCorrection, valueField string, ma
 	if in.ReadingDate != nil {
 		s.checkReadingDate(in.ReadingDate, &v, "reading_date")
 	}
+	checkNote(in.Note, &v)
 	return v.Err()
 }
 
@@ -134,30 +176,42 @@ func (s *Service) changeOdometer(ctx context.Context, vehicleID, readingID int64
 				return err
 			}
 		} else {
-			km, date := r.OdometerKm, r.ReadingDate
+			km, date, note := r.OdometerKm, r.ReadingDate, r.Note
 			if in.Value != nil {
 				km = *in.Value
 			}
 			if in.ReadingDate != nil {
 				date = *in.ReadingDate
 			}
+			if in.Note != nil {
+				note = *in.Note
+			}
 			if km == r.OdometerKm && date == r.ReadingDate {
+				if note != r.Note {
+					if err := q.SetOdometerReadingNote(ctx, store.SetOdometerReadingNoteParams{Note: note, ID: readingID}); err != nil {
+						return err
+					}
+				}
 				out = veh
 				return nil
 			}
+			before, err := liveOdometer(ctx, q, vehicleID)
+			if err != nil {
+				return err
+			}
+			params := map[string]any{"current_km": veh.CurrentOdometerKm}
+			if err := checkBelowPrevious("odometer", before, readingID, date, km, in, params, "previous_km", func(v int64) any { return v }); err != nil {
+				return err
+			}
 			if err := q.CorrectOdometerReading(ctx, store.CorrectOdometerReadingParams{
-				OdometerKm: km, ReadingDate: date, CorrectedAt: sql.NullString{String: now, Valid: true}, ID: readingID,
+				OdometerKm: km, ReadingDate: date, CorrectedAt: sql.NullString{String: now, Valid: true}, Note: note, ID: readingID,
 			}); err != nil {
 				return err
 			}
 		}
-		live, err := q.ListLiveOdometerReadings(ctx, vehicleID)
+		rs, err := liveOdometer(ctx, q, vehicleID)
 		if err != nil {
 			return err
-		}
-		rs := make([]liveReading, len(live))
-		for i, l := range live {
-			rs[i] = liveReading{date: l.ReadingDate, value: l.OdometerKm, source: l.Source}
 		}
 		if next, ok := currentFrom(rs); ok && next != veh.CurrentOdometerKm {
 			params := map[string]any{"current_km": veh.CurrentOdometerKm}
@@ -239,13 +293,9 @@ func (s *Service) changeHours(ctx context.Context, meterID, readingID int64, in 
 				return err
 			}
 		}
-		live, err := q.ListLiveHourMeterReadings(ctx, meterID)
+		rs, err := liveHours(ctx, q, meterID)
 		if err != nil {
 			return err
-		}
-		rs := make([]liveReading, len(live))
-		for i, l := range live {
-			rs[i] = liveReading{date: l.ReadingDate, value: l.HoursTenths, source: l.Source}
 		}
 		if next, ok := currentFrom(rs); ok && next != m.CurrentHoursTenths {
 			params := map[string]any{"current_hours": TenthsToHours(m.CurrentHoursTenths)}
@@ -263,4 +313,22 @@ func (s *Service) changeHours(ctx context.Context, meterID, readingID int64, in 
 		return err
 	})
 	return out, err
+}
+
+func liveOdometer(ctx context.Context, q *store.Queries, vehicleID int64) ([]liveReading, error) {
+	live, err := q.ListLiveOdometerReadings(ctx, vehicleID)
+	rs := make([]liveReading, len(live))
+	for i, l := range live {
+		rs[i] = liveReading{id: l.ID, date: l.ReadingDate, value: l.OdometerKm, source: l.Source}
+	}
+	return rs, err
+}
+
+func liveHours(ctx context.Context, q *store.Queries, meterID int64) ([]liveReading, error) {
+	live, err := q.ListLiveHourMeterReadings(ctx, meterID)
+	rs := make([]liveReading, len(live))
+	for i, l := range live {
+		rs[i] = liveReading{id: l.ID, date: l.ReadingDate, value: l.HoursTenths, source: l.Source}
+	}
+	return rs, err
 }

@@ -12,6 +12,8 @@ import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/Dialog'
 import { NumberField } from '../../components/NumberField'
 import { invalidateOdometerDependents } from './hooks'
+import { ReadingNoteField } from './ReadingHistory'
+import { useCan } from '../../lib/permissions'
 
 interface Props {
   meter: HourMeter
@@ -32,16 +34,21 @@ export function HoursQuickUpdate({ meter, onDone, compact, autoFocus }: Props) {
   const [value, setValue] = useState('')
   const [localError, setLocalError] = useState<string | undefined>()
   const [pending, setPending] = useState<Pending | null>(null)
+  const seesNotes = useCan('notes.view')
+  // Offered when the value goes down, e.g. after replacing the instrument cluster (#80).
+  const [note, setNote] = useState('')
 
   const update = useMutation({
-    mutationFn: (p: { hours: number; confirmDecrease: boolean; confirmJump: boolean }) =>
+    mutationFn: (p: { hours: number; confirmDecrease: boolean; confirmJump: boolean; note?: string }) =>
       api.post<{ vehicle: Vehicle }>(`/hour-meters/${meter.id}/readings`, {
         hours: p.hours,
+        ...(p.note ? { note: p.note } : {}),
         confirm_decrease: p.confirmDecrease,
         confirm_large_jump: p.confirmJump,
       }),
     onSuccess: async () => {
       setValue('')
+      setNote('')
       setPending(null)
       await invalidateOdometerDependents(qc)
       onDone?.()
@@ -90,11 +97,16 @@ export function HoursQuickUpdate({ meter, onDone, compact, autoFocus }: Props) {
       <ConfirmDialog
         open={pending !== null}
         title={pending?.kind === 'decrease' ? t('hours.decreaseTitle') : t('hours.jumpTitle')}
-        body={pending?.kind === 'decrease' ? t('hours.decreaseBody', vars) : t('hours.jumpBody', vars)}
+        body={pending?.kind === 'decrease' ? (
+          <div className="space-y-4">
+            <p>{t('hours.decreaseBody', vars)}</p>
+            {seesNotes && <ReadingNoteField value={note} onChange={setNote} />}
+          </div>
+        ) : t('hours.jumpBody', vars)}
         confirmLabel={t('common:actions.confirm')}
         danger={pending?.kind === 'decrease'}
         busy={update.isPending}
-        onConfirm={() => { if (pending) update.mutate({ hours: pending.hours, confirmDecrease: pending.confirmDecrease, confirmJump: pending.confirmJump }) }}
+        onConfirm={() => { if (pending) update.mutate({ hours: pending.hours, confirmDecrease: pending.confirmDecrease, confirmJump: pending.confirmJump, note: note.trim() }) }}
         onClose={() => { setPending(null); update.reset() }}
       />
     </form>
