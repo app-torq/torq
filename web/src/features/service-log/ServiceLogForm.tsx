@@ -13,6 +13,7 @@ import { vehicleName, type CostType, type ServiceCategory, type ServiceLog } fro
 import { useSession } from '../../app/session'
 import { Button, IconButton } from '../../components/Button'
 import { FieldPair, SelectField, TextAreaField, TextField } from '../../components/Field'
+import { DateField } from '../../components/DateField'
 import { NumberField } from '../../components/NumberField'
 import { Card, ErrorBanner, Loading, PageHeader } from '../../components/ui'
 import { invalidateOdometerDependents, useOdometerUnit, useVehicles } from '../vehicles/hooks'
@@ -198,7 +199,7 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
               error={fe.vehicle_id}
               options={[{ value: '', label: '—' }, ...(vehicles.data?.items ?? []).filter((v) => canOn(v, 'service_logs.write') || String(v.id) === vehicleId).map((v) => ({ value: String(v.id), label: vehicleName(v) }))]}
             />
-            <TextField label={t('fields.date')} type="date" value={date} onChange={setDate} error={fe.service_date} />
+            <DateField label={t('fields.date')} value={date} onChange={setDate} error={fe.service_date} />
             {hasOdometer && <NumberField label={t('fields.odometer')} unit={t(`common:units.${unit}`)} decimal={false} value={odometer} onChange={setOdometer} error={fe.odometer_km} />}
             {meter && <NumberField label={meter.name} unit={t('common:units.h')} value={hours} onChange={setHours} error={fe.meter_readings} optional={hasOdometer} />}
           </div>

@@ -132,5 +132,11 @@
     "nav": "Legal",
     "notice": "Legal notice",
     "privacy": "Privacy policy"
+  },
+  "dateInput": {
+    "pick": "Choose a date",
+    "dmy": "DD.MM.YYYY",
+    "mdy": "MM/DD/YYYY",
+    "ymd": "YYYY-MM-DD"
   }
 }

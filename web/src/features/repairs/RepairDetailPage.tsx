@@ -12,6 +12,7 @@ import { vehicleName, type Repair, type TorqueSpec } from '../../lib/types'
 import { useSession } from '../../app/session'
 import { Button, IconButton } from '../../components/Button'
 import { TextAreaField, TextField } from '../../components/Field'
+import { DateField } from '../../components/DateField'
 import { NumberField } from '../../components/NumberField'
 import { ConfirmDialog, Dialog } from '../../components/Dialog'
 import { AttachmentGallery } from '../../components/AttachmentGallery'
@@ -301,10 +302,10 @@ function EditRepairDialog({ repair, unit, onClose }: { repair: Repair; unit: Dis
         <PrioritySelect value={priority} onChange={setPriority} error={fe.priority_id} />
         <TagInput value={tags} onChange={setTags} error={fe.tags} />
         <div className="form-grid grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <TextField label={t('fields.startedOn')} type="date" value={startedOn} onChange={setStartedOn} error={fe.started_on} optional />
+          <DateField label={t('fields.startedOn')} value={startedOn} onChange={setStartedOn} error={fe.started_on} optional />
           {repair.status === 'completed' && (
             <>
-              <TextField label={t('fields.completedOn')} type="date" value={completedOn} onChange={setCompletedOn} error={fe.completed_on} />
+              <DateField label={t('fields.completedOn')} value={completedOn} onChange={setCompletedOn} error={fe.completed_on} />
               {repair.completion_odometer_recorded && <NumberField label={t('fields.completionOdometer')} unit={t(`common:units.${unit}`)} decimal={false} value={completionKm} onChange={setCompletionKm} error={fe.completion_odometer_km} />}
               {meter && <NumberField label={meter.name} unit={t('common:units.h')} value={completionHours} onChange={setCompletionHours} error={fe.completion_meter_readings} optional={repair.completion_odometer_recorded} />}
             </>

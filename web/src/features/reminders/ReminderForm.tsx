@@ -11,6 +11,7 @@ import { vehicleName, type Reminder } from '../../lib/types'
 import { useSession } from '../../app/session'
 import { Button } from '../../components/Button'
 import { Checkbox, FieldPair, SelectField, TextField } from '../../components/Field'
+import { DateField } from '../../components/DateField'
 import { NumberField } from '../../components/NumberField'
 import { Dialog } from '../../components/Dialog'
 import { ErrorBanner } from '../../components/ui'
@@ -209,7 +210,7 @@ export function ReminderForm({ reminder, vehicleId, onClose }: Props) {
           </div>
           {!unknown && (
             <>
-              <TextField label={t('fields.startDate')} type="date" value={startDate} onChange={setStartDate} error={fe.start_date} hint={t('fields.startHint')} optional />
+              <DateField label={t('fields.startDate')} value={startDate} onChange={setStartDate} error={fe.start_date} hint={t('fields.startHint')} optional />
               {hasOdometer && <NumberField label={t('fields.startOdometer')} unit={km} decimal={false} value={startKm} onChange={setStartKm} error={fe.start_odometer_km} optional />}
               {meter && <NumberField label={t('fields.startHours', { name: meter.name })} unit={t('common:units.h')} value={startHours} onChange={setStartHours} error={fe.start_hours} optional />}
             </>

@@ -11,7 +11,8 @@ import { fieldErrors, useErrorText } from '../../lib/errors'
 import type { Reminder, ReminderState } from '../../lib/types'
 import { useSession } from '../../app/session'
 import { Button, IconButton } from '../../components/Button'
-import { Checkbox, TextField } from '../../components/Field'
+import { Checkbox } from '../../components/Field'
+import { DateField } from '../../components/DateField'
 import { NumberField } from '../../components/NumberField'
 import { ConfirmDialog, Dialog } from '../../components/Dialog'
 import { Card, EmptyState, ErrorBanner, Loading, PageHeader } from '../../components/ui'
@@ -202,7 +203,7 @@ function MarkDoneDialog({ reminder, onClose }: { reminder: Reminder; onClose: ()
       <div className="space-y-4">
         <p className="text-sm text-zinc-300">{reminder.title}</p>
         {done.isError && Object.keys(fe).length === 0 && <ErrorBanner message={errorText(done.error)} />}
-        <TextField label={t('markDone.date')} type="date" value={date} onChange={setDate} error={fe.done_on} />
+        <DateField label={t('markDone.date')} value={date} onChange={setDate} error={fe.done_on} />
         {meter && (
           <NumberField
             label={meter.name}

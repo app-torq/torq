@@ -7,7 +7,7 @@ import { fieldErrors, useErrorText } from '../../lib/errors'
 import type { RepairSummary } from '../../lib/types'
 import { useSession } from '../../app/session'
 import { Button } from '../../components/Button'
-import { TextField } from '../../components/Field'
+import { DateField } from '../../components/DateField'
 import { NumberField } from '../../components/NumberField'
 import { Dialog } from '../../components/Dialog'
 import { ErrorBanner } from '../../components/ui'
@@ -78,7 +78,7 @@ export function CompleteRepairDialog({ repair, onClose }: { repair: RepairSummar
       <div className="space-y-4">
         <p className="text-sm text-zinc-400">{t('complete.intro')}</p>
         {complete.isError && Object.keys(fe).length === 0 && <ErrorBanner message={errorText(complete.error)} />}
-        <TextField label={t('fields.completedOn')} type="date" value={date} onChange={setDate} error={fe.completed_on} />
+        <DateField label={t('fields.completedOn')} value={date} onChange={setDate} error={fe.completed_on} />
         {hasOdometer && <NumberField label={t('fields.completionOdometer')} unit={t(`common:units.${unit}`)} decimal={false} value={value} onChange={setKm} error={local.completion_odometer_km ?? fe.completion_odometer_km} />}
         {meter && <NumberField label={meter.name} unit={t('common:units.h')} value={hoursValue} onChange={setHoursText} error={local.completion_meter_readings ?? fe.completion_meter_readings} optional={hasOdometer} />}
       </div>
