@@ -1,0 +1,40 @@
+name: Accessibility barrier
+description: Something in torq is hard or impossible to use with a screen reader, keyboard, zoom or other assistive technology.
+labels: [accessibility]
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this; accessibility problems are treated as bugs. English or German are both fine.
+        See [ACCESSIBILITY.md](https://github.com/app-torq/torq/blob/main/ACCESSIBILITY.md) for what torq aims for.
+        If you'd rather not report in public, see that file for a private way.
+  - type: textarea
+    id: barrier
+    attributes:
+      label: What is the barrier?
+      description: Which screen or task, and what goes wrong. For example "The odometer dialog can't be closed with the keyboard."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to get there
+      description: The steps to reach the problem.
+    validations:
+      required: true
+  - type: input
+    id: technology
+    attributes:
+      label: Assistive technology, browser and device
+      placeholder: NVDA 2026.1 with Firefox on Windows 11, VoiceOver on iPhone, 200 % zoom in Chrome, …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: torq version
+      description: Shown under **Settings → About & data sources**.
+      placeholder: v1.22.0
+    validations:
+      required: true

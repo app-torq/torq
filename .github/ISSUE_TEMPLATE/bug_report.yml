@@ -1,0 +1,77 @@
+name: Bug report
+description: Something in torq doesn't work as it should.
+labels: [bug]
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. English or German are both fine.
+        Please don't include passwords, API keys or other personal data, and report security issues
+        [privately](https://github.com/app-torq/torq/security/advisories/new) instead.
+  - type: input
+    id: version
+    attributes:
+      label: torq version
+      description: Shown under **Settings → About & data sources**. Please check that the problem still happens in the latest release.
+      placeholder: v1.22.0
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you saw, including any error message. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The shortest way to make it happen again.
+      placeholder: |
+        1. Open a vehicle
+        2. Click "Add service entry"
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Where does it happen?
+      multiple: true
+      options:
+        - Web app in a desktop browser
+        - Web app in a mobile browser
+        - Installed web app (home screen)
+        - API or an integration (webhooks, email, Home Assistant, …)
+        - Server (startup, configuration, backups, updates)
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and device
+      description: For problems in the app.
+      placeholder: Firefox 140 on Windows 11, Safari on iPhone 15 (iOS 26), …
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run torq?
+      options:
+        - Docker / Docker Compose (ghcr.io/app-torq/torq)
+        - Binary built from source
+        - The public demo
+        - Other
+  - type: textarea
+    id: logs
+    attributes:
+      label: Server log
+      description: The lines from the container log (`docker compose logs torq`) around the time of the problem, if any. Remove anything private first.
+      render: text
