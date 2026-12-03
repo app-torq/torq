@@ -1,5 +1,7 @@
 # Contributing to torq
 
+Issues and pull requests are welcome, in English or German. Please follow the [code of conduct](CODE_OF_CONDUCT.md), report security issues privately as described in [`SECURITY.md`](SECURITY.md), and open or find an issue before larger changes so we can agree on the approach first. The issue forms and the pull request template ask for what's needed; for the web app, also see the checklist in [`ACCESSIBILITY.md`](ACCESSIBILITY.md#for-contributors).
+
 torq is a Go backend (`net/http`, SQLite via `modernc.org/sqlite`, queries generated with sqlc) with a React + TypeScript frontend (Vite, Tailwind CSS, TanStack Query), embedded into a single binary.
 
 ## Requirements

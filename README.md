@@ -115,6 +115,8 @@ The documentation at **[docs.torq-app.tech](https://docs.torq-app.tech)** covers
 
 Notes for contributors (building, testing, the catalog tooling) are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
+Please follow the [code of conduct](CODE_OF_CONDUCT.md). What torq does for accessibility, and how to report a barrier, is in [`ACCESSIBILITY.md`](ACCESSIBILITY.md); security issues go through [`SECURITY.md`](SECURITY.md).
+
 ## Vehicle data & licenses
 
 The vehicle catalog ships with torq and lookups run offline. Admins can refresh it from its sources under **Settings → About & data sources** (disable with `TORQ_CATALOG_ONLINE_UPDATES=false`). The bundled data comes from:

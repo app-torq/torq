@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/app-torq/torq/security/advisories/new
+    about: Please report security issues privately here, not as a public issue. See SECURITY.md.
+  - name: Documentation
+    url: https://docs.torq-app.tech
+    about: Installation, configuration, features and the API, for users and operators.
+  - name: iPhone app
+    url: https://github.com/app-torq/torq-ios/issues
+    about: Problems that only happen in the iPhone app belong in its own repository.
