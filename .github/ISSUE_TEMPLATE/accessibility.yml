@@ -1,7 +1,6 @@
 name: Accessibility barrier
 description: Something in torq is hard or impossible to use with a screen reader, keyboard, zoom or other assistive technology.
 labels: [accessibility]
-type: Bug
 body:
   - type: markdown
     attributes:
