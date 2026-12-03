@@ -106,7 +106,11 @@
     "photo": "Photo",
     "changePhoto": "Change photo",
     "removePhoto": "Remove photo",
-    "preview": "Preview"
+    "preview": "Preview",
+    "pending": "Files to upload",
+    "pendingHint": "The files are uploaded when you save.",
+    "removePending": "Remove {{name}}",
+    "uploadFailed": "{{name}} could not be uploaded ({{reason}}). Add it again below."
   },
   "update": {
     "available": "A new version of torq is available.",

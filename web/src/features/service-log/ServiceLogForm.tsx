@@ -16,6 +16,7 @@ import { FieldPair, SelectField, TextAreaField, TextField } from '../../componen
 import { DateField } from '../../components/DateField'
 import { NumberField } from '../../components/NumberField'
 import { Card, ErrorBanner, Loading, PageHeader } from '../../components/ui'
+import { PendingAttachments, usePendingAttachments } from '../../components/PendingAttachments'
 import { invalidateOdometerDependents, useOdometerUnit, useVehicles } from '../vehicles/hooks'
 import { appliesTo, categoryLabel, useCategories } from './hooks'
 import { SpecHint } from './SpecHint'
@@ -105,13 +106,20 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
       : [emptyItem(largeUnit)],
   )
   const [local, setLocal] = useState<Record<string, string>>({})
+  // A new entry takes files right away; they are uploaded once it is saved.
+  const pending = usePendingAttachments()
+  const takesFiles = log === undefined && pending.enabled
 
   const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) =>
-      log ? api.put<{ service_log: ServiceLog; warnings?: string[] }>(`/service-logs/${log.id}`, body) : api.post<{ service_log: ServiceLog; warnings?: string[] }>('/service-logs', body),
+    mutationFn: async (body: Record<string, unknown>) => {
+      type Saved = { service_log: ServiceLog; warnings?: string[] }
+      const res = log ? await api.put<Saved>(`/service-logs/${log.id}`, body) : await api.post<Saved>('/service-logs', body)
+      const failedUploads = takesFiles ? await pending.upload(`/service-logs/${res.service_log.id}/attachments`) : []
+      return { ...res, failedUploads }
+    },
     onSuccess: async (res) => {
       await Promise.all([invalidateOdometerDependents(qc), qc.invalidateQueries({ queryKey: queryKeys.serviceLogs })])
-      void navigate(`/service/${res.service_log.id}`, { state: { warnings: res.warnings ?? [] } })
+      void navigate(`/service/${res.service_log.id}`, { state: { warnings: res.warnings ?? [], failedUploads: res.failedUploads } })
     },
   })
   const fe = { ...fieldErrors(save.error), ...local }
@@ -272,6 +280,8 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
             {seesNotes && <TextAreaField label={t('fields.notes')} value={notes} onChange={setNotes} error={fe.notes} className="sm:col-span-2" optional />}
           </div>
         </Card>}
+
+        {takesFiles && <PendingAttachments pending={pending} />}
 
         <div className="flex gap-2">
           <Button type="submit" variant="primary" disabled={save.isPending}>

@@ -5,6 +5,7 @@ import { Download, FileText, Pencil, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { useErrorText } from '../lib/errors'
 import { useFormat } from '../lib/useFormat'
+import { sizeLabel } from '../lib/files'
 import type { Attachment } from '../lib/types'
 import { IconButton, Button } from './Button'
 import { ConfirmDialog, Dialog } from './Dialog'
@@ -13,11 +14,6 @@ import { ErrorBanner } from './ui'
 
 /** Browser-displayable image types (HEIC is download-only). */
 const previewable = new Set(['image/jpeg', 'image/png', 'image/webp'])
-
-function sizeLabel(bytes: number, fmt: ReturnType<typeof useFormat>): string {
-  if (bytes >= 1024 * 1024) return `${fmt.number(bytes / (1024 * 1024), { maxDecimals: 1 })} MB`
-  return `${fmt.number(Math.max(1, Math.round(bytes / 1024)))} KB`
-}
 
 /** Shows attachments; readOnly hides caption editing and deleting. */
 export function AttachmentGallery({ items, onChanged, readOnly = false }: { items: Attachment[]; onChanged: () => void; readOnly?: boolean }) {

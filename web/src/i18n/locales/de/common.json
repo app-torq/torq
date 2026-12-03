@@ -106,7 +106,11 @@
     "photo": "Foto",
     "changePhoto": "Foto ändern",
     "removePhoto": "Foto entfernen",
-    "preview": "Vorschau"
+    "preview": "Vorschau",
+    "pending": "Hochzuladende Dateien",
+    "pendingHint": "Die Dateien werden beim Speichern hochgeladen.",
+    "removePending": "{{name}} entfernen",
+    "uploadFailed": "{{name}} konnte nicht hochgeladen werden ({{reason}}). Füge die Datei unten erneut hinzu."
   },
   "update": {
     "available": "Eine neue Version von torq ist verfügbar.",

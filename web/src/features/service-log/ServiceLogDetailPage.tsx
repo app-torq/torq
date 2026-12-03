@@ -15,6 +15,7 @@ import { Card, DefinitionList, ErrorBanner, Loading, Notice, PageHeader, Table }
 import { invalidateOdometerDependents, useOdometerUnit, useVehicle } from '../vehicles/hooks'
 import { categoryLabel, useCategories } from './hooks'
 import { ServiceLogAttachments } from './ServiceLogAttachments'
+import { FailedUploads, type FailedUpload } from '../../components/PendingAttachments'
 import { BackLink } from '../../components/BackLink'
 import { entryReading } from '../vehicles/readings'
 
@@ -32,7 +33,8 @@ export function ServiceLogDetailPage() {
   const [deleting, setDeleting] = useState(false)
   const seesCosts = useCan('costs.view')
   const seesAttachments = useCan('attachments.view')
-  const warnings = (location.state as { warnings?: string[] } | null)?.warnings ?? []
+  const state = location.state as { warnings?: string[]; failedUploads?: FailedUpload[] } | null
+  const warnings = state?.warnings ?? []
 
   const log = useQuery({
     queryKey: queryKeys.serviceLog(logId),
@@ -119,6 +121,7 @@ export function ServiceLogDetailPage() {
           </tbody>
         </Table>
       </Card>
+      <FailedUploads failed={state?.failedUploads ?? []} />
       {seesAttachments && <ServiceLogAttachments log={l} canEdit={canOn(vehicle.data, 'service_logs.write')} />}
       <ConfirmDialog
         open={deleting}
