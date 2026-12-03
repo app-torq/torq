@@ -14,6 +14,7 @@ import { TextAreaField, TextField } from '../../components/Field'
 import { DateField } from '../../components/DateField'
 import { NumberField } from '../../components/NumberField'
 import { Card, ErrorBanner, Loading, PageHeader } from '../../components/ui'
+import { PendingAttachments, usePendingAttachments } from '../../components/PendingAttachments'
 import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
 
 export function AccessoryFormPage() {
@@ -67,16 +68,24 @@ export function AccessoryForm({ vehicle, accessory }: { vehicle: Vehicle; access
   const [installationCost, setInstallationCost] = useState(money(accessory?.installation_cost_cents))
   const [notes, setNotes] = useState(accessory?.notes ?? '')
   const [local, setLocal] = useState<Record<string, string>>({})
+  // A new accessory takes files right away; they are uploaded once it is saved.
+  const pending = usePendingAttachments()
+  const takesFiles = accessory === undefined && pending.enabled
 
   const save = useMutation({
-    mutationFn: (body: AccessoryBody) =>
-      accessory
-        ? api.put<{ accessory: Accessory }>(`/accessories/${accessory.id}`, body)
-        : api.post<{ accessory: Accessory }>(`/vehicles/${vehicle.id}/accessories`, body),
+    mutationFn: async (body: AccessoryBody) => {
+      const res = accessory
+        ? await api.put<{ accessory: Accessory }>(`/accessories/${accessory.id}`, body)
+        : await api.post<{ accessory: Accessory }>(`/vehicles/${vehicle.id}/accessories`, body)
+      const failedUploads = takesFiles ? await pending.upload(`/accessories/${res.accessory.id}/attachments`) : []
+      return { ...res, failedUploads }
+    },
     onSuccess: async (res) => {
       qc.setQueryData(queryKeys.accessory(res.accessory.id), res.accessory)
+      // Uploaded files aren't in the saved record yet; its page fetches it again.
+      if (takesFiles && pending.files.length > 0) await qc.invalidateQueries({ queryKey: queryKeys.accessory(res.accessory.id) })
       await qc.invalidateQueries({ queryKey: queryKeys.accessories(vehicle.id) })
-      void navigate(`/vehicles/${vehicle.id}/accessories/${res.accessory.id}`, { replace: accessory !== undefined })
+      void navigate(`/vehicles/${vehicle.id}/accessories/${res.accessory.id}`, { replace: accessory !== undefined, state: { failedUploads: res.failedUploads } })
     },
   })
   const fe = { ...fieldErrors(save.error), ...local }
@@ -169,6 +178,7 @@ export function AccessoryForm({ vehicle, accessory }: { vehicle: Vehicle; access
             </div>
           </Card>
         )}
+        {takesFiles && <PendingAttachments pending={pending} title={t('attachments')} hint={t('attachmentsHint')} />}
         <div className="flex gap-2">
           <Button type="submit" variant="primary" disabled={save.isPending}>
             {save.isPending ? t('common:actions.saving') : t('common:actions.save')}

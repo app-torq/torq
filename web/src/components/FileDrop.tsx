@@ -11,10 +11,10 @@ interface Props {
   /** API path, e.g. /repairs/3/attachments */
   path: string
   method?: 'POST' | 'PUT'
-  imagesOnly?: boolean
+  imagesOnly?: boolean | undefined
   multiple?: boolean
   onUploaded: (a: Attachment | undefined) => void
-  compact?: boolean
+  compact?: boolean | undefined
 }
 
 const ACCEPT_ALL = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,application/pdf'
@@ -25,10 +25,8 @@ export function FileDrop({ path, method = 'POST', imagesOnly, multiple = true, o
   const { t } = useTranslation()
   const { instance } = useSession()
   const errorText = useErrorText()
-  const input = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [over, setOver] = useState(false)
   const maxBytes = instance.max_upload_mb * 1024 * 1024
 
   const send = async (files: File[]) => {
@@ -50,14 +48,44 @@ export function FileDrop({ path, method = 'POST', imagesOnly, multiple = true, o
     }
   }
 
+  return (
+    <div className="space-y-2">
+      <DropZone
+        multiple={multiple}
+        imagesOnly={imagesOnly}
+        compact={compact}
+        progress={progress}
+        onFiles={(files) => void send(files)}
+      />
+      {error && <ErrorBanner message={error} />}
+    </div>
+  )
+}
+
+interface DropZoneProps {
+  onFiles: (files: File[]) => void
+  multiple?: boolean
+  imagesOnly?: boolean | undefined
+  compact?: boolean | undefined
+  /** Upload progress 0–1, or null when idle. */
+  progress?: number | null
+}
+
+/** The drop area and file picker of FileDrop, for callers that handle the files themselves. */
+export function DropZone({ onFiles, multiple = true, imagesOnly, compact, progress = null }: DropZoneProps) {
+  const { t } = useTranslation()
+  const { instance } = useSession()
+  const input = useRef<HTMLInputElement>(null)
+  const [over, setOver] = useState(false)
+
   const onDrop = (e: DragEvent) => {
     e.preventDefault()
     setOver(false)
-    void send(Array.from(e.dataTransfer.files).slice(0, multiple ? undefined : 1))
+    onFiles(Array.from(e.dataTransfer.files).slice(0, multiple ? undefined : 1))
   }
 
   return (
-    <div className="space-y-2">
+    <>
       <button
         type="button"
         onClick={() => input.current?.click()}
@@ -85,10 +113,9 @@ export function FileDrop({ path, method = 'POST', imagesOnly, multiple = true, o
         onChange={(e) => {
           const files = Array.from(e.target.files ?? [])
           e.target.value = ''
-          void send(files)
+          onFiles(files)
         }}
       />
-      {error && <ErrorBanner message={error} />}
-    </div>
+    </>
   )
 }

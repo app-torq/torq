@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Pencil, Trash2 } from 'lucide-react'
@@ -14,6 +14,7 @@ import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/Dialog'
 import { AttachmentGallery } from '../../components/AttachmentGallery'
 import { FileDrop } from '../../components/FileDrop'
+import { FailedUploads, type FailedUpload } from '../../components/PendingAttachments'
 import { BackLink } from '../../components/BackLink'
 import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
 import { accessoryReading, accessoryRemovalReading } from './reading'
@@ -30,6 +31,7 @@ export function AccessoryDetailPage() {
   const seesCosts = useCan('costs.view')
   const seesAttachments = useCan('attachments.view')
   const [deleting, setDeleting] = useState(false)
+  const failedUploads = (useLocation().state as { failedUploads?: FailedUpload[] } | null)?.failedUploads ?? []
   const back = `/vehicles/${vehicle.id}/accessories`
 
   const accessory = useQuery({
@@ -109,6 +111,7 @@ export function AccessoryDetailPage() {
         />
         {a.notes && <p className="mt-4 whitespace-pre-wrap border-t border-zinc-800 pt-4 text-sm text-zinc-300">{a.notes}</p>}
       </Card>
+      <FailedUploads failed={failedUploads} />
       {seesAttachments && (
         <Card title={t('attachments')}>
           <div className="space-y-4">
