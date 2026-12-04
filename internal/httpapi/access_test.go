@@ -227,6 +227,10 @@ var accessRoutes = []accessRoute{
 	{pattern: "POST /reminders/{id}/done", path: id("/reminders/", reminderOf, "/done"), body: func(garageFixture) any { return map[string]any{"done_on": "2026-10-03", "odometer_km": 1300} }},
 	{pattern: "POST /reminders/{id}/pause", path: id("/reminders/", reminderOf, "/pause")},
 	{pattern: "POST /reminders/{id}/resume", path: id("/reminders/", reminderOf, "/resume")},
+	{pattern: "GET /vehicles/{id}/service-plan", path: id("/vehicles/", vehicleOf, "/service-plan")},
+	{pattern: "PUT /vehicles/{id}/service-plan", path: id("/vehicles/", vehicleOf, "/service-plan"), body: func(garageFixture) any { return map[string]any{"items": []any{}} }},
+	{pattern: "POST /vehicles/{id}/autofill-service-plan", path: id("/vehicles/", vehicleOf, "/autofill-service-plan")},
+	{pattern: "POST /vehicles/{id}/service-plan/reminders", path: id("/vehicles/", vehicleOf, "/service-plan/reminders"), body: func(garageFixture) any { return map[string]any{} }},
 	{pattern: "GET /dashboard", path: fixed("/dashboard"), list: true},
 	{pattern: "GET /repairs", path: fixed("/repairs?status=planned&status=in_progress&status=waiting_on_parts&status=completed"), list: true},
 	{pattern: "POST /repairs", path: fixed("/repairs"), body: func(f garageFixture) any { return map[string]any{"vehicle_id": f.vehicle, "title": "Brakes"} }},
@@ -407,7 +411,8 @@ func TestEveryRouteChecksAccess(t *testing.T) {
 		}
 		m, path, body := request(r, a)
 		if rec := scoped.do(m, path, body); rec.Code == http.StatusForbidden || rec.Code == http.StatusNotFound {
-			if r.pattern == "POST /vehicles/{id}/autofill-specs" && strings.Contains(rec.Body.String(), "specs.autofill_disabled") {
+			if (r.pattern == "POST /vehicles/{id}/autofill-specs" || r.pattern == "POST /vehicles/{id}/autofill-service-plan") &&
+				strings.Contains(rec.Body.String(), "specs.autofill_disabled") {
 				continue
 			}
 			t.Errorf("%s on the editable vehicle: %d %s", r.pattern, rec.Code, rec.Body)

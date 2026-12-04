@@ -71,6 +71,7 @@
     "repairs": "Abgeschlossene Reparaturen",
     "noServices": "Keine Wartungseinträge.",
     "noRepairs": "Keine abgeschlossenen Reparaturen.",
-    "back": "Zurück zum Fahrzeug"
+    "back": "Zurück zum Fahrzeug",
+    "servicePlan": "Wartungsplan"
   }
 }

@@ -22,6 +22,7 @@ import { useCategories } from '../service-log/hooks'
 import { useReminders } from './hooks'
 import { ReminderForm } from './ReminderForm'
 import { ReminderSummary, reminderName } from './ReminderCard'
+import { ServicePlanCard } from './ServicePlanCard'
 
 const order: ReminderState[] = ['overdue', 'due_soon', 'upcoming']
 
@@ -68,7 +69,10 @@ export function ReminderListPage({ vehicleId }: { vehicleId?: number }) {
       {vehicleId === undefined ? (
         <PageHeader title={t('title')} subtitle={t('subtitle')} actions={addButton} />
       ) : (
-        <div className="mb-4 flex justify-end">{addButton}</div>
+        <>
+          <div className="mb-4 flex justify-end">{addButton}</div>
+          <ServicePlanCard vehicleId={vehicleId} canEdit={canAdd} />
+        </>
       )}
       <div className="mb-4">
         <Checkbox label={t('showPaused')} checked={showPaused} onChange={setShowPaused} />

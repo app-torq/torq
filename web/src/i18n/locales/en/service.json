@@ -22,7 +22,10 @@
     "valve_clearance": "Valve Clearance Check",
     "fork_oil": "Fork Oil",
     "final_drive_oil": "Final Drive Oil",
-    "drive_belt": "Drive Belt"
+    "drive_belt": "Drive Belt",
+    "fork_service": "Fork Service",
+    "rear_shock_service": "Rear Shock Service",
+    "tyres": "Tires"
   },
   "fields": {
     "vehicle": "Vehicle",

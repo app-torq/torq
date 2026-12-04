@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { distanceField, metricField, parseDistance, readDistance, readMetricField } from './format'
-import { DISPLACEMENT, DISTANCE, POWER, PRESSURE, QUANTITY, TORQUE, UNIT_PRESETS, fromMetric, kmIn, presetOf, toMetric } from './units'
+import { distanceField, metricField, metricToInput, parseDistance, readDistance, readMetricField } from './format'
+import { DISPLACEMENT, DISTANCE, LENGTH, POWER, PRESSURE, QUANTITY, TORQUE, UNIT_PRESETS, fromMetric, kmIn, presetOf, toMetric } from './units'
 
 describe('unit conversion', () => {
   it('round-trips whole numbers in the larger unit through integer storage', () => {
@@ -44,5 +44,28 @@ describe('unit conversion', () => {
   it('recognizes presets', () => {
     expect(presetOf(UNIT_PRESETS.us)).toBe('us')
     expect(presetOf({ ...UNIT_PRESETS.metric, power_unit: 'ps' })).toBeNull()
+  })
+})
+
+describe('small lengths (#28)', () => {
+  it('converts mm and inches with sensible precision', () => {
+    expect(fromMetric(25.4, LENGTH.fine.in)).toBe(1)
+    expect(toMetric(0.035, LENGTH.fine.in, false)).toBe(0.889)
+    expect(metricToInput(0.1, LENGTH.fine.in, 'point')).toBe('0.004')
+    expect(metricToInput(35, LENGTH.sag.in, 'point')).toBe('1.38')
+    expect(metricToInput(0.1, LENGTH.fine.mm, 'comma')).toBe('0,1')
+  })
+
+  it('saves an untouched value unchanged and reads typed inches back the same', () => {
+    const field = metricField(0.15, LENGTH.fine.in, 'point')
+    expect(readMetricField(field.text, field, LENGTH.fine.in, 'point', false)).toBe(0.15)
+    const typed = readMetricField('0.035', field, LENGTH.fine.in, 'point', false) ?? 0
+    expect(metricToInput(typed, LENGTH.fine.in, 'point')).toBe('0.035')
+  })
+
+  it('presets: US uses inches, metric and UK millimetres', () => {
+    expect(UNIT_PRESETS.us.length_unit).toBe('in')
+    expect(UNIT_PRESETS.metric.length_unit).toBe('mm')
+    expect(UNIT_PRESETS.uk.length_unit).toBe('mm')
   })
 })

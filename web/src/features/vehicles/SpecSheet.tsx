@@ -6,9 +6,9 @@ import { api } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { useFormat } from '../../lib/useFormat'
 import { powerW } from '../../lib/format'
-import { PRESSURE, TORQUE, VOLUME } from '../../lib/units'
+import { LENGTH, PRESSURE, TORQUE, VOLUME } from '../../lib/units'
 import { fieldErrors, useErrorText } from '../../lib/errors'
-import { FINAL_DRIVES, type AutofillValue, type MotoFieldKey, type SpecEntry, type SpecFieldKey, type SpecMeta, type VehicleSpecs } from '../../lib/types'
+import { FINAL_DRIVES, type AutofillValue, type FuelType, type SpecEntry, type SpecMeta, type SpecMetaKey, type VehicleSpecs } from '../../lib/types'
 import { useSession } from '../../app/session'
 import { Button, IconButton } from '../../components/Button'
 import { canOn, useCan } from '../../lib/permissions'
@@ -18,7 +18,7 @@ import { ConfirmDialog, Dialog } from '../../components/Dialog'
 import { Card, ErrorBanner, Loading, Notice } from '../../components/ui'
 import { useVehicleContext } from './VehicleDetailLayout'
 import { SpecEntryAttachments } from './SpecEntryAttachments'
-import { applyAutofill, editField, editMoto, initialDraft, rangeMeta, toRequestBody, type AutofillSummary, type SpecUnits } from './specsDraft'
+import { applyAutofill, editField, errorKey, initialDraft, rangeMeta, toRequestBody, type AutofillSummary, type SpecUnits } from './specsDraft'
 
 interface SpecsResponse {
   specs: VehicleSpecs
@@ -61,6 +61,9 @@ function fluidGroupsFor(motorcycle: boolean, finalDrive: string | null) {
 /** Chain and sprocket data apply to chain drive, or while the drive is not set. */
 const hasChain = (finalDrive: string | null) => !finalDrive || finalDrive === 'chain'
 
+/** Diesel and electric vehicles have no spark plugs; their values are hidden, not cleared. */
+export const hasSparkPlugs = (fuel: FuelType | null | undefined) => fuel !== 'diesel' && fuel !== 'electric'
+
 export function SpecSheetPage() {
   const v = useVehicleContext()
   const { t } = useTranslation('specs')
@@ -73,12 +76,18 @@ export function SpecSheetPage() {
   if (specs.isError) return <ErrorBanner message={errorText(specs.error)} onRetry={() => void specs.refetch()} />
   const s = specs.data.specs
   const m = s.motorcycle
+  // Older servers don't send parts and suspension.
+  const p = s.parts as VehicleSpecs['parts'] | undefined
+  const su = s.suspension as VehicleSpecs['suspension'] | undefined
   const motorcycle = v.vehicle_type === 'motorcycle'
   const none = t('common:state.none')
   const join = (...parts: (string | null)[]) => parts.filter((p): p is string => !!p).join(' · ') || none
-  const mm = (lo: number | null, hi: number | null) =>
-    lo == null ? none : `${[lo, hi].filter((x): x is number => x != null).map((x) => fmt.number(x, { decimals: 2 })).join('–')} mm`
+  const mm = (lo: number | null, hi: number | null) => (lo == null ? none : fmt.lengthRange(lo, hi, 'fine'))
   const teeth = (n: number | null) => (n == null ? '—' : String(n))
+  const pair = (front: string | null, rear: string | null) => (front || rear ? `${front || '—'} / ${rear || '—'}` : none)
+  const clicks = (front: number | null | undefined, rear: number | null | undefined) =>
+    front == null && rear == null ? none : `${front == null ? '—' : String(front)} / ${rear == null ? '—' : String(rear)} ${t('fields.clicksOut')}`
+  const sag = (n: number | null | undefined) => (n == null ? null : fmt.lengthRange(n, null, 'sag'))
 
   return (
     <div className="space-y-6">
@@ -102,8 +111,20 @@ export function SpecSheetPage() {
           </div>
         </Pin>
         <Pin title={t('groups.engineOil')}>
-          {join(s.engine_oil_viscosity, s.engine_oil_spec, s.engine_oil_capacity_ml ? fmt.volume(s.engine_oil_capacity_ml) : null)}
+          <div className="space-y-0.5">
+            <div>{join(s.engine_oil_viscosity, s.engine_oil_spec, s.engine_oil_capacity_ml ? fmt.volume(s.engine_oil_capacity_ml) : null)}</div>
+            {p?.oil_filter_part_number && <div>{t('fields.oilFilterShort')}: <span className="font-mono">{p.oil_filter_part_number}</span></div>}
+          </div>
         </Pin>
+        {hasSparkPlugs(v.fuel_type) && (
+          <Pin title={t('groups.sparkPlugs')}>
+            {join(
+              p?.spark_plug_type || null,
+              p?.spark_plug_gap_min_mm != null ? t('fields.gapValue', { value: fmt.lengthRange(p.spark_plug_gap_min_mm, p.spark_plug_gap_max_mm, 'fine') }) : null,
+              p?.spark_plug_count != null ? t('fields.plugsValue', { count: p.spark_plug_count }) : null,
+            )}
+          </Pin>
+        )}
         {fluidGroupsFor(motorcycle, m.final_drive).map((g) => {
           const cap = fluidCapacity(s, g.key)
           return (
@@ -139,6 +160,14 @@ export function SpecSheetPage() {
                 <div>{t('fields.exhaust')}: {mm(m.valve_clearance_exhaust_min_mm, m.valve_clearance_exhaust_max_mm)}</div>
               </div>
             </Pin>
+            <Pin title={t('groups.suspension')}>
+              <div className="space-y-0.5">
+                <div>{t('fields.preload')}: {pair(su?.preload_front || null, su?.preload_rear || null)}</div>
+                <div>{t('fields.compression')}: {clicks(su?.compression_front_clicks, su?.compression_rear_clicks)}</div>
+                <div>{t('fields.rebound')}: {clicks(su?.rebound_front_clicks, su?.rebound_rear_clicks)}</div>
+                <div>{t('fields.sag')}: {pair(sag(su?.sag_front_mm), sag(su?.sag_rear_mm))}</div>
+              </div>
+            </Pin>
           </>
         )}
         <Pin title={t('groups.wheels')}>
@@ -150,11 +179,12 @@ export function SpecSheetPage() {
             <div>
               {t('fields.pressureRear')}: {s.tire_pressure_rear_bar ? fmt.pressureRange(s.tire_pressure_rear_bar, s.tire_pressure_rear_max_bar) : none}
             </div>
+            <div>{t('groups.tires')}: {pair(p?.tire_size_front || null, p?.tire_size_rear || null)}</div>
           </div>
         </Pin>
       </div>
       <CustomEntries vehicleId={v.id} entries={specs.data.entries} canEdit={canOn(v, 'specs.edit')} />
-      {editing && <SpecsEditDialog vehicleId={v.id} specs={s} motorcycle={motorcycle} onClose={() => { setEditing(false) }} />}
+      {editing && <SpecsEditDialog vehicleId={v.id} specs={s} motorcycle={motorcycle} fuelType={v.fuel_type} onClose={() => { setEditing(false) }} />}
     </div>
   )
 }
@@ -168,11 +198,13 @@ function Pin({ title, children }: { title: ReactNode; children: ReactNode }) {
   )
 }
 
-export function SpecsEditDialog({ vehicleId, specs, motorcycle = false, onClose }: {
+export function SpecsEditDialog({ vehicleId, specs, motorcycle = false, fuelType = null, onClose }: {
   vehicleId: number
   specs: VehicleSpecs
   /** Shows the motorcycle fields and hides the car-only ones. */
   motorcycle?: boolean
+  /** Hides the spark plug fields for diesel and electric vehicles. */
+  fuelType?: FuelType | null
   onClose: () => void
 }) {
   const { t } = useTranslation('specs')
@@ -180,7 +212,7 @@ export function SpecsEditDialog({ vehicleId, specs, motorcycle = false, onClose 
   const qc = useQueryClient()
   const errorText = useErrorText()
   const nf = user.number_format
-  const units: SpecUnits = { volume: user.volume_unit, torque: user.torque_unit, pressure: user.pressure_unit }
+  const units: SpecUnits = { volume: user.volume_unit, torque: user.torque_unit, pressure: user.pressure_unit, length: user.length_unit }
   const [draft, setDraft] = useState(() => initialDraft(specs, nf, units))
   const [local, setLocal] = useState<Record<string, string>>({})
   const [overwrite, setOverwrite] = useState(false)
@@ -215,20 +247,23 @@ export function SpecsEditDialog({ vehicleId, specs, motorcycle = false, onClose 
   }
 
   /** Props shared by every spec input: value, change handler and the source badge. */
-  const bind = (k: SpecFieldKey) => ({
+  const bind = (k: SpecMetaKey) => ({
     value: draft.values[k],
     onChange: (x: string) => { setDraft((prev) => editField(prev, k, x)) },
     labelAside: <SourceBadge meta={draft.meta[k]} />,
-    error: fe[k],
+    error: fe[errorKey(k)],
   })
-
-  /** Props of a motorcycle input. */
-  const bindMoto = (k: MotoFieldKey) => ({
-    value: draft.moto[k],
-    onChange: (x: string) => { setDraft((prev) => editMoto(prev, k, x)) },
-    error: fe[`motorcycle.${k}`],
+  /** Props of a range input (tyre pressure, clearance, gap). */
+  const bindRange = (lo: SpecMetaKey, hi: SpecMetaKey) => ({
+    labelAside: <SourceBadge meta={rangeMeta(draft, lo, hi)} />,
+    from: draft.values[lo],
+    to: draft.values[hi],
+    onFromChange: (x: string) => { setDraft((prev) => editField(prev, lo, x)) },
+    onToChange: (x: string) => { setDraft((prev) => editField(prev, hi, x)) },
+    error: fe[errorKey(lo)] ?? fe[errorKey(hi)],
   })
-  const finalDrive = draft.moto.final_drive
+  const finalDrive = draft.values.final_drive
+  const fine = t(`common:units.${LENGTH.fine[units.length].label}`)
 
   const L = t(`common:units.${VOLUME[units.volume].label}`)
   return (
@@ -271,6 +306,7 @@ export function SpecsEditDialog({ vehicleId, specs, motorcycle = false, onClose 
           <TextField label={t('fields.viscosity')} placeholder="5W-30" {...bind('engine_oil_viscosity')} />
           <TextField label={t('fields.spec')} placeholder="MB 229.51" {...bind('engine_oil_spec')} />
           <NumberField label={t('fields.capacity')} unit={L} {...bind('engine_oil_capacity_ml')} />
+          <TextField label={t('fields.oilFilter')} className="sm:col-span-3" maxLength={60} {...bind('oil_filter_part_number')} />
         </fieldset>
         {fluidGroupsFor(motorcycle, finalDrive).map((g) => (
           <fieldset key={g.key} className="form-grid grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -287,21 +323,21 @@ export function SpecsEditDialog({ vehicleId, specs, motorcycle = false, onClose 
                 label={t('fields.finalDrive')}
                 className="sm:col-span-4"
                 options={[{ value: '', label: t('common:state.none') }, ...FINAL_DRIVES.map((d) => ({ value: d, label: t(`finalDrive.${d}`) }))]}
-                {...bindMoto('final_drive')}
+                {...bind('final_drive')}
               />
               {hasChain(finalDrive) && (
                 <>
-                  <NumberField label={t('fields.sprocketFront')} decimal={false} {...bindMoto('sprocket_front_teeth')} />
-                  <NumberField label={t('fields.sprocketRear')} decimal={false} {...bindMoto('sprocket_rear_teeth')} />
-                  <TextField label={t('fields.chainSize')} placeholder="525" maxLength={40} {...bindMoto('chain_size')} />
-                  <NumberField label={t('fields.chainLinks')} decimal={false} {...bindMoto('chain_links')} />
+                  <NumberField label={t('fields.sprocketFront')} decimal={false} {...bind('sprocket_front_teeth')} />
+                  <NumberField label={t('fields.sprocketRear')} decimal={false} {...bind('sprocket_rear_teeth')} />
+                  <TextField label={t('fields.chainSize')} placeholder="525" maxLength={40} {...bind('chain_size')} />
+                  <NumberField label={t('fields.chainLinks')} decimal={false} {...bind('chain_links')} />
                 </>
               )}
             </fieldset>
             <fieldset className="form-grid grid grid-cols-1 gap-3 sm:grid-cols-3">
               <legend className="mb-2 text-sm font-semibold text-zinc-200">{t('groups.forkOil')}</legend>
-              <TextField label={t('fields.spec')} placeholder="SAE 7.5W" className="sm:col-span-2" maxLength={120} {...bindMoto('fork_oil_spec')} />
-              <NumberField label={t('fields.capacity')} unit={L} hint={t('fields.perLegHint')} {...bindMoto('fork_oil_capacity_ml')} />
+              <TextField label={t('fields.spec')} placeholder="SAE 7.5W" className="sm:col-span-2" maxLength={120} {...bind('fork_oil_spec')} />
+              <NumberField label={t('fields.capacity')} unit={L} hint={t('fields.perLegHint')} {...bind('fork_oil_capacity_ml')} />
             </fieldset>
             <fieldset className="form-grid grid grid-cols-1 gap-3 sm:grid-cols-2">
               <legend className="mb-2 text-sm font-semibold text-zinc-200">{t('groups.valveClearance')}</legend>
@@ -313,19 +349,41 @@ export function SpecsEditDialog({ vehicleId, specs, motorcycle = false, onClose 
                   <NumberRangeField
                     key={side}
                     label={label}
-                    from={draft.moto[lo]}
-                    to={draft.moto[hi]}
-                    onFromChange={(x) => { setDraft((prev) => editMoto(prev, lo, x)) }}
-                    onToChange={(x) => { setDraft((prev) => editMoto(prev, hi, x)) }}
+                    {...bindRange(lo, hi)}
                     toLabel={t('fields.clearanceUpTo', { field: label })}
                     toPlaceholder={t('fields.pressureMax')}
-                    unit="mm"
-                    error={fe[`motorcycle.${lo}`] ?? fe[`motorcycle.${hi}`]}
+                    unit={fine}
                   />
                 )
               })}
             </fieldset>
+            <fieldset className="form-grid grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <legend className="mb-2 text-sm font-semibold text-zinc-200">{t('groups.suspension')}</legend>
+              {(['front', 'rear'] as const).map((end) => (
+                <div key={end} className="space-y-3">
+                  <div className="text-xs font-medium uppercase tracking-wide text-zinc-400">{t(`fields.${end}`)}</div>
+                  <TextField label={t('fields.preload')} hint={t('fields.preloadHint')} maxLength={40} {...bind(`preload_${end}`)} />
+                  <NumberField label={t('fields.compression')} unit={t('fields.clicksOut')} decimal={false} {...bind(`compression_${end}_clicks`)} />
+                  <NumberField label={t('fields.rebound')} unit={t('fields.clicksOut')} decimal={false} {...bind(`rebound_${end}_clicks`)} />
+                  <NumberField label={t('fields.sag')} hint={t('fields.sagHint')} unit={t(`common:units.${LENGTH.sag[units.length].label}`)} {...bind(`sag_${end}_mm`)} />
+                </div>
+              ))}
+            </fieldset>
           </>
+        )}
+        {hasSparkPlugs(fuelType) && (
+          <fieldset className="form-grid grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <legend className="mb-2 text-sm font-semibold text-zinc-200">{t('groups.sparkPlugs')}</legend>
+            <TextField label={t('fields.sparkPlugType')} placeholder="NGK LMAR8A-9" maxLength={60} {...bind('spark_plug_type')} />
+            <NumberRangeField
+              label={t('fields.sparkPlugGap')}
+              {...bindRange('spark_plug_gap_min_mm', 'spark_plug_gap_max_mm')}
+              toLabel={t('fields.sparkPlugGapUpTo', { field: t('fields.sparkPlugGap') })}
+              toPlaceholder={t('fields.pressureMax')}
+              unit={fine}
+            />
+            <NumberField label={t('fields.sparkPlugCount')} decimal={false} {...bind('spark_plug_count')} />
+          </fieldset>
         )}
         <fieldset className="form-grid grid grid-cols-1 gap-3 sm:grid-cols-3">
           <legend className="mb-2 text-sm font-semibold text-zinc-200">{t('groups.wheels')}</legend>
@@ -338,19 +396,16 @@ export function SpecsEditDialog({ vehicleId, specs, motorcycle = false, onClose 
               <NumberRangeField
                 key={axle}
                 label={label}
-                labelAside={<SourceBadge meta={rangeMeta(draft, lo, hi)} />}
-                from={draft.values[lo]}
-                to={draft.values[hi]}
-                onFromChange={(x) => { setDraft((prev) => editField(prev, lo, x)) }}
-                onToChange={(x) => { setDraft((prev) => editField(prev, hi, x)) }}
+                {...bindRange(lo, hi)}
                 toLabel={t('fields.pressureUpTo', { field: label })}
                 toPlaceholder={t('fields.pressureMax')}
                 unit={t(`common:units.${PRESSURE[units.pressure].label}`)}
-                error={fe[lo] ?? fe[hi]}
                 hint={t('fields.pressureRangeHint')}
               />
             )
           })}
+          <TextField label={t('fields.tireFront')} placeholder={motorcycle ? '120/70 ZR17 58W' : '225/45 R17 94W'} maxLength={40} {...bind('tire_size_front')} />
+          <TextField label={t('fields.tireRear')} placeholder={motorcycle ? '180/55 ZR17 73W' : '225/45 R17 94W'} maxLength={40} {...bind('tire_size_rear')} />
         </fieldset>
       </div>
     </Dialog>

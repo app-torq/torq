@@ -73,7 +73,7 @@ func userLocale(u auth.User) i18n.Locale {
 
 func unitsOf(f auth.Formats) i18n.Units {
 	return i18n.Units{Volume: f.VolumeUnit, Torque: f.TorqueUnit, Pressure: f.PressureUnit,
-		Displacement: f.DisplacementUnit, Power: f.PowerUnit}
+		Displacement: f.DisplacementUnit, Power: f.PowerUnit, Length: f.LengthUnit}
 }
 
 // pdfInput adds branding to a history ready for the PDF.
@@ -181,7 +181,8 @@ func (s *Server) getSharedRecordPDF(w http.ResponseWriter, r *http.Request) erro
 	loc := i18n.Locale{Lang: lang, DateFormat: defaults.DateFormat, NumberFormat: defaults.NumberFormat,
 		CurrencyCode: defaults.CurrencyCode, Units: unitsOf(defaults)}
 	h, err := s.reports.History(ctx, sh.VehicleID, reports.ExportOptions{
-		IncludeCosts: sh.IncludeCosts == 1, OmitRepairs: true, OmitAttachments: true, OmitAccessories: sh.IncludeAccessories != 1, Locale: loc,
+		IncludeCosts: sh.IncludeCosts == 1, OmitRepairs: true, OmitAttachments: true, OmitAccessories: sh.IncludeAccessories != 1,
+		OmitServicePlan: true, Locale: loc,
 	})
 	if err != nil {
 		return err

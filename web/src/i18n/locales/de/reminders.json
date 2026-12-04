@@ -80,5 +80,73 @@
   },
   "deleteTitle": "Erinnerung löschen",
   "deleteBody": "Diese Erinnerung löschen?",
-  "showPaused": "Pausierte anzeigen"
+  "showPaused": "Pausierte anzeigen",
+  "plan": {
+    "title": "Wartungsplan",
+    "intro": "Die Intervalle aus deinem Handbuch, einmal eingetragen. Neue Erinnerungen für diese Kategorien übernehmen sie.",
+    "back": "Zurück zu den Erinnerungen",
+    "card": {
+      "title": "Wartungsplan",
+      "empty": "Noch kein Plan: Trage die Intervalle aus deinem Handbuch einmal ein.",
+      "count_one": "{{count}} Punkt aus dem Handbuch",
+      "count_other": "{{count}} Punkte aus dem Handbuch",
+      "open": "Plan öffnen",
+      "edit": "Plan bearbeiten"
+    },
+    "empty": "Noch keine Punkte. Füge die Kategorien aus dem Wartungsplan deines Handbuchs hinzu.",
+    "add": "Kategorie hinzufügen",
+    "addCategory": "Kategorie zum Hinzufügen",
+    "fields": {
+      "category": "Kategorie",
+      "distance": "Alle (Strecke)",
+      "months": "Alle (Monate)",
+      "hours": "Alle (Stunden)",
+      "note": "Notiz",
+      "notePlaceholder": "z. B. prüfen, bei Bedarf einstellen"
+    },
+    "notForType": "Nicht für diese Fahrzeugart",
+    "archived": "Archivierte Kategorie",
+    "remove": "{{name}} entfernen",
+    "save": "Plan speichern",
+    "saved": "Plan gespeichert.",
+    "unsaved": "Speichere den Plan, bevor du Erinnerungen anlegst.",
+    "readOnly": "Du kannst diesen Plan ansehen, aber nicht ändern.",
+    "reminder": {
+      "none": "Noch keine Erinnerung",
+      "matches": "Erinnerung entspricht dem Plan",
+      "differs": "Erinnerung: {{interval}}",
+      "paused": "pausiert",
+      "apply": "Auf Erinnerung übertragen",
+      "applied": "Erinnerung aktualisiert."
+    },
+    "create": {
+      "button": "Erinnerungen anlegen",
+      "hint": "Legt für jeden Punkt ohne Erinnerung eine an. Vorhandene Erinnerungen bleiben, wie sie sind.",
+      "created_one": "{{count}} Erinnerung angelegt.",
+      "created_other": "{{count}} Erinnerungen angelegt.",
+      "none": "Keine Erinnerungen angelegt.",
+      "skipped": "Übersprungen:"
+    },
+    "reasons": {
+      "exists": "hat schon eine Erinnerung",
+      "existsPaused": "hat schon eine Erinnerung (pausiert)",
+      "category_unavailable": "die Kategorie ist archiviert",
+      "no_odometer": "das Fahrzeug hat keinen Kilometerzähler",
+      "no_hour_meter": "das Fahrzeug hat keinen Betriebsstundenzähler",
+      "other": "nicht möglich"
+    },
+    "autofill": {
+      "button": "Intervalle nachschlagen",
+      "running": "Suche im Web…",
+      "unavailable": "Auf diesem Server nicht eingerichtet: Ein Administrator muss GEMINI_API_KEY und TAVILY_API_KEY setzen.",
+      "title": "Vorgeschlagene Intervalle",
+      "intro": "Intervalle, die eine Webquelle für dieses Fahrzeug nennt. Hake die an, die zu deinem Handbuch passen; sie kommen ins Formular, und gespeichert wird erst, wenn du den Plan speicherst.",
+      "current": "In deinem Plan: {{interval}}",
+      "notInPlan": "Noch nicht in deinem Plan",
+      "none": "Es wurden keine Intervalle mit verlässlicher Quelle gefunden.",
+      "apply_one": "{{count}} Vorschlag übernehmen",
+      "apply_other": "{{count}} Vorschläge übernehmen",
+      "source": "Quelle: {{name}}"
+    }
+  }
 }

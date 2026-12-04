@@ -63,9 +63,16 @@ func TestSpecMetaRoundTrip(t *testing.T) {
 }
 
 type fakeLookup struct {
-	got specfill.Vehicle
-	out map[string]specfill.Value
-	err error
+	got       specfill.Vehicle
+	out       map[string]specfill.Value
+	err       error
+	cats      []specfill.Category
+	intervals map[int64]specfill.Interval
+}
+
+func (f *fakeLookup) LookupIntervals(_ context.Context, v specfill.Vehicle, cats []specfill.Category) (map[int64]specfill.Interval, error) {
+	f.got, f.cats = v, cats
+	return f.intervals, f.err
 }
 
 func (f *fakeLookup) Lookup(_ context.Context, v specfill.Vehicle) (map[string]specfill.Value, error) {
@@ -126,7 +133,7 @@ func TestAutofillSpecs(t *testing.T) {
 
 	fake.out, fake.err = nil, specfill.ErrNoSources
 	c.call(http.MethodPost, path, nil, http.StatusOK, &out)
-	if len(out.Fields) != len(specfill.Keys()) || out.Fields["coolant_spec"].Value != nil {
+	if len(out.Fields) != len(specfill.Keys("car")) || out.Fields["coolant_spec"].Value != nil || fake.got.VehicleType != "car" {
 		t.Fatalf("no sources %+v", out.Fields)
 	}
 	// Upstream failures say what to fix.
@@ -195,5 +202,55 @@ func TestTyrePressureRange(t *testing.T) {
 	}, http.StatusUnprocessableEntity, &bad)
 	if bad.Error.Fields["tire_pressure_front_max_bar"] != "validation.range" || bad.Error.Fields["tire_pressure_rear_max_bar"] != "validation.range" {
 		t.Fatalf("validation %v", bad.Error.Fields)
+	}
+}
+
+// TestSpecGroupsOlderClients covers the parts and suspension groups (#28):
+// always in responses, error fields prefixed with the group, and a PUT
+// without them (as a level-21 client sends it) keeps their values and meta.
+func TestSpecGroupsOlderClients(t *testing.T) {
+	e := newEnv(t)
+	c := e.admin()
+	base := "/vehicles/" + itoa(createVehicle(t, c, 1000).ID) + "/specs"
+
+	var out struct {
+		Specs specsJSON `json:"specs"`
+	}
+	c.call(http.MethodGet, base, nil, http.StatusOK, &out)
+	if out.Specs.Parts == nil || out.Specs.Suspension == nil || out.Specs.Parts.TireSizeFront != "" || out.Specs.Suspension.SagFrontMm != nil {
+		t.Fatalf("new sheet %+v", out.Specs)
+	}
+
+	auto := map[string]any{"is_auto": true, "source_url": "https://example.test/tyres", "source_name": "example.test"}
+	c.call(http.MethodPut, base, map[string]any{
+		"engine_oil_spec": "MB 229.51",
+		"parts": map[string]any{"tire_size_front": " 225/45 R17 94W XL ", "spark_plug_type": "", "spark_plug_gap_min_mm": nil,
+			"spark_plug_gap_max_mm": nil, "spark_plug_count": nil, "tire_size_rear": "", "oil_filter_part_number": "A 611 180 00 09"},
+		"suspension": map[string]any{"preload_front": "5 turns in", "rebound_rear_clicks": 8, "sag_front_mm": 35},
+		"meta":       map[string]any{"tire_size_front": auto, "rebound_rear_clicks": auto},
+	}, http.StatusOK, &out)
+	if out.Specs.Parts.TireSizeFront != "225/45 R17 94W XL" || out.Specs.Suspension.PreloadFront != "5 turns in" || *out.Specs.Suspension.ReboundRearClicks != 8 {
+		t.Fatalf("saved %+v %+v", out.Specs.Parts, out.Specs.Suspension)
+	}
+
+	c.call(http.MethodPut, base, map[string]any{"engine_oil_spec": "MB 229.52"}, http.StatusOK, &out)
+	if out.Specs.Parts.OilFilterPartNumber != "A 611 180 00 09" || out.Specs.Suspension.SagFrontMm == nil ||
+		!out.Specs.Meta["tire_size_front"].IsAuto || !out.Specs.Meta["rebound_rear_clicks"].IsAuto {
+		t.Fatalf("older client cleared values: %+v %+v %+v", out.Specs.Parts, out.Specs.Suspension, out.Specs.Meta)
+	}
+
+	var bad struct {
+		Error struct {
+			Fields map[string]string `json:"fields"`
+		} `json:"error"`
+	}
+	c.call(http.MethodPut, base, map[string]any{
+		"parts":      map[string]any{"spark_plug_count": 30, "spark_plug_gap_max_mm": 0.9},
+		"suspension": map[string]any{"compression_front_clicks": 61},
+	}, http.StatusUnprocessableEntity, &bad)
+	f := bad.Error.Fields
+	if f["parts.spark_plug_count"] != "validation.range" || f["parts.spark_plug_gap_max_mm"] != "validation.range" ||
+		f["suspension.compression_front_clicks"] != "validation.range" {
+		t.Fatalf("errors %v", f)
 	}
 }

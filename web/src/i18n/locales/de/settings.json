@@ -80,6 +80,14 @@
         "hp": "hp (Horsepower)"
       }
     },
+    "length_unit": {
+      "label": "Kleine Längen",
+      "hint": "Ventilspiel, Elektrodenabstand und Negativfederweg.",
+      "options": {
+        "mm": "Millimeter (mm)",
+        "in": "Zoll (in)"
+      }
+    },
     "priorityDisplay": "Projektprioritäten anzeigen als",
     "priorityDisplayHint": "Bei „Nur Farbe“ erscheint der Name, wenn du darauf zeigst.",
     "priorityDisplays": {

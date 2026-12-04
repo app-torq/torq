@@ -101,16 +101,28 @@ func (c *Client) search(ctx context.Context, q query) ([]Source, error) {
 // when known, is part of every search. The tyre search asks for whole pages:
 // tyre pressure tables list every engine variant, and the search excerpt
 // rarely holds this vehicle's block.
+//
+// Motorcycles get four searches of their own, for the topics of their
+// owner's manual: oil and plugs, chain and sprockets, valves and fork oil,
+// tyres.
 func queries(v Vehicle, names []string) []query {
 	name := vehicleName(v)
 	if len(names) > 0 {
 		name += " " + names[0]
 	}
+	if v.VehicleType == "motorcycle" {
+		return []query{
+			{text: name + " Motoröl Ölmenge mit Filter Ölfilter Zündkerze Elektrodenabstand"},
+			{text: name + " Kette Ritzel Kettenrad Zähne Kettenglieder Kettengröße"},
+			{text: name + " Ventilspiel Einlass Auslass mm Gabelöl Menge Bremsflüssigkeit Kühlmittel"},
+			{text: name + " Reifengröße Reifendruck vorne hinten bar", raw: true},
+		}
+	}
 	return []query{
-		{text: name + " Motoröl Freigabe Viskosität Ölmenge mit Filter Liter"},
+		{text: name + " Motoröl Freigabe Viskosität Ölmenge mit Filter Liter Ölfilter Zündkerzen"},
 		{text: name + " Getriebeöl Freigabe Füllmenge Liter Differenzial Hinterachse"},
 		{text: name + " Kühlmittel Frostschutz Freigabe Füllmenge Bremsflüssigkeit DOT"},
-		{text: name + " Reifendruck vorne hinten bar Radschrauben Anzugsmoment Nm", raw: true},
+		{text: name + " Reifendruck Reifengröße vorne hinten bar Radschrauben Anzugsmoment Nm", raw: true},
 	}
 }
 

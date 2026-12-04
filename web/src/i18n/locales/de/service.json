@@ -22,7 +22,10 @@
     "valve_clearance": "Ventilspiel prüfen",
     "fork_oil": "Gabelöl",
     "final_drive_oil": "Kardanöl",
-    "drive_belt": "Zahnriemen (Antrieb)"
+    "drive_belt": "Zahnriemen (Antrieb)",
+    "fork_service": "Gabelservice",
+    "rear_shock_service": "Federbeinservice",
+    "tyres": "Reifen"
   },
   "fields": {
     "vehicle": "Fahrzeug",

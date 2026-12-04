@@ -4,6 +4,7 @@ import { SpecSheetPage } from '../features/vehicles/SpecSheet'
 import { useVehicleContext } from '../features/vehicles/VehicleDetailLayout'
 import { ServiceLogListPage } from '../features/service-log/ServiceLogListPage'
 import { ReminderListPage } from '../features/reminders/ReminderListPage'
+import { ServicePlanPage } from '../features/reminders/ServicePlanPage'
 import { RepairBoardPage } from '../features/repairs/RepairBoardPage'
 import { TimelinePage } from '../features/reports/TimelinePage'
 import { RequirePermission } from './RequireAdmin'
@@ -29,6 +30,7 @@ export const vehicleChildRoutes: RouteObject[] = [
   { path: 'specs', element: <SpecSheetPage /> },
   { path: 'service', element: <RequirePermission permission="service_logs.view"><VehicleServiceTab /></RequirePermission> },
   { path: 'reminders', element: <RequirePermission permission="reminders.view"><VehicleRemindersTab /></RequirePermission> },
+  { path: 'reminders/plan', element: <RequirePermission permission="reminders.view"><ServicePlanPage /></RequirePermission> },
   { path: 'repairs', element: <RequirePermission permission="repairs.view"><VehicleRepairsTab /></RequirePermission> },
   { path: 'accessories', element: <RequirePermission permission="accessories.view"><AccessoriesTab /></RequirePermission> },
   { path: 'accessories/new', element: <RequirePermission permission="accessories.view"><AccessoryFormPage /></RequirePermission> },

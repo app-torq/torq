@@ -282,7 +282,7 @@ func (q *Queries) GetVehicle(ctx context.Context, id int64) (Vehicle, error) {
 }
 
 const getVehicleSpecs = `-- name: GetVehicleSpecs :one
-SELECT vehicle_id, engine_oil_viscosity, engine_oil_spec, engine_oil_capacity_ml, transmission_fluid_spec, transmission_fluid_capacity_ml, differential_fluid_spec, differential_fluid_capacity_ml, brake_fluid_spec, brake_fluid_capacity_ml, coolant_spec, coolant_capacity_ml, wheel_lug_torque_nm, tire_pressure_front_bar, tire_pressure_rear_bar, updated_at, specs_meta, tire_pressure_front_max_bar, tire_pressure_rear_max_bar, final_drive, sprocket_front_teeth, sprocket_rear_teeth, chain_size, chain_links, fork_oil_spec, fork_oil_capacity_ml, valve_clearance_intake_min_mm, valve_clearance_intake_max_mm, valve_clearance_exhaust_min_mm, valve_clearance_exhaust_max_mm FROM vehicle_specs WHERE vehicle_id = ?
+SELECT vehicle_id, engine_oil_viscosity, engine_oil_spec, engine_oil_capacity_ml, transmission_fluid_spec, transmission_fluid_capacity_ml, differential_fluid_spec, differential_fluid_capacity_ml, brake_fluid_spec, brake_fluid_capacity_ml, coolant_spec, coolant_capacity_ml, wheel_lug_torque_nm, tire_pressure_front_bar, tire_pressure_rear_bar, updated_at, specs_meta, tire_pressure_front_max_bar, tire_pressure_rear_max_bar, final_drive, sprocket_front_teeth, sprocket_rear_teeth, chain_size, chain_links, fork_oil_spec, fork_oil_capacity_ml, valve_clearance_intake_min_mm, valve_clearance_intake_max_mm, valve_clearance_exhaust_min_mm, valve_clearance_exhaust_max_mm, tire_size_front, tire_size_rear, spark_plug_type, spark_plug_gap_min_mm, spark_plug_gap_max_mm, spark_plug_count, oil_filter_part_number, preload_front, preload_rear, compression_front_clicks, compression_rear_clicks, rebound_front_clicks, rebound_rear_clicks, sag_front_mm, sag_rear_mm FROM vehicle_specs WHERE vehicle_id = ?
 `
 
 func (q *Queries) GetVehicleSpecs(ctx context.Context, vehicleID int64) (VehicleSpec, error) {
@@ -319,6 +319,21 @@ func (q *Queries) GetVehicleSpecs(ctx context.Context, vehicleID int64) (Vehicle
 		&i.ValveClearanceIntakeMaxMm,
 		&i.ValveClearanceExhaustMinMm,
 		&i.ValveClearanceExhaustMaxMm,
+		&i.TireSizeFront,
+		&i.TireSizeRear,
+		&i.SparkPlugType,
+		&i.SparkPlugGapMinMm,
+		&i.SparkPlugGapMaxMm,
+		&i.SparkPlugCount,
+		&i.OilFilterPartNumber,
+		&i.PreloadFront,
+		&i.PreloadRear,
+		&i.CompressionFrontClicks,
+		&i.CompressionRearClicks,
+		&i.ReboundFrontClicks,
+		&i.ReboundRearClicks,
+		&i.SagFrontMm,
+		&i.SagRearMm,
 	)
 	return i, err
 }
@@ -674,7 +689,7 @@ SET final_drive = ?, sprocket_front_teeth = ?, sprocket_rear_teeth = ?, chain_si
     valve_clearance_intake_min_mm = ?, valve_clearance_intake_max_mm = ?,
     valve_clearance_exhaust_min_mm = ?, valve_clearance_exhaust_max_mm = ?
 WHERE vehicle_id = ?
-RETURNING vehicle_id, engine_oil_viscosity, engine_oil_spec, engine_oil_capacity_ml, transmission_fluid_spec, transmission_fluid_capacity_ml, differential_fluid_spec, differential_fluid_capacity_ml, brake_fluid_spec, brake_fluid_capacity_ml, coolant_spec, coolant_capacity_ml, wheel_lug_torque_nm, tire_pressure_front_bar, tire_pressure_rear_bar, updated_at, specs_meta, tire_pressure_front_max_bar, tire_pressure_rear_max_bar, final_drive, sprocket_front_teeth, sprocket_rear_teeth, chain_size, chain_links, fork_oil_spec, fork_oil_capacity_ml, valve_clearance_intake_min_mm, valve_clearance_intake_max_mm, valve_clearance_exhaust_min_mm, valve_clearance_exhaust_max_mm
+RETURNING vehicle_id, engine_oil_viscosity, engine_oil_spec, engine_oil_capacity_ml, transmission_fluid_spec, transmission_fluid_capacity_ml, differential_fluid_spec, differential_fluid_capacity_ml, brake_fluid_spec, brake_fluid_capacity_ml, coolant_spec, coolant_capacity_ml, wheel_lug_torque_nm, tire_pressure_front_bar, tire_pressure_rear_bar, updated_at, specs_meta, tire_pressure_front_max_bar, tire_pressure_rear_max_bar, final_drive, sprocket_front_teeth, sprocket_rear_teeth, chain_size, chain_links, fork_oil_spec, fork_oil_capacity_ml, valve_clearance_intake_min_mm, valve_clearance_intake_max_mm, valve_clearance_exhaust_min_mm, valve_clearance_exhaust_max_mm, tire_size_front, tire_size_rear, spark_plug_type, spark_plug_gap_min_mm, spark_plug_gap_max_mm, spark_plug_count, oil_filter_part_number, preload_front, preload_rear, compression_front_clicks, compression_rear_clicks, rebound_front_clicks, rebound_rear_clicks, sag_front_mm, sag_rear_mm
 `
 
 type UpdateMotorcycleSpecsParams struct {
@@ -741,6 +756,103 @@ func (q *Queries) UpdateMotorcycleSpecs(ctx context.Context, arg UpdateMotorcycl
 		&i.ValveClearanceIntakeMaxMm,
 		&i.ValveClearanceExhaustMinMm,
 		&i.ValveClearanceExhaustMaxMm,
+		&i.TireSizeFront,
+		&i.TireSizeRear,
+		&i.SparkPlugType,
+		&i.SparkPlugGapMinMm,
+		&i.SparkPlugGapMaxMm,
+		&i.SparkPlugCount,
+		&i.OilFilterPartNumber,
+		&i.PreloadFront,
+		&i.PreloadRear,
+		&i.CompressionFrontClicks,
+		&i.CompressionRearClicks,
+		&i.ReboundFrontClicks,
+		&i.ReboundRearClicks,
+		&i.SagFrontMm,
+		&i.SagRearMm,
+	)
+	return i, err
+}
+
+const updatePartsSpecs = `-- name: UpdatePartsSpecs :one
+UPDATE vehicle_specs
+SET tire_size_front = ?, tire_size_rear = ?, spark_plug_type = ?, spark_plug_gap_min_mm = ?,
+    spark_plug_gap_max_mm = ?, spark_plug_count = ?, oil_filter_part_number = ?
+WHERE vehicle_id = ?
+RETURNING vehicle_id, engine_oil_viscosity, engine_oil_spec, engine_oil_capacity_ml, transmission_fluid_spec, transmission_fluid_capacity_ml, differential_fluid_spec, differential_fluid_capacity_ml, brake_fluid_spec, brake_fluid_capacity_ml, coolant_spec, coolant_capacity_ml, wheel_lug_torque_nm, tire_pressure_front_bar, tire_pressure_rear_bar, updated_at, specs_meta, tire_pressure_front_max_bar, tire_pressure_rear_max_bar, final_drive, sprocket_front_teeth, sprocket_rear_teeth, chain_size, chain_links, fork_oil_spec, fork_oil_capacity_ml, valve_clearance_intake_min_mm, valve_clearance_intake_max_mm, valve_clearance_exhaust_min_mm, valve_clearance_exhaust_max_mm, tire_size_front, tire_size_rear, spark_plug_type, spark_plug_gap_min_mm, spark_plug_gap_max_mm, spark_plug_count, oil_filter_part_number, preload_front, preload_rear, compression_front_clicks, compression_rear_clicks, rebound_front_clicks, rebound_rear_clicks, sag_front_mm, sag_rear_mm
+`
+
+type UpdatePartsSpecsParams struct {
+	TireSizeFront       string
+	TireSizeRear        string
+	SparkPlugType       string
+	SparkPlugGapMinMm   sql.NullFloat64
+	SparkPlugGapMaxMm   sql.NullFloat64
+	SparkPlugCount      sql.NullInt64
+	OilFilterPartNumber string
+	VehicleID           int64
+}
+
+// Only run when a request carries the parts fields (see UpdateMotorcycleSpecs).
+func (q *Queries) UpdatePartsSpecs(ctx context.Context, arg UpdatePartsSpecsParams) (VehicleSpec, error) {
+	row := q.db.QueryRowContext(ctx, updatePartsSpecs,
+		arg.TireSizeFront,
+		arg.TireSizeRear,
+		arg.SparkPlugType,
+		arg.SparkPlugGapMinMm,
+		arg.SparkPlugGapMaxMm,
+		arg.SparkPlugCount,
+		arg.OilFilterPartNumber,
+		arg.VehicleID,
+	)
+	var i VehicleSpec
+	err := row.Scan(
+		&i.VehicleID,
+		&i.EngineOilViscosity,
+		&i.EngineOilSpec,
+		&i.EngineOilCapacityMl,
+		&i.TransmissionFluidSpec,
+		&i.TransmissionFluidCapacityMl,
+		&i.DifferentialFluidSpec,
+		&i.DifferentialFluidCapacityMl,
+		&i.BrakeFluidSpec,
+		&i.BrakeFluidCapacityMl,
+		&i.CoolantSpec,
+		&i.CoolantCapacityMl,
+		&i.WheelLugTorqueNm,
+		&i.TirePressureFrontBar,
+		&i.TirePressureRearBar,
+		&i.UpdatedAt,
+		&i.SpecsMeta,
+		&i.TirePressureFrontMaxBar,
+		&i.TirePressureRearMaxBar,
+		&i.FinalDrive,
+		&i.SprocketFrontTeeth,
+		&i.SprocketRearTeeth,
+		&i.ChainSize,
+		&i.ChainLinks,
+		&i.ForkOilSpec,
+		&i.ForkOilCapacityMl,
+		&i.ValveClearanceIntakeMinMm,
+		&i.ValveClearanceIntakeMaxMm,
+		&i.ValveClearanceExhaustMinMm,
+		&i.ValveClearanceExhaustMaxMm,
+		&i.TireSizeFront,
+		&i.TireSizeRear,
+		&i.SparkPlugType,
+		&i.SparkPlugGapMinMm,
+		&i.SparkPlugGapMaxMm,
+		&i.SparkPlugCount,
+		&i.OilFilterPartNumber,
+		&i.PreloadFront,
+		&i.PreloadRear,
+		&i.CompressionFrontClicks,
+		&i.CompressionRearClicks,
+		&i.ReboundFrontClicks,
+		&i.ReboundRearClicks,
+		&i.SagFrontMm,
+		&i.SagRearMm,
 	)
 	return i, err
 }
@@ -772,6 +884,90 @@ func (q *Queries) UpdateSpecEntry(ctx context.Context, arg UpdateSpecEntryParams
 		&i.SortOrder,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateSuspensionSpecs = `-- name: UpdateSuspensionSpecs :one
+UPDATE vehicle_specs
+SET preload_front = ?, preload_rear = ?, compression_front_clicks = ?, compression_rear_clicks = ?,
+    rebound_front_clicks = ?, rebound_rear_clicks = ?, sag_front_mm = ?, sag_rear_mm = ?
+WHERE vehicle_id = ?
+RETURNING vehicle_id, engine_oil_viscosity, engine_oil_spec, engine_oil_capacity_ml, transmission_fluid_spec, transmission_fluid_capacity_ml, differential_fluid_spec, differential_fluid_capacity_ml, brake_fluid_spec, brake_fluid_capacity_ml, coolant_spec, coolant_capacity_ml, wheel_lug_torque_nm, tire_pressure_front_bar, tire_pressure_rear_bar, updated_at, specs_meta, tire_pressure_front_max_bar, tire_pressure_rear_max_bar, final_drive, sprocket_front_teeth, sprocket_rear_teeth, chain_size, chain_links, fork_oil_spec, fork_oil_capacity_ml, valve_clearance_intake_min_mm, valve_clearance_intake_max_mm, valve_clearance_exhaust_min_mm, valve_clearance_exhaust_max_mm, tire_size_front, tire_size_rear, spark_plug_type, spark_plug_gap_min_mm, spark_plug_gap_max_mm, spark_plug_count, oil_filter_part_number, preload_front, preload_rear, compression_front_clicks, compression_rear_clicks, rebound_front_clicks, rebound_rear_clicks, sag_front_mm, sag_rear_mm
+`
+
+type UpdateSuspensionSpecsParams struct {
+	PreloadFront           string
+	PreloadRear            string
+	CompressionFrontClicks sql.NullInt64
+	CompressionRearClicks  sql.NullInt64
+	ReboundFrontClicks     sql.NullInt64
+	ReboundRearClicks      sql.NullInt64
+	SagFrontMm             sql.NullFloat64
+	SagRearMm              sql.NullFloat64
+	VehicleID              int64
+}
+
+// Only run when a request carries the suspension fields.
+func (q *Queries) UpdateSuspensionSpecs(ctx context.Context, arg UpdateSuspensionSpecsParams) (VehicleSpec, error) {
+	row := q.db.QueryRowContext(ctx, updateSuspensionSpecs,
+		arg.PreloadFront,
+		arg.PreloadRear,
+		arg.CompressionFrontClicks,
+		arg.CompressionRearClicks,
+		arg.ReboundFrontClicks,
+		arg.ReboundRearClicks,
+		arg.SagFrontMm,
+		arg.SagRearMm,
+		arg.VehicleID,
+	)
+	var i VehicleSpec
+	err := row.Scan(
+		&i.VehicleID,
+		&i.EngineOilViscosity,
+		&i.EngineOilSpec,
+		&i.EngineOilCapacityMl,
+		&i.TransmissionFluidSpec,
+		&i.TransmissionFluidCapacityMl,
+		&i.DifferentialFluidSpec,
+		&i.DifferentialFluidCapacityMl,
+		&i.BrakeFluidSpec,
+		&i.BrakeFluidCapacityMl,
+		&i.CoolantSpec,
+		&i.CoolantCapacityMl,
+		&i.WheelLugTorqueNm,
+		&i.TirePressureFrontBar,
+		&i.TirePressureRearBar,
+		&i.UpdatedAt,
+		&i.SpecsMeta,
+		&i.TirePressureFrontMaxBar,
+		&i.TirePressureRearMaxBar,
+		&i.FinalDrive,
+		&i.SprocketFrontTeeth,
+		&i.SprocketRearTeeth,
+		&i.ChainSize,
+		&i.ChainLinks,
+		&i.ForkOilSpec,
+		&i.ForkOilCapacityMl,
+		&i.ValveClearanceIntakeMinMm,
+		&i.ValveClearanceIntakeMaxMm,
+		&i.ValveClearanceExhaustMinMm,
+		&i.ValveClearanceExhaustMaxMm,
+		&i.TireSizeFront,
+		&i.TireSizeRear,
+		&i.SparkPlugType,
+		&i.SparkPlugGapMinMm,
+		&i.SparkPlugGapMaxMm,
+		&i.SparkPlugCount,
+		&i.OilFilterPartNumber,
+		&i.PreloadFront,
+		&i.PreloadRear,
+		&i.CompressionFrontClicks,
+		&i.CompressionRearClicks,
+		&i.ReboundFrontClicks,
+		&i.ReboundRearClicks,
+		&i.SagFrontMm,
+		&i.SagRearMm,
 	)
 	return i, err
 }
@@ -872,7 +1068,7 @@ SET engine_oil_viscosity = ?, engine_oil_spec = ?, engine_oil_capacity_ml = ?,
     tire_pressure_front_max_bar = ?, tire_pressure_rear_max_bar = ?, specs_meta = ?,
     updated_at = ?
 WHERE vehicle_id = ?
-RETURNING vehicle_id, engine_oil_viscosity, engine_oil_spec, engine_oil_capacity_ml, transmission_fluid_spec, transmission_fluid_capacity_ml, differential_fluid_spec, differential_fluid_capacity_ml, brake_fluid_spec, brake_fluid_capacity_ml, coolant_spec, coolant_capacity_ml, wheel_lug_torque_nm, tire_pressure_front_bar, tire_pressure_rear_bar, updated_at, specs_meta, tire_pressure_front_max_bar, tire_pressure_rear_max_bar, final_drive, sprocket_front_teeth, sprocket_rear_teeth, chain_size, chain_links, fork_oil_spec, fork_oil_capacity_ml, valve_clearance_intake_min_mm, valve_clearance_intake_max_mm, valve_clearance_exhaust_min_mm, valve_clearance_exhaust_max_mm
+RETURNING vehicle_id, engine_oil_viscosity, engine_oil_spec, engine_oil_capacity_ml, transmission_fluid_spec, transmission_fluid_capacity_ml, differential_fluid_spec, differential_fluid_capacity_ml, brake_fluid_spec, brake_fluid_capacity_ml, coolant_spec, coolant_capacity_ml, wheel_lug_torque_nm, tire_pressure_front_bar, tire_pressure_rear_bar, updated_at, specs_meta, tire_pressure_front_max_bar, tire_pressure_rear_max_bar, final_drive, sprocket_front_teeth, sprocket_rear_teeth, chain_size, chain_links, fork_oil_spec, fork_oil_capacity_ml, valve_clearance_intake_min_mm, valve_clearance_intake_max_mm, valve_clearance_exhaust_min_mm, valve_clearance_exhaust_max_mm, tire_size_front, tire_size_rear, spark_plug_type, spark_plug_gap_min_mm, spark_plug_gap_max_mm, spark_plug_count, oil_filter_part_number, preload_front, preload_rear, compression_front_clicks, compression_rear_clicks, rebound_front_clicks, rebound_rear_clicks, sag_front_mm, sag_rear_mm
 `
 
 type UpdateVehicleSpecsParams struct {
@@ -951,6 +1147,21 @@ func (q *Queries) UpdateVehicleSpecs(ctx context.Context, arg UpdateVehicleSpecs
 		&i.ValveClearanceIntakeMaxMm,
 		&i.ValveClearanceExhaustMinMm,
 		&i.ValveClearanceExhaustMaxMm,
+		&i.TireSizeFront,
+		&i.TireSizeRear,
+		&i.SparkPlugType,
+		&i.SparkPlugGapMinMm,
+		&i.SparkPlugGapMaxMm,
+		&i.SparkPlugCount,
+		&i.OilFilterPartNumber,
+		&i.PreloadFront,
+		&i.PreloadRear,
+		&i.CompressionFrontClicks,
+		&i.CompressionRearClicks,
+		&i.ReboundFrontClicks,
+		&i.ReboundRearClicks,
+		&i.SagFrontMm,
+		&i.SagRearMm,
 	)
 	return i, err
 }

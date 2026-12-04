@@ -11,7 +11,7 @@ export const testSession: Session = {
     id: 1, username: 'marek', display_name: 'Marek', role: 'admin', role_id: 1, role_name: 'Administrator', role_builtin_key: 'admin',
     permissions: [...vehiclePermissions, ...garagePermissions, ...viewPermissions], all_vehicles: true, mfa_enabled: false, mfa_required: false, email: '', email_confirmed: false, locale: 'en', date_format: 'YYYY-MM-DD',
     number_format: 'point', time_format: '24h', currency_code: 'EUR', currency_symbol: null, power_unit: 'kw', distance_unit: 'km',
-    volume_unit: 'l', torque_unit: 'nm', pressure_unit: 'bar', displacement_unit: 'cc', priority_display: 'both', card_tag_limit: 3, disabled: false, oidc: null, has_password: true,
+    volume_unit: 'l', torque_unit: 'nm', pressure_unit: 'bar', displacement_unit: 'cc', length_unit: 'mm', priority_display: 'both', card_tag_limit: 3, disabled: false, oidc: null, has_password: true,
   },
   instance: {
     api_version: 1, max_upload_mb: 25, version: 'test', demo_mode: false, token_auth: true, spec_autofill: false, public_links: true, passkeys: false, legal: null, email_available: false, password_reset: false, invitations: false, oidc: null, local_sign_in: true,

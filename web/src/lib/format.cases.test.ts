@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import cases from '../../testdata/format-cases.json'
 import { createFormatter, type FormatPrefs } from './format'
-import type { DisplacementUnit, DistanceUnit, PowerUnit, QuantityUnit } from './units'
+import type { DisplacementUnit, DistanceUnit, LengthKind, PowerUnit, QuantityUnit } from './units'
 
 // The server formats the same values for history PDFs (internal/i18n/units.go);
 // both sides check this fixture so they can't drift apart (#62).
@@ -19,7 +19,7 @@ interface Fixture {
 }
 
 const units = (u: string) =>
-  ({ km: 'km', mi: 'mi', l: 'L', ml: 'mL', qt: 'qt', gal: 'gal', fl_oz: 'fl oz', nm: 'Nm', lbft: 'lb-ft', bar: 'bar', psi: 'psi', kpa: 'kPa', cc: 'cm³', ci: 'ci', kw: 'kW', ps: 'PS', hp: 'hp', h: 'h' })[u] ?? u
+  ({ km: 'km', mi: 'mi', l: 'L', ml: 'mL', qt: 'qt', gal: 'gal', fl_oz: 'fl oz', nm: 'Nm', lbft: 'lb-ft', bar: 'bar', psi: 'psi', kpa: 'kPa', cc: 'cm³', ci: 'ci', kw: 'kW', ps: 'PS', hp: 'hp', h: 'h', mm: 'mm', in: 'in' })[u] ?? u
 // ICU versions differ in which no-break space they use; the fixture has U+00A0.
 const nbsp = (s: string) => s.replace(/\u202f/g, '\u00a0')
 
@@ -37,6 +37,7 @@ function run(prefs: FormatPrefs, c: Case): string {
     case 'displacement': return f.displacement(a[0] as number, a[1] as DisplacementUnit | null)
     case 'power': return f.power(a[0] as number, a[1] as PowerUnit | null)
     case 'hours': return f.hours(a[0] as number)
+    case 'lengthRange': return f.lengthRange(a[0] as number, a[1] as number | null, a[2] as LengthKind)
     case 'date': return f.date(a[0] as string)
     case 'number': return f.number(a[0] as number, { decimals: a[1] as number, maxDecimals: a[2] as number })
   }

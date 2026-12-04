@@ -7,7 +7,7 @@ const headers = { 'X-Torq-Request': '1' }
 // also when the test fails halfway.
 test.afterEach(async ({ page }) => {
   const back = await page.request.patch('/api/v1/me/preferences', {
-    data: { date_format: 'YYYY-MM-DD', distance_unit: 'km', volume_unit: 'l', torque_unit: 'nm', pressure_unit: 'bar', displacement_unit: 'cc', power_unit: 'kw' },
+    data: { date_format: 'YYYY-MM-DD', distance_unit: 'km', volume_unit: 'l', torque_unit: 'nm', pressure_unit: 'bar', displacement_unit: 'cc', power_unit: 'kw', length_unit: 'mm' },
     headers,
   })
   expect(back.ok()).toBeTruthy()

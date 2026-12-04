@@ -15,7 +15,8 @@ import { ErrorBanner, Loading, Notice } from '../../components/ui'
 import { BRAND } from '../../lib/brand'
 import { useSession } from '../../app/session'
 import { entryReading } from '../vehicles/readings'
-import { motorcycleSpecLines } from '../vehicles/specLines'
+import { motorcycleSpecLines, partsSpecLines, suspensionSpecLines } from '../vehicles/specLines'
+import { intervalText } from '../reminders/dueText'
 import { useCan } from '../../lib/permissions'
 
 /**
@@ -26,7 +27,7 @@ import { useCan } from '../../lib/permissions'
 export function HistoryPrintPage() {
   const { id } = useParams()
   const vehicleId = Number(id)
-  const { t } = useTranslation(['reports', 'vehicles', 'specs', 'service', 'repairs', 'accessories'])
+  const { t } = useTranslation(['reports', 'vehicles', 'specs', 'service', 'repairs', 'accessories', 'reminders'])
   const fmt = useFormat()
   const errorText = useErrorText()
   const [costs, setCosts] = useState(true)
@@ -154,10 +155,24 @@ export function HistoryPrintPage() {
                 <li>{t('specs:groups.engineOil')}: {[h.specs.engine_oil_viscosity, h.specs.engine_oil_spec, typeof h.specs.engine_oil_capacity_ml === 'number' ? fmt.volume(h.specs.engine_oil_capacity_ml) : null].filter(Boolean).join(' · ')}</li>
               ) : null}
               {!motorcycle && typeof h.specs.wheel_lug_torque_nm === 'number' && <li>{t('specs:fields.lugTorque')}: {fmt.torque(h.specs.wheel_lug_torque_nm)}</li>}
-              {motorcycle && motorcycleSpecLines(h.specs, fmt, t).map((line) => <li key={line}>{line}</li>)}
+              {partsSpecLines(h.specs, h.vehicle.fuel_type, fmt, t).map((line) => <li key={line}>{line}</li>)}
+              {motorcycle && [...motorcycleSpecLines(h.specs, fmt, t), ...suspensionSpecLines(h.specs, fmt, t)].map((line) => <li key={line}>{line}</li>)}
               {h.spec_entries.map((e) => <li key={e.label}>{e.label}: {e.value}</li>)}
             </ul>
           </section>
+
+          {h.service_plan && h.service_plan.length > 0 && <section>
+            <h2 className="mb-2 text-base font-semibold">{t('history.servicePlan')}</h2>
+            <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+              {h.service_plan.map((it) => (
+                <li key={it.category_key || it.category_name}>
+                  {it.category_key ? t(`service:categories.${it.category_key}`) : it.category_name}:{' '}
+                  {intervalText({ ...it, interval_km: h.vehicle.has_odometer ? it.interval_km : null, interval_days: null }, t, fmt, h.vehicle.odometer_unit)}
+                  {it.note && ` — ${it.note}`}
+                </li>
+              ))}
+            </ul>
+          </section>}
 
           {seesServices && <section>
             <h2 className="mb-2 text-base font-semibold">{t('history.services')}</h2>

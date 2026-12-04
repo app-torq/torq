@@ -17,6 +17,7 @@ import { Dialog } from '../../components/Dialog'
 import { ErrorBanner } from '../../components/ui'
 import { invalidateOdometerDependents, useOdometerUnit, useVehicles } from '../vehicles/hooks'
 import { appliesTo, categoryLabel, useCategories } from '../service-log/hooks'
+import { useServicePlan } from './hooks'
 
 interface Props {
   reminder: Reminder | null
@@ -57,6 +58,10 @@ export function ReminderForm({ reminder, vehicleId, onClose }: Props) {
   const [categoryId, setCategoryId] = useState(str(reminder?.service_category_id))
   const [title, setTitle] = useState(reminder?.title ?? '')
   const [intervalKm, setIntervalKm] = useState(initial.intervalKm.text)
+  // The km the distance text stands for: a plan interval shown in miles is saved unchanged.
+  const [intervalKmBase, setIntervalKmBase] = useState(initial.intervalKm)
+  // New reminders start from the vehicle's service plan (#28).
+  const plan = useServicePlan(vehicle ? Number(vehicle) : undefined, reminder === null)
   const [timeUnit, setTimeUnit] = useState<'months' | 'days'>(reminder?.interval_days ? 'days' : 'months')
   const [intervalTime, setIntervalTime] = useState(str(reminder?.interval_months ?? reminder?.interval_days))
   const [leadKm, setLeadKm] = useState(initial.leadKm.text)
@@ -82,11 +87,22 @@ export function ReminderForm({ reminder, vehicleId, onClose }: Props) {
   const onCategory = (id: string) => {
     setCategoryId(id)
     const c = categories.data?.items.find((x) => String(x.id) === id)
-    if (c && !reminder && intervalKm === '' && intervalTime === '') {
+    if (!c || reminder || intervalKm !== '' || intervalTime !== '' || intervalHours !== '') return
+    // The plan's intervals come first, then the category's generic default.
+    const item = plan.data?.items.find((it) => it.service_category_id === c.id)
+    if (item) {
+      if (hasOdometer) {
+        const base = distanceField(item.interval_km, unit, nf)
+        setIntervalKmBase(base)
+        setIntervalKm(base.text)
+      }
+      setIntervalTime(str(item.interval_months))
+      if (meter) setIntervalHours(str(item.interval_hours))
+    } else {
       if (hasOdometer) setIntervalKm(defaultInterval(c.default_interval_km, unit))
       setIntervalTime(str(c.default_interval_months))
-      setTimeUnit('months')
     }
+    setTimeUnit('months')
   }
 
   const submit = () => {
@@ -112,7 +128,7 @@ export function ReminderForm({ reminder, vehicleId, onClose }: Props) {
       vehicle_id: Number(vehicle),
       service_category_id: kind === 'linked' && categoryId ? Number(categoryId) : null,
       title: kind === 'standalone' ? title : '',
-      interval_km: hasOdometer ? dist('interval_km', intervalKm, initial.intervalKm) : null,
+      interval_km: hasOdometer ? dist('interval_km', intervalKm, intervalKmBase) : null,
       interval_months: timeUnit === 'months' ? time : null,
       interval_days: timeUnit === 'days' ? time : null,
       start_date: startDate,

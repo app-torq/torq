@@ -20,6 +20,14 @@ const specs: VehicleSpecs = {
     fork_oil_spec: '', fork_oil_capacity_ml: null, valve_clearance_intake_min_mm: null, valve_clearance_intake_max_mm: null,
     valve_clearance_exhaust_min_mm: null, valve_clearance_exhaust_max_mm: null,
   },
+  parts: {
+    tire_size_front: '', tire_size_rear: '', spark_plug_type: 'NGK BKR6E', spark_plug_gap_min_mm: null, spark_plug_gap_max_mm: null,
+    spark_plug_count: null, oil_filter_part_number: '',
+  },
+  suspension: {
+    preload_front: '', preload_rear: '', compression_front_clicks: null, compression_rear_clicks: null,
+    rebound_front_clicks: null, rebound_rear_clicks: null, sag_front_mm: null, sag_rear_mm: null,
+  },
 }
 
 const withAutofill = { ...testSession, instance: { ...testSession.instance, spec_autofill: true } }
@@ -107,5 +115,52 @@ describe('SpecsEditDialog for motorcycles', () => {
     renderWithApp(<SpecsEditDialog vehicleId={7} specs={specs} onClose={() => undefined} />)
     expect(screen.getByText('Differential fluid')).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Final drive' })).toBeNull()
+  })
+})
+
+describe('SpecsEditDialog parts and suspension', () => {
+  it('offers tyres, plugs and oil filter on a car, but no suspension', async () => {
+    const user = userEvent.setup()
+    const put = vi.spyOn(api, 'put').mockResolvedValue({})
+    renderWithApp(<SpecsEditDialog vehicleId={7} specs={specs} fuelType="petrol" onClose={() => undefined} />)
+    expect(screen.queryByText('Suspension')).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Spark plug type' })).toHaveValue('NGK BKR6E')
+    await user.type(screen.getByRole('textbox', { name: 'Front tire' }), '225/45 R17 94W')
+    await user.type(screen.getByRole('textbox', { name: 'Oil filter part number' }), 'A 611 180 00 09')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }))
+    await waitFor(() => { expect(put).toHaveBeenCalledTimes(1) })
+    const [, body] = put.mock.calls[0] as [string, Record<string, unknown>]
+    expect(body.parts).toMatchObject({ tire_size_front: '225/45 R17 94W', oil_filter_part_number: 'A 611 180 00 09', spark_plug_type: 'NGK BKR6E' })
+  })
+
+  it('hides the spark plugs of a diesel without clearing them', async () => {
+    const user = userEvent.setup()
+    const put = vi.spyOn(api, 'put').mockResolvedValue({})
+    renderWithApp(<SpecsEditDialog vehicleId={7} specs={specs} fuelType="diesel" onClose={() => undefined} />)
+    expect(screen.queryByRole('textbox', { name: 'Spark plug type' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Front tire' })).toBeInTheDocument()
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }))
+    await waitFor(() => { expect(put).toHaveBeenCalledTimes(1) })
+    const [, body] = put.mock.calls[0] as [string, Record<string, unknown>]
+    expect(body.parts).toMatchObject({ spark_plug_type: 'NGK BKR6E' })
+  })
+
+  it('shows the suspension setup for a motorcycle, sag in inches for an inches user', async () => {
+    const user = userEvent.setup()
+    const put = vi.spyOn(api, 'put').mockResolvedValue({})
+    const inches = { ...testSession, user: { ...testSession.user, length_unit: 'in' as const } }
+    renderWithApp(<SpecsEditDialog vehicleId={7} specs={{ ...specs, suspension: { ...specs.suspension, sag_front_mm: 35 } }} motorcycle onClose={() => undefined} />, inches)
+    expect(screen.getByText('Suspension')).toBeInTheDocument()
+    const sag = screen.getAllByRole('textbox', { name: 'Sag' })
+    expect(sag[0]).toHaveValue('1.38')
+    await user.type(screen.getAllByRole('textbox', { name: 'Rebound damping' })[1] as HTMLElement, '8')
+    await user.type(sag[1] as HTMLElement, '1.2')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }))
+    await waitFor(() => { expect(put).toHaveBeenCalledTimes(1) })
+    const [, body] = put.mock.calls[0] as [string, Record<string, unknown>]
+    const susp = body.suspension as Record<string, number | null>
+    expect(susp.sag_front_mm).toBe(35)
+    expect(susp.rebound_rear_clicks).toBe(8)
+    expect(susp.sag_rear_mm).toBeCloseTo(30.48, 2)
   })
 })

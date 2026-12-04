@@ -474,19 +474,27 @@ func TestUnitPreferences(t *testing.T) {
 		User userJSON `json:"user"`
 	}
 	c.call(http.MethodGet, "/auth/me", nil, http.StatusOK, &out)
-	if out.User.DistanceUnit != "km" || out.User.VolumeUnit != "l" || out.User.TimeFormat != "24h" || out.User.PowerUnit != "kw" {
+	if out.User.DistanceUnit != "km" || out.User.VolumeUnit != "l" || out.User.TimeFormat != "24h" || out.User.PowerUnit != "kw" || out.User.LengthUnit != "mm" {
 		t.Fatalf("metric defaults %+v", out.User)
 	}
 	c.call(http.MethodPatch, "/me/preferences", map[string]any{
 		"date_format": "MM/DD/YYYY", "time_format": "12h", "power_unit": "hp", "distance_unit": "mi", "volume_unit": "qt",
-		"torque_unit": "lbft", "pressure_unit": "psi", "displacement_unit": "ci",
+		"torque_unit": "lbft", "pressure_unit": "psi", "displacement_unit": "ci", "length_unit": "in",
 	}, http.StatusOK, &out)
 	u := out.User
+	if u.LengthUnit != "in" {
+		t.Fatalf("length unit %q", u.LengthUnit)
+	}
+	// A client that doesn't know length_unit keeps it.
+	c.call(http.MethodPatch, "/me/preferences", map[string]any{"volume_unit": "qt"}, http.StatusOK, &out)
+	if out.User.LengthUnit != "in" {
+		t.Fatalf("length unit after an older client's patch: %q", out.User.LengthUnit)
+	}
 	if u.DateFormat != "MM/DD/YYYY" || u.TimeFormat != "12h" || u.PowerUnit != "hp" || u.DistanceUnit != "mi" || u.VolumeUnit != "qt" ||
 		u.TorqueUnit != "lbft" || u.PressureUnit != "psi" || u.DisplacementUnit != "ci" || u.CurrencyCode != "EUR" {
 		t.Fatalf("user %+v", u)
 	}
-	for field, bad := range map[string]string{"distance_unit": "furlong", "pressure_unit": "atm", "time_format": "13h", "power_unit": "bhp"} {
+	for field, bad := range map[string]string{"distance_unit": "furlong", "pressure_unit": "atm", "time_format": "13h", "power_unit": "bhp", "length_unit": "cm"} {
 		if code := c.errorCode(http.MethodPatch, "/me/preferences", map[string]any{field: bad}, http.StatusUnprocessableEntity); code != "validation.failed" {
 			t.Fatalf("%s: code %q", field, code)
 		}
@@ -505,9 +513,9 @@ func TestInstanceDefaultsApplyToNewUsers(t *testing.T) {
 	adm := e.admin()
 	var inst instanceSettingsJSON
 	adm.call(http.MethodPatch, "/settings/instance", map[string]any{
-		"defaults": map[string]string{"distance_unit": "mi", "currency_code": "usd", "date_format": "MM/DD/YYYY"},
+		"defaults": map[string]string{"distance_unit": "mi", "currency_code": "usd", "date_format": "MM/DD/YYYY", "length_unit": "in"},
 	}, http.StatusOK, &inst)
-	if inst.Defaults.DistanceUnit != "mi" || inst.Defaults.CurrencyCode != "USD" || inst.Defaults.VolumeUnit != "l" {
+	if inst.Defaults.DistanceUnit != "mi" || inst.Defaults.CurrencyCode != "USD" || inst.Defaults.VolumeUnit != "l" || inst.Defaults.LengthUnit != "in" {
 		t.Fatalf("defaults %+v", inst.Defaults)
 	}
 	if code := adm.errorCode(http.MethodPatch, "/settings/instance", map[string]any{"defaults": map[string]string{"volume_unit": "pint"}}, http.StatusUnprocessableEntity); code != "validation.failed" {
@@ -519,7 +527,7 @@ func TestInstanceDefaultsApplyToNewUsers(t *testing.T) {
 	adm.call(http.MethodPost, "/users", map[string]string{
 		"username": "partner", "display_name": "Partner", "password": testPassword, "role": "member",
 	}, http.StatusCreated, &created)
-	if u := created.User; u.DistanceUnit != "mi" || u.CurrencyCode != "USD" || u.DateFormat != "MM/DD/YYYY" {
+	if u := created.User; u.DistanceUnit != "mi" || u.CurrencyCode != "USD" || u.DateFormat != "MM/DD/YYYY" || u.LengthUnit != "in" {
 		t.Fatalf("new user %+v", u)
 	}
 	// Existing users keep their preferences.
@@ -527,7 +535,7 @@ func TestInstanceDefaultsApplyToNewUsers(t *testing.T) {
 		User userJSON `json:"user"`
 	}
 	adm.call(http.MethodGet, "/auth/me", nil, http.StatusOK, &me)
-	if me.User.DistanceUnit != "km" {
+	if me.User.DistanceUnit != "km" || me.User.LengthUnit != "mm" {
 		t.Fatalf("admin changed %+v", me.User)
 	}
 }

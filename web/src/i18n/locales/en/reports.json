@@ -71,6 +71,7 @@
     "repairs": "Completed repairs",
     "noServices": "No service entries.",
     "noRepairs": "No completed repairs.",
-    "back": "Back to vehicle"
+    "back": "Back to vehicle",
+    "servicePlan": "Service plan"
   }
 }

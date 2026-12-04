@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AutofillValue, VehicleSpecs } from '../../lib/types'
-import { applyAutofill, editField, editMoto, initialDraft, rangeMeta, toRequestBody } from './specsDraft'
+import { applyAutofill, editField, initialDraft, rangeMeta, toRequestBody } from './specsDraft'
 
 const empty: VehicleSpecs = {
   engine_oil_viscosity: '', engine_oil_spec: '', engine_oil_capacity_ml: null,
@@ -15,6 +15,14 @@ const empty: VehicleSpecs = {
     final_drive: null, sprocket_front_teeth: null, sprocket_rear_teeth: null, chain_size: '', chain_links: null,
     fork_oil_spec: '', fork_oil_capacity_ml: null, valve_clearance_intake_min_mm: null, valve_clearance_intake_max_mm: null,
     valve_clearance_exhaust_min_mm: null, valve_clearance_exhaust_max_mm: null,
+  },
+  parts: {
+    tire_size_front: '', tire_size_rear: '', spark_plug_type: '', spark_plug_gap_min_mm: null, spark_plug_gap_max_mm: null,
+    spark_plug_count: null, oil_filter_part_number: '',
+  },
+  suspension: {
+    preload_front: '', preload_rear: '', compression_front_clicks: null, compression_rear_clicks: null,
+    rebound_front_clicks: null, rebound_rear_clicks: null, sag_front_mm: null, sag_rear_mm: null,
   },
 }
 
@@ -123,7 +131,7 @@ describe('spec auto-fill draft', () => {
 })
 
 describe('specs draft in US units', () => {
-  const us = { volume: 'qt', torque: 'lbft', pressure: 'psi' } as const
+  const us = { volume: 'qt', torque: 'lbft', pressure: 'psi', length: 'in' } as const
   it('shows, keeps and converts values', () => {
     const saved = { ...empty, engine_oil_capacity_ml: 6500, wheel_lug_torque_nm: 120, tire_pressure_front_bar: 2.3 }
     const d = initialDraft(saved, 'point', us)
@@ -155,12 +163,12 @@ describe('motorcycle fields', () => {
   }
 
   it('shows decimals in the number format and fork oil in the volume unit', () => {
-    const d = initialDraft(bike, 'comma', { volume: 'qt', torque: 'nm', pressure: 'bar' })
-    expect(d.moto.valve_clearance_intake_min_mm).toBe('0,1')
-    expect(d.moto.sprocket_front_teeth).toBe('15')
-    expect(d.moto.fork_oil_capacity_ml).not.toBe('491')
+    const d = initialDraft(bike, 'comma', { volume: 'qt', torque: 'nm', pressure: 'bar', length: 'mm' })
+    expect(d.values.valve_clearance_intake_min_mm).toBe('0,1')
+    expect(d.values.sprocket_front_teeth).toBe('15')
+    expect(d.values.fork_oil_capacity_ml).not.toBe('491')
     // Untouched, the stored mL go back unchanged; nothing is lost by the round trip.
-    const { body, errors } = toRequestBody(d, 'comma', { volume: 'qt', torque: 'nm', pressure: 'bar' })
+    const { body, errors } = toRequestBody(d, 'comma', { volume: 'qt', torque: 'nm', pressure: 'bar', length: 'mm' })
     expect(errors).toEqual({})
     expect(body.motorcycle).toMatchObject({
       final_drive: 'chain', sprocket_front_teeth: 15, chain_size: '525', fork_oil_capacity_ml: 491,
@@ -170,15 +178,76 @@ describe('motorcycle fields', () => {
 
   it('parses edits and reports errors with the server keys', () => {
     let d = initialDraft(bike, 'comma')
-    d = editMoto(d, 'valve_clearance_exhaust_min_mm', '0,2')
-    d = editMoto(d, 'fork_oil_capacity_ml', '0,5')
-    d = editMoto(d, 'final_drive', '')
+    d = editField(d, 'valve_clearance_exhaust_min_mm', '0,2')
+    d = editField(d, 'fork_oil_capacity_ml', '0,5')
+    d = editField(d, 'final_drive', '')
     expect(toRequestBody(d, 'comma').body.motorcycle).toMatchObject({ valve_clearance_exhaust_min_mm: 0.2, fork_oil_capacity_ml: 500, final_drive: null })
 
-    d = editMoto(d, 'chain_links', '112,5')
-    d = editMoto(d, 'valve_clearance_exhaust_max_mm', 'abc')
+    d = editField(d, 'chain_links', '112,5')
+    d = editField(d, 'valve_clearance_exhaust_max_mm', 'abc')
     expect(toRequestBody(d, 'comma').errors).toEqual({
       'motorcycle.chain_links': 'validation.number', 'motorcycle.valve_clearance_exhaust_max_mm': 'validation.number',
     })
+  })
+})
+
+describe('parts and suspension fields', () => {
+  const bike: VehicleSpecs = {
+    ...empty,
+    parts: { ...empty.parts, tire_size_front: '120/70 ZR17', spark_plug_gap_min_mm: 0.8, spark_plug_gap_max_mm: 0.9, spark_plug_count: 2 },
+    suspension: { ...empty.suspension, preload_rear: 'position 4', rebound_rear_clicks: 8, sag_front_mm: 35 },
+  }
+  const inches = { volume: 'l', torque: 'nm', pressure: 'bar', length: 'in' } as const
+
+  it('sends every group, untouched values unchanged', () => {
+    const d = initialDraft(bike, 'point', inches)
+    expect(d.values.spark_plug_gap_min_mm).toBe('0.031')
+    expect(d.values.sag_front_mm).toBe('1.38')
+    const { body, errors } = toRequestBody(d, 'point', inches)
+    expect(errors).toEqual({})
+    expect(body.parts).toEqual({
+      tire_size_front: '120/70 ZR17', tire_size_rear: '', spark_plug_type: '', spark_plug_gap_min_mm: 0.8, spark_plug_gap_max_mm: 0.9,
+      spark_plug_count: 2, oil_filter_part_number: '',
+    })
+    expect(body.suspension).toMatchObject({ preload_rear: 'position 4', rebound_rear_clicks: 8, sag_front_mm: 35, sag_rear_mm: null })
+  })
+
+  it('converts typed inches to mm and reports errors with the group', () => {
+    let d = initialDraft(bike, 'point', inches)
+    d = editField(d, 'spark_plug_gap_min_mm', '0.035')
+    d = editField(d, 'sag_rear_mm', '1.2')
+    const { body } = toRequestBody(d, 'point', inches)
+    expect((body.parts as Record<string, number>).spark_plug_gap_min_mm).toBeCloseTo(0.889, 3)
+    expect((body.suspension as Record<string, number>).sag_rear_mm).toBeCloseTo(30.48, 2)
+
+    d = editField(d, 'compression_front_clicks', '1.5')
+    d = editField(d, 'spark_plug_count', 'two')
+    expect(toRequestBody(d, 'point', inches).errors).toEqual({
+      'suspension.compression_front_clicks': 'validation.number', 'parts.spark_plug_count': 'validation.number',
+    })
+  })
+
+  it('auto-fills group fields with sources, ranges and units', () => {
+    const { draft, summary } = applyAutofill(initialDraft(empty, 'comma'), {
+      tire_size_front: found('120/70 ZR17 58W'),
+      spark_plug_gap_min_mm: { ...found(0.8), value_max: 0.9 },
+      spark_plug_count: found(2),
+      fork_oil_capacity_ml: found(495),
+      valve_clearance_intake_min_mm: found(0.1),
+      chain_links: none,
+    }, false, 'comma')
+    expect(draft.values.tire_size_front).toBe('120/70 ZR17 58W')
+    expect(draft.values.spark_plug_gap_min_mm).toBe('0,8')
+    expect(draft.values.spark_plug_gap_max_mm).toBe('0,9')
+    expect(draft.values.spark_plug_count).toBe('2')
+    expect(draft.values.fork_oil_capacity_ml).toBe('0,495')
+    expect(draft.meta.spark_plug_gap_max_mm?.is_auto).toBe(true)
+    expect(summary.filled).toEqual(expect.arrayContaining(['tire_size_front', 'spark_plug_gap_min_mm', 'spark_plug_count', 'fork_oil_capacity_ml']))
+    // Group fields the lookup didn't cover don't count as missing.
+    expect(summary.missing).toContain('chain_links')
+    expect(summary.missing).not.toContain('sag_front_mm')
+    const { body } = toRequestBody(draft, 'comma')
+    expect(body.meta).toMatchObject({ tire_size_front: { is_auto: true }, fork_oil_capacity_ml: { is_auto: true } })
+    expect((body.motorcycle as Record<string, number>).fork_oil_capacity_ml).toBe(495)
   })
 })

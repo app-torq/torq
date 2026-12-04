@@ -83,7 +83,7 @@ func (u *Users) Invite(ctx context.Context, q *store.Queries, in NewInvitation) 
 		RoleID: sql.NullInt64{Int64: role.ID, Valid: true}, Locale: in.Locale,
 		DateFormat: f.DateFormat, NumberFormat: f.NumberFormat, TimeFormat: f.TimeFormat, CurrencyCode: f.CurrencyCode,
 		PowerUnit: f.PowerUnit, DistanceUnit: f.DistanceUnit, VolumeUnit: f.VolumeUnit, TorqueUnit: f.TorqueUnit,
-		PressureUnit: f.PressureUnit, DisplacementUnit: f.DisplacementUnit,
+		PressureUnit: f.PressureUnit, DisplacementUnit: f.DisplacementUnit, LengthUnit: f.LengthUnit,
 		Email: strings.TrimSpace(in.Email), EmailConfirmedAt: sql.NullString{String: now, Valid: true},
 		MfaRequired: boolInt(in.MFARequired), InvitedAt: sql.NullString{String: now, Valid: true},
 		InvitedBy: sql.NullInt64{Int64: in.InvitedBy, Valid: in.InvitedBy != 0}, CreatedAt: now, UpdatedAt: now,

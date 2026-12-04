@@ -233,12 +233,13 @@ func TestCategoriesByVehicleType(t *testing.T) {
 		return out
 	}
 	all := list("")
-	if len(all) != 18 || all["cabin_filter"].VehicleType == nil || *all["cabin_filter"].VehicleType != "car" ||
+	if len(all) != 21 || all["cabin_filter"].VehicleType == nil || *all["cabin_filter"].VehicleType != "car" ||
 		*all["fork_oil"].VehicleType != "motorcycle" || all["engine_oil"].VehicleType != nil || all["Battery"].VehicleType != nil {
 		t.Fatalf("all categories: %d", len(all))
 	}
 	moto := list("?vehicle_type=motorcycle")
-	for _, k := range []string{"chain_maintenance", "chain_sprockets", "valve_clearance", "fork_oil", "final_drive_oil", "drive_belt", "engine_oil", "spark_glow_plugs", "Battery"} {
+	for _, k := range []string{"chain_maintenance", "chain_sprockets", "valve_clearance", "fork_oil", "final_drive_oil", "drive_belt", "engine_oil", "spark_glow_plugs", "Battery",
+		"fork_service", "rear_shock_service", "tyres"} {
 		if _, ok := moto[k]; !ok {
 			t.Errorf("motorcycle list lacks %s", k)
 		}
@@ -249,8 +250,14 @@ func TestCategoriesByVehicleType(t *testing.T) {
 		}
 	}
 	car := list("?vehicle_type=car")
-	if _, ok := car["fork_oil"]; ok || len(car) != 12 {
+	if _, ok := car["fork_oil"]; ok || len(car) != 13 {
 		t.Errorf("car list: %d entries", len(car))
+	}
+	// Tyres apply to every type; the suspension services only to motorcycles.
+	for k, want := range map[string]bool{"tyres": true, "fork_service": false, "rear_shock_service": false} {
+		if _, ok := car[k]; ok != want {
+			t.Errorf("car list has %s: %v", k, ok)
+		}
 	}
 	if code := c.errorCode(http.MethodGet, "/service-categories?vehicle_type=truck", nil, http.StatusUnprocessableEntity); code != "validation.failed" {
 		t.Errorf("unknown type: %s", code)

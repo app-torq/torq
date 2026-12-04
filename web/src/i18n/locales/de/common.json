@@ -65,7 +65,9 @@
     "ci": "ci",
     "kw": "kW",
     "ps": "PS",
-    "hp": "hp"
+    "hp": "hp",
+    "mm": "mm",
+    "in": "in"
   },
   "state": {
     "loading": "Lädt…",

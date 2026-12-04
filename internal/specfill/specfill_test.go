@@ -127,7 +127,7 @@ func TestLookupExtractsOnlyStatedValuesFromSearchResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != len(fields) {
+	if len(got) != len(Keys("car")) {
 		t.Fatalf("want every key, got %d", len(got))
 	}
 	check := func(key string, value any, url, name string) {
@@ -371,4 +371,90 @@ func deref(p *string) string {
 		return "<nil>"
 	}
 	return *p
+}
+
+func TestKeysPerVehicleType(t *testing.T) {
+	car, moto := strings.Join(Keys("car"), ","), strings.Join(Keys("motorcycle"), ",")
+	for _, k := range []string{"tire_size_front", "tire_size_rear", "spark_plug_type", "spark_plug_gap_min_mm", "spark_plug_count", "oil_filter_part_number"} {
+		if !strings.Contains(car, k) || !strings.Contains(moto, k) {
+			t.Errorf("%s missing", k)
+		}
+	}
+	for _, k := range []string{"final_drive", "sprocket_front_teeth", "chain_links", "chain_size", "fork_oil_spec", "fork_oil_capacity_ml", "valve_clearance_intake_min_mm"} {
+		if strings.Contains(car, k) || !strings.Contains(moto, k) {
+			t.Errorf("%s: car %v, motorcycle %v", k, strings.Contains(car, k), strings.Contains(moto, k))
+		}
+	}
+	// The schema and prompt ask for exactly the type's keys.
+	fs := fieldsFor("car")
+	schema, _ := json.Marshal(responseSchema(fs))
+	p := prompt(w203, fs, nil)
+	if strings.Contains(string(schema), "chain_links") || strings.Contains(p, "chain_links") || !strings.Contains(p, "tire_size_front") {
+		t.Errorf("car schema or prompt has motorcycle fields")
+	}
+}
+
+func TestLookupMotorcycle(t *testing.T) {
+	const manual = "https://www.mt07.de/handbuch"
+	f := &fakes{
+		results: map[string][]Source{
+			"Kette": {{Title: "MT-07 Wartung", URL: manual, Content: "Antrieb: Kette 525, 108 Glieder, Ritzel 16 Zähne, Kettenrad 43. " +
+				"Ventilspiel Einlass 0,10-0,15 mm, Auslass 0,22–0,27 mm. Zündkerze NGK LMAR8A-9, Elektrodenabstand 0,8-0,9 mm. " +
+				"Reifen vorne 120/70 ZR17M/C (58W), hinten 180/55ZR17 M/C (73W). Ölfilter 5GH-13440-61. Gabelöl 495 ml pro Holm."}},
+		},
+		answer: `{
+		  "final_drive": {"value": "Chain", "source_url": "` + manual + `", "source_name": "mt07.de"},
+		  "chain_size": {"value": "525", "source_url": "` + manual + `", "source_name": "mt07.de"},
+		  "chain_links": {"value": 400, "source_url": "` + manual + `", "source_name": "mt07.de"},
+		  "sprocket_front_teeth": {"value": 16, "source_url": "` + manual + `", "source_name": "mt07.de"},
+		  "sprocket_rear_teeth": {"value": 43, "source_url": "` + manual + `", "source_name": "mt07.de"},
+		  "fork_oil_capacity_ml": {"value": 495, "source_url": "` + manual + `", "source_name": "mt07.de"},
+		  "valve_clearance_intake_min_mm": {"value": 0.10, "value_max": 0.15, "source_url": "` + manual + `", "source_name": "mt07.de"},
+		  "valve_clearance_exhaust_min_mm": {"value": 0.25, "value_max": null, "source_url": "` + manual + `", "source_name": "mt07.de"},
+		  "spark_plug_type": {"value": "NGK LMAR8A-9", "source_url": "` + manual + `", "source_name": "mt07.de"},
+		  "spark_plug_gap_min_mm": {"value": 0.8, "value_max": 0.9, "source_url": "` + manual + `", "source_name": "mt07.de"},
+		  "tire_size_front": {"value": "120/70 ZR17 58W", "source_url": "` + manual + `", "source_name": "mt07.de"},
+		  "tire_size_rear": {"value": "180/55 ZR17 M/C (73W) for the rear wheel of this motorcycle", "source_url": "` + manual + `", "source_name": "mt07.de"},
+		  "oil_filter_part_number": {"value": "5GH-13440-61", "source_url": "` + manual + `", "source_name": "mt07.de"}
+		}`,
+	}
+	c := newFakes(t, f)
+	v := Vehicle{Make: "Yamaha", Model: "MT-07", ModelYear: 2018, VehicleType: "motorcycle"}
+	got, err := c.Lookup(context.Background(), v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != len(Keys("motorcycle")) {
+		t.Fatalf("keys %d", len(got))
+	}
+	for key, want := range map[string]any{
+		"final_drive": "chain", "chain_size": "525", "sprocket_front_teeth": 16.0, "sprocket_rear_teeth": 43.0,
+		"fork_oil_capacity_ml": 495.0, "valve_clearance_intake_min_mm": 0.1, "spark_plug_type": "NGK LMAR8A-9",
+		"spark_plug_gap_min_mm": 0.8, "oil_filter_part_number": "5GH-13440-61",
+		// The source writes "120/70 ZR17M/C (58W)": its words are there.
+		"tire_size_front": "120/70 ZR17 58W",
+	} {
+		if got[key].Value != want {
+			t.Errorf("%s = %#v, want %#v", key, got[key].Value, want)
+		}
+	}
+	if m := got["valve_clearance_intake_min_mm"].ValueMax; m == nil || *m != 0.15 {
+		t.Errorf("intake max %v", m)
+	}
+	if m := got["spark_plug_gap_min_mm"].ValueMax; m == nil || *m != 0.9 {
+		t.Errorf("gap max %v", m)
+	}
+	for key, why := range map[string]string{
+		"chain_links":                    "is out of range",
+		"valve_clearance_exhaust_min_mm": "is not in the source",
+		"tire_size_rear":                 "is longer than the field allows",
+	} {
+		if got[key].Value != nil {
+			t.Errorf("%s %s but was kept: %#v", key, why, got[key].Value)
+		}
+	}
+	all := strings.Join(f.queries, " | ")
+	if len(f.queries) != 4 || !strings.Contains(all, "Kette") || !strings.Contains(all, "Ventilspiel") || strings.Contains(all, "Radschrauben") {
+		t.Fatalf("motorcycle searches %q", f.queries)
+	}
 }

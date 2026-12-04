@@ -34,6 +34,53 @@ type specsJSON struct {
 	Meta map[string]vehicles.SpecMeta `json:"meta"`
 	// Motorcycle is always sent; on PUT, omitting it keeps the stored values.
 	Motorcycle *motorcycleSpecsJSON `json:"motorcycle"`
+	// Parts and Suspension follow the same rule as Motorcycle.
+	Parts      *partsSpecsJSON      `json:"parts"`
+	Suspension *suspensionSpecsJSON `json:"suspension"`
+}
+
+type partsSpecsJSON struct {
+	TireSizeFront       string   `json:"tire_size_front"`
+	TireSizeRear        string   `json:"tire_size_rear"`
+	SparkPlugType       string   `json:"spark_plug_type"`
+	SparkPlugGapMinMm   *float64 `json:"spark_plug_gap_min_mm"`
+	SparkPlugGapMaxMm   *float64 `json:"spark_plug_gap_max_mm"`
+	SparkPlugCount      *int64   `json:"spark_plug_count"`
+	OilFilterPartNumber string   `json:"oil_filter_part_number"`
+}
+
+func (p *partsSpecsJSON) domain() *vehicles.PartsSpecs {
+	if p == nil {
+		return nil
+	}
+	return &vehicles.PartsSpecs{
+		TireSizeFront: p.TireSizeFront, TireSizeRear: p.TireSizeRear, SparkPlugType: p.SparkPlugType,
+		SparkPlugGapMinMm: p.SparkPlugGapMinMm, SparkPlugGapMaxMm: p.SparkPlugGapMaxMm, SparkPlugCount: p.SparkPlugCount,
+		OilFilterPartNumber: p.OilFilterPartNumber,
+	}
+}
+
+type suspensionSpecsJSON struct {
+	PreloadFront           string   `json:"preload_front"`
+	PreloadRear            string   `json:"preload_rear"`
+	CompressionFrontClicks *int64   `json:"compression_front_clicks"`
+	CompressionRearClicks  *int64   `json:"compression_rear_clicks"`
+	ReboundFrontClicks     *int64   `json:"rebound_front_clicks"`
+	ReboundRearClicks      *int64   `json:"rebound_rear_clicks"`
+	SagFrontMm             *float64 `json:"sag_front_mm"`
+	SagRearMm              *float64 `json:"sag_rear_mm"`
+}
+
+func (m *suspensionSpecsJSON) domain() *vehicles.SuspensionSpecs {
+	if m == nil {
+		return nil
+	}
+	return &vehicles.SuspensionSpecs{
+		PreloadFront: m.PreloadFront, PreloadRear: m.PreloadRear,
+		CompressionFrontClicks: m.CompressionFrontClicks, CompressionRearClicks: m.CompressionRearClicks,
+		ReboundFrontClicks: m.ReboundFrontClicks, ReboundRearClicks: m.ReboundRearClicks,
+		SagFrontMm: m.SagFrontMm, SagRearMm: m.SagRearMm,
+	}
 }
 
 type motorcycleSpecsJSON struct {
@@ -77,6 +124,17 @@ func toSpecsJSON(s store.VehicleSpec) specsJSON {
 			ChainSize: s.ChainSize, ChainLinks: intPtr(s.ChainLinks), ForkOilSpec: s.ForkOilSpec, ForkOilCapacityMl: intPtr(s.ForkOilCapacityMl),
 			ValveClearanceIntakeMinMm: floatPtr(s.ValveClearanceIntakeMinMm), ValveClearanceIntakeMaxMm: floatPtr(s.ValveClearanceIntakeMaxMm),
 			ValveClearanceExhaustMinMm: floatPtr(s.ValveClearanceExhaustMinMm), ValveClearanceExhaustMaxMm: floatPtr(s.ValveClearanceExhaustMaxMm),
+		},
+		Parts: &partsSpecsJSON{
+			TireSizeFront: s.TireSizeFront, TireSizeRear: s.TireSizeRear, SparkPlugType: s.SparkPlugType,
+			SparkPlugGapMinMm: floatPtr(s.SparkPlugGapMinMm), SparkPlugGapMaxMm: floatPtr(s.SparkPlugGapMaxMm),
+			SparkPlugCount: intPtr(s.SparkPlugCount), OilFilterPartNumber: s.OilFilterPartNumber,
+		},
+		Suspension: &suspensionSpecsJSON{
+			PreloadFront: s.PreloadFront, PreloadRear: s.PreloadRear,
+			CompressionFrontClicks: intPtr(s.CompressionFrontClicks), CompressionRearClicks: intPtr(s.CompressionRearClicks),
+			ReboundFrontClicks: intPtr(s.ReboundFrontClicks), ReboundRearClicks: intPtr(s.ReboundRearClicks),
+			SagFrontMm: floatPtr(s.SagFrontMm), SagRearMm: floatPtr(s.SagRearMm),
 		},
 	}
 }
@@ -135,7 +193,7 @@ func (s *Server) putSpecs(w http.ResponseWriter, r *http.Request) error {
 		CoolantSpec: in.CoolantSpec, CoolantCapacityMl: in.CoolantCapacityMl,
 		WheelLugTorqueNm: in.WheelLugTorqueNm, TirePressureFrontBar: in.TirePressureFrontBar, TirePressureRearBar: in.TirePressureRearBar,
 		TirePressureFrontMaxBar: in.TirePressureFrontMaxBar, TirePressureRearMaxBar: in.TirePressureRearMaxBar,
-		Meta: in.Meta, Motorcycle: in.Motorcycle.domain(),
+		Meta: in.Meta, Motorcycle: in.Motorcycle.domain(), Parts: in.Parts.domain(), Suspension: in.Suspension.domain(),
 	})
 	if err != nil {
 		return err
@@ -229,9 +287,11 @@ func (s *Server) reorderSpecEntries(w http.ResponseWriter, r *http.Request) erro
 	return nil
 }
 
-// autofillSpecs looks up the vehicle's fluid and wheel specifications on the
-// web (optional feature, TAVILY_API_KEY and GEMINI_API_KEY). It saves nothing: the edit dialog
-// shows the values with their sources, and the user saves them.
+// autofillSpecs looks up the vehicle's fluid, wheel and parts specifications
+// (and a motorcycle's chain, fork oil and valve clearances) on the web
+// (optional feature, TAVILY_API_KEY and GEMINI_API_KEY). It saves nothing:
+// the edit dialog shows the values with their sources, and the user saves
+// them.
 func (s *Server) autofillSpecs(w http.ResponseWriter, r *http.Request) error {
 	id, err := s.pathVehicle(r)
 	if err != nil {
@@ -248,11 +308,12 @@ func (s *Server) autofillSpecs(w http.ResponseWriter, r *http.Request) error {
 		Make: v.Make, Model: v.Model, ChassisCode: v.ChassisCode, EngineCode: v.EngineCode,
 		FuelType: v.FuelType.String, HSN: v.Hsn.String, TSN: v.Tsn.String,
 		ModelYear: v.ModelYear.Int64, DisplacementCC: v.DisplacementCc.Int64, PowerKW: v.PowerKw.Int64,
+		VehicleType: v.VehicleType,
 	})
 	switch {
 	case errors.Is(err, specfill.ErrNoSources):
 		fields = map[string]specfill.Value{}
-		for _, k := range specfill.Keys() {
+		for _, k := range specfill.Keys(v.VehicleType) {
 			fields[k] = specfill.Value{}
 		}
 	case err != nil:

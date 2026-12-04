@@ -80,6 +80,14 @@
         "hp": "hp (horsepower)"
       }
     },
+    "length_unit": {
+      "label": "Small lengths",
+      "hint": "Valve clearance, spark plug gap and sag.",
+      "options": {
+        "mm": "Millimetres (mm)",
+        "in": "Inches (in)"
+      }
+    },
     "priorityDisplay": "Show project priorities as",
     "priorityDisplayHint": "With color only, the name appears when you point at it.",
     "priorityDisplays": {

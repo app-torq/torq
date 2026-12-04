@@ -103,6 +103,22 @@ SET final_drive = ?, sprocket_front_teeth = ?, sprocket_rear_teeth = ?, chain_si
 WHERE vehicle_id = ?
 RETURNING *;
 
+-- name: UpdatePartsSpecs :one
+-- Only run when a request carries the parts fields (see UpdateMotorcycleSpecs).
+UPDATE vehicle_specs
+SET tire_size_front = ?, tire_size_rear = ?, spark_plug_type = ?, spark_plug_gap_min_mm = ?,
+    spark_plug_gap_max_mm = ?, spark_plug_count = ?, oil_filter_part_number = ?
+WHERE vehicle_id = ?
+RETURNING *;
+
+-- name: UpdateSuspensionSpecs :one
+-- Only run when a request carries the suspension fields.
+UPDATE vehicle_specs
+SET preload_front = ?, preload_rear = ?, compression_front_clicks = ?, compression_rear_clicks = ?,
+    rebound_front_clicks = ?, rebound_rear_clicks = ?, sag_front_mm = ?, sag_rear_mm = ?
+WHERE vehicle_id = ?
+RETURNING *;
+
 -- name: ListSpecEntries :many
 SELECT * FROM vehicle_spec_entries WHERE vehicle_id = ? ORDER BY sort_order, id;
 

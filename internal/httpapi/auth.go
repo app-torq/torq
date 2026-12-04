@@ -27,13 +27,14 @@ type formatsJSON struct {
 	TorqueUnit       string `json:"torque_unit"`
 	PressureUnit     string `json:"pressure_unit"`
 	DisplacementUnit string `json:"displacement_unit"`
+	LengthUnit       string `json:"length_unit"`
 }
 
 func toFormatsJSON(f auth.Formats) formatsJSON {
 	return formatsJSON{
 		DateFormat: f.DateFormat, NumberFormat: f.NumberFormat, TimeFormat: f.TimeFormat, CurrencyCode: f.CurrencyCode,
 		PowerUnit: f.PowerUnit, DistanceUnit: f.DistanceUnit, VolumeUnit: f.VolumeUnit, TorqueUnit: f.TorqueUnit,
-		PressureUnit: f.PressureUnit, DisplacementUnit: f.DisplacementUnit,
+		PressureUnit: f.PressureUnit, DisplacementUnit: f.DisplacementUnit, LengthUnit: f.LengthUnit,
 	}
 }
 
@@ -41,7 +42,7 @@ func (f formatsJSON) formats() auth.Formats {
 	return auth.Formats{
 		DateFormat: f.DateFormat, NumberFormat: f.NumberFormat, TimeFormat: f.TimeFormat, CurrencyCode: f.CurrencyCode,
 		PowerUnit: f.PowerUnit, DistanceUnit: f.DistanceUnit, VolumeUnit: f.VolumeUnit, TorqueUnit: f.TorqueUnit,
-		PressureUnit: f.PressureUnit, DisplacementUnit: f.DisplacementUnit,
+		PressureUnit: f.PressureUnit, DisplacementUnit: f.DisplacementUnit, LengthUnit: f.LengthUnit,
 	}
 }
 

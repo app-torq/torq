@@ -12,7 +12,8 @@ import (
 
 const categoryInUse = `-- name: CategoryInUse :one
 SELECT CAST(EXISTS (SELECT 1 FROM service_log_items WHERE category_id = ?1)
-         OR EXISTS (SELECT 1 FROM reminders WHERE service_category_id = ?1) AS INTEGER)
+         OR EXISTS (SELECT 1 FROM reminders WHERE service_category_id = ?1)
+         OR EXISTS (SELECT 1 FROM service_plan_items WHERE service_category_id = ?1) AS INTEGER)
 `
 
 func (q *Queries) CategoryInUse(ctx context.Context, id int64) (int64, error) {

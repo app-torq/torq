@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"io/fs"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -517,8 +518,9 @@ func TestMotorcyclesMigration(t *testing.T) {
 			t.Errorf("%s = %q, want %q", k, types[k], v)
 		}
 	}
-	if len(types) != 17 {
-		t.Errorf("%d built-ins, want 17", len(types))
+	// 17 after this migration, 3 more from 00035.
+	if len(types) != 20 {
+		t.Errorf("%d built-ins, want 20", len(types))
 	}
 
 	for _, stmt := range []string{
@@ -1170,3 +1172,128 @@ func TestOIDCMigration(t *testing.T) {
 		t.Fatalf("%d sessions after unlinking, want 1", n)
 	}
 }
+
+// TestServicePlanMigration covers migration 00035: existing spec sheets and
+// users read back unchanged with empty new fields, the three built-ins
+// arrive once, and the plan table's constraints hold.
+func TestServicePlanMigration(t *testing.T) {
+	ctx := context.Background()
+	d, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 34); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(stmt string) error { _, err := d.Writer.ExecContext(ctx, stmt); return err }
+	for _, stmt := range []string{
+		`INSERT INTO users (id, username, display_name, role, created_at, updated_at) VALUES (5, 'anna', 'Anna', 'member', 'x', 'x')`,
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at, vehicle_type) VALUES (1, 'Yamaha', 'MT-07', 4000, 'x', 'x', 'motorcycle')`,
+		`INSERT INTO vehicle_specs (vehicle_id, engine_oil_spec, chain_links, updated_at) VALUES (1, 'JASO MA2', 108, 'x')`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	var oilSpec, tyre, plug, filter, preload, lengthUnit, defaultLength string
+	var links sql.NullInt64
+	var gap, sag sql.NullFloat64
+	var clicks sql.NullInt64
+	if err := d.Reader.QueryRowContext(ctx, `SELECT engine_oil_spec, chain_links, tire_size_front, spark_plug_type, spark_plug_gap_min_mm,
+		oil_filter_part_number, preload_front, compression_front_clicks, sag_rear_mm FROM vehicle_specs WHERE vehicle_id = 1`).
+		Scan(&oilSpec, &links, &tyre, &plug, &gap, &filter, &preload, &clicks, &sag); err != nil {
+		t.Fatal(err)
+	}
+	if oilSpec != "JASO MA2" || links.Int64 != 108 || tyre != "" || plug != "" || gap.Valid || filter != "" || preload != "" || clicks.Valid || sag.Valid {
+		t.Fatalf("spec sheet after migration: %q %v %q %q %v %q %q %v %v", oilSpec, links, tyre, plug, gap, filter, preload, clicks, sag)
+	}
+	if err := d.Reader.QueryRowContext(ctx, `SELECT length_unit FROM users WHERE id = 5`).Scan(&lengthUnit); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Reader.QueryRowContext(ctx, `SELECT default_length_unit FROM instance_settings WHERE id = 1`).Scan(&defaultLength); err != nil {
+		t.Fatal(err)
+	}
+	if lengthUnit != "mm" || defaultLength != "mm" {
+		t.Fatalf("length units %q %q", lengthUnit, defaultLength)
+	}
+
+	cats := map[string]string{}
+	rows, err := d.Reader.QueryContext(ctx, `SELECT builtin_key, COALESCE(vehicle_type, '') || '|' || COALESCE(default_interval_km, '') || '|' ||
+		COALESCE(default_interval_months, '') || '|' || is_fluid FROM service_categories WHERE builtin_key IN ('fork_service', 'rear_shock_service', 'tyres')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			t.Fatal(err)
+		}
+		cats[k] = v
+	}
+	if err := rows.Close(); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"fork_service": "motorcycle|30000||0", "rear_shock_service": "motorcycle|30000||0", "tyres": "||72|0"}
+	if len(cats) != len(want) {
+		t.Fatalf("new built-ins %v", cats)
+	}
+	for k, v := range want {
+		if cats[k] != v {
+			t.Errorf("%s = %q, want %q", k, cats[k], v)
+		}
+	}
+
+	var catID int64
+	if err := d.Writer.QueryRowContext(ctx, `INSERT INTO service_categories (custom_name, is_fluid, sort_order) VALUES ('Air box', 0, 99) RETURNING id`).Scan(&catID); err != nil {
+		t.Fatal(err)
+	}
+	insert := func(km string) string {
+		return `INSERT INTO service_plan_items (vehicle_id, service_category_id, interval_km, note, sort_order, created_at, updated_at)
+			VALUES (1, ` + sqlInt(catID) + `, ` + km + `, '', 0, 'x', 'x')`
+	}
+	if err := exec(insert("12000")); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		insert("6000"), // the category twice in one plan
+		`INSERT INTO service_plan_items (vehicle_id, service_category_id, note, sort_order, created_at, updated_at)
+			SELECT 1, id, '', 1, 'x', 'x' FROM service_categories WHERE builtin_key = 'tyres'`, // no interval
+		`UPDATE service_plan_items SET interval_months = 241`,
+		`DELETE FROM service_categories WHERE id = ` + sqlInt(catID),
+		`UPDATE users SET length_unit = 'cm'`,
+		`UPDATE instance_settings SET default_length_unit = 'cm'`,
+		`UPDATE vehicle_specs SET spark_plug_count = 25`,
+		`UPDATE vehicle_specs SET spark_plug_gap_min_mm = 3.5`,
+		`UPDATE vehicle_specs SET rebound_rear_clicks = 61`,
+		`UPDATE vehicle_specs SET sag_front_mm = 0`,
+	} {
+		if exec(stmt) == nil {
+			t.Errorf("accepted %s", stmt)
+		}
+	}
+	if err := exec(`DELETE FROM vehicles WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := d.Reader.QueryRowContext(ctx, `SELECT COUNT(*) FROM service_plan_items`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Fatalf("%d plan items after deleting the vehicle", n)
+	}
+}
+
+func sqlInt(n int64) string { return strconv.FormatInt(n, 10) }
