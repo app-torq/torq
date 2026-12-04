@@ -12,6 +12,15 @@ import (
 	"github.com/app-torq/torq/internal/vehicles"
 )
 
+// showcase holds what seedShowcase created, for seedFeatures.
+type showcase struct {
+	c220, supra, mustang, tractor, bike int64
+	tractorMeter                        int64
+	// logs are service entries by "vehicle date", projects by title.
+	logs     map[string]int64
+	projects map[string]int64
+}
+
 // showcaseProject is an open (or completed) project for the demo board.
 type showcaseProject struct {
 	in       repairs.Input
@@ -26,7 +35,8 @@ type showcaseProject struct {
 // JDM chassis number, per-vehicle odometer, displacement and power units,
 // project priorities and tags. Its service costs are dated 2025 and its 2026
 // projects are open, so the V7 totals for 2026 stay as documented.
-func seedShowcase(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, svc *servicelog.Service, rep *repairs.Service, rem *reminders.Service, c220 int64) error {
+func seedShowcase(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, svc *servicelog.Service, rep *repairs.Service, rem *reminders.Service, c220 int64) (showcase, error) {
+	sc := showcase{c220: c220, logs: map[string]int64{}, projects: map[string]int64{}}
 	end := clk.At
 	clk.At = time.Date(2025, 3, 1, 12, 0, 0, 0, time.Local)
 	supra, err := veh.Create(ctx, vehicles.Profile{
@@ -35,7 +45,7 @@ func seedShowcase(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, 
 		OdometerUnit: "km", DisplacementUnit: str("cc"), PowerUnit: str("ps"),
 	}, 141000, 0)
 	if err != nil {
-		return err
+		return sc, err
 	}
 	// A US car read in miles, shown in cubic inches and horsepower: 60,000 mi, 281 ci, 300 hp.
 	mustang, err := veh.Create(ctx, vehicles.Profile{
@@ -45,7 +55,7 @@ func seedShowcase(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, 
 	}, 96561, 0)
 	if err != nil {
 		clk.At = end
-		return err
+		return sc, err
 	}
 	// A tractor without an odometer, maintained by operating hours (#24).
 	tractor, err := veh.Create(ctx, vehicles.Profile{
@@ -55,11 +65,11 @@ func seedShowcase(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, 
 	}, 0, 0)
 	clk.At = end
 	if err != nil {
-		return err
+		return sc, err
 	}
 	tractorMeters, err := veh.Meters(ctx, []int64{tractor.ID})
 	if err != nil {
-		return err
+		return sc, err
 	}
 	tractorMeter := tractorMeters[tractor.ID][0].ID
 
@@ -95,9 +105,11 @@ func seedShowcase(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, 
 			}},
 	)
 	for _, in := range logs {
-		if _, _, err := svc.Create(ctx, in, 0); err != nil {
-			return err
+		l, _, err := svc.Create(ctx, in, 0)
+		if err != nil {
+			return sc, err
 		}
+		sc.logs[fmt.Sprintf("%d %s", in.VehicleID, in.ServiceDate)] = l.ID
 	}
 	oil := int64(1)
 	for _, r := range []reminders.Input{
@@ -109,12 +121,12 @@ func seedShowcase(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, 
 		{VehicleID: tractor.ID, Title: "Grease fittings", HourMeterID: &tractorMeter, IntervalHours: i64(50), LeadHours: i64(5)},
 	} {
 		if _, err := rem.Create(ctx, r, 0); err != nil {
-			return err
+			return sc, err
 		}
 	}
 	// This season's hours: oil due soon by hours (18 h left), greasing overdue.
 	if _, err := veh.QuickUpdateHours(ctx, tractorMeter, vehicles.HoursUpdate{HoursTenths: 16420, ReadingDate: "2026-11-01"}); err != nil {
-		return err
+		return sc, err
 	}
 
 	projects := []showcaseProject{
@@ -165,7 +177,7 @@ func seedShowcase(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, 
 	}
 	prios, err := rep.ListPriorities(ctx, nil)
 	if err != nil {
-		return err
+		return sc, err
 	}
 	for _, p := range projects {
 		switch p.priority {
@@ -181,27 +193,36 @@ func seedShowcase(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, 
 		}
 		r, err := rep.Create(ctx, p.in, 0)
 		if err != nil {
-			return fmt.Errorf("%s: %w", p.in.Title, err)
+			return sc, fmt.Errorf("%s: %w", p.in.Title, err)
 		}
+		sc.projects[p.in.Title] = r.ID
 		for _, part := range p.parts {
 			if _, err := rep.CreatePart(ctx, r.ID, part); err != nil {
-				return err
+				return sc, err
 			}
 		}
 		if p.completedOn != "" {
 			if _, err := rep.SetStatus(ctx, r.ID, repairs.StatusCompleted, p.completedOn, &p.completionKm); err != nil {
-				return err
+				return sc, err
 			}
 		}
 	}
 	fmt.Printf("seeded showcase: vehicles %d (JDM, cm³/PS), %d (mi, ci/hp) and %d (hours only), %d projects with priorities and tags\n", supra.ID, mustang.ID, tractor.ID, len(projects))
 	// Parts on the Supra's spec sheet (#28).
-	gap := 0.8
-	if _, err := veh.PutSpecs(ctx, supra.ID, vehicles.Specs{Parts: &vehicles.PartsSpecs{
-		TireSizeFront: "235/45 ZR17", TireSizeRear: "255/40 ZR17", SparkPlugType: "NGK BKR7EIX",
-		SparkPlugGapMinMm: &gap, SparkPlugCount: i64(6), OilFilterPartNumber: "90915-YZZJ1",
-	}}); err != nil {
-		return err
+	gap, torque, front, rear := 0.8, 103.0, 2.3, 2.5
+	if _, err := veh.PutSpecs(ctx, supra.ID, vehicles.Specs{
+		EngineOilViscosity: "5W-40", EngineOilSpec: "API SN", EngineOilCapacityMl: i64(5500),
+		TransmissionFluidSpec: "75W-90 GL-4", TransmissionFluidCapacityMl: i64(2600),
+		DifferentialFluidSpec: "75W-90 GL-5 LSD", DifferentialFluidCapacityMl: i64(1300),
+		BrakeFluidSpec: "DOT 4", CoolantSpec: "Toyota Super Long Life Coolant", CoolantCapacityMl: i64(8000),
+		WheelLugTorqueNm: &torque, TirePressureFrontBar: &front, TirePressureRearBar: &rear,
+		Parts: &vehicles.PartsSpecs{
+			TireSizeFront: "235/45 ZR17", TireSizeRear: "255/40 ZR17", SparkPlugType: "NGK BKR7EIX",
+			SparkPlugGapMinMm: &gap, SparkPlugCount: i64(6), OilFilterPartNumber: "90915-YZZJ1",
+		}}); err != nil {
+		return sc, err
 	}
-	return seedMotorcycle(ctx, clk, veh, svc, rem)
+	sc.supra, sc.mustang, sc.tractor, sc.tractorMeter = supra.ID, mustang.ID, tractor.ID, tractorMeter
+	sc.bike, err = seedMotorcycle(ctx, clk, veh, svc, rem)
+	return sc, err
 }

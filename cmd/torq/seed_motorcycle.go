@@ -14,16 +14,16 @@ import (
 // seedMotorcycle adds a motorcycle with its spec sheet, two services with
 // motorcycle categories and a chain reminder (#28). Values are illustrative.
 // Services are dated 2025, so the V7 totals for 2026 stay as documented.
-func seedMotorcycle(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, svc *servicelog.Service, rem *reminders.Service) error {
+func seedMotorcycle(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, svc *servicelog.Service, rem *reminders.Service) (int64, error) {
 	end := clk.At
 	clk.At = time.Date(2025, 3, 1, 12, 0, 0, 0, time.Local)
 	bike, err := veh.Create(ctx, vehicles.Profile{
-		VehicleType: vehicles.TypeMotorcycle, Make: "Yamaha", Model: "MT-07", ModelYear: i64(2018), DisplacementCC: i64(689),
+		VehicleType: vehicles.TypeMotorcycle, Make: "Yamaha", Model: "MT-07", ModelYear: i64(2017), DisplacementCC: i64(689),
 		PowerW: i64(54000), FuelType: str("petrol"), LicensePlate: "HH-MT 07",
 	}, 21300, 0)
 	clk.At = end
 	if err != nil {
-		return err
+		return 0, err
 	}
 	f64 := func(v float64) *float64 { return &v }
 	if _, err := veh.PutSpecs(ctx, bike.ID, vehicles.Specs{
@@ -44,13 +44,13 @@ func seedMotorcycle(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service
 			SagFrontMm: f64(35), SagRearMm: f64(30),
 		},
 	}); err != nil {
-		return err
+		return 0, err
 	}
 
 	ids := map[string]int64{}
 	cats, err := svc.ListCategories(ctx, false, vehicles.TypeMotorcycle)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	for _, c := range cats {
 		if c.BuiltinKey.Valid {
@@ -74,12 +74,12 @@ func seedMotorcycle(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service
 			}},
 	} {
 		if _, _, err := svc.Create(ctx, in, 0); err != nil {
-			return err
+			return 0, err
 		}
 	}
 	chain := ids["chain_maintenance"]
 	if _, err := rem.Create(ctx, reminders.Input{VehicleID: bike.ID, ServiceCategoryID: &chain, IntervalKm: i64(1000)}, 0); err != nil {
-		return err
+		return 0, err
 	}
 	// The owner's manual intervals (#28). The chain item differs from the
 	// reminder above, so the plan shows how to apply it.
@@ -92,11 +92,11 @@ func seedMotorcycle(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service
 		{ServiceCategoryID: ids["coolant"], IntervalMonths: i64(36)},
 		{ServiceCategoryID: ids["fork_service"], IntervalKm: i64(30000)},
 	}); err != nil {
-		return err
+		return 0, err
 	}
 	if _, err := rem.CreateFromPlan(ctx, bike.ID, nil, 0); err != nil {
-		return err
+		return 0, err
 	}
 	fmt.Printf("seeded motorcycle: vehicle %d\n", bike.ID)
-	return nil
+	return bike.ID, nil
 }
