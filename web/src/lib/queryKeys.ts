@@ -35,6 +35,8 @@ export const queryKeys = {
   reminders: ['reminders'] as const,
   reminderList: (filters: object) => ['reminders', 'list', filters] as const,
   reminder: (id: number) => ['reminders', 'detail', id] as const,
+  /** Under reminders: the plan shows each category's reminder, so reminder changes refresh it. */
+  servicePlan: (vehicleId: number) => ['reminders', 'plan', vehicleId] as const,
   dashboard: ['dashboard'] as const,
   reports: ['reports'] as const,
   costReport: (params: object) => ['reports', 'costs', params] as const,

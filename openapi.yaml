@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "21"
+  version: "22"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -163,6 +163,9 @@ paths:
                 displacement_unit:
                   type: string
                   description: "cc, l or ci. Displacement is always sent in cm³."
+                length_unit:
+                  type: string
+                  description: "API level 22. mm or in: the unit valve clearance, spark plug gap and sag are shown and typed in. They are always sent in mm."
                 distance_unit:
                   type: string
                   description: "km or mi. Used for new vehicles and distances not tied to a vehicle; a vehicle's distances use its odometer_unit. Distances are always sent in km."
@@ -1148,6 +1151,11 @@ paths:
                     - string
                     - "null"
                   description: "cc, l or ci. Displacement is always sent in cm³."
+                length_unit:
+                  type:
+                    - string
+                    - "null"
+                  description: "API level 22. mm or in: the unit valve clearance, spark plug gap and sag are shown and typed in. They are always sent in mm."
                 display_name:
                   type:
                     - string
@@ -3059,6 +3067,7 @@ paths:
     post:
       operationId: autofillSpecs
       summary: Look up spec sheet values on the web (optional feature)
+      description: "fields has one entry per looked-up key: the fluid, wheel and tyre pressure fields; tire_size_front, tire_size_rear, spark_plug_type, spark_plug_gap_min_mm (value_max is the upper end), spark_plug_count and oil_filter_part_number (API level 22); for motorcycles also final_drive, sprocket_front_teeth, sprocket_rear_teeth, chain_size, chain_links, fork_oil_spec, fork_oil_capacity_ml and valve_clearance_intake_min_mm / valve_clearance_exhaust_min_mm (value_max is the upper end; API level 22). Capacities other than fork oil are in litres (*_capacity_l)."
       x-torq-access: member
       x-torq-permission: specs.edit
       security:
@@ -3828,6 +3837,137 @@ paths:
                 properties:
                   reminder:
                     $ref: "#/components/schemas/Reminder"
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/service-plan":
+    get:
+      operationId: getServicePlan
+      summary: "The vehicle's service plan (API level 22)"
+      description: "The intervals from the owner's manual, per service category, in plan order. Each item carries the vehicle's reminder for its category, if any, so clients can show where the reminder differs from the plan."
+      x-torq-access: member
+      x-torq-see: reminders.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - plan
+                properties:
+                  plan:
+                    $ref: "#/components/schemas/ServicePlan"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putServicePlan
+      summary: "Replace the vehicle's service plan (API level 22)"
+      description: "Replaces every item; the order of items is the plan order. Reminders don't change: to apply a plan interval to a reminder, send PATCH /reminders/{id}. New items need a category that applies to the vehicle's type and isn't archived; items already in the plan keep theirs. km intervals need an odometer and hours intervals an hour meter, unless the item already had the same value. Field errors are named items.N.field."
+      x-torq-access: member
+      x-torq-see: reminders.view
+      x-torq-permission: reminders.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServicePlanInput"
+      x-torq-error-codes:
+        - not_found
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - plan
+                properties:
+                  plan:
+                    $ref: "#/components/schemas/ServicePlan"
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/autofill-service-plan":
+    post:
+      operationId: autofillServicePlan
+      summary: "Look up service plan intervals on the web (optional feature, API level 22)"
+      description: "Looks up the manufacturer's intervals for the service categories that apply to the vehicle's type, as the spec auto-fill does (TAVILY_API_KEY and GEMINI_API_KEY). It saves nothing. Sends the vehicle's make, model, generation, model year, engine data and the category names."
+      x-torq-access: member
+      x-torq-see: reminders.view
+      x-torq-permission: reminders.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - not_found
+        - specs.autofill_busy
+        - specs.autofill_disabled
+        - specs.autofill_failed
+        - specs.autofill_key_invalid
+        - specs.autofill_model_unavailable
+        - specs.autofill_quota
+        - specs.autofill_search_key_invalid
+        - specs.autofill_search_quota
+        - specs.autofill_timeout
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicePlanAutofill"
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/service-plan/reminders":
+    post:
+      operationId: createRemindersFromPlan
+      summary: "Create the missing reminders from the service plan (API level 22)"
+      description: "Creates a reminder with the plan's intervals for each plan item whose category has no reminder on the vehicle yet. Reminders start today at the current readings; like any reminder, they count from the latest service entry of their category when there is one. The body is optional."
+      x-torq-access: member
+      x-torq-see: reminders.view
+      x-torq-permission: reminders.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                service_category_ids:
+                  type: array
+                  items:
+                    type: integer
+                  description: "Only the plan items with these categories. Omitted: every item."
+              additionalProperties: false
+      x-torq-error-codes:
+        - not_found
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanReminderResult"
         default:
           $ref: "#/components/responses/Error"
   "/reminders/{id}/resume":
@@ -5673,7 +5813,7 @@ paths:
     get:
       operationId: history
       summary: Export the vehicle history as JSON, CSV or PDF
-      description: "pdf (API level 19) is the printable history as an A4 document in the caller's language, formats and units, with the same costs and notes options and role limits as JSON and CSV. It is always a download."
+      description: "pdf (API level 19) is the printable history as an A4 document in the caller's language, formats and units, with the same costs and notes options and role limits as JSON and CSV. It is always a download. The CSV appends the columns interval_km, interval_months and interval_hours (API level 22), filled on service_plan records."
       x-torq-access: member
       x-torq-permission: history.export
       security:
@@ -6430,6 +6570,7 @@ components:
         - repairs
         - schema
         - service_logs
+        - service_plan
         - spec_entries
         - specs
         - vehicle
@@ -6455,11 +6596,46 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/HistoryEntry"
+        service_plan:
+          type: array
+          description: "The service plan (API level 22); empty without reminders.view."
+          items:
+            $ref: "#/components/schemas/HistoryPlanItem"
         specs:
           type: object
+          description: "The spec sheet, flat: the motorcycle, parts and suspension fields (API level 22 for the latter two) sit next to the others."
           additionalProperties: {}
         vehicle:
           $ref: "#/components/schemas/HistoryVehicle"
+    HistoryPlanItem:
+      type: object
+      required:
+        - category_key
+        - category_name
+        - interval_km
+        - interval_months
+        - interval_hours
+        - note
+      properties:
+        category_key:
+          type: string
+          description: "The built-in key; empty for custom categories."
+        category_name:
+          type: string
+        interval_km:
+          type:
+            - integer
+            - "null"
+        interval_months:
+          type:
+            - integer
+            - "null"
+        interval_hours:
+          type:
+            - integer
+            - "null"
+        note:
+          type: string
     HistoryAccessory:
       type: object
       required:
@@ -6780,6 +6956,7 @@ components:
         - currency_code
         - date_format
         - displacement_unit
+        - length_unit
         - distance_unit
         - number_format
         - power_unit
@@ -6796,6 +6973,9 @@ components:
         displacement_unit:
           type: string
           description: "cc, l or ci. Displacement is always sent in cm³."
+        length_unit:
+          type: string
+          description: "API level 22. mm or in: the unit valve clearance, spark plug gap and sag are shown and typed in. They are always sent in mm."
         distance_unit:
           type: string
           description: "km or mi. Used for new vehicles and distances not tied to a vehicle; a vehicle's distances use its odometer_unit. Distances are always sent in km."
@@ -6829,6 +7009,9 @@ components:
         displacement_unit:
           type: string
           description: "cc, l or ci. Displacement is always sent in cm³."
+        length_unit:
+          type: string
+          description: "API level 22. mm or in: the unit valve clearance, spark plug gap and sag are shown and typed in. They are always sent in mm."
         distance_unit:
           type: string
           description: "km or mi. Used for new vehicles and distances not tied to a vehicle; a vehicle's distances use its odometer_unit. Distances are always sent in km."
@@ -7557,6 +7740,167 @@ components:
             - number
             - "null"
           description: 'Intake valve clearance in mm (lower end of the range), 0 < x ≤ 2.'
+      additionalProperties: false
+    PartsSpecs:
+      type: object
+      description: "API level 22. Tyre sizes, spark plugs and oil filter, for every vehicle type (null or empty when not set)."
+      required:
+        - oil_filter_part_number
+        - spark_plug_count
+        - spark_plug_gap_max_mm
+        - spark_plug_gap_min_mm
+        - spark_plug_type
+        - tire_size_front
+        - tire_size_rear
+      properties:
+        oil_filter_part_number:
+          type: string
+          description: 'Oil filter part number, at most 60 characters; "" when empty.'
+        spark_plug_count:
+          type:
+            - integer
+            - "null"
+          description: 'Number of spark plugs, 1–24.'
+        spark_plug_gap_max_mm:
+          type:
+            - number
+            - "null"
+          description: 'Upper end of the electrode gap in mm; needs the minimum and is not below it, ≤ 3.'
+        spark_plug_gap_min_mm:
+          type:
+            - number
+            - "null"
+          description: 'Electrode gap in mm (lower end of the range), 0 < x ≤ 3.'
+        spark_plug_type:
+          type: string
+          description: 'Spark plug type such as "NGK LMAR8A-9", at most 60 characters; "" when empty.'
+        tire_size_front:
+          type: string
+          description: 'Front tyre size as free text such as "120/70 ZR17 58W", at most 40 characters; "" when empty.'
+        tire_size_rear:
+          type: string
+          description: 'Rear tyre size as free text, at most 40 characters; "" when empty.'
+    PartsSpecsInput:
+      type: object
+      description: "API level 22. Replaces all parts fields; omitted fields are cleared."
+      properties:
+        oil_filter_part_number:
+          type: string
+          description: 'Oil filter part number, at most 60 characters; "" when empty.'
+        spark_plug_count:
+          type:
+            - integer
+            - "null"
+          description: 'Number of spark plugs, 1–24.'
+        spark_plug_gap_max_mm:
+          type:
+            - number
+            - "null"
+          description: 'Upper end of the electrode gap in mm; needs the minimum and is not below it, ≤ 3.'
+        spark_plug_gap_min_mm:
+          type:
+            - number
+            - "null"
+          description: 'Electrode gap in mm (lower end of the range), 0 < x ≤ 3.'
+        spark_plug_type:
+          type: string
+          description: 'Spark plug type such as "NGK LMAR8A-9", at most 60 characters; "" when empty.'
+        tire_size_front:
+          type: string
+          description: 'Front tyre size as free text such as "120/70 ZR17 58W", at most 40 characters; "" when empty.'
+        tire_size_rear:
+          type: string
+          description: 'Rear tyre size as free text, at most 40 characters; "" when empty.'
+      additionalProperties: false
+    SuspensionSpecs:
+      type: object
+      description: "API level 22. Suspension setup, shown for motorcycles and stored for every vehicle type (null or empty when not set)."
+      required:
+        - compression_front_clicks
+        - compression_rear_clicks
+        - preload_front
+        - preload_rear
+        - rebound_front_clicks
+        - rebound_rear_clicks
+        - sag_front_mm
+        - sag_rear_mm
+      properties:
+        compression_front_clicks:
+          type:
+            - integer
+            - "null"
+          description: 'Front compression damping in clicks out from fully closed, 0–60.'
+        compression_rear_clicks:
+          type:
+            - integer
+            - "null"
+          description: 'Rear compression damping in clicks out from fully closed, 0–60.'
+        preload_front:
+          type: string
+          description: 'Front spring preload as free text (turns, clicks, positions or mm), at most 40 characters; "" when empty.'
+        preload_rear:
+          type: string
+          description: 'Rear spring preload as free text, at most 40 characters; "" when empty.'
+        rebound_front_clicks:
+          type:
+            - integer
+            - "null"
+          description: 'Front rebound damping in clicks out from fully closed, 0–60.'
+        rebound_rear_clicks:
+          type:
+            - integer
+            - "null"
+          description: 'Rear rebound damping in clicks out from fully closed, 0–60.'
+        sag_front_mm:
+          type:
+            - number
+            - "null"
+          description: 'Front rider sag in mm, 0 < x ≤ 200.'
+        sag_rear_mm:
+          type:
+            - number
+            - "null"
+          description: 'Rear rider sag in mm, 0 < x ≤ 200.'
+    SuspensionSpecsInput:
+      type: object
+      description: "API level 22. Replaces all suspension fields; omitted fields are cleared."
+      properties:
+        compression_front_clicks:
+          type:
+            - integer
+            - "null"
+          description: 'Front compression damping in clicks out from fully closed, 0–60.'
+        compression_rear_clicks:
+          type:
+            - integer
+            - "null"
+          description: 'Rear compression damping in clicks out from fully closed, 0–60.'
+        preload_front:
+          type: string
+          description: 'Front spring preload as free text (turns, clicks, positions or mm), at most 40 characters; "" when empty.'
+        preload_rear:
+          type: string
+          description: 'Rear spring preload as free text, at most 40 characters; "" when empty.'
+        rebound_front_clicks:
+          type:
+            - integer
+            - "null"
+          description: 'Front rebound damping in clicks out from fully closed, 0–60.'
+        rebound_rear_clicks:
+          type:
+            - integer
+            - "null"
+          description: 'Rear rebound damping in clicks out from fully closed, 0–60.'
+        sag_front_mm:
+          type:
+            - number
+            - "null"
+          description: 'Front rider sag in mm, 0 < x ≤ 200.'
+        sag_rear_mm:
+          type:
+            - number
+            - "null"
+          description: 'Rear rider sag in mm, 0 < x ≤ 200.'
       additionalProperties: false
     OdometerReading:
       type: object
@@ -8768,6 +9112,183 @@ components:
         version:
           type: string
           description: torq version of the server.
+    ServicePlan:
+      type: object
+      description: "API level 22."
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServicePlanItem"
+    ServicePlanItem:
+      type: object
+      required:
+        - id
+        - service_category_id
+        - interval_km
+        - interval_months
+        - interval_hours
+        - note
+        - category_applies
+        - reminder
+      properties:
+        id:
+          type: integer
+        service_category_id:
+          type: integer
+        interval_km:
+          type:
+            - integer
+            - "null"
+          description: "Distance interval in km, 1–1,000,000."
+        interval_months:
+          type:
+            - integer
+            - "null"
+          description: "Time interval in months, 1–240."
+        interval_hours:
+          type:
+            - integer
+            - "null"
+          description: "Operating hours interval, 1–100,000."
+        note:
+          type: string
+          description: "At most 200 characters."
+        category_applies:
+          type: boolean
+          description: "false when the category is archived or meant for another vehicle type; the item stays usable."
+        reminder:
+          oneOf:
+            - $ref: "#/components/schemas/ServicePlanReminder"
+            - type: "null"
+          description: "The vehicle's reminder for this category (an active one before a paused one), or null."
+    ServicePlanReminder:
+      type: object
+      required:
+        - id
+        - interval_km
+        - interval_months
+        - interval_days
+        - interval_hours
+        - paused
+      properties:
+        id:
+          type: integer
+        interval_km:
+          type:
+            - integer
+            - "null"
+        interval_months:
+          type:
+            - integer
+            - "null"
+        interval_days:
+          type:
+            - integer
+            - "null"
+        interval_hours:
+          type:
+            - integer
+            - "null"
+        paused:
+          type: boolean
+    ServicePlanInput:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - service_category_id
+            properties:
+              service_category_id:
+                type: integer
+              interval_km:
+                type:
+                  - integer
+                  - "null"
+              interval_months:
+                type:
+                  - integer
+                  - "null"
+              interval_hours:
+                type:
+                  - integer
+                  - "null"
+              note:
+                type: string
+            additionalProperties: false
+      additionalProperties: false
+    ServicePlanAutofill:
+      type: object
+      description: "API level 22. Suggested intervals keyed by service_category_id (as a string); categories without a stated interval are left out. Distances are in km and times in months, converted from miles and years."
+      required:
+        - items
+      properties:
+        items:
+          type: object
+          additionalProperties:
+            type: object
+            required:
+              - interval_km
+              - interval_months
+              - interval_hours
+              - source_url
+              - source_name
+            properties:
+              interval_km:
+                type:
+                  - integer
+                  - "null"
+              interval_months:
+                type:
+                  - integer
+                  - "null"
+              interval_hours:
+                type:
+                  - integer
+                  - "null"
+              source_url:
+                type:
+                  - string
+                  - "null"
+              source_name:
+                type:
+                  - string
+                  - "null"
+    PlanReminderResult:
+      type: object
+      description: "API level 22."
+      required:
+        - created
+        - skipped
+      properties:
+        created:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reminder"
+        skipped:
+          type: array
+          items:
+            type: object
+            required:
+              - service_category_id
+              - reason
+              - paused
+            properties:
+              service_category_id:
+                type: integer
+              reason:
+                type: string
+                description: "exists, category_unavailable, no_odometer or no_hour_meter; the list can grow."
+              paused:
+                type: boolean
+                description: "With exists: the existing reminder is paused."
     ServiceCategory:
       type: object
       required:
@@ -9170,6 +9691,7 @@ components:
         - date_format
         - disabled
         - displacement_unit
+        - length_unit
         - display_name
         - distance_unit
         - email
@@ -9205,6 +9727,9 @@ components:
         displacement_unit:
           type: string
           description: "cc, l or ci. Displacement is always sent in cm³."
+        length_unit:
+          type: string
+          description: "API level 22. mm or in: the unit valve clearance, spark plug gap and sag are shown and typed in. They are always sent in mm."
         display_name:
           type: string
         distance_unit:
@@ -9535,6 +10060,8 @@ components:
         - engine_oil_viscosity
         - meta
         - motorcycle
+        - parts
+        - suspension
         - tire_pressure_front_bar
         - tire_pressure_front_max_bar
         - tire_pressure_rear_bar
@@ -9571,11 +10098,15 @@ components:
           type: string
         meta:
           type: object
-          description: "Per-field provenance: auto-filled from a web source or changed by hand. Fields without an entry were entered by hand."
+          description: "Per-field provenance: auto-filled from a web source or changed by hand. Fields without an entry were entered by hand. Keys are field names; fields of the motorcycle, parts and suspension objects use their name without the object (chain_links, tire_size_front; API level 22)."
           additionalProperties:
             $ref: "#/components/schemas/SpecMeta"
         motorcycle:
           $ref: "#/components/schemas/MotorcycleSpecs"
+        parts:
+          $ref: "#/components/schemas/PartsSpecs"
+        suspension:
+          $ref: "#/components/schemas/SuspensionSpecs"
         tire_pressure_front_bar:
           type:
             - number
@@ -9633,12 +10164,18 @@ components:
           type: string
         meta:
           type: object
-          description: "Per-field provenance: auto-filled from a web source or changed by hand. Fields without an entry were entered by hand."
+          description: "Per-field provenance: auto-filled from a web source or changed by hand. Fields without an entry were entered by hand. Keys are field names; fields of the motorcycle, parts and suspension objects use their name without the object (chain_links, tire_size_front; API level 22)."
           additionalProperties:
             $ref: "#/components/schemas/SpecMeta"
         motorcycle:
           $ref: "#/components/schemas/MotorcycleSpecsInput"
           description: "Omitted: the stored motorcycle values stay unchanged, so clients that don't know them never clear them."
+        parts:
+          $ref: "#/components/schemas/PartsSpecsInput"
+          description: "API level 22. Omitted: the stored parts values and their meta entries stay unchanged."
+        suspension:
+          $ref: "#/components/schemas/SuspensionSpecsInput"
+          description: "API level 22. Omitted: the stored suspension values and their meta entries stay unchanged."
         tire_pressure_front_bar:
           type:
             - number

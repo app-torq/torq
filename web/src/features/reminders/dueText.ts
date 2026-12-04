@@ -3,7 +3,10 @@ import type { Formatter } from '../../lib/format'
 import type { DistanceUnit, Reminder } from '../../lib/types'
 
 /** "every 10,000 km or 12 months, whichever comes first" */
-export function intervalText(r: Reminder, t: TFunction, fmt: Formatter, unit: DistanceUnit): string {
+export function intervalText(
+  r: Pick<Reminder, 'interval_km' | 'interval_hours' | 'interval_months' | 'interval_days'>,
+  t: TFunction, fmt: Formatter, unit: DistanceUnit,
+): string {
   const parts: string[] = []
   if (r.interval_km !== null) parts.push(fmt.distance(r.interval_km, unit))
   if (r.interval_hours !== null) parts.push(fmt.hours(r.interval_hours))

@@ -6,6 +6,7 @@ import type { DateFormat, NumberFormat, TimeFormat } from './types'
 import {
   DISPLACEMENT,
   DISTANCE,
+  LENGTH,
   POWER,
   PRESSURE,
   QUANTITY,
@@ -15,6 +16,8 @@ import {
   toMetric,
   type DisplacementUnit,
   type DistanceUnit,
+  type LengthKind,
+  type LengthUnit,
   type PowerUnit,
   type PressureUnit,
   type QuantityUnit,
@@ -39,6 +42,7 @@ export interface FormatPrefs {
   torqueUnit?: TorqueUnit
   pressureUnit?: PressureUnit
   displacementUnit?: DisplacementUnit
+  lengthUnit?: LengthUnit
 }
 
 export type { UnitKey }
@@ -85,6 +89,8 @@ export interface Formatter {
   powerShort: (w: number) => string
   /** Hour meter hours, e.g. "1,250.4 h"; never converted. */
   hours: (h: number) => string
+  /** A small length in mm or a range, e.g. "0.10–0.15 mm" or "0.004–0.006 in" (fine), "35 mm" (sag). */
+  lengthRange: (lo: number, hi: number | null, kind: LengthKind) => string
 }
 
 /** Metric horsepower (PS) from kW. */
@@ -200,6 +206,12 @@ export function createFormatter(prefs: FormatPrefs, unit: UnitLabel): Formatter 
     },
     powerShort: (w) => inUnit(w, POWER[prefs.powerUnit ?? 'kw']),
     hours: (h) => `${number(h, { maxDecimals: 1 })} ${unit('h')}`,
+    lengthRange: (lo, hi, kind) => {
+      const spec = LENGTH[kind][prefs.lengthUnit ?? 'mm']
+      // Clearances and gaps keep their decimals ("0.10 mm"), like a manual.
+      const v = (n: number) => number(fromMetric(n, spec), { decimals: kind === 'fine' ? spec.decimals : 0, maxDecimals: spec.decimals })
+      return hi === null || hi === lo ? `${v(lo)} ${unit(spec.label)}` : `${v(lo)}–${v(hi)} ${unit(spec.label)}`
+    },
   }
 }
 

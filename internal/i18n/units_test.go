@@ -26,11 +26,12 @@ type formatPrefs struct {
 	PressureUnit     string  `json:"pressureUnit"`
 	DisplacementUnit string  `json:"displacementUnit"`
 	PowerUnit        string  `json:"powerUnit"`
+	LengthUnit       string  `json:"lengthUnit"`
 }
 
 func (p formatPrefs) locale() Locale {
 	l := Locale{Lang: "en", DateFormat: p.DateFormat, NumberFormat: p.NumberFormat, CurrencyCode: p.CurrencyCode,
-		Units: Units{Volume: p.VolumeUnit, Torque: p.TorqueUnit, Pressure: p.PressureUnit, Displacement: p.DisplacementUnit, Power: p.PowerUnit}}
+		Units: Units{Volume: p.VolumeUnit, Torque: p.TorqueUnit, Pressure: p.PressureUnit, Displacement: p.DisplacementUnit, Power: p.PowerUnit, Length: p.LengthUnit}}
 	if p.CurrencySymbol != nil {
 		l.CurrencySymbol = *p.CurrencySymbol
 	}
@@ -72,6 +73,13 @@ func run(l Locale, c formatCase) string {
 		return l.Power(f(0), str(c.Args[1]))
 	case "hours":
 		return l.HoursValue(f(0))
+	case "lengthRange":
+		var hi *float64
+		if c.Args[1] != nil {
+			v := f(1)
+			hi = &v
+		}
+		return l.LengthRange(f(0), hi, str(c.Args[2]))
 	case "date":
 		return l.Date(str(c.Args[0]))
 	case "number":

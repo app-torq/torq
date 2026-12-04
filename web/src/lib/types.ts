@@ -1,9 +1,9 @@
 // API types mirroring contracts/rest-api.md.
 
 export type Locale = 'en' | 'de'
-import type { DisplacementUnit, DistanceUnit, PowerUnit, PressureUnit, QuantityUnit, TorqueUnit, VolumeUnit } from './units'
+import type { DisplacementUnit, DistanceUnit, LengthUnit, PowerUnit, PressureUnit, QuantityUnit, TorqueUnit, VolumeUnit } from './units'
 
-export type { DisplacementUnit, DistanceUnit, PowerUnit, PressureUnit, QuantityUnit, TorqueUnit, VolumeUnit }
+export type { DisplacementUnit, DistanceUnit, LengthUnit, PowerUnit, PressureUnit, QuantityUnit, TorqueUnit, VolumeUnit }
 export type DateFormat = 'DD.MM.YYYY' | 'YYYY-MM-DD' | 'MM/DD/YYYY'
 export type NumberFormat = 'point' | 'comma'
 export type TimeFormat = '24h' | '12h'
@@ -124,6 +124,8 @@ export interface Formats {
   torque_unit: TorqueUnit
   pressure_unit: PressureUnit
   displacement_unit: DisplacementUnit
+  /** Valve clearance, spark plug gap and sag; always sent in mm (API level 22). */
+  length_unit: LengthUnit
 }
 
 export interface User extends Formats {
@@ -539,9 +541,39 @@ export interface VehicleSpecs {
   /** Upper end of a tyre pressure range (normal to full load); null for a single value. */
   tire_pressure_front_max_bar: number | null
   tire_pressure_rear_max_bar: number | null
-  /** Provenance per field; fields without an entry were entered by hand. */
-  meta: Partial<Record<SpecFieldKey, SpecMeta>>
+  /** Provenance per field, keyed like the fields (group fields without their group); none: entered by hand. */
+  meta: Partial<Record<SpecMetaKey, SpecMeta>>
   motorcycle: MotorcycleSpecs
+  /** Tyre sizes, spark plugs and oil filter, for every vehicle type (API level 22). */
+  parts: PartsSpecs
+  /** Suspension setup, shown for motorcycles (API level 22). */
+  suspension: SuspensionSpecs
+}
+
+export interface PartsSpecs {
+  /** Free text such as "120/70 ZR17 58W". */
+  tire_size_front: string
+  tire_size_rear: string
+  spark_plug_type: string
+  /** Electrode gap in mm; the max is the optional upper end of a range. */
+  spark_plug_gap_min_mm: number | null
+  spark_plug_gap_max_mm: number | null
+  spark_plug_count: number | null
+  oil_filter_part_number: string
+}
+
+export interface SuspensionSpecs {
+  /** Free text: turns, clicks, positions or mm. */
+  preload_front: string
+  preload_rear: string
+  /** Clicks out from fully closed. */
+  compression_front_clicks: number | null
+  compression_rear_clicks: number | null
+  rebound_front_clicks: number | null
+  rebound_rear_clicks: number | null
+  /** Rider sag in mm. */
+  sag_front_mm: number | null
+  sag_rear_mm: number | null
 }
 
 export type FinalDrive = 'chain' | 'belt' | 'shaft'
@@ -566,6 +598,10 @@ export interface MotorcycleSpecs {
 }
 
 export type MotoFieldKey = keyof MotorcycleSpecs
+export type PartsFieldKey = keyof PartsSpecs
+export type SuspensionFieldKey = keyof SuspensionSpecs
+/** Fields of the nested spec groups. */
+export type GroupFieldKey = MotoFieldKey | PartsFieldKey | SuspensionFieldKey
 
 export const SPEC_FIELD_KEYS = [
   'engine_oil_viscosity', 'engine_oil_spec', 'engine_oil_capacity_ml',
@@ -577,6 +613,8 @@ export const SPEC_FIELD_KEYS = [
   'tire_pressure_front_max_bar', 'tire_pressure_rear_max_bar',
 ] as const
 export type SpecFieldKey = (typeof SPEC_FIELD_KEYS)[number]
+/** Keys of spec provenance: top-level and group fields. */
+export type SpecMetaKey = SpecFieldKey | GroupFieldKey
 
 /** Where a spec value came from: the web auto-fill (is_auto) or a manual adjustment of it. */
 export interface SpecMeta {
@@ -585,10 +623,13 @@ export interface SpecMeta {
   source_name?: string
 }
 
-/** One field of POST /vehicles/{id}/autofill-specs; capacities are keyed *_capacity_l and given in litres. */
+/**
+ * One field of POST /vehicles/{id}/autofill-specs; capacities are keyed
+ * *_capacity_l and given in litres, except fork oil (fork_oil_capacity_ml, mL).
+ */
 export interface AutofillValue {
   value: string | number | null
-  /** Upper end of a range (tyre pressure); absent or null for a single value. */
+  /** Upper end of a range (tyre pressure, clearance, gap); absent or null for a single value. */
   value_max?: number | null
   source_url: string | null
   source_name: string | null
@@ -700,6 +741,60 @@ export interface Reminder {
   next_due_hours: number | null
   /** Negative when overdue. */
   remaining_hours: number | null
+}
+
+/** The vehicle's reminder for a service plan item's category. */
+export interface PlanReminder {
+  id: number
+  interval_km: number | null
+  interval_months: number | null
+  interval_days: number | null
+  interval_hours: number | null
+  paused: boolean
+}
+
+/** One item of a vehicle's service plan: the owner's manual interval for a category (API level 22). */
+export interface ServicePlanItem {
+  id: number
+  service_category_id: number
+  interval_km: number | null
+  interval_months: number | null
+  interval_hours: number | null
+  note: string
+  /** false when the category is archived or meant for another vehicle type. */
+  category_applies: boolean
+  reminder: PlanReminder | null
+}
+
+export interface ServicePlan {
+  items: ServicePlanItem[]
+}
+
+export interface ServicePlanItemInput {
+  service_category_id: number
+  interval_km: number | null
+  interval_months: number | null
+  interval_hours: number | null
+  note: string
+}
+
+/** Why "Create reminders" skipped a plan item; the list can grow. */
+export type PlanSkipReason = 'exists' | 'category_unavailable' | 'no_odometer' | 'no_hour_meter' | (string & {})
+
+export interface PlanReminderResult {
+  created: Reminder[]
+  skipped: { service_category_id: number; reason: PlanSkipReason; paused: boolean }[]
+}
+
+/** POST /vehicles/{id}/autofill-service-plan: suggestions keyed by service_category_id. */
+export interface ServicePlanAutofill {
+  items: Record<string, {
+    interval_km: number | null
+    interval_months: number | null
+    interval_hours: number | null
+    source_url: string | null
+    source_name: string | null
+  }>
 }
 
 export type RepairStatus = 'planned' | 'in_progress' | 'waiting_on_parts' | 'completed'
@@ -910,6 +1005,11 @@ export interface VehicleHistory {
   }
   specs: Record<string, string | number | null>
   spec_entries: { label: string; value: string }[]
+  /** The service plan (API level 22); empty without reminders.view. Older servers leave it out. */
+  service_plan?: {
+    category_key: string; category_name: string; interval_km: number | null; interval_months: number | null
+    interval_hours: number | null; note: string
+  }[]
   service_logs: {
     id: number
     service_date: string

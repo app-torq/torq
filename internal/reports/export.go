@@ -26,6 +26,7 @@ type ExportOptions struct {
 	// The Omit fields leave out what the reader's role doesn't see (#49).
 	OmitServices, OmitRepairs, OmitAttachments, OmitVehicleIDs bool
 	OmitAccessories                                            bool
+	OmitServicePlan                                            bool
 	Locale                                                     i18n.Locale // localizes built-in category names
 }
 
@@ -40,6 +41,19 @@ type History struct {
 	Repairs  []HistoryRepair  `json:"repairs"`
 	// Accessories fitted to the vehicle, removed ones included (#56).
 	Accessories []HistoryAccessory `json:"accessories"`
+	// ServicePlan is the intervals from the owner's manual (#28).
+	ServicePlan []HistoryPlanItem `json:"service_plan"`
+}
+
+// HistoryPlanItem is one item of the vehicle's service plan. CategoryKey is
+// the built-in key, empty for custom categories.
+type HistoryPlanItem struct {
+	CategoryKey    string `json:"category_key"`
+	CategoryName   string `json:"category_name"`
+	IntervalKm     *int64 `json:"interval_km"`
+	IntervalMonths *int64 `json:"interval_months"`
+	IntervalHours  *int64 `json:"interval_hours"`
+	Note           string `json:"note"`
 }
 
 // HistoryInstance names the torq instance the history comes from (#32).
@@ -266,8 +280,17 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 			"fork_oil_spec": spec.ForkOilSpec, "fork_oil_capacity_ml": ptrI(spec.ForkOilCapacityMl),
 			"valve_clearance_intake_min_mm": ptrF(spec.ValveClearanceIntakeMinMm), "valve_clearance_intake_max_mm": ptrF(spec.ValveClearanceIntakeMaxMm),
 			"valve_clearance_exhaust_min_mm": ptrF(spec.ValveClearanceExhaustMinMm), "valve_clearance_exhaust_max_mm": ptrF(spec.ValveClearanceExhaustMaxMm),
+			// Parts for every vehicle type and the suspension setup (#28).
+			"tire_size_front": spec.TireSizeFront, "tire_size_rear": spec.TireSizeRear, "spark_plug_type": spec.SparkPlugType,
+			"spark_plug_gap_min_mm": ptrF(spec.SparkPlugGapMinMm), "spark_plug_gap_max_mm": ptrF(spec.SparkPlugGapMaxMm),
+			"spark_plug_count": ptrI(spec.SparkPlugCount), "oil_filter_part_number": spec.OilFilterPartNumber,
+			"preload_front": spec.PreloadFront, "preload_rear": spec.PreloadRear,
+			"compression_front_clicks": ptrI(spec.CompressionFrontClicks), "compression_rear_clicks": ptrI(spec.CompressionRearClicks),
+			"rebound_front_clicks": ptrI(spec.ReboundFrontClicks), "rebound_rear_clicks": ptrI(spec.ReboundRearClicks),
+			"sag_front_mm": ptrF(spec.SagFrontMm), "sag_rear_mm": ptrF(spec.SagRearMm),
 		},
 		Entries: []HistoryEntry{}, Services: []HistoryService{}, Repairs: []HistoryRepair{}, Accessories: []HistoryAccessory{},
+		ServicePlan: []HistoryPlanItem{},
 	}
 	for _, e := range entries {
 		h.Entries = append(h.Entries, HistoryEntry{Label: e.Label, Value: e.Value})
@@ -283,6 +306,20 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 	cats, err := s.categoryNames(ctx, q, opt.Locale)
 	if err != nil {
 		return History{}, err
+	}
+	if !opt.OmitServicePlan {
+		plan, err := q.ListServicePlanItems(ctx, vehicleID)
+		if err != nil {
+			return History{}, err
+		}
+		for _, it := range plan {
+			c, err := q.GetCategory(ctx, it.ServiceCategoryID)
+			if err != nil {
+				return History{}, err
+			}
+			h.ServicePlan = append(h.ServicePlan, HistoryPlanItem{CategoryKey: c.BuiltinKey.String, CategoryName: cats[it.ServiceCategoryID],
+				IntervalKm: ptrI(it.IntervalKm), IntervalMonths: ptrI(it.IntervalMonths), IntervalHours: ptrI(it.IntervalHours), Note: it.Note})
+		}
 	}
 	logs, _, err := s.ServiceLog.List(ctx, servicelog.Filter{VehicleID: vehicleID, Limit: 1 << 30})
 	if err != nil {
@@ -434,11 +471,16 @@ func (s *Service) categoryNames(ctx context.Context, q *store.Queries, loc i18n.
 // CSVHeader is the fixed column order of the CSV export. The vehicle columns
 // were appended later (specs/002, FR-027) and are filled only on the leading
 // "vehicle" record; the hour meter columns came next (#24), then the vehicle
-// type (#28, vehicle record only). Appending keeps existing columns in their
+// type (#28, vehicle record only), then the service plan intervals (#28,
+// "service_plan" records only). Appending keeps existing columns in their
 // positions.
 var CSVHeader = []string{"record_type", "date", "odometer_km", "record_title", "category_or_part", "brand", "specification",
 	"quantity", "unit", "oem_part_number", "aftermarket_part_number", "cost", "cost_type", "status", "notes",
-	"hsn", "tsn", "displacement_cc", "power_kw", "fuel_type", "hour_meter", "hours", "vehicle_type"}
+	"hsn", "tsn", "displacement_cc", "power_kw", "fuel_type", "hour_meter", "hours", "vehicle_type",
+	"interval_km", "interval_months", "interval_hours"}
+
+// planCols is the number of service plan columns at the end.
+const planCols = 3
 
 // vehicleCols is the number of vehicle columns before the hour meter columns.
 const vehicleCols = 5
@@ -540,7 +582,7 @@ func WriteCSV(w io.Writer, h History) error {
 	}
 	base := slices.Index(CSVHeader, "hsn")
 	vehicleRow := make([]string, len(CSVHeader))
-	vehicleRow[len(vehicleRow)-1] = v.VehicleType
+	vehicleRow[slices.Index(CSVHeader, "vehicle_type")] = v.VehicleType
 	vehicleRow[0], vehicleRow[2], vehicleRow[3], vehicleRow[4], vehicleRow[6] =
 		"vehicle", kmCol(v.CurrentOdometerKm, v.HasOdometer), strings.TrimSpace(v.Make+" "+v.Model), v.ChassisCode, v.EngineCode
 	copy(vehicleRow[base:], []string{strOr(v.HSN), strOr(v.TSN), intOr(v.DisplacementCC), intOr(v.PowerKW), strOr(v.FuelType)})
@@ -552,10 +594,19 @@ func WriteCSV(w io.Writer, h History) error {
 		return err
 	}
 	// Line-item rows leave the vehicle columns empty, carry their hours and
-	// leave the vehicle type empty.
+	// leave the vehicle type and plan intervals empty.
 	write := func(rec []string, readings []HistoryReading) error {
 		rec = append(rec, make([]string, vehicleCols)...)
-		return cw.Write(neutralize(append(append(rec, hoursCols(meters, readings)...), "")))
+		rec = append(append(rec, hoursCols(meters, readings)...), "")
+		return cw.Write(neutralize(append(rec, make([]string, planCols)...)))
+	}
+	for _, it := range h.ServicePlan {
+		rec := make([]string, len(CSVHeader))
+		rec[0], rec[4], rec[14] = "service_plan", it.CategoryName, it.Note
+		copy(rec[len(rec)-planCols:], []string{intOr(it.IntervalKm), intOr(it.IntervalMonths), intOr(it.IntervalHours)})
+		if err := cw.Write(neutralize(rec)); err != nil {
+			return err
+		}
 	}
 	for _, s := range h.Services {
 		km := kmCol(s.OdometerKm, s.OdometerRecorded)

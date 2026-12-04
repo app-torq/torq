@@ -143,6 +143,11 @@ func (s *Server) routes() {
 	s.route("POST /reminders/{id}/done", onVehicle(auth.PermRemindersWrite).seeing(auth.PermRemindersView), s.markReminderDone)
 	s.route("POST /reminders/{id}/pause", onVehicle(auth.PermRemindersWrite).seeing(auth.PermRemindersView), s.setReminderPaused(true))
 	s.route("POST /reminders/{id}/resume", onVehicle(auth.PermRemindersWrite).seeing(auth.PermRemindersView), s.setReminderPaused(false))
+	// Service plan (#28): the intervals from the owner's manual.
+	s.route("GET /vehicles/{id}/service-plan", onVehicle("").seeing(auth.PermRemindersView), s.getServicePlan)
+	s.route("PUT /vehicles/{id}/service-plan", onVehicle(auth.PermRemindersWrite).seeing(auth.PermRemindersView), s.putServicePlan)
+	s.route("POST /vehicles/{id}/service-plan/reminders", onVehicle(auth.PermRemindersWrite).seeing(auth.PermRemindersView), s.createRemindersFromPlan)
+	s.route("POST /vehicles/{id}/autofill-service-plan", onVehicle(auth.PermRemindersWrite).seeing(auth.PermRemindersView), s.autofillServicePlan)
 	s.route("GET /dashboard", member, s.dashboard)
 
 	// Self-repair projects

@@ -56,6 +56,7 @@ const unitFields = {
   pressure_unit: ['bar', 'psi', 'kpa'],
   displacement_unit: ['cc', 'l', 'ci'],
   power_unit: ['kw', 'ps', 'hp'],
+  length_unit: ['mm', 'in'],
 } as const satisfies Record<keyof UnitChoices, readonly string[]>
 
 /** The unit choices from a user or the instance defaults. */
@@ -63,6 +64,7 @@ export function unitChoices(f: Formats): UnitChoices {
   return {
     distance_unit: f.distance_unit, volume_unit: f.volume_unit, torque_unit: f.torque_unit,
     pressure_unit: f.pressure_unit, displacement_unit: f.displacement_unit, power_unit: f.power_unit,
+    length_unit: f.length_unit,
   }
 }
 
@@ -94,7 +96,7 @@ export function UnitFields({ value, onChange, errors = {}, errorPrefix = '' }: {
             value={value[field]}
             onChange={(v) => { onChange({ [field]: v }) }}
             options={unitFields[field].map((u) => ({ value: u, label: t(`preferences.${field}.options.${u}`) }))}
-            {...(field === 'distance_unit' ? { hint: t('preferences.distance_unit.hint') } : {})}
+            {...(field === 'distance_unit' || field === 'length_unit' ? { hint: t(`preferences.${field}.hint`) } : {})}
             error={errors[errorPrefix + field]}
           />
         ))}

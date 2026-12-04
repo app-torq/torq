@@ -9,11 +9,13 @@ export type TorqueUnit = 'nm' | 'lbft'
 export type PressureUnit = 'bar' | 'psi' | 'kpa'
 export type DisplacementUnit = 'cc' | 'l' | 'ci'
 export type PowerUnit = 'kw' | 'ps' | 'hp'
+/** Small lengths: valve clearance, spark plug gap, sag. */
+export type LengthUnit = 'mm' | 'in'
 /** The unit a service item's quantity was entered in. */
 export type QuantityUnit = 'L' | 'mL' | 'qt' | 'gal' | 'fl_oz'
 
 /** Keys under common:units. */
-export type UnitKey = 'km' | 'mi' | 'l' | 'ml' | 'qt' | 'gal' | 'fl_oz' | 'nm' | 'lbft' | 'bar' | 'psi' | 'kpa' | 'cc' | 'ci' | 'kw' | 'ps' | 'hp' | 'h'
+export type UnitKey = 'km' | 'mi' | 'l' | 'ml' | 'qt' | 'gal' | 'fl_oz' | 'nm' | 'lbft' | 'bar' | 'psi' | 'kpa' | 'cc' | 'ci' | 'kw' | 'ps' | 'hp' | 'h' | 'mm' | 'in'
 
 /** A display unit: how many stored metric units one of it is, and its decimals. */
 export interface UnitSpec {
@@ -68,6 +70,17 @@ export const POWER: Record<PowerUnit, UnitSpec> = {
   hp: { factor: 745.69987158, decimals: 0, label: 'hp' },
 }
 
+/**
+ * Small lengths, stored in mm, per kind: "fine" for valve clearance and spark
+ * plug gap (shown with all decimals), "sag" for suspension sag. Mirrors
+ * lengthUnits in internal/i18n/units.go.
+ */
+export type LengthKind = 'fine' | 'sag'
+export const LENGTH: Record<LengthKind, Record<LengthUnit, UnitSpec>> = {
+  fine: { mm: { factor: 1, decimals: 2, label: 'mm' }, in: { factor: 25.4, decimals: 3, label: 'in' } },
+  sag: { mm: { factor: 1, decimals: 1, label: 'mm' }, in: { factor: 25.4, decimals: 2, label: 'in' } },
+}
+
 /** Quantity units offered per volume preference, large unit first. */
 export const QUANTITY_UNITS: Record<VolumeUnit, QuantityUnit[]> = {
   l: ['L', 'mL'],
@@ -102,14 +115,15 @@ export interface UnitChoices {
   pressure_unit: PressureUnit
   displacement_unit: DisplacementUnit
   power_unit: PowerUnit
+  length_unit: LengthUnit
 }
 
 export type UnitPreset = 'metric' | 'us' | 'uk'
 
 export const UNIT_PRESETS: Record<UnitPreset, UnitChoices> = {
-  metric: { distance_unit: 'km', volume_unit: 'l', torque_unit: 'nm', pressure_unit: 'bar', displacement_unit: 'cc', power_unit: 'kw' },
-  us: { distance_unit: 'mi', volume_unit: 'qt', torque_unit: 'lbft', pressure_unit: 'psi', displacement_unit: 'l', power_unit: 'hp' },
-  uk: { distance_unit: 'mi', volume_unit: 'l', torque_unit: 'nm', pressure_unit: 'psi', displacement_unit: 'cc', power_unit: 'hp' },
+  metric: { distance_unit: 'km', volume_unit: 'l', torque_unit: 'nm', pressure_unit: 'bar', displacement_unit: 'cc', power_unit: 'kw', length_unit: 'mm' },
+  us: { distance_unit: 'mi', volume_unit: 'qt', torque_unit: 'lbft', pressure_unit: 'psi', displacement_unit: 'l', power_unit: 'hp', length_unit: 'in' },
+  uk: { distance_unit: 'mi', volume_unit: 'l', torque_unit: 'nm', pressure_unit: 'psi', displacement_unit: 'cc', power_unit: 'hp', length_unit: 'mm' },
 }
 
 /** The preset whose choices equal c, if any. */

@@ -21,7 +21,8 @@ SET default_date_format       = ?,
     default_volume_unit       = ?,
     default_torque_unit       = ?,
     default_pressure_unit     = ?,
-    default_displacement_unit = ?
+    default_displacement_unit = ?,
+    default_length_unit       = ?
 WHERE id = 1
 RETURNING *;
 

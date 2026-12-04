@@ -195,5 +195,13 @@ func seedShowcase(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, 
 		}
 	}
 	fmt.Printf("seeded showcase: vehicles %d (JDM, cm³/PS), %d (mi, ci/hp) and %d (hours only), %d projects with priorities and tags\n", supra.ID, mustang.ID, tractor.ID, len(projects))
+	// Parts on the Supra's spec sheet (#28).
+	gap := 0.8
+	if _, err := veh.PutSpecs(ctx, supra.ID, vehicles.Specs{Parts: &vehicles.PartsSpecs{
+		TireSizeFront: "235/45 ZR17", TireSizeRear: "255/40 ZR17", SparkPlugType: "NGK BKR7EIX",
+		SparkPlugGapMinMm: &gap, SparkPlugCount: i64(6), OilFilterPartNumber: "90915-YZZJ1",
+	}}); err != nil {
+		return err
+	}
 	return seedMotorcycle(ctx, clk, veh, svc, rem)
 }

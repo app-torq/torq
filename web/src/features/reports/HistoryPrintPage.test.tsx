@@ -87,3 +87,20 @@ describe('HistoryPrintPage', () => {
     await waitFor(() => { expect(screen.getByText(/can't be reached/)).toBeInTheDocument() })
   })
 })
+
+describe('HistoryPrintPage service plan and parts (#28)', () => {
+  it('lists the plan, tire sizes and the suspension of a motorcycle', async () => {
+    respond(() => ({
+      ...history,
+      vehicle: { ...history.vehicle, vehicle_type: 'motorcycle', make: 'Yamaha', model: 'MT-07', fuel_type: 'petrol' },
+      specs: { tire_size_front: '120/70 ZR17', tire_size_rear: '180/55 ZR17', spark_plug_type: 'NGK LMAR8A-9', spark_plug_count: 2, sag_front_mm: 35 },
+      service_plan: [{ category_key: 'engine_oil', category_name: 'Engine Oil & Filter', interval_km: 10000, interval_months: 12, interval_hours: null, note: 'with filter' }],
+    }))
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Service plan' })).toBeInTheDocument()
+    expect(screen.getByText(/Engine Oil & Filter: Every 10,000 km or 12 months, whichever comes first — with filter/)).toBeInTheDocument()
+    expect(screen.getByText('Tire sizes: 120/70 ZR17 / 180/55 ZR17')).toBeInTheDocument()
+    expect(screen.getByText('Spark plugs: NGK LMAR8A-9 · 2 plugs')).toBeInTheDocument()
+    expect(screen.getByText('Sag: 35 mm / —')).toBeInTheDocument()
+  })
+})

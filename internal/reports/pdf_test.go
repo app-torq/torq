@@ -142,6 +142,56 @@ func TestLayoutMotorcycleAndHours(t *testing.T) {
 	}
 }
 
+// TestLayoutPartsSuspensionAndPlan covers #28: parts lines for every
+// vehicle (spark plugs not for diesel), suspension for motorcycles, small
+// lengths in the reader's unit and the service plan section.
+func TestLayoutPartsSuspensionAndPlan(t *testing.T) {
+	h := sampleHistory()
+	h.Vehicle.VehicleType = "motorcycle"
+	h.Vehicle.FuelType = p("petrol")
+	for k, v := range map[string]any{
+		"tire_size_front": "120/70 ZR17 58W", "tire_size_rear": "180/55 ZR17 73W", "spark_plug_type": "NGK LMAR8A-9",
+		"spark_plug_gap_min_mm": p(0.8), "spark_plug_gap_max_mm": p(0.9), "spark_plug_count": p(int64(2)),
+		"oil_filter_part_number": "5GH-13440-61", "preload_front": "5 turns in", "preload_rear": "position 4",
+		"compression_front_clicks": p(int64(12)), "rebound_rear_clicks": p(int64(8)), "sag_front_mm": p(35.0), "sag_rear_mm": p(30.0),
+		"valve_clearance_intake_min_mm": p(0.10), "valve_clearance_intake_max_mm": p(0.15),
+	} {
+		h.Specs[k] = v
+	}
+	h.ServicePlan = []HistoryPlanItem{
+		{CategoryName: "Engine Oil & Filter", IntervalKm: p(int64(10000)), IntervalMonths: p(int64(12)), Note: "with filter"},
+		{CategoryName: "Brake Fluid", IntervalMonths: p(int64(1))},
+	}
+	text := Layout(input(h)).Text()
+	for _, want := range []string{
+		"Tire sizes (front / rear): 120/70 ZR17 58W / 180/55 ZR17 73W",
+		"Spark plugs: NGK LMAR8A-9 · gap 0.80–0.90 mm · 2 plugs", "Oil filter: 5GH-13440-61",
+		"Spring preload (front / rear): 5 turns in / position 4",
+		"Compression damping (front / rear): 12 / — clicks out", "Rebound damping (front / rear): — / 8 clicks out",
+		"Sag (front / rear): 35 mm / 30 mm", "Intake: 0.10–0.15 mm",
+		"Service plan", "Engine Oil & Filter: every 10,000 km / 12 months — with filter", "Brake Fluid: every 1 month",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in\n%s", want, text)
+		}
+	}
+
+	// Inches; a diesel car shows no spark plugs and no suspension.
+	in := input(h)
+	in.Locale.Units.Length = "in"
+	text = Layout(in).Text()
+	for _, want := range []string{"gap 0.031–0.035 in", "Intake: 0.004–0.006 in", "Sag (front / rear): 1.38 in / 1.18 in"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in\n%s", want, text)
+		}
+	}
+	h.Vehicle.VehicleType, h.Vehicle.FuelType = "car", p("diesel")
+	text = Layout(input(h)).Text()
+	if strings.Contains(text, "NGK") || strings.Contains(text, "Sag") || !strings.Contains(text, "Tire sizes") {
+		t.Errorf("diesel car:\n%s", text)
+	}
+}
+
 func TestLayoutEmpty(t *testing.T) {
 	h := History{Vehicle: HistoryVehicle{Make: "Fiat", Model: "Panda", OdometerUnit: "km", HasOdometer: true}, Specs: map[string]any{}}
 	in := input(h)

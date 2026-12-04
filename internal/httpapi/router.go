@@ -97,7 +97,7 @@ func onVehicle(p auth.Permission) access { return access{level: levelMember, per
 // info.version in openapi.yaml. Within /api/v1 changes are additive only, and
 // every release that adds operations, fields or capabilities raises it by one
 // so clients can detect features (research M7).
-const APIVersion = 21
+const APIVersion = 22
 
 // Server holds the handler dependencies, domain services and the route table.
 type Server struct {
@@ -322,4 +322,5 @@ func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 // specLookup is the web spec lookup (specfill.Client); tests replace it.
 type specLookup interface {
 	Lookup(ctx context.Context, v specfill.Vehicle) (map[string]specfill.Value, error)
+	LookupIntervals(ctx context.Context, v specfill.Vehicle, cats []specfill.Category) (map[int64]specfill.Interval, error)
 }

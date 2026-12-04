@@ -16,7 +16,8 @@
    "torqueUnit": "lbft",
    "pressureUnit": "psi",
    "displacementUnit": "l",
-   "powerUnit": "hp"
+   "powerUnit": "hp",
+   "lengthUnit": "in"
   },
   "uk_point": {
    "dateFormat": "YYYY-MM-DD",
@@ -3665,6 +3666,66 @@
     1
    ],
    "want": "1,000,000"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "lengthRange",
+   "args": [
+    0.1,
+    0.15,
+    "fine"
+   ],
+   "want": "0,10–0,15 mm"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "lengthRange",
+   "args": [
+    0.1,
+    0.15,
+    "fine"
+   ],
+   "want": "0.004–0.006 in"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "lengthRange",
+   "args": [
+    0.8,
+    null,
+    "fine"
+   ],
+   "want": "0.031 in"
+  },
+  {
+   "prefs": "us_point",
+   "fn": "lengthRange",
+   "args": [
+    35,
+    null,
+    "sag"
+   ],
+   "want": "1.38 in"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "lengthRange",
+   "args": [
+    35.5,
+    null,
+    "sag"
+   ],
+   "want": "35,5 mm"
+  },
+  {
+   "prefs": "metric_comma",
+   "fn": "lengthRange",
+   "args": [
+    30,
+    null,
+    "sag"
+   ],
+   "want": "30 mm"
   }
  ]
 }

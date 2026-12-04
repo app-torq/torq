@@ -42,6 +42,8 @@ type Formats struct {
 	TorqueUnit       string
 	PressureUnit     string
 	DisplacementUnit string
+	// LengthUnit shows small lengths (valve clearance, plug gap, sag).
+	LengthUnit string
 }
 
 // User is the authenticated, provider-agnostic user.
@@ -142,7 +144,7 @@ func FromStore(u store.User) User {
 				DateFormat: u.DateFormat, NumberFormat: u.NumberFormat, TimeFormat: u.TimeFormat,
 				CurrencyCode: u.CurrencyCode, PowerUnit: u.PowerUnit, DistanceUnit: u.DistanceUnit,
 				VolumeUnit: u.VolumeUnit, TorqueUnit: u.TorqueUnit, PressureUnit: u.PressureUnit,
-				DisplacementUnit: u.DisplacementUnit,
+				DisplacementUnit: u.DisplacementUnit, LengthUnit: u.LengthUnit,
 			},
 		},
 	}

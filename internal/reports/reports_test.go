@@ -3,6 +3,7 @@ package reports
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/csv"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/app-torq/torq/internal/i18n"
 	"github.com/app-torq/torq/internal/repairs"
 	"github.com/app-torq/torq/internal/servicelog"
+	"github.com/app-torq/torq/internal/store"
 	"github.com/app-torq/torq/internal/testutil"
 	"github.com/app-torq/torq/internal/vehicles"
 )
@@ -158,12 +160,29 @@ func ptr[T any](v T) *T { return &v }
 func TestHistoryExport(t *testing.T) {
 	f := setup(t)
 	f.seed2026(t)
+	// A service plan item and parts on the spec sheet (#28).
+	if _, err := store.New(f.r.DB.Writer).InsertServicePlanItem(f.ctx, store.InsertServicePlanItemParams{
+		VehicleID: f.vid, ServiceCategoryID: 1, IntervalKm: sql.NullInt64{Int64: 10000, Valid: true},
+		IntervalMonths: sql.NullInt64{Int64: 12, Valid: true}, Note: "with filter", CreatedAt: "x", UpdatedAt: "x",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.veh.PutSpecs(f.ctx, f.vid, vehicles.Specs{Parts: &vehicles.PartsSpecs{TireSizeFront: "225/45 R17 94W XL", OilFilterPartNumber: "A 611 180 00 09"}}); err != nil {
+		t.Fatal(err)
+	}
 	h, err := f.r.History(f.ctx, f.vid, ExportOptions{IncludeCosts: true, IncludeNotes: true, Locale: i18n.Locale{Lang: "de"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if h.Schema != "torq.vehicle-history/v1" || len(h.Services) != 3 || len(h.Repairs) != 1 || len(h.Repairs[0].Parts) != 2 {
 		t.Fatalf("history %+v", h)
+	}
+	if len(h.ServicePlan) != 1 || h.ServicePlan[0].CategoryKey != "engine_oil" || h.ServicePlan[0].CategoryName != "Motoröl & Filter" ||
+		*h.ServicePlan[0].IntervalKm != 10000 || h.ServicePlan[0].Note != "with filter" {
+		t.Fatalf("service plan %+v", h.ServicePlan)
+	}
+	if h.Specs["tire_size_front"] != "225/45 R17 94W XL" || h.Specs["oil_filter_part_number"] != "A 611 180 00 09" || h.Specs["sag_front_mm"] != nil {
+		t.Fatalf("specs %v", h.Specs)
 	}
 	if h.Services[0].Items[0].Category == "" || h.Services[len(h.Services)-1].Items[0].Category != "Motoröl & Filter" {
 		t.Fatalf("localized category: %+v", h.Services[len(h.Services)-1].Items[0])
@@ -180,8 +199,8 @@ func TestHistoryExport(t *testing.T) {
 	if err != nil {
 		t.Fatalf("not RFC 4180: %v", err)
 	}
-	// The hour meter columns (#24) and the vehicle type (#28) are appended, so earlier columns keep their positions.
-	if strings.Join(rows[0], ",") != "record_type,date,odometer_km,record_title,category_or_part,brand,specification,quantity,unit,oem_part_number,aftermarket_part_number,cost,cost_type,status,notes,hsn,tsn,displacement_cc,power_kw,fuel_type,hour_meter,hours,vehicle_type" {
+	// The hour meter columns (#24), the vehicle type and the plan intervals (#28) are appended, so earlier columns keep their positions.
+	if strings.Join(rows[0], ",") != "record_type,date,odometer_km,record_title,category_or_part,brand,specification,quantity,unit,oem_part_number,aftermarket_part_number,cost,cost_type,status,notes,hsn,tsn,displacement_cc,power_kw,fuel_type,hour_meter,hours,vehicle_type,interval_km,interval_months,interval_hours" {
 		t.Fatalf("header %v", rows[0])
 	}
 	// FR-027: the leading vehicle record carries the extended profile; JSON has the fields too.
@@ -191,9 +210,15 @@ func TestHistoryExport(t *testing.T) {
 	if hv := h.Vehicle; hv.HSN == nil || *hv.HSN != "0710" || hv.PowerKW == nil || *hv.PowerKW != 110 || hv.FuelType == nil || *hv.FuelType != "diesel" {
 		t.Fatalf("json vehicle %+v", hv)
 	}
+	if p := rows[2]; p[0] != "service_plan" || p[4] != "Motoröl & Filter" || p[14] != "with filter" || p[23] != "10000" || p[24] != "12" || p[25] != "" {
+		t.Fatalf("plan row %v", p)
+	}
 	for _, r := range rows[2:] {
 		if len(r) != len(CSVHeader) || r[15] != "" || r[19] != "" || r[22] != "" {
 			t.Fatalf("line item carries vehicle columns: %v", r)
+		}
+		if r[0] != "service_plan" && r[23] != "" {
+			t.Fatalf("line item carries plan columns: %v", r)
 		}
 	}
 	var found bool
@@ -214,7 +239,8 @@ func TestHistoryExport(t *testing.T) {
 	buf.Reset()
 	_ = WriteCSV(&buf, h)
 	rows, _ = csv.NewReader(bytes.NewReader(buf.Bytes()[3:])).ReadAll()
-	for _, r := range rows[2:] {
+	// The plan's note is part of the plan, not a private note.
+	for _, r := range rows[3:] {
 		if r[11] != "" || r[14] != "" {
 			t.Fatalf("costs/notes leaked: %v", r)
 		}

@@ -35,6 +35,14 @@ func seedMotorcycle(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service
 			ValveClearanceIntakeMinMm: f64(0.11), ValveClearanceIntakeMaxMm: f64(0.20),
 			ValveClearanceExhaustMinMm: f64(0.24), ValveClearanceExhaustMaxMm: f64(0.30),
 		},
+		Parts: &vehicles.PartsSpecs{
+			TireSizeFront: "120/70 ZR17 (58W)", TireSizeRear: "180/55 ZR17 (73W)", SparkPlugType: "NGK LMAR8A-9",
+			SparkPlugGapMinMm: f64(0.8), SparkPlugGapMaxMm: f64(0.9), SparkPlugCount: i64(2), OilFilterPartNumber: "5GH-13440-61",
+		},
+		Suspension: &vehicles.SuspensionSpecs{
+			PreloadFront: "not adjustable", PreloadRear: "position 4", ReboundRearClicks: i64(8),
+			SagFrontMm: f64(35), SagRearMm: f64(30),
+		},
 	}); err != nil {
 		return err
 	}
@@ -55,6 +63,10 @@ func seedMotorcycle(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service
 				{CategoryID: ids["engine_oil"], Brand: "Motul 7100", Specification: "10W-40", QuantityMl: i64(3000), QuantityUnit: "L", CostCents: i64(4900)},
 				{CategoryID: ids["chain_maintenance"], Brand: "Motul C2+", CostCents: i64(1400)},
 			}},
+		{VehicleID: bike.ID, ServiceDate: "2025-06-14", OdometerKm: 24100, Notes: "Rear tyre worn to the bars.",
+			Items: []servicelog.ItemInput{
+				{CategoryID: ids["tyres"], Brand: "Michelin Road 6", Specification: "180/55 ZR17 (73W), rear", CostCents: i64(18900)},
+			}},
 		{VehicleID: bike.ID, ServiceDate: "2025-09-13", OdometerKm: 26900,
 			Items: []servicelog.ItemInput{
 				{CategoryID: ids["valve_clearance"], Specification: "Within limits, no shims changed", CostCents: i64(0)},
@@ -67,6 +79,22 @@ func seedMotorcycle(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service
 	}
 	chain := ids["chain_maintenance"]
 	if _, err := rem.Create(ctx, reminders.Input{VehicleID: bike.ID, ServiceCategoryID: &chain, IntervalKm: i64(1000)}, 0); err != nil {
+		return err
+	}
+	// The owner's manual intervals (#28). The chain item differs from the
+	// reminder above, so the plan shows how to apply it.
+	if _, err := rem.PutPlan(ctx, bike.ID, []reminders.PlanItemInput{
+		{ServiceCategoryID: ids["engine_oil"], IntervalKm: i64(10000), IntervalMonths: i64(12)},
+		{ServiceCategoryID: ids["valve_clearance"], IntervalKm: i64(40000), Note: "Check, adjust if needed"},
+		{ServiceCategoryID: ids["spark_glow_plugs"], IntervalKm: i64(20000)},
+		{ServiceCategoryID: ids["chain_maintenance"], IntervalKm: i64(800), Note: "Clean, lube, adjust"},
+		{ServiceCategoryID: ids["brake_fluid"], IntervalMonths: i64(24)},
+		{ServiceCategoryID: ids["coolant"], IntervalMonths: i64(36)},
+		{ServiceCategoryID: ids["fork_service"], IntervalKm: i64(30000)},
+	}); err != nil {
+		return err
+	}
+	if _, err := rem.CreateFromPlan(ctx, bike.ID, nil, 0); err != nil {
 		return err
 	}
 	fmt.Printf("seeded motorcycle: vehicle %d\n", bike.ID)

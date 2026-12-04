@@ -74,6 +74,7 @@ function Record({ record, pdfUrl }: { record: PublicVehicleRecord; pdfUrl: strin
           dateFormat: f.date_format, numberFormat: f.number_format, currencyCode: f.currency_code, currencySymbol: null,
           timeFormat: f.time_format, powerUnit: f.power_unit, distanceUnit: f.distance_unit, volumeUnit: f.volume_unit,
           torqueUnit: f.torque_unit, pressureUnit: f.pressure_unit, displacementUnit: f.displacement_unit,
+          lengthUnit: f.length_unit,
         },
         (u: UnitKey) => t(`common:units.${u}`),
       ),
@@ -87,7 +88,7 @@ function Record({ record, pdfUrl }: { record: PublicVehicleRecord; pdfUrl: strin
     v.has_odometer ? fmt.distance(v.current_odometer_km, unit) : null,
     ...v.hour_meters.map((m) => `${m.name}: ${fmt.hours(m.current_hours)}`),
   ].filter(Boolean).join(' · ')
-  const lines = specLines(record.specs, motorcycle, fmt, t)
+  const lines = specLines(record.specs, motorcycle, fmt, t, v.fuel_type)
   const profile = [
     [t('vehicles:fields.vehicleType'), t(`vehicles:vehicleType.${motorcycle ? 'motorcycle' : 'car'}`)],
     [t('vehicles:fields.modelYear'), v.model_year ?? none],

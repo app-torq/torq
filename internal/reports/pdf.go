@@ -1,6 +1,7 @@
 package reports
 
 import (
+	"cmp"
 	"strconv"
 	"strings"
 	"time"
@@ -251,8 +252,10 @@ func Layout(in PDFInput) Document {
 	if lug := specNum(s, "wheel_lug_torque_nm"); !motorcycle && lug != nil {
 		specs = append(specs, t("pdf.specs.lugTorque")+": "+l.Torque(*lug))
 	}
+	specs = append(specs, partsLines(s, deref(v.FuelType), l, t)...)
 	if motorcycle {
 		specs = append(specs, motorcycleLines(s, l, t)...)
+		specs = append(specs, suspensionLines(s, l, t)...)
 	}
 	for _, e := range h.Entries {
 		specs = append(specs, e.Label+": "+e.Value)
@@ -261,6 +264,37 @@ func Layout(in PDFInput) Document {
 		add(Block{Kind: BlockMuted, Text: none})
 	} else {
 		add(Block{Kind: BlockList, Items: specs})
+	}
+
+	// Service plan (#28), when the reader sees one.
+	if len(h.ServicePlan) > 0 {
+		add(Block{Kind: BlockHeading, Text: t("pdf.history.servicePlan")})
+		lines := make([]string, 0, len(h.ServicePlan))
+		for _, it := range h.ServicePlan {
+			var iv []string
+			if it.IntervalKm != nil && v.HasOdometer {
+				iv = append(iv, l.DistanceIn(float64(*it.IntervalKm), v.OdometerUnit))
+			}
+			if it.IntervalMonths != nil {
+				key := "pdf.plan.months_other"
+				if *it.IntervalMonths == 1 {
+					key = "pdf.plan.months_one"
+				}
+				iv = append(iv, t(key, "count", l.Decimal(float64(*it.IntervalMonths), 0, 0)))
+			}
+			if it.IntervalHours != nil {
+				iv = append(iv, l.HoursValue(float64(*it.IntervalHours)))
+			}
+			line := it.CategoryName
+			if len(iv) > 0 {
+				line += ": " + t("pdf.plan.every", "interval", strings.Join(iv, " / "))
+			}
+			if it.Note != "" {
+				line += " — " + it.Note
+			}
+			lines = append(lines, line)
+		}
+		add(Block{Kind: BlockList, Items: lines})
 	}
 
 	// Service logbook.
@@ -368,18 +402,82 @@ func Layout(in PDFInput) Document {
 	return doc
 }
 
+// fineLength formats a clearance or gap range in mm in the reader's length
+// unit, "" without a lower value.
+func fineLength(l i18n.Locale, lo, hi *float64) string {
+	if lo == nil {
+		return ""
+	}
+	return l.LengthRange(*lo, hi, "fine")
+}
+
+// partsLines mirrors partsSpecLines in web/src/features/vehicles/specLines.ts:
+// tyre sizes, spark plugs (not for diesel or electric) and the oil filter.
+func partsLines(s map[string]any, fuel string, l i18n.Locale, t func(string, ...string) string) []string {
+	var out []string
+	front, rear := specStr(s, "tire_size_front"), specStr(s, "tire_size_rear")
+	if front != "" || rear != "" {
+		out = append(out, t("pdf.specs.tyreSizes")+": "+cmp.Or(front, "—")+" / "+cmp.Or(rear, "—"))
+	}
+	if fuel != "diesel" && fuel != "electric" {
+		gap := fineLength(l, specNum(s, "spark_plug_gap_min_mm"), specNum(s, "spark_plug_gap_max_mm"))
+		if gap != "" {
+			gap = t("pdf.specs.gap", "value", gap)
+		}
+		count := ""
+		if n := specNum(s, "spark_plug_count"); n != nil {
+			key := "pdf.specs.plugCount_other"
+			if *n == 1 {
+				key = "pdf.specs.plugCount_one"
+			}
+			count = t(key, "count", l.Decimal(*n, 0, 0))
+		}
+		if line := join(specStr(s, "spark_plug_type"), gap, count); line != "" {
+			out = append(out, t("pdf.specs.sparkPlugs")+": "+line)
+		}
+	}
+	if pn := specStr(s, "oil_filter_part_number"); pn != "" {
+		out = append(out, t("pdf.specs.oilFilter")+": "+pn)
+	}
+	return out
+}
+
+// suspensionLines mirrors suspensionSpecLines in web/src/features/vehicles/specLines.ts.
+func suspensionLines(s map[string]any, l i18n.Locale, t func(string, ...string) string) []string {
+	var out []string
+	pair := func(front, rear string) string { return cmp.Or(front, "—") + " / " + cmp.Or(rear, "—") }
+	num := func(k string) string {
+		if n := specNum(s, k); n != nil {
+			return l.Decimal(*n, 0, 0)
+		}
+		return ""
+	}
+	if f, r := specStr(s, "preload_front"), specStr(s, "preload_rear"); f != "" || r != "" {
+		out = append(out, t("pdf.specs.preload")+": "+pair(f, r))
+	}
+	for _, d := range []struct{ label, front, rear string }{
+		{"pdf.specs.compression", "compression_front_clicks", "compression_rear_clicks"},
+		{"pdf.specs.rebound", "rebound_front_clicks", "rebound_rear_clicks"},
+	} {
+		if f, r := num(d.front), num(d.rear); f != "" || r != "" {
+			out = append(out, t(d.label)+": "+t("pdf.specs.clicksOut", "front", cmp.Or(f, "—"), "rear", cmp.Or(r, "—")))
+		}
+	}
+	sag := func(k string) string {
+		if n := specNum(s, k); n != nil {
+			return l.LengthRange(*n, nil, "sag")
+		}
+		return ""
+	}
+	if f, r := sag("sag_front_mm"), sag("sag_rear_mm"); f != "" || r != "" {
+		out = append(out, t("pdf.specs.sag")+": "+pair(f, r))
+	}
+	return out
+}
+
 // motorcycleLines mirrors motorcycleSpecLines in web/src/features/vehicles/specLines.ts.
 func motorcycleLines(s map[string]any, l i18n.Locale, t func(string, ...string) string) []string {
-	mm := func(lo, hi *float64) string {
-		if lo == nil {
-			return ""
-		}
-		parts := []string{l.Decimal(*lo, 2, 2)}
-		if hi != nil {
-			parts = append(parts, l.Decimal(*hi, 2, 2))
-		}
-		return strings.Join(parts, "–") + " mm"
-	}
+	mm := func(lo, hi *float64) string { return fineLength(l, lo, hi) }
 	drive := specStr(s, "final_drive")
 	chain := drive == "" || drive == "chain"
 	front, rear, links := specNum(s, "sprocket_front_teeth"), specNum(s, "sprocket_rear_teeth"), specNum(s, "chain_links")

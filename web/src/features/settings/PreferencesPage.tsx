@@ -17,7 +17,7 @@ function formatsOf(u: User): Formats {
   return {
     date_format: u.date_format, number_format: u.number_format, time_format: u.time_format, currency_code: u.currency_code,
     power_unit: u.power_unit, distance_unit: u.distance_unit, volume_unit: u.volume_unit, torque_unit: u.torque_unit,
-    pressure_unit: u.pressure_unit, displacement_unit: u.displacement_unit,
+    pressure_unit: u.pressure_unit, displacement_unit: u.displacement_unit, length_unit: u.length_unit,
   }
 }
 
@@ -56,6 +56,7 @@ export function PreferencesPage() {
       torqueUnit: formats.torque_unit,
       pressureUnit: formats.pressure_unit,
       displacementUnit: formats.displacement_unit,
+      lengthUnit: formats.length_unit,
     },
     (u) => t(`common:units.${u}`),
   )

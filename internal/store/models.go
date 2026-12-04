@@ -203,6 +203,7 @@ type InstanceSetting struct {
 	EmailLastErrorAt        sql.NullString
 	PasswordResetEnabled    int64
 	MarkReadingCorrections  int64
+	DefaultLengthUnit       string
 }
 
 type OdometerReading struct {
@@ -383,6 +384,19 @@ type ServiceLogItem struct {
 	SortOrder             int64
 }
 
+type ServicePlanItem struct {
+	ID                int64
+	VehicleID         int64
+	ServiceCategoryID int64
+	IntervalKm        sql.NullInt64
+	IntervalMonths    sql.NullInt64
+	IntervalHours     sql.NullInt64
+	Note              string
+	SortOrder         int64
+	CreatedAt         string
+	UpdatedAt         string
+}
+
 type Session struct {
 	ID         int64
 	UserID     int64
@@ -430,6 +444,7 @@ type User struct {
 	EmailConfirmedAt   sql.NullString
 	InvitedAt          sql.NullString
 	InvitedBy          sql.NullInt64
+	LengthUnit         string
 }
 
 type UserIdentity struct {
@@ -556,6 +571,21 @@ type VehicleSpec struct {
 	ValveClearanceIntakeMaxMm   sql.NullFloat64
 	ValveClearanceExhaustMinMm  sql.NullFloat64
 	ValveClearanceExhaustMaxMm  sql.NullFloat64
+	TireSizeFront               string
+	TireSizeRear                string
+	SparkPlugType               string
+	SparkPlugGapMinMm           sql.NullFloat64
+	SparkPlugGapMaxMm           sql.NullFloat64
+	SparkPlugCount              sql.NullInt64
+	OilFilterPartNumber         string
+	PreloadFront                string
+	PreloadRear                 string
+	CompressionFrontClicks      sql.NullInt64
+	CompressionRearClicks       sql.NullInt64
+	ReboundFrontClicks          sql.NullInt64
+	ReboundRearClicks           sql.NullInt64
+	SagFrontMm                  sql.NullFloat64
+	SagRearMm                   sql.NullFloat64
 }
 
 type VehicleSpecEntry struct {

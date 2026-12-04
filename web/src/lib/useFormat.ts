@@ -22,6 +22,7 @@ export function useFormat(): Formatter {
           torqueUnit: user.torque_unit,
           pressureUnit: user.pressure_unit,
           displacementUnit: user.displacement_unit,
+          lengthUnit: user.length_unit,
         },
         (u: UnitKey) => t(`units.${u}`),
       ),

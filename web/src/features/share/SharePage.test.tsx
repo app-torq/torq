@@ -26,7 +26,7 @@ const record: PublicVehicleRecord = {
   spec_entries: [{ label: 'Wiper blades', value: '600/400 mm' }],
   formats: {
     date_format: 'YYYY-MM-DD', number_format: 'point', time_format: '24h', currency_code: 'EUR', power_unit: 'kw',
-    distance_unit: 'km', volume_unit: 'l', torque_unit: 'nm', pressure_unit: 'bar', displacement_unit: 'cc',
+    distance_unit: 'km', volume_unit: 'l', torque_unit: 'nm', pressure_unit: 'bar', displacement_unit: 'cc', length_unit: 'mm',
   },
   branding: { name: 'Garage Nord', logo_url: null },
 }

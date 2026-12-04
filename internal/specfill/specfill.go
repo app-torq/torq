@@ -55,10 +55,13 @@ func (e *APIError) Error() string {
 	return fmt.Sprintf("specfill: gemini: HTTP %d: %s", e.Status, e.Message)
 }
 
-// Vehicle is what the lookup knows about the car; empty fields are omitted.
+// Vehicle is what the lookup knows about the vehicle; empty fields are
+// omitted. VehicleType ("car" or "motorcycle", empty means car) decides
+// which fields are looked up and what is searched for.
 type Vehicle struct {
 	Make, Model, ChassisCode, EngineCode, FuelType, HSN, TSN string
 	ModelYear, DisplacementCC, PowerKW                       int64
+	VehicleType                                              string
 }
 
 // Value is one looked-up field. Value is nil when no search result states
@@ -80,12 +83,20 @@ type field struct {
 	ranged        bool           // may be a range (value to value_max)
 	min, max      float64        // valid range for numeric fields
 	unit          *regexp.Regexp // must appear next to a numeric value in its source
+	maxLen        int            // longest text accepted; 0 means 120
+	// choices are the accepted values of a text field, each with the words
+	// a source uses for it.
+	choices map[string]*regexp.Regexp
+	// motorcycle marks fields only motorcycles are looked up for.
+	motorcycle bool
 }
 
 var (
 	litres = regexp.MustCompile(`(?i)\b(l|ltr|liter|litre|liters|litres)\b`)
 	newton = regexp.MustCompile(`(?i)\d?\s*nm\b|newtonmeter`)
 	bars   = regexp.MustCompile(`(?i)\bbar\b`)
+	mms    = regexp.MustCompile(`(?i)\d?\s*mm\b|millimet`)
+	mls    = regexp.MustCompile(`(?i)\d?\s*ml\b|\bcc\b|\bcm³|milliliter|millilitre`)
 )
 
 // fields are the looked-up spec fields, keyed like the spec sheet API.
@@ -105,12 +116,45 @@ var fields = []field{
 	{key: "wheel_lug_torque_nm", describe: "wheel bolt / lug nut tightening torque in Nm", numeric: true, min: 50, max: 300, unit: newton},
 	{key: "tire_pressure_front_bar", describe: "front tyre pressure in bar; value = normal load, value_max = full load if the source gives a range", numeric: true, ranged: true, min: 1, max: 5, unit: bars},
 	{key: "tire_pressure_rear_bar", describe: "rear tyre pressure in bar; value = normal load, value_max = full load if the source gives a range", numeric: true, ranged: true, min: 1, max: 5, unit: bars},
+	// Parts for every vehicle type (#28).
+	{key: "tire_size_front", describe: "front tyre size as written on the tyre, e.g. 120/70 ZR17 58W or 225/45 R17 94W", maxLen: 40},
+	{key: "tire_size_rear", describe: "rear tyre size as written on the tyre", maxLen: 40},
+	{key: "spark_plug_type", describe: "spark plug type with its maker, e.g. NGK LMAR8A-9; null for diesel and electric vehicles", maxLen: 60},
+	{key: "spark_plug_gap_min_mm", describe: "spark plug electrode gap in mm; value = lower end, value_max = upper end if the source gives a range", numeric: true, ranged: true, min: 0.1, max: 3, unit: mms},
+	{key: "spark_plug_count", describe: "number of spark plugs the engine has", numeric: true, min: 1, max: 24},
+	{key: "oil_filter_part_number", describe: "engine oil filter part number as written, OEM or a filter maker's, e.g. 5GH-13440-61 or HF204", maxLen: 60},
+	// Motorcycle fields (#28; spec fields since the first iteration).
+	{key: "final_drive", describe: "final drive: chain, belt or shaft", motorcycle: true, choices: map[string]*regexp.Regexp{
+		"chain": regexp.MustCompile(`(?i)chain|kette`), "belt": regexp.MustCompile(`(?i)belt|riemen`),
+		"shaft": regexp.MustCompile(`(?i)shaft|kardan`),
+	}},
+	{key: "sprocket_front_teeth", describe: "front sprocket (pinion) teeth", numeric: true, min: 5, max: 99, motorcycle: true},
+	{key: "sprocket_rear_teeth", describe: "rear sprocket teeth", numeric: true, min: 10, max: 150, motorcycle: true},
+	{key: "chain_size", describe: "drive chain size, e.g. 525 or 520", maxLen: 40, motorcycle: true},
+	{key: "chain_links", describe: "number of drive chain links", numeric: true, min: 20, max: 300, motorcycle: true},
+	{key: "fork_oil_spec", describe: "fork oil grade, e.g. SAE 10W or Yamaha Suspension Oil 01", motorcycle: true},
+	{key: "fork_oil_capacity_ml", describe: "fork oil amount per fork leg in mL", numeric: true, min: 10, max: 2500, unit: mls, motorcycle: true},
+	{key: "valve_clearance_intake_min_mm", describe: "intake valve clearance (cold) in mm; value = lower end, value_max = upper end if the source gives a range", numeric: true, ranged: true, min: 0.01, max: 2, unit: mms, motorcycle: true},
+	{key: "valve_clearance_exhaust_min_mm", describe: "exhaust valve clearance (cold) in mm; value = lower end, value_max = upper end if the source gives a range", numeric: true, ranged: true, min: 0.01, max: 2, unit: mms, motorcycle: true},
 }
 
-// Keys lists the result keys in display order.
-func Keys() []string {
-	out := make([]string, len(fields))
-	for i, f := range fields {
+// fieldsFor returns the fields looked up for a vehicle type: motorcycle
+// fields only for motorcycles.
+func fieldsFor(vehicleType string) []field {
+	out := make([]field, 0, len(fields))
+	for _, f := range fields {
+		if !f.motorcycle || vehicleType == "motorcycle" {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// Keys lists the result keys for a vehicle type in display order.
+func Keys(vehicleType string) []string {
+	fs := fieldsFor(vehicleType)
+	out := make([]string, len(fs))
+	for i, f := range fs {
 		out[i] = f.key
 	}
 	return out
@@ -153,7 +197,7 @@ const (
 )
 
 // Lookup searches the web for the vehicle's specifications and returns one
-// Value per key of Keys().
+// Value per key of Keys(v.VehicleType).
 func (c *Client) Lookup(ctx context.Context, v Vehicle) (map[string]Value, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.Timeout)
 	defer cancel()
@@ -233,7 +277,8 @@ func (c *Client) lookup(ctx context.Context, v Vehicle) (map[string]Value, error
 	if len(sources) == 0 {
 		return nil, ErrNoSources
 	}
-	text, err := c.generate(ctx, systemPrompt, prompt(v, sources), responseSchema())
+	fs := fieldsFor(v.VehicleType)
+	text, err := c.generate(ctx, systemPrompt, prompt(v, fs, sources), responseSchema(fs))
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +286,7 @@ func (c *Client) lookup(ctx context.Context, v Vehicle) (map[string]Value, error
 	if err != nil {
 		return nil, err
 	}
-	return verify(raw, sources), nil
+	return verify(fs, raw, sources), nil
 }
 
 func truncate(s string, n int) string {
@@ -385,6 +430,11 @@ Choosing the values
   the first number of the range.
 - Engine oil capacity: the amount with oil filter change. Gearbox: the amount for an oil change if the source
   distinguishes change and refill.
+- Tyre sizes: the standard size for this vehicle as written ("120/70 ZR17 58W"). Spark plugs: the type the
+  manufacturer specifies, with the plug maker ("NGK LMAR8A-9"). Oil filter: a part number as written.
+- Motorcycles: values from the owner's or service manual for this model and model year: final drive, sprocket
+  teeth, chain size and links, fork oil grade and amount per fork leg, valve clearances (cold). A clearance or
+  gap given as a range ("0.10-0.15 mm") goes into value and value_max, exactly as written.
 
 Never invent a value, never compute or convert one (no psi to bar, no ml to l), never use a value stated for a
 different engine or generation. If no source supports a field, set value, source_url and source_name to null.
@@ -392,7 +442,8 @@ different engine or generation. If no source supports a field, set value, source
 Answer format
 - source_url: copied character for character from the "URL:" line of the source that states the value;
   source_name: that URL's domain without "www.". The value must appear in that source's text as written.
-- Numbers: plain numbers without a unit (capacities in litres, torque in Nm, pressure in bar).
+- Numbers: plain numbers without a unit (capacities in litres, fork oil in mL, torque in Nm, pressure in bar,
+  clearances and gaps in mm; counts as whole numbers).
 - Texts: the specification only, no unit and no explanation (e.g. "DOT 4", "MB 229.51", "5W-30",
   "MB 236.14"); several approvals: the most specific one for this engine.`
 
@@ -425,11 +476,11 @@ func vehicleLines(v Vehicle) string {
 	return b.String()
 }
 
-func prompt(v Vehicle, sources []Source) string {
+func prompt(v Vehicle, fs []field, sources []Source) string {
 	var b strings.Builder
 	b.WriteString(vehicleLines(v))
 	b.WriteString("\nFields:\n")
-	for _, f := range fields {
+	for _, f := range fs {
 		fmt.Fprintf(&b, "- %s: %s\n", f.key, f.describe)
 	}
 	b.WriteString("\nSources:\n")
@@ -440,10 +491,10 @@ func prompt(v Vehicle, sources []Source) string {
 }
 
 // responseSchema makes Gemini answer with exactly one object per field.
-func responseSchema() map[string]any {
+func responseSchema(fs []field) map[string]any {
 	props := map[string]any{}
-	required := make([]string, 0, len(fields))
-	for _, f := range fields {
+	required := make([]string, 0, len(fs))
+	for _, f := range fs {
 		valueType := "STRING"
 		if f.numeric {
 			valueType = "NUMBER"
@@ -579,9 +630,9 @@ var (
 
 // verify keeps a value only when it is well-formed, its cited URL is one of
 // the search results, and that result's text states the value.
-func verify(raw map[string]rawValue, sources []Source) map[string]Value {
-	out := make(map[string]Value, len(fields))
-	for _, f := range fields {
+func verify(fs []field, raw map[string]rawValue, sources []Source) map[string]Value {
+	out := make(map[string]Value, len(fs))
+	for _, f := range fs {
 		out[f.key] = Value{}
 		r, ok := raw[f.key]
 		if !ok || r.SourceURL == nil {
@@ -604,7 +655,12 @@ func verify(raw map[string]rawValue, sources []Source) map[string]Value {
 			out[f.key] = Value{Value: value, ValueMax: &high, SourceURL: &u, SourceName: &name}
 			continue
 		}
-		if !states(text, value, f.unit) {
+		if f.choices != nil {
+			// A choice is stated in the source's words ("Kette" for chain).
+			if !f.choices[value.(string)].MatchString(text) {
+				continue
+			}
+		} else if !states(text, value, f.unit) {
 			continue
 		}
 		out[f.key] = Value{Value: value, SourceURL: &u, SourceName: &name}
@@ -643,8 +699,19 @@ func cleanValue(f field, raw json.RawMessage) (any, bool) {
 		return nil, false
 	}
 	s = strings.Join(strings.Fields(s), " ")
-	if s == "" || utf8.RuneCountInString(s) > 120 {
+	maxLen := f.maxLen
+	if maxLen == 0 {
+		maxLen = 120
+	}
+	if s == "" || utf8.RuneCountInString(s) > maxLen {
 		return nil, false
+	}
+	if f.choices != nil {
+		s = strings.ToLower(s)
+		if _, ok := f.choices[s]; !ok {
+			return nil, false
+		}
+		return s, true
 	}
 	if f.key == "engine_oil_viscosity" {
 		m := viscosityRe.FindStringSubmatch(s)

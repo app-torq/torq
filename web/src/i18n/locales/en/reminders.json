@@ -80,5 +80,73 @@
   },
   "deleteTitle": "Delete reminder",
   "deleteBody": "Delete this reminder?",
-  "showPaused": "Show paused"
+  "showPaused": "Show paused",
+  "plan": {
+    "title": "Service plan",
+    "intro": "The intervals from your owner's manual, entered once. New reminders for these categories start from them.",
+    "back": "Back to reminders",
+    "card": {
+      "title": "Service plan",
+      "empty": "No plan yet: enter your manual's intervals once.",
+      "count_one": "{{count}} item from the owner's manual",
+      "count_other": "{{count}} items from the owner's manual",
+      "open": "Open plan",
+      "edit": "Edit plan"
+    },
+    "empty": "No items yet. Add the categories from your manual's service schedule.",
+    "add": "Add category",
+    "addCategory": "Category to add",
+    "fields": {
+      "category": "Category",
+      "distance": "Every (distance)",
+      "months": "Every (months)",
+      "hours": "Every (hours)",
+      "note": "Note",
+      "notePlaceholder": "e.g. check, adjust if needed"
+    },
+    "notForType": "Not for this vehicle type",
+    "archived": "Archived category",
+    "remove": "Remove {{name}}",
+    "save": "Save plan",
+    "saved": "Plan saved.",
+    "unsaved": "Save the plan before creating reminders.",
+    "readOnly": "You can see this plan but not change it.",
+    "reminder": {
+      "none": "No reminder yet",
+      "matches": "Reminder matches the plan",
+      "differs": "Reminder: {{interval}}",
+      "paused": "paused",
+      "apply": "Apply to reminder",
+      "applied": "Reminder updated."
+    },
+    "create": {
+      "button": "Create reminders",
+      "hint": "Creates a reminder for every item that has none yet. Existing reminders stay as they are.",
+      "created_one": "{{count}} reminder created.",
+      "created_other": "{{count}} reminders created.",
+      "none": "No reminders created.",
+      "skipped": "Skipped:"
+    },
+    "reasons": {
+      "exists": "already has a reminder",
+      "existsPaused": "already has a reminder (paused)",
+      "category_unavailable": "the category is archived",
+      "no_odometer": "the vehicle has no odometer",
+      "no_hour_meter": "the vehicle has no hour meter",
+      "other": "not possible"
+    },
+    "autofill": {
+      "button": "Look up intervals",
+      "running": "Searching the web…",
+      "unavailable": "Not set up on this server: an administrator needs to set GEMINI_API_KEY and TAVILY_API_KEY.",
+      "title": "Suggested intervals",
+      "intro": "Intervals a web source states for this vehicle. Tick the ones that match your manual; they go into the form, and nothing is saved until you save the plan.",
+      "current": "In your plan: {{interval}}",
+      "notInPlan": "Not in your plan yet",
+      "none": "No intervals with a reliable source were found.",
+      "apply_one": "Use {{count}} suggestion",
+      "apply_other": "Use {{count}} suggestions",
+      "source": "Source: {{name}}"
+    }
+  }
 }

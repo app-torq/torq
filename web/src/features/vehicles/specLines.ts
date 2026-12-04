@@ -10,8 +10,7 @@ const text = (s: SpecValues, k: string) => (typeof s[k] === 'string' && s[k] !==
 /** Drivetrain, fork oil and valve clearance of a motorcycle (#28), in the reader's units. */
 export function motorcycleSpecLines(s: SpecValues, fmt: Formatter, t: TFunction): string[] {
   const n = (k: string) => num(s, k)
-  const mm = (lo: number | null, hi: number | null) =>
-    lo === null ? null : `${[lo, hi].filter((x): x is number => x !== null).map((x) => fmt.number(x, { decimals: 2 })).join('–')} mm`
+  const mm = (lo: number | null, hi: number | null) => (lo === null ? null : fmt.lengthRange(lo, hi, 'fine'))
   const drive = text(s, 'final_drive')
   const chain = !drive || drive === 'chain'
   const front = n('sprocket_front_teeth')
@@ -35,11 +34,58 @@ export function motorcycleSpecLines(s: SpecValues, fmt: Formatter, t: TFunction)
 }
 
 /**
+ * Tyre sizes, spark plugs (not for diesel or electric) and the oil filter
+ * (#28), for every vehicle type. Mirrors partsLines in internal/reports/pdf.go.
+ */
+export function partsSpecLines(s: SpecValues, fuel: string | null | undefined, fmt: Formatter, t: TFunction): string[] {
+  const front = text(s, 'tire_size_front')
+  const rear = text(s, 'tire_size_rear')
+  const gapLo = num(s, 'spark_plug_gap_min_mm')
+  const count = num(s, 'spark_plug_count')
+  const plugs = fuel === 'diesel' || fuel === 'electric'
+    ? null
+    : [
+        text(s, 'spark_plug_type'),
+        gapLo !== null ? t('specs:fields.gapValue', { value: fmt.lengthRange(gapLo, num(s, 'spark_plug_gap_max_mm'), 'fine') }) : null,
+        count !== null ? t('specs:fields.plugsValue', { count }) : null,
+      ].filter(Boolean).join(' · ')
+  const filter = text(s, 'oil_filter_part_number')
+  return [
+    front || rear ? `${t('specs:groups.tires')}: ${front ?? '—'} / ${rear ?? '—'}` : null,
+    plugs ? `${t('specs:groups.sparkPlugs')}: ${plugs}` : null,
+    filter ? `${t('specs:fields.oilFilterShort')}: ${filter}` : null,
+  ].filter((l): l is string => l !== null)
+}
+
+/** A motorcycle's suspension setup (#28). Mirrors suspensionLines in internal/reports/pdf.go. */
+export function suspensionSpecLines(s: SpecValues, fmt: Formatter, t: TFunction): string[] {
+  const pair = (front: string | null, rear: string | null) => (front || rear ? `${front ?? '—'} / ${rear ?? '—'}` : null)
+  const count = (k: string) => {
+    const n = num(s, k)
+    return n === null ? null : String(n)
+  }
+  const sag = (k: string) => {
+    const n = num(s, k)
+    return n === null ? null : fmt.lengthRange(n, null, 'sag')
+  }
+  const clicks = (label: string, front: string | null, rear: string | null) =>
+    front || rear ? `${t(label)}: ${front ?? '—'} / ${rear ?? '—'} ${t('specs:fields.clicksOut')}` : null
+  const preload = pair(text(s, 'preload_front'), text(s, 'preload_rear'))
+  const sagPair = pair(sag('sag_front_mm'), sag('sag_rear_mm'))
+  return [
+    preload ? `${t('specs:fields.preload')}: ${preload}` : null,
+    clicks('specs:fields.compression', count('compression_front_clicks'), count('compression_rear_clicks')),
+    clicks('specs:fields.rebound', count('rebound_front_clicks'), count('rebound_rear_clicks')),
+    sagPair ? `${t('specs:fields.sag')}: ${sagPair}` : null,
+  ].filter((l): l is string => l !== null)
+}
+
+/**
  * Every filled spec value as "Label: value" lines: fluids, torque, tyre
  * pressure, and for motorcycles their own values (the differential is the
  * final drive oil there, shown for shaft drive only).
  */
-export function specLines(s: SpecValues, motorcycle: boolean, fmt: Formatter, t: TFunction): string[] {
+export function specLines(s: SpecValues, motorcycle: boolean, fmt: Formatter, t: TFunction, fuel?: string | null): string[] {
   const n = (k: string) => num(s, k)
   const fluid = (label: string, spec: string | null, ml: number | null) =>
     spec || ml !== null ? `${label}: ${[spec, ml !== null ? fmt.volume(ml) : null].filter(Boolean).join(' · ')}` : null
@@ -56,6 +102,7 @@ export function specLines(s: SpecValues, motorcycle: boolean, fmt: Formatter, t:
     !motorcycle && n('wheel_lug_torque_nm') !== null ? `${t('specs:fields.lugTorque')}: ${fmt.torque(n('wheel_lug_torque_nm') ?? 0)}` : null,
     pressure(t('specs:fields.pressureFront'), n('tire_pressure_front_bar'), n('tire_pressure_front_max_bar')),
     pressure(t('specs:fields.pressureRear'), n('tire_pressure_rear_bar'), n('tire_pressure_rear_max_bar')),
-    ...(motorcycle ? motorcycleSpecLines(s, fmt, t) : []),
+    ...partsSpecLines(s, fuel, fmt, t),
+    ...(motorcycle ? [...motorcycleSpecLines(s, fmt, t), ...suspensionSpecLines(s, fmt, t)] : []),
   ].filter((l): l is string => l !== null)
 }

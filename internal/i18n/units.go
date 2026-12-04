@@ -20,6 +20,7 @@ type Units struct {
 	Pressure     string // "bar", "psi" or "kpa"
 	Displacement string // "cc", "l" or "ci"
 	Power        string // "kw", "ps" or "hp"
+	Length       string // "mm" or "in": valve clearance, spark plug gap, sag
 }
 
 // unitSpec mirrors web/src/lib/units.ts: stored metric units per display
@@ -49,6 +50,13 @@ var (
 	}
 	powerUnits = map[string]unitSpec{
 		"kw": {1000, 0, "kw"}, "ps": {735.49875, 0, "ps"}, "hp": {745.69987158, 0, "hp"},
+	}
+	// lengthUnits are small lengths stored in mm, per kind: "fine" for valve
+	// clearance and spark plug gap (shown with all decimals), "sag" for
+	// suspension sag.
+	lengthUnits = map[string]map[string]unitSpec{
+		"fine": {"mm": {1, 2, "mm"}, "in": {25.4, 3, "in"}},
+		"sag":  {"mm": {1, 1, "mm"}, "in": {25.4, 2, "in"}},
 	}
 )
 
@@ -144,6 +152,22 @@ func (l Locale) Pressure(bar float64) string {
 func (l Locale) PressureRange(lo float64, hi *float64) string {
 	s := spec(pressureUnits, l.Units.Pressure, "bar")
 	v := func(n float64) string { return l.Decimal(n/s.factor, 0, s.decimals) }
+	if hi == nil || *hi == lo {
+		return v(lo) + " " + l.UnitLabel(s.label)
+	}
+	return v(lo) + "–" + v(*hi) + " " + l.UnitLabel(s.label)
+}
+
+// LengthRange formats a small length stored in mm, or a range, in the
+// reader's length unit, e.g. "0.10–0.15 mm" or "0.004–0.006 in"; kind is
+// "fine" (clearances, gaps: fixed decimals) or "sag".
+func (l Locale) LengthRange(lo float64, hi *float64, kind string) string {
+	s := spec(lengthUnits[kind], l.Units.Length, "mm")
+	minFrac := 0
+	if kind == "fine" {
+		minFrac = s.decimals
+	}
+	v := func(n float64) string { return l.Decimal(n/s.factor, minFrac, s.decimals) }
 	if hi == nil || *hi == lo {
 		return v(lo) + " " + l.UnitLabel(s.label)
 	}

@@ -28,4 +28,5 @@ DELETE FROM service_categories WHERE id = ?;
 
 -- name: CategoryInUse :one
 SELECT CAST(EXISTS (SELECT 1 FROM service_log_items WHERE category_id = sqlc.arg(id))
-         OR EXISTS (SELECT 1 FROM reminders WHERE service_category_id = sqlc.arg(id)) AS INTEGER);
+         OR EXISTS (SELECT 1 FROM reminders WHERE service_category_id = sqlc.arg(id))
+         OR EXISTS (SELECT 1 FROM service_plan_items WHERE service_category_id = sqlc.arg(id)) AS INTEGER);

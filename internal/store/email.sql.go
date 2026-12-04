@@ -84,7 +84,7 @@ func (q *Queries) EmailInUse(ctx context.Context, arg EmailInUseParams) (int64, 
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at, invited_at, invited_by FROM users WHERE email <> '' AND lower(email) = lower(CAST(?1 AS TEXT))
+SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at, invited_at, invited_by, length_unit FROM users WHERE email <> '' AND lower(email) = lower(CAST(?1 AS TEXT))
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -124,6 +124,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.EmailConfirmedAt,
 		&i.InvitedAt,
 		&i.InvitedBy,
+		&i.LengthUnit,
 	)
 	return i, err
 }
@@ -237,7 +238,7 @@ func (q *Queries) ListEmailDeliveries(ctx context.Context, arg ListEmailDeliveri
 }
 
 const listEmailRecipients = `-- name: ListEmailRecipients :many
-SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at, invited_at, invited_by FROM users WHERE email <> '' AND disabled_at IS NULL AND invited_at IS NULL ORDER BY id
+SELECT id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at, invited_at, invited_by, length_unit FROM users WHERE email <> '' AND disabled_at IS NULL AND invited_at IS NULL ORDER BY id
 `
 
 // Enabled, accepted users with an address; callers filter by preference and access.
@@ -284,6 +285,7 @@ func (q *Queries) ListEmailRecipients(ctx context.Context) ([]User, error) {
 			&i.EmailConfirmedAt,
 			&i.InvitedAt,
 			&i.InvitedBy,
+			&i.LengthUnit,
 		); err != nil {
 			return nil, err
 		}
@@ -343,7 +345,7 @@ func (q *Queries) RecordEmailAttempt(ctx context.Context, arg RecordEmailAttempt
 }
 
 const setEmailEnabled = `-- name: SetEmailEnabled :one
-UPDATE instance_settings SET email_enabled = ? WHERE id = 1 RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at, password_reset_enabled, mark_reading_corrections
+UPDATE instance_settings SET email_enabled = ? WHERE id = 1 RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at, password_reset_enabled, mark_reading_corrections, default_length_unit
 `
 
 func (q *Queries) SetEmailEnabled(ctx context.Context, emailEnabled int64) (InstanceSetting, error) {
@@ -388,6 +390,7 @@ func (q *Queries) SetEmailEnabled(ctx context.Context, emailEnabled int64) (Inst
 		&i.EmailLastErrorAt,
 		&i.PasswordResetEnabled,
 		&i.MarkReadingCorrections,
+		&i.DefaultLengthUnit,
 	)
 	return i, err
 }
@@ -425,7 +428,7 @@ func (q *Queries) SetPasswordResetEnabled(ctx context.Context, passwordResetEnab
 }
 
 const setUserEmailAddress = `-- name: SetUserEmailAddress :one
-UPDATE users SET email = ?, email_confirmed_at = ?, updated_at = ? WHERE id = ? RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at, invited_at, invited_by
+UPDATE users SET email = ?, email_confirmed_at = ?, updated_at = ? WHERE id = ? RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at, invited_at, invited_by, length_unit
 `
 
 type SetUserEmailAddressParams struct {
@@ -477,6 +480,7 @@ func (q *Queries) SetUserEmailAddress(ctx context.Context, arg SetUserEmailAddre
 		&i.EmailConfirmedAt,
 		&i.InvitedAt,
 		&i.InvitedBy,
+		&i.LengthUnit,
 	)
 	return i, err
 }
@@ -534,7 +538,7 @@ SET email_enabled      = ?,
     email_from_address = ?,
     email_from_name    = ?
 WHERE id = 1
-RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at, password_reset_enabled, mark_reading_corrections
+RETURNING id, weekly_digest_weekday, weekly_digest_hour, monthly_digest_day, monthly_digest_hour, default_date_format, default_number_format, default_time_format, default_currency_code, default_power_unit, default_distance_unit, default_volume_unit, default_torque_unit, default_pressure_unit, default_displacement_unit, brand_name, brand_address, brand_phone, brand_email, brand_website, public_links_enabled, legal_enabled, legal_notice_url, privacy_policy_url, legal_extra_links, email_enabled, smtp_host, smtp_port, smtp_security, smtp_username, smtp_password, email_from_address, email_from_name, email_last_success_at, email_last_error, email_last_error_at, password_reset_enabled, mark_reading_corrections, default_length_unit
 `
 
 type UpdateEmailSettingsParams struct {
@@ -599,6 +603,7 @@ func (q *Queries) UpdateEmailSettings(ctx context.Context, arg UpdateEmailSettin
 		&i.EmailLastErrorAt,
 		&i.PasswordResetEnabled,
 		&i.MarkReadingCorrections,
+		&i.DefaultLengthUnit,
 	)
 	return i, err
 }
@@ -608,7 +613,7 @@ UPDATE users
 SET email = ?, email_confirmed_at = ?, email_due_soon = ?, email_overdue = ?, email_weekly = ?, email_monthly = ?,
     email_weekly_sent_on = ?, email_monthly_sent_on = ?, updated_at = ?
 WHERE id = ?
-RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at, invited_at, invited_by
+RETURNING id, username, display_name, role, locale, date_format, number_format, currency_code, currency_symbol, disabled_at, created_at, updated_at, power_unit, time_format, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, priority_display, card_tag_limit, role_id, mfa_required, email, email_due_soon, email_overdue, email_weekly, email_monthly, email_weekly_sent_on, email_monthly_sent_on, email_confirmed_at, invited_at, invited_by, length_unit
 `
 
 type UpdateUserEmailParams struct {
@@ -672,6 +677,7 @@ func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams
 		&i.EmailConfirmedAt,
 		&i.InvitedAt,
 		&i.InvitedBy,
+		&i.LengthUnit,
 	)
 	return i, err
 }

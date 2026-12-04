@@ -106,6 +106,8 @@ torque in Nm, pressure in bar, displacement in cm³ and power in kW (`power_kw`,
   (API level 4); `null` means the user's preference.
 - Everything else uses the signed-in user's preferences from `GET /auth/me`: `distance_unit`, `volume_unit`,
   `torque_unit`, `pressure_unit`, `displacement_unit` and `power_unit`, plus `date_format` and `time_format`.
+- Small lengths (valve clearance, spark plug gap, sag) are always in mm and shown in `length_unit` (`mm` or `in`,
+  API level 22).
 - A service item's `quantity_unit` is the unit the amount was typed in (`L`, `mL`, `qt`, `gal`, `fl_oz`);
   `quantity_ml` is always the amount.
 
@@ -499,6 +501,35 @@ corrected or deleted.
 - History exports: accessories carry `refund_cents` (with costs), `removed_odometer_km` and
   `removed_meter_readings`; the CSV has an `accessory_removal` row per removed accessory with the refund as a negative
   cost. Public links show the reading at removal, never the refund.
+
+### Service plan, parts and suspension (API level 22)
+
+- A vehicle has a service plan: the intervals from its owner's manual, one item per service category, each with
+  `interval_km`, `interval_months` and/or `interval_hours` and a `note`. `GET /vehicles/{id}/service-plan` returns it
+  in plan order with, per item, `category_applies` (false when the category is archived or meant for another vehicle
+  type) and the vehicle's `reminder` for that category, if any, so you can show where a reminder differs from the plan.
+- `PUT /vehicles/{id}/service-plan` replaces the whole plan (`items[]`, in order). It never changes reminders: to apply
+  a plan interval to a reminder, send `PATCH /reminders/{id}` with the complete reminder and the plan's intervals.
+  Field errors are named `items.N.field`.
+- `POST /vehicles/{id}/service-plan/reminders` creates a reminder for every plan item (or the ones in
+  `service_category_ids`) whose category has no reminder on the vehicle yet. It returns `created` (reminders) and
+  `skipped` with a `reason` (`exists`, `category_unavailable`, `no_odometer`, `no_hour_meter`; the list can grow, so
+  show an unknown reason through a generic fallback) and `paused` for an existing paused reminder.
+- When a user picks a category for a new reminder, prefill its intervals from the plan item, else from the category's
+  default. `POST /reminders` itself doesn't read the plan.
+- `POST /vehicles/{id}/autofill-service-plan` suggests intervals from the web (optional feature, like
+  `autofill-specs`), keyed by `service_category_id`. It saves nothing.
+- The spec sheet has two more nested objects with the same rule as `motorcycle`: `parts` (tyre sizes, spark plug
+  type, gap range in mm and count, oil filter part number; every vehicle type) and `suspension` (preload, compression
+  and rebound clicks, sag in mm; shown for motorcycles). **A `PUT /vehicles/{id}/specs` without one of them keeps its
+  stored values and their `meta` entries**, so clients built before level 22 never clear them. `meta` keys for nested
+  fields are the field names without the object (`tire_size_front`, `chain_links`).
+- `autofill-specs` also returns the parts keys and, for motorcycles, the motorcycle keys; fork oil comes as
+  `fork_oil_capacity_ml`, clearance and gap ranges as `value` and `value_max`.
+- New built-in categories: `fork_service`, `rear_shock_service` (motorcycles) and `tyres` (all types). A custom
+  category used in a plan can't be deleted (`category.in_use`).
+- History exports have a top-level `service_plan[]`; the CSV appends `interval_km`, `interval_months` and
+  `interval_hours`, filled on `service_plan` rows.
 
 ## Errors
 

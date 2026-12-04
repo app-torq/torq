@@ -42,6 +42,8 @@ type Input struct {
 	IntervalHours    *int64
 	LeadHours        *int64
 	StartHoursTenths *int64
+	// noDefaults keeps nil intervals nil (reminders from a service plan).
+	noDefaults bool
 }
 
 // defaultLeadHours warns a tenth of the interval ahead (250 h → 25 h).
@@ -157,6 +159,16 @@ func checkCategory(ctx context.Context, q *store.Queries, id *int64, requireActi
 func (s *Service) Create(ctx context.Context, in Input, createdBy int64) (store.Reminder, error) {
 	var out store.Reminder
 	err := s.DB.WithTx(ctx, func(tx *sql.Tx) error {
+		var err error
+		out, err = s.create(ctx, tx, in, createdBy)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) create(ctx context.Context, tx *sql.Tx, in Input, createdBy int64) (store.Reminder, error) {
+	var out store.Reminder
+	err := func() error {
 		q := store.New(tx)
 		veh, err := vehicles.Get(ctx, q, in.VehicleID)
 		if err != nil {
@@ -170,7 +182,7 @@ func (s *Service) Create(ctx context.Context, in Input, createdBy int64) (store.
 		if err := checkCategory(ctx, q, in.ServiceCategoryID, true); err != nil {
 			return err
 		}
-		if in.ServiceCategoryID != nil && in.IntervalKm == nil && in.IntervalMonths == nil && in.IntervalDays == nil {
+		if !in.noDefaults && in.ServiceCategoryID != nil && in.IntervalKm == nil && in.IntervalMonths == nil && in.IntervalDays == nil {
 			c, err := q.GetCategory(ctx, *in.ServiceCategoryID)
 			if err != nil {
 				return err
@@ -231,7 +243,7 @@ func (s *Service) Create(ctx context.Context, in Input, createdBy int64) (store.
 		}
 		out, err = q.GetReminder(ctx, r.ID)
 		return err
-	})
+	}()
 	return out, err
 }
 

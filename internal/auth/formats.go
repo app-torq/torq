@@ -21,6 +21,7 @@ var formatChoices = map[string][]string{
 	"torque_unit":       {"nm", "lbft"},
 	"pressure_unit":     {"bar", "psi", "kpa"},
 	"displacement_unit": {"cc", "l", "ci"},
+	"length_unit":       {"mm", "in"},
 }
 
 // Validate normalizes the currency code and reports invalid choices. Field
@@ -32,6 +33,7 @@ func (f *Formats) Validate(v *apperr.Validation, prefix string) {
 		"date_format": f.DateFormat, "number_format": f.NumberFormat, "time_format": f.TimeFormat,
 		"power_unit": f.PowerUnit, "distance_unit": f.DistanceUnit, "volume_unit": f.VolumeUnit,
 		"torque_unit": f.TorqueUnit, "pressure_unit": f.PressureUnit, "displacement_unit": f.DisplacementUnit,
+		"length_unit": f.LengthUnit,
 	} {
 		v.Check(!slices.Contains(formatChoices[field], value), prefix+field, "validation.invalid_choice")
 	}
@@ -43,7 +45,7 @@ func DefaultsFromStore(c store.InstanceSetting) Formats {
 		DateFormat: c.DefaultDateFormat, NumberFormat: c.DefaultNumberFormat, TimeFormat: c.DefaultTimeFormat,
 		CurrencyCode: c.DefaultCurrencyCode, PowerUnit: c.DefaultPowerUnit, DistanceUnit: c.DefaultDistanceUnit,
 		VolumeUnit: c.DefaultVolumeUnit, TorqueUnit: c.DefaultTorqueUnit, PressureUnit: c.DefaultPressureUnit,
-		DisplacementUnit: c.DefaultDisplacementUnit,
+		DisplacementUnit: c.DefaultDisplacementUnit, LengthUnit: c.DefaultLengthUnit,
 	}
 }
 
@@ -58,6 +60,6 @@ func SaveDefaults(ctx context.Context, q *store.Queries, f Formats) (store.Insta
 		DefaultDateFormat: f.DateFormat, DefaultNumberFormat: f.NumberFormat, DefaultTimeFormat: f.TimeFormat,
 		DefaultCurrencyCode: f.CurrencyCode, DefaultPowerUnit: f.PowerUnit, DefaultDistanceUnit: f.DistanceUnit,
 		DefaultVolumeUnit: f.VolumeUnit, DefaultTorqueUnit: f.TorqueUnit, DefaultPressureUnit: f.PressureUnit,
-		DefaultDisplacementUnit: f.DisplacementUnit,
+		DefaultDisplacementUnit: f.DisplacementUnit, DefaultLengthUnit: f.LengthUnit,
 	})
 }
