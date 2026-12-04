@@ -5,14 +5,19 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"os"
+	"path/filepath"
 	"time"
 
+	"github.com/app-torq/torq/internal/accessories"
+	"github.com/app-torq/torq/internal/attachments"
 	"github.com/app-torq/torq/internal/auth"
 	"github.com/app-torq/torq/internal/clock"
 	"github.com/app-torq/torq/internal/config"
 	"github.com/app-torq/torq/internal/db"
+	"github.com/app-torq/torq/internal/notify"
 	"github.com/app-torq/torq/internal/reminders"
 	"github.com/app-torq/torq/internal/repairs"
 	"github.com/app-torq/torq/internal/servicelog"
@@ -30,8 +35,9 @@ const (
 //
 // Without flags it creates the quickstart V7 dataset (one vehicle with 2026
 // services totalling €420, completed repairs totalling €1,180 and readings
-// from 205,000 to 225,000 km) plus showcase vehicles and projects for the
-// public demo. With --vehicles/--years it generates bulk history for
+// from 205,000 to 225,000 km) plus showcase vehicles, projects, accessories,
+// attachments, users and links for the public demo, where uploads, accounts,
+// share links and webhooks can't be created. With --vehicles/--years it generates bulk history for
 // footprint checks (quickstart V9).
 func seedDemo(args []string) error {
 	if os.Getenv("TORQ_ENABLE_SEED") != "true" {
@@ -82,7 +88,18 @@ func seedDemo(args []string) error {
 	if err != nil {
 		return err
 	}
-	return seedShowcase(ctx, clk, veh, svc, rep, rem, c220)
+	sc, err := seedShowcase(ctx, clk, veh, svc, rep, rem, c220)
+	if err != nil {
+		return err
+	}
+	return seedFeatures(ctx, featureDeps{
+		db: d, clk: clk, veh: veh, svc: svc, rep: rep, rem: rem, users: users,
+		roles: &auth.Roles{DB: d, Clock: clock.System{}},
+		acc:   &accessories.Service{DB: d, Clock: clk, Vehicles: veh},
+		// Demo mode turns uploads off (MaxUploadMB 0); the seed brings its own files.
+		files: &attachments.Store{DB: d, Clock: clock.System{}, Dir: filepath.Join(cfg.DataDir, "attachments"), MaxBytes: 10 << 20, MaxMB: 10, Log: slog.Default()},
+		hooks: &notify.Service{DB: d, Clock: clock.System{}},
+	}, sc)
 }
 
 func i64(v int64) *int64 { return &v }
