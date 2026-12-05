@@ -133,3 +133,30 @@ DELETE FROM odometer_readings WHERE repair_log_id = ?;
 
 -- name: LinkReadingToRepair :exec
 UPDATE odometer_readings SET repair_log_id = ? WHERE id = ?;
+
+-- name: CreateWorkLogEntry :one
+INSERT INTO repair_work_log (repair_log_id, logged_on, note, duration_minutes, created_by, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+RETURNING *;
+
+-- name: GetWorkLogEntry :one
+SELECT * FROM repair_work_log WHERE id = ?;
+
+-- name: UpdateWorkLogEntry :one
+UPDATE repair_work_log
+SET logged_on = ?, note = ?, duration_minutes = ?, updated_at = ?
+WHERE id = ?
+RETURNING *;
+
+-- name: DeleteWorkLogEntry :exec
+DELETE FROM repair_work_log WHERE id = ?;
+
+-- name: ListWorkLogEntries :many
+SELECT * FROM repair_work_log WHERE repair_log_id = ? ORDER BY logged_on ASC, id ASC;
+
+-- name: RepairWorkLogTotals :many
+SELECT repair_log_id,
+       CAST(COALESCE(SUM(duration_minutes), 0) AS INTEGER) AS total_minutes
+FROM repair_work_log
+WHERE repair_log_id IN (sqlc.slice(ids))
+GROUP BY repair_log_id;

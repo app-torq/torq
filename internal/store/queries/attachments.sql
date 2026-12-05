@@ -1,7 +1,7 @@
 -- name: CreateAttachment :one
 INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id,
-                         repair_log_id, spec_entry_id, accessory_id, caption, uploaded_by, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                         repair_log_id, spec_entry_id, accessory_id, work_log_entry_id, caption, uploaded_by, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetAttachment :one

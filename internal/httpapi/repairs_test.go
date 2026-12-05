@@ -16,12 +16,12 @@ type repairResp struct {
 	Repair repairJSON `json:"repair"`
 }
 
-func (c *client) upload(path, filename string, content []byte, caption string) *httptest.ResponseRecorder {
+func (c *client) uploadFields(path, filename string, content []byte, fields map[string]string) *httptest.ResponseRecorder {
 	c.e.t.Helper()
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
-	if caption != "" {
-		_ = mw.WriteField("caption", caption)
+	for k, v := range fields {
+		_ = mw.WriteField(k, v)
 	}
 	fw, _ := mw.CreateFormFile("file", filename)
 	_, _ = fw.Write(content)
@@ -35,6 +35,15 @@ func (c *client) upload(path, filename string, content []byte, caption string) *
 	rec := httptest.NewRecorder()
 	c.e.h.ServeHTTP(rec, req)
 	return rec
+}
+
+func (c *client) upload(path, filename string, content []byte, caption string) *httptest.ResponseRecorder {
+	c.e.t.Helper()
+	var fields map[string]string
+	if caption != "" {
+		fields = map[string]string{"caption": caption}
+	}
+	return c.uploadFields(path, filename, content, fields)
 }
 
 var testPDF = []byte("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n")
@@ -222,4 +231,141 @@ func TestRepairInputBounds(t *testing.T) {
 	}
 	c.call(http.MethodPost, base+"/status", map[string]any{"status": "completed", "completed_on": "2026-10-30", "completion_odometer_km": 216000}, http.StatusOK, nil)
 	c.errorCode(http.MethodPatch, base, map[string]any{"title": "Bounds", "completion_odometer_km": -5}, http.StatusUnprocessableEntity)
+}
+
+func TestWorkLogHTTP(t *testing.T) {
+	e := newEnv(t)
+	c := e.admin()
+	v := createVehicle(t, c, 215200)
+
+	var p1, p2 repairResp
+	c.call(http.MethodPost, "/repairs", map[string]any{"vehicle_id": v.ID, "title": "Project One"}, http.StatusCreated, &p1)
+	c.call(http.MethodPost, "/repairs", map[string]any{"vehicle_id": v.ID, "title": "Project Two"}, http.StatusCreated, &p2)
+	if len(p1.Repair.WorkLog) != 0 || p1.Repair.TotalMinutes != 0 {
+		t.Fatalf("initial work_log %+v total=%d", p1.Repair.WorkLog, p1.Repair.TotalMinutes)
+	}
+	base1 := "/repairs/" + itoa(p1.Repair.ID)
+
+	type entryResp struct {
+		Entry workLogEntryJSON `json:"entry"`
+	}
+	// Works on planned project.
+	var e1, e2, other entryResp
+	c.call(http.MethodPost, base1+"/work-log", map[string]any{
+		"logged_on": "2026-10-20", "note": "Pulled valve cover", "duration_minutes": 90,
+	}, http.StatusCreated, &e1)
+	c.call(http.MethodPost, base1+"/work-log", map[string]any{
+		"logged_on": "2026-10-15", "note": "Ordered gasket set",
+	}, http.StatusCreated, &e2)
+	c.call(http.MethodPost, "/repairs/"+itoa(p2.Repair.ID)+"/work-log", map[string]any{
+		"logged_on": "2026-10-21", "note": "Other project work", "duration_minutes": 45,
+	}, http.StatusCreated, &other)
+
+	// Detail sorts oldest first and sums durations; list includes total_minutes.
+	var got repairResp
+	c.call(http.MethodGet, base1, nil, http.StatusOK, &got)
+	if got.Repair.TotalMinutes != 90 || len(got.Repair.WorkLog) != 2 || got.Repair.WorkLog[0].ID != e2.Entry.ID || got.Repair.WorkLog[1].ID != e1.Entry.ID {
+		t.Fatalf("detail %+v", got.Repair)
+	}
+	var list listResponse[repairSummaryJSON]
+	c.call(http.MethodGet, "/repairs?vehicle_id="+itoa(v.ID), nil, http.StatusOK, &list)
+	totals := map[int64]int64{}
+	for _, it := range list.Items {
+		totals[it.ID] = it.TotalMinutes
+	}
+	if totals[p1.Repair.ID] != 90 || totals[p2.Repair.ID] != 45 {
+		t.Fatalf("list totals %+v", totals)
+	}
+
+	// Complete project: work log edits/adds/deletes still work on completed projects.
+	c.call(http.MethodPost, base1+"/status", map[string]any{
+		"status": "completed", "completed_on": "2026-10-30", "completion_odometer_km": 216000,
+	}, http.StatusOK, nil)
+	var e3 entryResp
+	c.call(http.MethodPost, base1+"/work-log", map[string]any{
+		"logged_on": "2026-10-30", "note": "Final test drive", "duration_minutes": 30,
+	}, http.StatusCreated, &e3)
+
+	// PATCH preserves omitted fields and clears duration_minutes when explicit null.
+	var patched entryResp
+	c.call(http.MethodPatch, "/repair-work-log/"+itoa(e1.Entry.ID), map[string]any{"note": "Pulled & cleaned valve cover"}, http.StatusOK, &patched)
+	if patched.Entry.LoggedOn != "2026-10-20" || patched.Entry.DurationMinutes == nil || *patched.Entry.DurationMinutes != 90 || patched.Entry.Note != "Pulled & cleaned valve cover" {
+		t.Fatalf("patched %+v", patched.Entry)
+	}
+	c.call(http.MethodPatch, "/repair-work-log/"+itoa(e1.Entry.ID), map[string]any{"duration_minutes": nil}, http.StatusOK, &patched)
+	if patched.Entry.DurationMinutes != nil {
+		t.Fatalf("expected cleared duration, got %+v", patched.Entry)
+	}
+
+	// Upload photo linked to work log entry.
+	rec := c.uploadFields(base1+"/attachments", "cover.pdf", testPDF, map[string]string{
+		"caption": "Valve cover", "work_log_entry_id": itoa(e1.Entry.ID),
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("linked upload %d %s", rec.Code, rec.Body)
+	}
+	var att struct {
+		Attachment attachmentJSON `json:"attachment"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &att)
+	if att.Attachment.WorkLogEntryID == nil || *att.Attachment.WorkLogEntryID != e1.Entry.ID {
+		t.Fatalf("attachment %+v", att.Attachment)
+	}
+
+	// Reject entry from another project, nonexistent entry, and invalid ID without writing files.
+	countFiles := func() int {
+		n := 0
+		_ = filepath.Walk(filepath.Join(e.cfg.DataDir, "attachments"), func(_ string, info os.FileInfo, _ error) error {
+			if info != nil && !info.IsDir() {
+				n++
+			}
+			return nil
+		})
+		return n
+	}
+	for _, tc := range []struct {
+		id   string
+		code string
+	}{
+		{itoa(other.Entry.ID), "repair.work_log_wrong_project"},
+		{"999999", "repair.work_log_wrong_project"},
+		{"0", "validation.positive"},
+		{"-2", "validation.positive"},
+		{"abc", "validation.positive"},
+	} {
+		bad := c.uploadFields(base1+"/attachments", "bad.pdf", testPDF, map[string]string{"work_log_entry_id": tc.id})
+		if bad.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("work_log_entry_id=%s: status %d, want 422 (%s)", tc.id, bad.Code, bad.Body)
+		}
+		var errBody struct {
+			Error struct {
+				Code   string            `json:"code"`
+				Fields map[string]string `json:"fields"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(bad.Body.Bytes(), &errBody)
+		if errBody.Error.Code != "validation.failed" || errBody.Error.Fields["work_log_entry_id"] != tc.code {
+			t.Fatalf("work_log_entry_id=%s: err=%+v, want %s", tc.id, errBody.Error, tc.code)
+		}
+	}
+	if countFiles() != 1 {
+		t.Fatalf("files on disk = %d, want 1", countFiles())
+	}
+
+	// Deleting the work log entry keeps the attachment on the project with work_log_entry_id cleared.
+	c.call(http.MethodDelete, "/repair-work-log/"+itoa(e1.Entry.ID), nil, http.StatusNoContent, nil)
+	c.call(http.MethodGet, base1, nil, http.StatusOK, &got)
+	if len(got.Repair.Attachments) != 1 || got.Repair.Attachments[0].WorkLogEntryID != nil {
+		t.Fatalf("attachments after entry delete: %+v", got.Repair.Attachments)
+	}
+	if got.Repair.TotalMinutes != 30 {
+		t.Fatalf("total_minutes after delete = %d, want 30", got.Repair.TotalMinutes)
+	}
+
+	// Deleting the project cascades work log entries and attachment files.
+	c.call(http.MethodDelete, base1, nil, http.StatusNoContent, nil)
+	if countFiles() != 0 {
+		t.Fatalf("files on disk after project delete = %d, want 0", countFiles())
+	}
+	c.errorCode(http.MethodPatch, "/repair-work-log/"+itoa(e2.Entry.ID), map[string]any{"note": "gone"}, http.StatusNotFound)
 }

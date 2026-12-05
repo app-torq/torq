@@ -60,19 +60,38 @@ type repairSummaryJSON struct {
 	Tags                       []string           `json:"tags"`
 	PartsTotalCents            int64              `json:"parts_total_cents"`
 	PartStatusCounts           map[string]int64   `json:"part_status_counts"`
+	TotalMinutes               int64              `json:"total_minutes"`
 	UpdatedAt                  string             `json:"updated_at"`
+}
+
+type workLogEntryJSON struct {
+	ID              int64  `json:"id"`
+	RepairLogID     int64  `json:"repair_log_id"`
+	LoggedOn        string `json:"logged_on"`
+	Note            string `json:"note"`
+	DurationMinutes *int64 `json:"duration_minutes"`
+	CreatedAt       string `json:"created_at"`
+	UpdatedAt       string `json:"updated_at"`
+}
+
+func toWorkLogEntryJSON(e store.RepairWorkLog) workLogEntryJSON {
+	return workLogEntryJSON{
+		ID: e.ID, RepairLogID: e.RepairLogID, LoggedOn: e.LoggedOn, Note: e.Note,
+		DurationMinutes: intPtr(e.DurationMinutes), CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt,
+	}
 }
 
 type repairJSON struct {
 	repairSummaryJSON
-	Symptom        string           `json:"symptom"`
-	RootCause      string           `json:"root_cause"`
-	ProcedureNotes string           `json:"procedure_notes"`
-	SpecialTools   string           `json:"special_tools"`
-	TorqueSpecs    []torqueSpecJSON `json:"torque_specs"`
-	Parts          []partJSON       `json:"parts"`
-	Attachments    []attachmentJSON `json:"attachments"`
-	CreatedAt      string           `json:"created_at"`
+	Symptom        string             `json:"symptom"`
+	RootCause      string             `json:"root_cause"`
+	ProcedureNotes string             `json:"procedure_notes"`
+	SpecialTools   string             `json:"special_tools"`
+	TorqueSpecs    []torqueSpecJSON   `json:"torque_specs"`
+	Parts          []partJSON         `json:"parts"`
+	WorkLog        []workLogEntryJSON `json:"work_log"`
+	Attachments    []attachmentJSON   `json:"attachments"`
+	CreatedAt      string             `json:"created_at"`
 }
 
 func toRepairSummary(r repairs.Repair) repairSummaryJSON {
@@ -87,7 +106,7 @@ func toRepairSummary(r repairs.Repair) repairSummaryJSON {
 		ID: r.ID, VehicleID: r.VehicleID, Title: r.Title, Status: r.Status, PriorityID: intPtr(r.PriorityID), StartedOn: strPtr(r.StartedOn),
 		CompletedOn: strPtr(r.CompletedOn), CompletionOdometerKm: intPtr(r.CompletionOdometerKm), FaultCodes: codes, Tags: tags,
 		CompletionOdometerRecorded: r.CompletionOdometerRecorded == 1, CompletionMeterReadings: readingsOut(r.CompletionMeterReadings),
-		PartsTotalCents: r.Totals.TotalCents, PartStatusCounts: r.Totals.StatusCounts, UpdatedAt: r.UpdatedAt,
+		PartsTotalCents: r.Totals.TotalCents, PartStatusCounts: r.Totals.StatusCounts, TotalMinutes: r.TotalMinutes, UpdatedAt: r.UpdatedAt,
 	}
 }
 
@@ -95,13 +114,16 @@ func (s *Server) toRepairJSON(ctx context.Context, r repairs.Repair) (repairJSON
 	out := repairJSON{
 		repairSummaryJSON: toRepairSummary(r), Symptom: r.Symptom, RootCause: r.RootCause,
 		ProcedureNotes: r.ProcedureNotes, SpecialTools: r.SpecialTools, CreatedAt: r.CreatedAt,
-		TorqueSpecs: []torqueSpecJSON{}, Parts: []partJSON{},
+		TorqueSpecs: []torqueSpecJSON{}, Parts: []partJSON{}, WorkLog: []workLogEntryJSON{},
 	}
 	for _, ts := range r.TorqueSpecs {
 		out.TorqueSpecs = append(out.TorqueSpecs, torqueSpecJSON{Label: ts.Label, ValueNm: ts.ValueNm, Note: ts.Note})
 	}
 	for _, p := range r.Parts {
 		out.Parts = append(out.Parts, toPartJSON(p))
+	}
+	for _, e := range r.WorkLog {
+		out.WorkLog = append(out.WorkLog, toWorkLogEntryJSON(e))
 	}
 	var err error
 	out.Attachments, err = s.repairAttachments(ctx, r.ID)
@@ -480,4 +502,88 @@ func (s *Server) pathPart(r *http.Request) (int64, error) {
 		return 0, err
 	}
 	return id, s.guardRepair(r, p.RepairLogID)
+}
+
+type workLogInput struct {
+	LoggedOn        string `json:"logged_on"`
+	Note            string `json:"note"`
+	DurationMinutes *int64 `json:"duration_minutes"`
+}
+
+func (in workLogInput) domain() repairs.WorkLogInput {
+	return repairs.WorkLogInput{LoggedOn: in.LoggedOn, Note: in.Note, DurationMinutes: in.DurationMinutes}
+}
+
+func (s *Server) createWorkLogEntry(w http.ResponseWriter, r *http.Request) error {
+	id, err := s.pathRepair(r)
+	if err != nil {
+		return err
+	}
+	if !visibilityOf(r.Context()).notes {
+		return apperr.Forbidden("auth.forbidden")
+	}
+	var in workLogInput
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	e, err := s.repairs.CreateWorkLogEntry(r.Context(), id, currentUser(r).ID, in.domain())
+	if err != nil {
+		return err
+	}
+	j := toWorkLogEntryJSON(e)
+	visibilityOf(r.Context()).workLogEntry(&j)
+	writeJSON(w, http.StatusCreated, map[string]any{"entry": j})
+	return nil
+}
+
+func (s *Server) updateWorkLogEntry(w http.ResponseWriter, r *http.Request) error {
+	id, err := s.pathWorkLogEntry(r)
+	if err != nil {
+		return err
+	}
+	cur, err := s.repairs.GetWorkLogEntry(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	in := workLogInput{LoggedOn: cur.LoggedOn, Note: cur.Note, DurationMinutes: intPtr(cur.DurationMinutes)}
+	if err := decodeJSON(w, r, &in); err != nil {
+		return err
+	}
+	if !visibilityOf(r.Context()).notes {
+		in.Note = cur.Note // can't change what it can't see (#49)
+	}
+	e, err := s.repairs.UpdateWorkLogEntry(r.Context(), id, in.domain())
+	if err != nil {
+		return err
+	}
+	j := toWorkLogEntryJSON(e)
+	visibilityOf(r.Context()).workLogEntry(&j)
+	writeJSON(w, http.StatusOK, map[string]any{"entry": j})
+	return nil
+}
+
+func (s *Server) deleteWorkLogEntry(w http.ResponseWriter, r *http.Request) error {
+	id, err := s.pathWorkLogEntry(r)
+	if err != nil {
+		return err
+	}
+	if err := s.repairs.DeleteWorkLogEntry(r.Context(), id); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// pathWorkLogEntry parses the {id} wildcard as a work log entry and checks the
+// project's vehicle for the route's permission.
+func (s *Server) pathWorkLogEntry(r *http.Request) (int64, error) {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return 0, err
+	}
+	e, err := s.repairs.GetWorkLogEntry(r.Context(), id)
+	if err != nil {
+		return 0, err
+	}
+	return id, s.guardRepair(r, e.RepairLogID)
 }

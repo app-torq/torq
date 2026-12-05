@@ -26,6 +26,7 @@ type showcaseProject struct {
 	in       repairs.Input
 	priority string // built-in key, "default", or "" for none
 	parts    []repairs.PartInput
+	workLog  []repairs.WorkLogInput
 	// completedOn and completionKm complete the project when set.
 	completedOn  string
 	completionKm int64
@@ -139,6 +140,11 @@ func seedShowcase(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, 
 				{Name: "Front brake pads", AftermarketBrand: "Brembo", AftermarketPartNumber: "P 83 027", Quantity: 1, UnitCostCents: i64(8900), Status: "ordered"},
 				{Name: "Front brake discs", AftermarketBrand: "Brembo", AftermarketPartNumber: "09.5802.21", Quantity: 2, UnitCostCents: i64(7450), Status: "in_stock"},
 				{Name: "Brake fluid DOT 5.1, 1 L", AftermarketBrand: "ATE", Quantity: 1, UnitCostCents: i64(1890), Status: "in_stock"},
+			},
+			workLog: []repairs.WorkLogInput{
+				{LoggedOn: "2026-11-02", DurationMinutes: i64(90), Note: "Removed front calipers and measured rotor runout; inner pads worn to 2 mm and fluid dark."},
+				{LoggedOn: "2026-11-05", DurationMinutes: i64(120), Note: "Cleaned caliper slide surfaces, installed new Brembo front discs and torqued caliper brackets to 108 Nm."},
+				{LoggedOn: "2026-11-09", DurationMinutes: i64(60), Note: "Test-fitted wheel clearance; waiting for ordered Brembo pads before bleeding with DOT 5.1."},
 			}},
 		{in: repairs.Input{VehicleID: supra.ID, Title: "Sequential turbo vacuum lines", Status: repairs.StatusWaitingOnParts, StartedOn: "2026-10-25",
 			Symptom: "Boost spike around 4,000 rpm during the turbo transition.", RootCause: "Cracked vacuum lines on the actuator side.",
@@ -150,8 +156,13 @@ func seedShowcase(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, 
 			priority: "normal"},
 		{in: repairs.Input{VehicleID: supra.ID, Title: "Clutch replacement", Status: repairs.StatusPlanned, StartedOn: "2025-06-07",
 			Symptom: "Clutch slips in 3rd and 4th under full boost.", RootCause: "Worn clutch disc.", Tags: []string{"drivetrain", "clutch", "Exedy"}},
-			priority:    "high",
-			parts:       []repairs.PartInput{{Name: "Clutch kit", AftermarketBrand: "Exedy", AftermarketPartNumber: "TYK1501", Quantity: 1, UnitCostCents: i64(54900), Status: "installed"}},
+			priority: "high",
+			parts:    []repairs.PartInput{{Name: "Clutch kit", AftermarketBrand: "Exedy", AftermarketPartNumber: "TYK1501", Quantity: 1, UnitCostCents: i64(54900), Status: "installed"}},
+			workLog: []repairs.WorkLogInput{
+				{LoggedOn: "2025-06-07", DurationMinutes: i64(240), Note: "Drained gearbox oil, disconnected propshaft and exhaust mid-pipe, and pulled the transmission."},
+				{LoggedOn: "2025-06-08", DurationMinutes: i64(300), Note: "Resurfaced flywheel, torqued Exedy clutch disc and pressure plate with alignment tool, and reinstalled transmission."},
+				{LoggedOn: "2025-06-14", DurationMinutes: i64(150), Note: "Bled clutch hydraulic line, refilled transmission fluid, and road-tested under full boost with zero slip."},
+			},
 			completedOn: "2025-06-14", completionKm: 145100},
 		{in: repairs.Input{VehicleID: mustang.ID, Title: "Coil pack misfire, cylinder 2", Status: repairs.StatusInProgress, StartedOn: "2026-11-10",
 			Symptom: "Check engine light and a stumble under load.", FaultCodes: []string{"P0302", "P0300"}, Tags: []string{"ignition", "engine", "Motorcraft"}},
@@ -198,6 +209,11 @@ func seedShowcase(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, 
 		sc.projects[p.in.Title] = r.ID
 		for _, part := range p.parts {
 			if _, err := rep.CreatePart(ctx, r.ID, part); err != nil {
+				return sc, err
+			}
+		}
+		for _, wl := range p.workLog {
+			if _, err := rep.CreateWorkLogEntry(ctx, r.ID, 0, wl); err != nil {
 				return sc, err
 			}
 		}

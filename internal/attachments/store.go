@@ -46,11 +46,12 @@ type Store struct {
 
 // Owner identifies the single record an attachment belongs to.
 type Owner struct {
-	VehicleID    int64 // avatar only
-	ServiceLogID int64
-	RepairLogID  int64
-	SpecEntryID  int64
-	AccessoryID  int64
+	VehicleID      int64 // avatar only
+	ServiceLogID   int64
+	RepairLogID    int64
+	SpecEntryID    int64
+	AccessoryID    int64
+	WorkLogEntryID int64 // optional, only with RepairLogID
 }
 
 func nullID(id int64) sql.NullInt64 { return sql.NullInt64{Int64: id, Valid: id > 0} }
@@ -188,7 +189,8 @@ func (s *Store) Save(ctx context.Context, r io.Reader, originalName string, owne
 			StorageKey: key, OriginalName: SanitizeName(originalName), MimeType: mt, SizeBytes: written,
 			Purpose: purpose, VehicleID: nullID(owner.VehicleID), ServiceLogID: nullID(owner.ServiceLogID),
 			RepairLogID: nullID(owner.RepairLogID), SpecEntryID: nullID(owner.SpecEntryID), AccessoryID: nullID(owner.AccessoryID),
-			Caption: strings.TrimSpace(caption), UploadedBy: nullID(uploadedBy), CreatedAt: clock.Timestamp(now),
+			WorkLogEntryID: nullID(owner.WorkLogEntryID),
+			Caption:        strings.TrimSpace(caption), UploadedBy: nullID(uploadedBy), CreatedAt: clock.Timestamp(now),
 		})
 		return err
 	})

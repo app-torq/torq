@@ -289,3 +289,94 @@ func BenchmarkPDF(b *testing.B) {
 		}
 	}
 }
+
+func TestLayoutAndRenderWorkLog(t *testing.T) {
+	h := sampleHistory()
+	h.Repairs[0].TotalMinutes = 150
+	h.Repairs[0].WorkLog = []HistoryWorkLogEntry{
+		{LoggedOn: "2026-06-10", DurationMinutes: p(int64(90)), Note: "Removed intake manifold"},
+		{LoggedOn: "2026-06-11", DurationMinutes: nil, Note: "Soaked seized glow plug overnight"},
+		{LoggedOn: "2026-06-12", DurationMinutes: p(int64(60)), Note: "Installed new plug and torqued"},
+	}
+
+	// English with notes present.
+	enIn := input(h)
+	enText := Layout(enIn).Text()
+	for _, want := range []string{
+		"Time logged", "2 h 30 min", "Work log",
+		"2026-06-10 (1 h 30 min): Removed intake manifold",
+		"2026-06-11: Soaked seized glow plug overnight",
+		"2026-06-12 (1 h): Installed new plug and torqued",
+	} {
+		if !strings.Contains(enText, want) {
+			t.Errorf("EN layout missing %q in:\n%s", want, enText)
+		}
+	}
+	enBytes, err := RenderPDF(enIn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pdf.CheckStructure(enBytes, bytes.Count(enBytes, []byte("/Type /Page "))); err != nil {
+		t.Fatal(err)
+	}
+	enPDFText, err := pdf.ExtractText(enBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(enPDFText, "Time logged:") || !strings.Contains(enPDFText, "2 h 30 min") || !strings.Contains(enPDFText, "Work log:") || !strings.Contains(enPDFText, "Removed intake manifold") {
+		t.Errorf("EN rendered PDF missing work log content:\n%s", enPDFText)
+	}
+
+	// German with notes present.
+	deIn := input(h)
+	deIn.Locale = i18n.Locale{Lang: "de", DateFormat: "DD.MM.YYYY", NumberFormat: "comma", CurrencyCode: "EUR"}
+	deText := Layout(deIn).Text()
+	for _, want := range []string{
+		"Arbeitszeit", "2 h 30 min", "Arbeitsprotokoll",
+		"10.06.2026 (1 h 30 min): Removed intake manifold",
+		"11.06.2026: Soaked seized glow plug overnight",
+		"12.06.2026 (1 h): Installed new plug and torqued",
+	} {
+		if !strings.Contains(deText, want) {
+			t.Errorf("DE layout missing %q in:\n%s", want, deText)
+		}
+	}
+	deBytes, err := RenderPDF(deIn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pdf.CheckStructure(deBytes, bytes.Count(deBytes, []byte("/Type /Page "))); err != nil {
+		t.Fatal(err)
+	}
+	dePDFText, err := pdf.ExtractText(deBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(dePDFText, "Arbeitszeit:") || !strings.Contains(dePDFText, "2 h 30 min") || !strings.Contains(dePDFText, "Arbeitsprotokoll:") || !strings.Contains(dePDFText, "10.06.2026 (1 h 30 min): Removed intake manifold") {
+		t.Errorf("DE rendered PDF missing work log content:\n%s", dePDFText)
+	}
+
+	// Hidden notes: notes stripped, dates and durations kept, no trailing colons.
+	for i := range h.Repairs[0].WorkLog {
+		h.Repairs[0].WorkLog[i].Note = ""
+	}
+	h.Repairs[0].Procedure = ""
+	hiddenBytes, err := RenderPDF(input(h))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hiddenText, err := pdf.ExtractText(hiddenBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Time logged:", "2 h 30 min", "Work log:", "2026-06-10 (1 h 30 min)", "2026-06-11", "2026-06-12 (1 h)"} {
+		if !strings.Contains(hiddenText, want) {
+			t.Errorf("hidden-notes PDF missing %q:\n%s", want, hiddenText)
+		}
+	}
+	for _, gone := range []string{"Removed intake", "Soaked seized", "Installed new plug", "2026-06-10 (1 h 30 min):", "2026-06-11:", "2026-06-12 (1 h):"} {
+		if strings.Contains(hiddenText, gone) {
+			t.Errorf("hidden-notes PDF shows %q:\n%s", gone, hiddenText)
+		}
+	}
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createFormatter, hoursToInput, kwToPs, parseHours, parseMoneyToCents, parseNumber, toInputValue, type FormatPrefs } from './format'
 
 const units = (u: string) =>
-  ({ km: 'km', mi: 'mi', l: 'L', ml: 'mL', qt: 'qt', gal: 'gal', fl_oz: 'fl oz', nm: 'Nm', lbft: 'lb-ft', bar: 'bar', psi: 'psi', kpa: 'kPa', cc: 'cm³', ci: 'ci', kw: 'kW', ps: 'PS', hp: 'hp', h: 'h' })[u] ?? u
+  ({ km: 'km', mi: 'mi', l: 'L', ml: 'mL', qt: 'qt', gal: 'gal', fl_oz: 'fl oz', nm: 'Nm', lbft: 'lb-ft', bar: 'bar', psi: 'psi', kpa: 'kPa', cc: 'cm³', ci: 'ci', kw: 'kW', ps: 'PS', hp: 'hp', h: 'h', min: 'min' })[u] ?? u
 const nbsp = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ')
 
 const comma: FormatPrefs = { dateFormat: 'DD.MM.YYYY', numberFormat: 'comma', currencyCode: 'EUR', currencySymbol: null }
@@ -33,6 +33,21 @@ describe('createFormatter', () => {
     expect(nbsp(createFormatter(point, units).hours(1250.4))).toBe('1,250.4 h')
     expect(nbsp(createFormatter(point, units).hours(1262))).toBe('1,262 h')
     expect(nbsp(createFormatter(comma, units).hours(1250.4))).toBe('1.250,4 h')
+  })
+
+  it('formats durations in hours and minutes', () => {
+    const en = createFormatter(point, units)
+    const de = createFormatter(comma, units)
+    expect(nbsp(en.duration(45))).toBe('45 min')
+    expect(nbsp(en.duration(60))).toBe('1 h')
+    expect(nbsp(en.duration(90))).toBe('1 h 30 min')
+    expect(nbsp(en.duration(1500))).toBe('25 h')
+    expect(nbsp(en.duration(60000))).toBe('1,000 h')
+    expect(nbsp(de.duration(45))).toBe('45 min')
+    expect(nbsp(de.duration(60))).toBe('1 h')
+    expect(nbsp(de.duration(90))).toBe('1 h 30 min')
+    expect(nbsp(de.duration(1500))).toBe('25 h')
+    expect(nbsp(de.duration(60000))).toBe('1.000 h')
   })
 
   it('parses typed hours to tenths', () => {

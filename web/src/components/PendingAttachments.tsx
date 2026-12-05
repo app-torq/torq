@@ -35,12 +35,12 @@ export function usePendingAttachments() {
   const [progress, setProgress] = useState<Progress | null>(null)
 
   /** Uploads the queued files one by one and returns the ones that failed. */
-  const upload = async (path: string): Promise<FailedUpload[]> => {
+  const upload = async (path: string, fields: Record<string, string> = {}): Promise<FailedUpload[]> => {
     const failed: FailedUpload[] = []
     for (const [index, file] of files.entries()) {
       setProgress({ index, fraction: 0 })
       try {
-        await api.upload('POST', path, file, {}, (fraction) => { setProgress({ index, fraction }) })
+        await api.upload('POST', path, file, fields, (fraction) => { setProgress({ index, fraction }) })
       } catch (err) {
         failed.push({ name: file.name, error: errorText(err) })
       }

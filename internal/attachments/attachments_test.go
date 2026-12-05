@@ -131,3 +131,37 @@ func TestSaveDeleteCascadeAndSweep(t *testing.T) {
 		t.Fatalf("sweep %d %v", n, err)
 	}
 }
+
+func TestSaveWithWorkLogEntry(t *testing.T) {
+	s, _ := newStore(t, 1<<20)
+	ctx := context.Background()
+	w := store.New(s.DB.Writer)
+	rep, err := w.CreateRepair(ctx, store.CreateRepairParams{
+		VehicleID: 1, Title: "Brake job", Status: "in_progress", CreatedAt: "x", UpdatedAt: "x",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, err := w.CreateWorkLogEntry(ctx, store.CreateWorkLogEntryParams{
+		RepairLogID: rep.ID, LoggedOn: "2026-10-30", Note: "Removed caliper", CreatedAt: "x", UpdatedAt: "x",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	linked, err := s.Save(ctx, bytes.NewReader(pngBytes), "caliper.png", Owner{RepairLogID: rep.ID, WorkLogEntryID: entry.ID}, PurposeFile, "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !linked.WorkLogEntryID.Valid || linked.WorkLogEntryID.Int64 != entry.ID {
+		t.Fatalf("linked WorkLogEntryID = %+v, want %d", linked.WorkLogEntryID, entry.ID)
+	}
+
+	unlinked, err := s.Save(ctx, bytes.NewReader(pngBytes), "project.png", Owner{RepairLogID: rep.ID}, PurposeFile, "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unlinked.WorkLogEntryID.Valid {
+		t.Fatalf("unlinked WorkLogEntryID = %+v, want NULL", unlinked.WorkLogEntryID)
+	}
+}

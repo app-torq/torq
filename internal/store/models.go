@@ -46,20 +46,21 @@ type AccountToken struct {
 }
 
 type Attachment struct {
-	ID           int64
-	StorageKey   string
-	OriginalName string
-	MimeType     string
-	SizeBytes    int64
-	Purpose      string
-	VehicleID    sql.NullInt64
-	ServiceLogID sql.NullInt64
-	RepairLogID  sql.NullInt64
-	SpecEntryID  sql.NullInt64
-	Caption      string
-	UploadedBy   sql.NullInt64
-	CreatedAt    string
-	AccessoryID  sql.NullInt64
+	ID             int64
+	StorageKey     string
+	OriginalName   string
+	MimeType       string
+	SizeBytes      int64
+	Purpose        string
+	VehicleID      sql.NullInt64
+	ServiceLogID   sql.NullInt64
+	RepairLogID    sql.NullInt64
+	SpecEntryID    sql.NullInt64
+	Caption        string
+	UploadedBy     sql.NullInt64
+	CreatedAt      string
+	AccessoryID    sql.NullInt64
+	WorkLogEntryID sql.NullInt64
 }
 
 type CatalogKba struct {
@@ -325,6 +326,17 @@ type RepairTorqueSpec struct {
 	ValueNm     float64
 	Note        string
 	SortOrder   int64
+}
+
+type RepairWorkLog struct {
+	ID              int64
+	RepairLogID     int64
+	LoggedOn        string
+	Note            string
+	DurationMinutes sql.NullInt64
+	CreatedBy       sql.NullInt64
+	CreatedAt       string
+	UpdatedAt       string
 }
 
 type Role struct {

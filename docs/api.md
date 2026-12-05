@@ -531,6 +531,27 @@ corrected or deleted.
 - History exports have a top-level `service_plan[]`; the CSV appends `interval_km`, `interval_months` and
   `interval_hours`, filled on `service_plan` rows.
 
+### Work log for repair projects (API level 23)
+
+- Every repair project carries `total_minutes` (sum of all logged work log durations, `0` when none) on both
+  summaries (`GET /repairs`, dashboard open repairs) and project details (`GET /repairs/{id}`). Project details also
+  carry `work_log[]`, ordered oldest first (`logged_on ASC, id ASC`), where each entry has `id`, `repair_log_id`,
+  `logged_on` (`YYYY-MM-DD`, not in the future), `note` (1–10,000 characters), `duration_minutes` (`1`–`1440` or
+  `null`), `created_at` and `updated_at`.
+- `POST /repairs/{id}/work-log` adds an entry (`201 {"entry": ...}`), `PATCH /repair-work-log/{id}` updates it
+  (`200 {"entry": ...}`; omitted fields keep their value and `"duration_minutes": null` clears it), and
+  `DELETE /repair-work-log/{id}` removes it (`204`). All three require `repairs.write` on the project's vehicle and
+  bump the project's `updated_at`. Entries can be added in every project status.
+- Roles without `notes.view` still see `logged_on`, `duration_minutes` and `total_minutes`, with `note` returned as
+  `""`; they receive `403 auth.forbidden` on `POST /repairs/{id}/work-log`, and `PATCH` keeps the stored note
+  untouched.
+- Photos stay owned by the repair project and can be linked to a work log entry: `POST /repairs/{id}/attachments`
+  accepts an optional multipart `work_log_entry_id` field before `file` (entries belonging to another project are
+  rejected with `422` and `repair.work_log_wrong_project`). Linked attachments carry `work_log_entry_id` on
+  `Attachment`. Deleting a work log entry clears `work_log_entry_id` and keeps the photos on the project.
+- History exports (`HistoryRepair`) include `total_minutes` and `work_log[]` for completed projects, omitting entry
+  notes when `include_notes=0` or the caller lacks `notes.view`. Public share links continue to exclude repairs.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

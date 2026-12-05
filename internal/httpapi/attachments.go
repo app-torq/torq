@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/app-torq/torq/internal/apperr"
@@ -17,13 +18,14 @@ import (
 )
 
 type attachmentJSON struct {
-	ID           int64  `json:"id"`
-	OriginalName string `json:"original_name"`
-	MimeType     string `json:"mime_type"`
-	SizeBytes    int64  `json:"size_bytes"`
-	Caption      string `json:"caption"`
-	URL          string `json:"url"`
-	CreatedAt    string `json:"created_at"`
+	ID             int64  `json:"id"`
+	OriginalName   string `json:"original_name"`
+	MimeType       string `json:"mime_type"`
+	SizeBytes      int64  `json:"size_bytes"`
+	Caption        string `json:"caption"`
+	WorkLogEntryID *int64 `json:"work_log_entry_id,omitempty"`
+	URL            string `json:"url"`
+	CreatedAt      string `json:"created_at"`
 }
 
 func attachmentURL(id int64) string { return "/api/v1/attachments/" + strconv.FormatInt(id, 10) }
@@ -31,7 +33,7 @@ func attachmentURL(id int64) string { return "/api/v1/attachments/" + strconv.Fo
 func toAttachmentJSON(a store.Attachment) attachmentJSON {
 	return attachmentJSON{
 		ID: a.ID, OriginalName: a.OriginalName, MimeType: a.MimeType, SizeBytes: a.SizeBytes,
-		Caption: a.Caption, URL: attachmentURL(a.ID), CreatedAt: a.CreatedAt,
+		Caption: a.Caption, WorkLogEntryID: intPtr(a.WorkLogEntryID), URL: attachmentURL(a.ID), CreatedAt: a.CreatedAt,
 	}
 }
 
@@ -87,8 +89,8 @@ func (s *Server) collectSpecEntryFiles(id int64) func(context.Context, *sql.Tx) 
 
 func (s *Server) removeFiles(keys []string) { s.files.RemoveFiles(keys) }
 
-// receiveUpload streams the multipart "file" part (with an optional preceding
-// "caption" field) into the attachment store.
+// receiveUpload streams the multipart "file" part (with optional preceding
+// "caption" and "work_log_entry_id" fields) into the attachment store.
 func (s *Server) receiveUpload(w http.ResponseWriter, r *http.Request, owner attachments.Owner, purpose string) (store.Attachment, error) {
 	r.Body = http.MaxBytesReader(w, r.Body, s.Config.MaxUploadBytes()+1<<20)
 	mr, err := r.MultipartReader()
@@ -115,6 +117,37 @@ func (s *Server) receiveUpload(w http.ResponseWriter, r *http.Request, owner att
 				return store.Attachment{}, apperr.BadRequest("request.malformed")
 			}
 			caption = string(b)
+		case "work_log_entry_id":
+			b, err := io.ReadAll(io.LimitReader(part, 64))
+			if err != nil {
+				return store.Attachment{}, apperr.BadRequest("request.malformed")
+			}
+			if owner.RepairLogID > 0 {
+				raw := strings.TrimSpace(string(b))
+				if raw != "" {
+					entryID, err := strconv.ParseInt(raw, 10, 64)
+					if err != nil || entryID <= 0 {
+						var v apperr.Validation
+						v.Add("work_log_entry_id", "validation.positive")
+						return store.Attachment{}, v.Err()
+					}
+					entry, err := s.repairs.GetWorkLogEntry(r.Context(), entryID)
+					if err != nil {
+						if e, ok := apperr.As(err); ok && e.Code == "not_found" {
+							var v apperr.Validation
+							v.Add("work_log_entry_id", "repair.work_log_wrong_project")
+							return store.Attachment{}, v.Err()
+						}
+						return store.Attachment{}, err
+					}
+					if entry.RepairLogID != owner.RepairLogID {
+						var v apperr.Validation
+						v.Add("work_log_entry_id", "repair.work_log_wrong_project")
+						return store.Attachment{}, v.Err()
+					}
+					owner.WorkLogEntryID = entryID
+				}
+			}
 		case "file":
 			return s.files.Save(r.Context(), part, part.FileName(), owner, purpose, caption, currentUser(r).ID)
 		}

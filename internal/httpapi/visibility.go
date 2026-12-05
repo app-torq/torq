@@ -73,10 +73,19 @@ func (v visibility) part(j *partJSON) {
 	}
 }
 
+func (v visibility) workLogEntry(j *workLogEntryJSON) {
+	if !v.notes {
+		j.Note = ""
+	}
+}
+
 func (v visibility) repair(j *repairJSON) {
 	v.repairSummary(&j.repairSummaryJSON)
 	for i := range j.Parts {
 		v.part(&j.Parts[i])
+	}
+	for i := range j.WorkLog {
+		v.workLogEntry(&j.WorkLog[i])
 	}
 	if !v.notes {
 		j.ProcedureNotes = ""

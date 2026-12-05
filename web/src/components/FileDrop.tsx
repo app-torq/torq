@@ -11,6 +11,7 @@ interface Props {
   /** API path, e.g. /repairs/3/attachments */
   path: string
   method?: 'POST' | 'PUT'
+  fields?: Record<string, string>
   imagesOnly?: boolean | undefined
   multiple?: boolean
   onUploaded: (a: Attachment | undefined) => void
@@ -21,7 +22,7 @@ const ACCEPT_ALL = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,
 const ACCEPT_IMAGES = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif'
 
 /** Drag-and-drop or picker upload with size pre-check and progress (research R18). */
-export function FileDrop({ path, method = 'POST', imagesOnly, multiple = true, onUploaded, compact }: Props) {
+export function FileDrop({ path, method = 'POST', fields, imagesOnly, multiple = true, onUploaded, compact }: Props) {
   const { t } = useTranslation()
   const { instance } = useSession()
   const errorText = useErrorText()
@@ -38,7 +39,7 @@ export function FileDrop({ path, method = 'POST', imagesOnly, multiple = true, o
       }
       try {
         setProgress(0)
-        const res = await api.upload<{ attachment?: Attachment }>(method, path, file, {}, setProgress)
+        const res = await api.upload<{ attachment?: Attachment }>(method, path, file, fields ?? {}, setProgress)
         onUploaded(res.attachment)
       } catch (err) {
         setError(errorText(err))

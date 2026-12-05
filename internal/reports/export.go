@@ -166,23 +166,31 @@ type HistoryPart struct {
 	Status                string `json:"status"`
 }
 
+type HistoryWorkLogEntry struct {
+	LoggedOn        string `json:"logged_on"`
+	DurationMinutes *int64 `json:"duration_minutes"`
+	Note            string `json:"note,omitempty"`
+}
+
 type HistoryRepair struct {
-	ID               int64               `json:"id"`
-	Title            string              `json:"title"`
-	StartedOn        *string             `json:"started_on"`
-	CompletedOn      string              `json:"completed_on"`
-	OdometerKm       int64               `json:"completion_odometer_km"`
-	OdometerRecorded bool                `json:"completion_odometer_recorded"`
-	MeterReadings    []HistoryReading    `json:"completion_meter_readings"`
-	Symptom          string              `json:"symptom"`
-	RootCause        string              `json:"root_cause"`
-	Procedure        string              `json:"procedure_notes,omitempty"`
-	SpecialTools     string              `json:"special_tools"`
-	FaultCodes       []string            `json:"fault_codes"`
-	TorqueSpecs      []HistoryTorque     `json:"torque_specs"`
-	Parts            []HistoryPart       `json:"parts"`
-	PartsTotal       *int64              `json:"parts_total_cents,omitempty"`
-	Attachments      []HistoryAttachment `json:"attachments"`
+	ID               int64                 `json:"id"`
+	Title            string                `json:"title"`
+	StartedOn        *string               `json:"started_on"`
+	CompletedOn      string                `json:"completed_on"`
+	OdometerKm       int64                 `json:"completion_odometer_km"`
+	OdometerRecorded bool                  `json:"completion_odometer_recorded"`
+	MeterReadings    []HistoryReading      `json:"completion_meter_readings"`
+	Symptom          string                `json:"symptom"`
+	RootCause        string                `json:"root_cause"`
+	Procedure        string                `json:"procedure_notes,omitempty"`
+	SpecialTools     string                `json:"special_tools"`
+	FaultCodes       []string              `json:"fault_codes"`
+	TorqueSpecs      []HistoryTorque       `json:"torque_specs"`
+	Parts            []HistoryPart         `json:"parts"`
+	PartsTotal       *int64                `json:"parts_total_cents,omitempty"`
+	TotalMinutes     int64                 `json:"total_minutes"`
+	WorkLog          []HistoryWorkLogEntry `json:"work_log"`
+	Attachments      []HistoryAttachment   `json:"attachments"`
 }
 
 // HistoryAccessory is an accessory with its reading at installation.
@@ -373,7 +381,8 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 		hr := HistoryRepair{ID: r.ID, Title: r.Title, StartedOn: ptrS(r.StartedOn), CompletedOn: r.CompletedOn.String,
 			OdometerKm: r.CompletionOdometerKm.Int64, OdometerRecorded: r.CompletionOdometerRecorded == 1,
 			MeterReadings: readingsOf(r.CompletionMeterReadings), Symptom: r.Symptom, RootCause: r.RootCause, SpecialTools: r.SpecialTools,
-			FaultCodes: r.FaultCodes, TorqueSpecs: []HistoryTorque{}, Parts: []HistoryPart{}, Attachments: attachmentsOf(atts)}
+			FaultCodes: r.FaultCodes, TorqueSpecs: []HistoryTorque{}, Parts: []HistoryPart{},
+			TotalMinutes: r.TotalMinutes, WorkLog: []HistoryWorkLogEntry{}, Attachments: attachmentsOf(atts)}
 		if hr.FaultCodes == nil {
 			hr.FaultCodes = []string{}
 		}
@@ -394,6 +403,16 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 				hp.UnitCostCents = ptrI(p.UnitCostCents)
 			}
 			hr.Parts = append(hr.Parts, hp)
+		}
+		for _, wl := range r.WorkLog {
+			entry := HistoryWorkLogEntry{
+				LoggedOn:        wl.LoggedOn,
+				DurationMinutes: ptrI(wl.DurationMinutes),
+			}
+			if opt.IncludeNotes {
+				entry.Note = wl.Note
+			}
+			hr.WorkLog = append(hr.WorkLog, entry)
 		}
 		h.Repairs = append(h.Repairs, hr)
 	}

@@ -168,6 +168,46 @@ func (q *Queries) CreateRepair(ctx context.Context, arg CreateRepairParams) (Rep
 	return i, err
 }
 
+const createWorkLogEntry = `-- name: CreateWorkLogEntry :one
+INSERT INTO repair_work_log (repair_log_id, logged_on, note, duration_minutes, created_by, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+RETURNING id, repair_log_id, logged_on, note, duration_minutes, created_by, created_at, updated_at
+`
+
+type CreateWorkLogEntryParams struct {
+	RepairLogID     int64
+	LoggedOn        string
+	Note            string
+	DurationMinutes sql.NullInt64
+	CreatedBy       sql.NullInt64
+	CreatedAt       string
+	UpdatedAt       string
+}
+
+func (q *Queries) CreateWorkLogEntry(ctx context.Context, arg CreateWorkLogEntryParams) (RepairWorkLog, error) {
+	row := q.db.QueryRowContext(ctx, createWorkLogEntry,
+		arg.RepairLogID,
+		arg.LoggedOn,
+		arg.Note,
+		arg.DurationMinutes,
+		arg.CreatedBy,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	var i RepairWorkLog
+	err := row.Scan(
+		&i.ID,
+		&i.RepairLogID,
+		&i.LoggedOn,
+		&i.Note,
+		&i.DurationMinutes,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const deleteFaultCodes = `-- name: DeleteFaultCodes :exec
 DELETE FROM repair_fault_codes WHERE repair_log_id = ?
 `
@@ -210,6 +250,15 @@ DELETE FROM repair_torque_specs WHERE repair_log_id = ?
 
 func (q *Queries) DeleteTorqueSpecs(ctx context.Context, repairLogID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteTorqueSpecs, repairLogID)
+	return err
+}
+
+const deleteWorkLogEntry = `-- name: DeleteWorkLogEntry :exec
+DELETE FROM repair_work_log WHERE id = ?
+`
+
+func (q *Queries) DeleteWorkLogEntry(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteWorkLogEntry, id)
 	return err
 }
 
@@ -261,6 +310,26 @@ func (q *Queries) GetRepair(ctx context.Context, id int64) (RepairLog, error) {
 		&i.UpdatedAt,
 		&i.PriorityID,
 		&i.CompletionOdometerRecorded,
+	)
+	return i, err
+}
+
+const getWorkLogEntry = `-- name: GetWorkLogEntry :one
+SELECT id, repair_log_id, logged_on, note, duration_minutes, created_by, created_at, updated_at FROM repair_work_log WHERE id = ?
+`
+
+func (q *Queries) GetWorkLogEntry(ctx context.Context, id int64) (RepairWorkLog, error) {
+	row := q.db.QueryRowContext(ctx, getWorkLogEntry, id)
+	var i RepairWorkLog
+	err := row.Scan(
+		&i.ID,
+		&i.RepairLogID,
+		&i.LoggedOn,
+		&i.Note,
+		&i.DurationMinutes,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -521,6 +590,42 @@ func (q *Queries) ListTorqueSpecs(ctx context.Context, repairLogID int64) ([]Rep
 	return items, nil
 }
 
+const listWorkLogEntries = `-- name: ListWorkLogEntries :many
+SELECT id, repair_log_id, logged_on, note, duration_minutes, created_by, created_at, updated_at FROM repair_work_log WHERE repair_log_id = ? ORDER BY logged_on ASC, id ASC
+`
+
+func (q *Queries) ListWorkLogEntries(ctx context.Context, repairLogID int64) ([]RepairWorkLog, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkLogEntries, repairLogID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RepairWorkLog{}
+	for rows.Next() {
+		var i RepairWorkLog
+		if err := rows.Scan(
+			&i.ID,
+			&i.RepairLogID,
+			&i.LoggedOn,
+			&i.Note,
+			&i.DurationMinutes,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const repairTotals = `-- name: RepairTotals :many
 SELECT repair_log_id,
        CAST(COALESCE(SUM(quantity * unit_cost_cents), 0) AS INTEGER) AS total_cents,
@@ -569,6 +674,52 @@ func (q *Queries) RepairTotals(ctx context.Context, ids []int64) ([]RepairTotals
 			&i.InStock,
 			&i.Installed,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const repairWorkLogTotals = `-- name: RepairWorkLogTotals :many
+SELECT repair_log_id,
+       CAST(COALESCE(SUM(duration_minutes), 0) AS INTEGER) AS total_minutes
+FROM repair_work_log
+WHERE repair_log_id IN (/*SLICE:ids*/?)
+GROUP BY repair_log_id
+`
+
+type RepairWorkLogTotalsRow struct {
+	RepairLogID  int64
+	TotalMinutes int64
+}
+
+func (q *Queries) RepairWorkLogTotals(ctx context.Context, ids []int64) ([]RepairWorkLogTotalsRow, error) {
+	query := repairWorkLogTotals
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RepairWorkLogTotalsRow{}
+	for rows.Next() {
+		var i RepairWorkLogTotalsRow
+		if err := rows.Scan(&i.RepairLogID, &i.TotalMinutes); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -768,6 +919,43 @@ func (q *Queries) UpdateRepair(ctx context.Context, arg UpdateRepairParams) (Rep
 		&i.UpdatedAt,
 		&i.PriorityID,
 		&i.CompletionOdometerRecorded,
+	)
+	return i, err
+}
+
+const updateWorkLogEntry = `-- name: UpdateWorkLogEntry :one
+UPDATE repair_work_log
+SET logged_on = ?, note = ?, duration_minutes = ?, updated_at = ?
+WHERE id = ?
+RETURNING id, repair_log_id, logged_on, note, duration_minutes, created_by, created_at, updated_at
+`
+
+type UpdateWorkLogEntryParams struct {
+	LoggedOn        string
+	Note            string
+	DurationMinutes sql.NullInt64
+	UpdatedAt       string
+	ID              int64
+}
+
+func (q *Queries) UpdateWorkLogEntry(ctx context.Context, arg UpdateWorkLogEntryParams) (RepairWorkLog, error) {
+	row := q.db.QueryRowContext(ctx, updateWorkLogEntry,
+		arg.LoggedOn,
+		arg.Note,
+		arg.DurationMinutes,
+		arg.UpdatedAt,
+		arg.ID,
+	)
+	var i RepairWorkLog
+	err := row.Scan(
+		&i.ID,
+		&i.RepairLogID,
+		&i.LoggedOn,
+		&i.Note,
+		&i.DurationMinutes,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }

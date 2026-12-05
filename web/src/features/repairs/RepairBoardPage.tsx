@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Columns3, List, Plus } from 'lucide-react'
+import { Clock, Columns3, List, Plus } from 'lucide-react'
 import { api } from '../../lib/api'
 import { useFormat } from '../../lib/useFormat'
 import { useErrorText } from '../../lib/errors'
@@ -222,9 +222,17 @@ function RepairCard({ repair: r, vehicle }: { repair: RepairSummary; vehicle: Ve
           {r.fault_codes.map((c) => <span key={c} className="rounded bg-amber-500/15 px-1 font-mono text-[11px] text-amber-200">{c}</span>)}
         </div>
       )}
-      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-zinc-400">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
         <span>{r.part_status_counts.needed + r.part_status_counts.ordered > 0 ? t('parts.countSummary', r.part_status_counts) : ''}</span>
-        <span className="tabular-nums">{r.parts_total_cents > 0 ? fmt.money(r.parts_total_cents) : ''}</span>
+        <div className="flex items-center gap-2 tabular-nums">
+          {r.total_minutes > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <Clock size={12} aria-hidden />
+              {fmt.duration(r.total_minutes)}
+            </span>
+          )}
+          {r.parts_total_cents > 0 && <span>{fmt.money(r.parts_total_cents)}</span>}
+        </div>
       </div>
       {canOn(vehicle, 'repairs.write') && <StatusMenu repair={r} onComplete={() => { setCompleting(true) }} />}
       {completing && <CompleteRepairDialog repair={r} onClose={() => { setCompleting(false) }} />}
@@ -276,6 +284,7 @@ function RepairTable({ items, vehicleById, showVehicle }: { items: RepairSummary
           <th>{t('fields.status')}</th>
           <th>{t('fields.faultCodes')}</th>
           <th>{t('fields.completedOn')}</th>
+          <th className="text-right">{t('workLog.totalTime')}</th>
           {seesCosts && <th className="text-right">{t('parts.total')}</th>}
         </tr>
       </thead>
@@ -293,6 +302,7 @@ function RepairTable({ items, vehicleById, showVehicle }: { items: RepairSummary
               <td><Badge tone={statusTone[r.status]}>{t(`statuses.${r.status}`)}</Badge></td>
               <td className="font-mono text-xs text-amber-200">{r.fault_codes.join(', ')}</td>
               <td className="tabular-nums text-zinc-400">{r.completed_on && r.status === 'completed' ? fmt.date(r.completed_on) : ''}</td>
+              <td className="text-right tabular-nums text-zinc-400">{r.total_minutes > 0 ? fmt.duration(r.total_minutes) : ''}</td>
               {seesCosts && <td className="text-right tabular-nums">{fmt.money(r.parts_total_cents)}</td>}
             </tr>
           )

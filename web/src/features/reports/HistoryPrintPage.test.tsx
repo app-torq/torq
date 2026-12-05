@@ -103,4 +103,42 @@ describe('HistoryPrintPage service plan and parts (#28)', () => {
     expect(screen.getByText('Spark plugs: NGK LMAR8A-9 · 2 plugs')).toBeInTheDocument()
     expect(screen.getByText('Sag: 35 mm / —')).toBeInTheDocument()
   })
+
+  it('renders repair work log entries and total time when present', async () => {
+    respond(() => ({
+      ...history,
+      repairs: [
+        {
+          id: 3,
+          title: 'Valve cover gasket',
+          started_on: '2026-10-01',
+          completed_on: '2026-10-03',
+          completion_odometer_km: 215000,
+          completion_odometer_recorded: true,
+          completion_meter_readings: [],
+          symptom: 'Oil smell',
+          root_cause: 'Hardened gasket',
+          special_tools: '',
+          fault_codes: [],
+          torque_specs: [],
+          parts: [],
+          total_minutes: 150,
+          work_log: [
+            { logged_on: '2026-10-01', duration_minutes: 90, note: 'Removed coils and cover' },
+            { logged_on: '2026-10-02', duration_minutes: null, note: 'Cleaned mating surface' },
+            { logged_on: '2026-10-03', duration_minutes: 60 },
+          ],
+        },
+      ],
+    }))
+    renderPage()
+    expect(await screen.findByText(/Valve cover gasket/)).toBeInTheDocument()
+    expect(screen.getByText('Time logged:')).toBeInTheDocument()
+    expect(screen.getByText('2 h 30 min')).toBeInTheDocument()
+    expect(screen.getByText('Work log:')).toBeInTheDocument()
+    expect(screen.getByText(/Removed coils and cover/)).toBeInTheDocument()
+    expect(screen.getByText(/Cleaned mating surface/)).toBeInTheDocument()
+    expect(screen.getByText(/1 h 30 min/)).toBeInTheDocument()
+    expect(screen.getByText('(1 h)')).toBeInTheDocument()
+  })
 })

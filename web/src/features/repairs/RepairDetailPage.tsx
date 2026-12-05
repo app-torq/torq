@@ -28,6 +28,7 @@ import { FaultCodeInput } from './FaultCodeInput'
 import { TagInput } from './TagInput'
 import { TagList } from './tags'
 import { PartsTable } from './PartsTable'
+import { WorkLogSection } from './WorkLogSection'
 import { BackLink } from '../../components/BackLink'
 import { canOn, useCan } from '../../lib/permissions'
 import { entryReading } from '../vehicles/readings'
@@ -106,6 +107,7 @@ export function RepairDetailPage() {
                 { label: t('fields.completedOn'), value: r.status === 'completed' && r.completed_on ? fmt.date(r.completed_on) : none },
                 { label: r.status === 'completed' && !r.completion_odometer_recorded ? t('fields.completionReading') : t('fields.completionOdometer'), value: r.status === 'completed' && r.completion_odometer_km !== null ? entryReading(fmt, odometerUnit(r.vehicle_id), r.completion_odometer_km, r.completion_odometer_recorded, r.completion_meter_readings) : none },
                 ...(seesCosts ? [{ label: t('parts.total'), value: <span className="tabular-nums">{fmt.money(r.parts_total_cents)}</span> }] : []),
+                { label: t('workLog.totalTime'), value: <span className="tabular-nums">{r.total_minutes > 0 ? fmt.duration(r.total_minutes) : none}</span> },
               ]}
             />
           </div>
@@ -170,6 +172,8 @@ export function RepairDetailPage() {
       {seesNotes && <Card title={t('sections.procedure')}>
         {r.procedure_notes ? <p className="whitespace-pre-wrap text-sm text-zinc-200">{r.procedure_notes}</p> : <p className="text-sm text-zinc-400">{none}</p>}
       </Card>}
+
+      <WorkLogSection repair={r} canEdit={canEdit} />
 
       <PartsTable repair={r} canEdit={canEdit} />
 

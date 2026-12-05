@@ -45,6 +45,7 @@
     "procedure": "Procedure",
     "reference": "Reference: torque & tools",
     "parts": "Parts (bill of materials)",
+    "workLog": "Work log",
     "attachments": "Photos, manuals & invoices"
   },
   "parts": {
@@ -158,5 +159,31 @@
     "deleteBody_one": "Remove this tag from its project?",
     "deleteBody_other": "Remove this tag from its {{count}} projects?",
     "deleteUnused": "No project uses this tag."
+  },
+  "workLog": {
+    "empty": "No work log entries yet.",
+    "totalTime": "Time logged",
+    "date": "Date",
+    "note": "What was done",
+    "notePlaceholder": "Write down what you did in this session…",
+    "timeSpent": "Time spent",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "hoursShort": "h",
+    "minutesShort": "min",
+    "timeHint": "Optional, up to 24 hours per entry.",
+    "timeRangeError": "Enter between 1 minute and 24 hours.",
+    "add": "Add entry",
+    "addHeading": "Log a session",
+    "editTitle": "Edit work log entry",
+    "deleteTitle": "Delete work log entry",
+    "deleteBody": "Delete the entry from {{date}}?",
+    "deleteKeepPhotos": "Photos attached to this entry stay on the project.",
+    "photos": "Photos",
+    "addPhotos": "Add photos",
+    "photosHint": "Photos also appear in the project's gallery and stay there if you delete this entry.",
+    "noteHidden": "Note hidden by your role.",
+    "entryCount_one": "{{count}} entry",
+    "entryCount_other": "{{count}} entries"
   }
 }

@@ -55,3 +55,30 @@ func TestFormatting(t *testing.T) {
 		t.Fatalf("fallback %q", got)
 	}
 }
+
+func TestDuration(t *testing.T) {
+	en := Default
+	de := Locale{Lang: "de", DateFormat: "DD.MM.YYYY", NumberFormat: "comma"}
+	cases := []struct {
+		minutes int64
+		enWant  string
+		deWant  string
+	}{
+		{-10, "0 min", "0 min"},
+		{0, "0 min", "0 min"},
+		{45, "45 min", "45 min"},
+		{60, "1 h", "1 h"},
+		{120, "2 h", "2 h"},
+		{150, "2 h 30 min", "2 h 30 min"},
+		{60000, "1,000 h", "1.000 h"},
+		{60015, "1,000 h 15 min", "1.000 h 15 min"},
+	}
+	for _, tc := range cases {
+		if got := en.Duration(tc.minutes); got != tc.enWant {
+			t.Errorf("en.Duration(%d) = %q, want %q", tc.minutes, got, tc.enWant)
+		}
+		if got := de.Duration(tc.minutes); got != tc.deWant {
+			t.Errorf("de.Duration(%d) = %q, want %q", tc.minutes, got, tc.deWant)
+		}
+	}
+}

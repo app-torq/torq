@@ -49,6 +49,7 @@
   },
   "units": {
     "h": "h",
+    "min": "min",
     "km": "km",
     "mi": "mi",
     "l": "L",

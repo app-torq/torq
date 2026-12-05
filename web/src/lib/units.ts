@@ -15,7 +15,7 @@ export type LengthUnit = 'mm' | 'in'
 export type QuantityUnit = 'L' | 'mL' | 'qt' | 'gal' | 'fl_oz'
 
 /** Keys under common:units. */
-export type UnitKey = 'km' | 'mi' | 'l' | 'ml' | 'qt' | 'gal' | 'fl_oz' | 'nm' | 'lbft' | 'bar' | 'psi' | 'kpa' | 'cc' | 'ci' | 'kw' | 'ps' | 'hp' | 'h' | 'mm' | 'in'
+export type UnitKey = 'km' | 'mi' | 'l' | 'ml' | 'qt' | 'gal' | 'fl_oz' | 'nm' | 'lbft' | 'bar' | 'psi' | 'kpa' | 'cc' | 'ci' | 'kw' | 'ps' | 'hp' | 'h' | 'min' | 'mm' | 'in'
 
 /** A display unit: how many stored metric units one of it is, and its decimals. */
 export interface UnitSpec {

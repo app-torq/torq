@@ -295,18 +295,32 @@ func TestHistoryMatchesContract(t *testing.T) {
 		} `json:"vehicle"`
 	}
 	c.call(http.MethodPost, "/vehicles", map[string]any{"make": "Mercedes-Benz", "model": "C 220 CDI", "current_odometer_km": 215000}, http.StatusCreated, &v)
-	rec := c.do(http.MethodGet, fmt.Sprintf("/vehicles/%d/history?download=0", v.Vehicle.ID), nil)
+	var rep repairResp
+	c.call(http.MethodPost, "/repairs", map[string]any{"vehicle_id": v.Vehicle.ID, "title": "Belt tensioner"}, http.StatusCreated, &rep)
+	c.call(http.MethodPost, "/repairs/"+itoa(rep.Repair.ID)+"/work-log", map[string]any{
+		"logged_on": "2026-10-02", "note": "Replaced tensioner pulley", "duration_minutes": 45,
+	}, http.StatusCreated, nil)
+	c.call(http.MethodPost, "/repairs/"+itoa(rep.Repair.ID)+"/work-log", map[string]any{
+		"logged_on": "2026-10-03", "note": "Checked belt tracking",
+	}, http.StatusCreated, nil)
+	c.call(http.MethodPost, "/repairs/"+itoa(rep.Repair.ID)+"/status", map[string]any{
+		"status": "completed", "completed_on": "2026-10-03", "completion_odometer_km": 215500,
+	}, http.StatusOK, nil)
+
 	cd := contract(t)
 	o, _ := cd.find(http.MethodGet, "/vehicles/{id}/history")
 	s, err := cd.responseSchema(o, http.StatusOK)
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(rec.Body.Bytes()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Validate(doc); err != nil {
-		t.Fatalf("history export: %v", err)
+	for _, q := range []string{"?download=0", "?download=0&include_notes=0"} {
+		rec := c.do(http.MethodGet, fmt.Sprintf("/vehicles/%d/history%s", v.Vehicle.ID, q), nil)
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(rec.Body.Bytes()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Validate(doc); err != nil {
+			t.Fatalf("history export (%s): %v", q, err)
+		}
 	}
 }
