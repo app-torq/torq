@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Search, type LucideIcon } from 'lucide-react'
 import { useFormat } from '../lib/useFormat'
-import { vehicleName, type Vehicle } from '../lib/types'
+import { useDebouncedValue } from '../lib/useDebouncedValue'
+import { vehicleName, type SearchHit, type SearchKind, type Vehicle } from '../lib/types'
 import { Dialog } from '../components/Dialog'
 import { inputClass } from '../components/Field'
 import { useVehicles } from '../features/vehicles/hooks'
 import { VehicleReadingUpdate } from '../features/vehicles/VehicleReadingUpdate'
 import { currentReading } from '../features/vehicles/readings'
+import { useGarageSearch } from '../features/search/hooks'
+import { HighlightExcerpt, searchHitPath } from '../features/search/highlight'
 import { quickActions, type QuickActionDef } from './paletteActions'
 import { useSession } from './session'
 import { canOn, garagePermissions, useIsAdmin } from '../lib/permissions'
+
+const SEARCH_KINDS: SearchKind[] = ['vehicle', 'service', 'project', 'accessory', 'spec']
 
 /** Opens the palette on Ctrl/⌘+K. */
 export function useQuickActionsHotkey(open: () => void) {
@@ -30,7 +35,7 @@ export function useQuickActionsHotkey(open: () => void) {
 export function QuickActions({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   return (
-    <Dialog open={open} onClose={onClose} title={t('actions.quickActions')}>
+    <Dialog open={open} onClose={onClose} title={t('actions.quickActions')} wide>
       {open && <Palette onClose={onClose} />}
     </Dialog>
   )
@@ -38,8 +43,13 @@ export function QuickActions({ open, onClose }: { open: boolean; onClose: () => 
 
 type Step = { kind: 'actions' } | { kind: 'vehicle'; action: QuickActionDef } | { kind: 'odometer'; vehicle: Vehicle }
 
+type PaletteItem =
+  | { kind: 'action'; key: string; label: string; icon: LucideIcon | undefined; run: () => void }
+  | { kind: 'hit'; key: string; hit: SearchHit; run: () => void }
+  | { kind: 'showAll'; key: string; label: string; run: () => void }
+
 function Palette({ onClose }: { onClose: () => void }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(['common', 'search'])
   const fmt = useFormat()
   const navigate = useNavigate()
   const allVehicles = useVehicles('false')
@@ -54,22 +64,16 @@ function Palette({ onClose }: { onClose: () => void }) {
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const items = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (step.kind === 'actions') {
-      return quickActions
-        .filter(allowed)
-        .map((a) => ({ key: a.id, label: t(a.labelKey), icon: a.icon, run: () => { choose(a) } }))
-        .filter((i) => i.label.toLowerCase().includes(q))
-    }
-    if (step.kind === 'vehicle') {
-      return allowedFor(step.action)
-        .map((v) => ({ key: String(v.id), label: `${vehicleName(v)} · ${currentReading(v, fmt, t)}`, icon: undefined, run: () => { pickVehicle(step.action, v) } }))
-        .filter((i) => i.label.toLowerCase().includes(q))
-    }
-    return []
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- choose/pickVehicle are stable for this render
-  }, [step, query, allVehicles.data, t, fmt])
+  // Focus after Dialog's useLayoutEffect calls showModal(); React's autoFocus runs while <dialog> is still closed.
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
+
+  const trimmedQuery = query.trim()
+  const debouncedQuery = useDebouncedValue(query, 200)
+  const search = useGarageSearch(debouncedQuery, { limit: 5, enabled: step.kind === 'actions' })
+  const showSearch = step.kind === 'actions' && trimmedQuery.length >= 2
+  const hits = useMemo(() => (showSearch ? (search.data?.items ?? []) : []), [showSearch, search.data])
 
   function choose(action: QuickActionDef) {
     if (!action.needsVehicle) {
@@ -98,16 +102,85 @@ function Palette({ onClose }: { onClose: () => void }) {
     onClose()
   }
 
+  const actionItems = useMemo(() => {
+    const q = trimmedQuery.toLowerCase()
+    if (step.kind === 'actions') {
+      return quickActions
+        .filter(allowed)
+        .map((a) => ({ kind: 'action' as const, key: `action:${a.id}`, label: t(a.labelKey), icon: a.icon, run: () => { choose(a) } }))
+        .filter((i) => i.label.toLowerCase().includes(q))
+    }
+    if (step.kind === 'vehicle') {
+      return allowedFor(step.action)
+        .map((v) => ({ kind: 'action' as const, key: `vehicle:${v.id}`, label: `${vehicleName(v)} · ${currentReading(v, fmt, t)}`, icon: undefined, run: () => { pickVehicle(step.action, v) } }))
+        .filter((i) => i.label.toLowerCase().includes(q))
+    }
+    return []
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- choose/pickVehicle are stable for this render
+  }, [step, trimmedQuery, allVehicles.data, t, fmt])
+
+  const groupedHits = useMemo(() => {
+    if (!showSearch || hits.length === 0) return []
+    const byKind = new Map<SearchKind, { key: string; hit: SearchHit }[]>()
+    hits.forEach((hit, i) => {
+      const entry = { key: `hit:${hit.kind}:${hit.id}:${i}`, hit }
+      const list = byKind.get(hit.kind)
+      if (list) list.push(entry)
+      else byKind.set(hit.kind, [entry])
+    })
+    return SEARCH_KINDS
+      .map((kind) => ({ kind, items: byKind.get(kind) ?? [] }))
+      .filter((g) => g.items.length > 0)
+  }, [showSearch, hits])
+
+  const flatItems = useMemo<PaletteItem[]>(() => {
+    const list: PaletteItem[] = [...actionItems]
+    if (showSearch) {
+      for (const group of groupedHits) {
+        for (const { key, hit } of group.items) {
+          list.push({
+            kind: 'hit',
+            key,
+            hit,
+            run: () => {
+              void navigate(searchHitPath(hit))
+              onClose()
+            },
+          })
+        }
+      }
+      list.push({
+        kind: 'showAll',
+        key: 'show-all',
+        label: t('search:showAll', { query: trimmedQuery }),
+        run: () => {
+          void navigate(`/search?q=${encodeURIComponent(trimmedQuery)}`)
+          onClose()
+        },
+      })
+    }
+    return list
+  }, [actionItems, showSearch, groupedHits, navigate, onClose, t, trimmedQuery])
+
+  const clampedActive = flatItems.length === 0 ? 0 : Math.min(active, flatItems.length - 1)
+  const indexByKey = new Map(flatItems.map((it, idx) => [it.key, idx]))
+
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setActive((a) => Math.min(a + 1, items.length - 1))
+      setActive((a) => {
+        const cur = flatItems.length === 0 ? 0 : Math.min(a, flatItems.length - 1)
+        return Math.min(cur + 1, Math.max(flatItems.length - 1, 0))
+      })
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      setActive((a) => Math.max(a - 1, 0))
+      setActive((a) => {
+        const cur = flatItems.length === 0 ? 0 : Math.min(a, flatItems.length - 1)
+        return Math.max(cur - 1, 0)
+      })
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      items[active]?.run()
+      flatItems[clampedActive]?.run()
     }
   }
 
@@ -119,6 +192,11 @@ function Palette({ onClose }: { onClose: () => void }) {
       </div>
     )
   }
+
+  const showEmptyActions =
+    (step.kind === 'vehicle' && actionItems.length === 0) ||
+    (step.kind === 'actions' && !showSearch && actionItems.length === 0 && hits.length === 0 && !search.isFetching)
+  const showAllItem = flatItems.find((it) => it.kind === 'showAll')
 
   return (
     <div className="space-y-2">
@@ -132,22 +210,87 @@ function Palette({ onClose }: { onClose: () => void }) {
         onChange={(e) => { setQuery(e.target.value); setActive(0) }}
         onKeyDown={onKeyDown}
       />
-      <ul role="listbox" className="max-h-72 overflow-y-auto">
-        {items.length === 0 && <li className="px-3 py-2 text-sm text-zinc-400">{t('quick.noResults')}</li>}
-        {items.map((it, i) => (
-          <li key={it.key} role="option" aria-selected={i === active}>
-            <button
-              type="button"
-              onMouseEnter={() => { setActive(i) }}
-              onClick={it.run}
-              className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm ${i === active ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-300'}`}
-            >
-              {it.icon && <it.icon size={16} className="text-zinc-400" />}
-              <span className="flex-1">{it.label}</span>
-              <ChevronRight size={14} className="text-zinc-600" />
-            </button>
+      <ul role="listbox" className="max-h-96 overflow-y-auto">
+        {showEmptyActions && <li className="px-3 py-2 text-sm text-zinc-400">{t('quick.noResults')}</li>}
+        {actionItems.map((it) => {
+          const idx = indexByKey.get(it.key) ?? -1
+          return (
+            <li key={it.key} role="option" aria-selected={idx === clampedActive}>
+              <button
+                type="button"
+                onMouseEnter={() => { setActive(idx) }}
+                onClick={it.run}
+                className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm ${idx === clampedActive ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-300'}`}
+              >
+                {it.icon && <it.icon size={16} className="shrink-0 text-zinc-400" />}
+                <span className="flex-1">{it.label}</span>
+                <ChevronRight size={14} className="shrink-0 text-zinc-600" />
+              </button>
+            </li>
+          )
+        })}
+        {showSearch && search.isFetching && hits.length === 0 && (
+          <li className="px-3 py-2 text-sm text-zinc-400" role="status">{t('state.loading')}</li>
+        )}
+        {showSearch && !search.isFetching && search.isSuccess && hits.length === 0 && (
+          <li className="px-3 py-2 text-sm text-zinc-400">{t('search:noResults')}</li>
+        )}
+        {showSearch && groupedHits.map((group) => (
+          <li key={`group:${group.kind}`} role="presentation">
+            <div className="px-3 pt-2.5 pb-1 text-xs font-medium uppercase tracking-wide text-zinc-400">
+              {t(`search:kinds.${group.kind}`)}
+            </div>
+            <ul role="group" aria-label={t(`search:kinds.${group.kind}`)}>
+              {group.items.map(({ key, hit }) => {
+                const idx = indexByKey.get(key) ?? -1
+                const item = flatItems[idx]
+                return (
+                  <li key={key} role="option" aria-selected={idx === clampedActive}>
+                    <button
+                      type="button"
+                      onMouseEnter={() => { setActive(idx) }}
+                      onClick={() => { item?.run() }}
+                      className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm ${idx === clampedActive ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-300'}`}
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="truncate font-medium text-zinc-100">{hit.title}</span>
+                          <span className="shrink-0 text-xs text-zinc-400">
+                            {hit.vehicle.name}
+                            {hit.date ? ` · ${fmt.date(hit.date)}` : ''}
+                          </span>
+                        </div>
+                        <div className="truncate text-xs text-zinc-400">
+                          <span>{t(`search:fields.${hit.matched_field}`, { defaultValue: hit.matched_field })}</span>
+                          {' · '}
+                          <HighlightExcerpt text={hit.excerpt} query={debouncedQuery} />
+                        </div>
+                      </div>
+                      <ChevronRight size={14} className="shrink-0 text-zinc-600" />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
           </li>
         ))}
+        {showSearch && showAllItem && (() => {
+          const idx = indexByKey.get(showAllItem.key) ?? -1
+          return (
+            <li key={showAllItem.key} role="option" aria-selected={idx === clampedActive} className="mt-1 border-t border-zinc-800 pt-1">
+              <button
+                type="button"
+                onMouseEnter={() => { setActive(idx) }}
+                onClick={showAllItem.run}
+                className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm ${idx === clampedActive ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-300'}`}
+              >
+                <Search size={16} className="shrink-0 text-zinc-400" />
+                <span className="flex-1 truncate">{showAllItem.label}</span>
+                <ChevronRight size={14} className="shrink-0 text-zinc-600" />
+              </button>
+            </li>
+          )
+        })()}
       </ul>
       <p className="text-xs text-zinc-400">{t('quick.hint')}</p>
     </div>

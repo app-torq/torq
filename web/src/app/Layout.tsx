@@ -105,7 +105,7 @@ export function Layout() {
             <Menu size={20} />
           </IconButton>
           <HomeLink className="h-8" />
-          <IconButton aria-label={t('actions.quickActions')} onClick={openQuick}>
+          <IconButton aria-label={t('actions.quickActions')} title={t('quick.searchLabel')} onClick={openQuick}>
             <Search size={18} />
           </IconButton>
         </header>

@@ -149,6 +149,7 @@ func (s *Server) routes() {
 	s.route("POST /vehicles/{id}/service-plan/reminders", onVehicle(auth.PermRemindersWrite).seeing(auth.PermRemindersView), s.createRemindersFromPlan)
 	s.route("POST /vehicles/{id}/autofill-service-plan", onVehicle(auth.PermRemindersWrite).seeing(auth.PermRemindersView), s.autofillServicePlan)
 	s.route("GET /dashboard", member, s.dashboard)
+	s.route("GET /search", member, s.searchGarage)
 
 	// Self-repair projects
 	s.route("GET /repairs", member.seeing(auth.PermRepairsView), s.listRepairs)
