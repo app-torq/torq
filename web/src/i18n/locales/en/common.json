@@ -85,7 +85,8 @@
     "typeToConfirm": "Type <strong>{{value}}</strong> to confirm."
   },
   "quick": {
-    "placeholder": "Type an action…",
+    "placeholder": "Search garage or type an action…",
+    "searchLabel": "Search or quick actions",
     "noResults": "No matching actions",
     "hint": "Press Enter to run, Esc to close",
     "pickVehicle": "Choose a vehicle"

@@ -30,6 +30,7 @@ export const namespaces = [
   'email',
   'errors',
   'share',
+  'search',
 ] as const
 
 void i18n.use(initReactI18next).init({

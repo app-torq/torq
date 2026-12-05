@@ -51,6 +51,7 @@ export const queryKeys = {
   webhooks: ['webhooks'] as const,
   webhook: (id: number) => ['webhooks', 'detail', id] as const,
   deliveries: (id: number, page: number) => ['webhooks', 'deliveries', id, page] as const,
+  search: (params: { q: string; vehicle_id?: number | undefined; kinds?: string | undefined; limit?: number | undefined }) => ['search', params] as const,
 }
 
 /** Keys touched by any write that changes an odometer or the service history. */

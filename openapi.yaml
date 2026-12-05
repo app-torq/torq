@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "23"
+  version: "24"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -4028,6 +4028,53 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/Vehicle"
+        default:
+          $ref: "#/components/responses/Error"
+  /search:
+    get:
+      operationId: searchGarage
+      summary: Search across visible vehicles and their records
+      description: "Searches vehicles, service logs, repair projects, accessories and vehicle specifications visible to the caller, excluding fields the caller's role cannot see (costs, notes, VIN/license plate). API level 24."
+      x-torq-access: member
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Search text (2–200 characters after trimming).
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 200
+        - name: vehicle_id
+          in: query
+          description: Restrict search to this visible vehicle.
+          schema:
+            type: integer
+        - name: kinds
+          in: query
+          description: "Comma-separated subset of vehicle, service, project, accessory, spec. Omitted searches all allowed kinds."
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Per-kind result cap (1–100, default 20).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResponse"
         default:
           $ref: "#/components/responses/Error"
   /repairs:
@@ -9254,6 +9301,62 @@ components:
           type: string
           description: Work log note (1–10000 characters). Omitted means unchanged; ignored if caller lacks notes.view.
       additionalProperties: false
+    SearchHit:
+      type: object
+      description: A single matching record from whole-garage search (API level 24).
+      required:
+        - kind
+        - id
+        - vehicle
+        - date
+        - title
+        - matched_field
+        - excerpt
+      properties:
+        kind:
+          type: string
+          description: "Record kind: vehicle, service, project, accessory or spec."
+        id:
+          type: integer
+        vehicle:
+          $ref: "#/components/schemas/SearchVehicleRef"
+        date:
+          type:
+            - string
+            - "null"
+          format: date
+        title:
+          type: string
+        matched_field:
+          type: string
+        excerpt:
+          type: string
+    SearchResponse:
+      type: object
+      description: Whole-garage search results (API level 24).
+      required:
+        - query
+        - items
+        - truncated
+      properties:
+        query:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchHit"
+        truncated:
+          type: boolean
+    SearchVehicleRef:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
     ServerInfo:
       type: object
       required:

@@ -36,6 +36,7 @@ import { VehicleQrPrintPage } from '../features/vehicles/VehicleQrPrintPage'
 import { markClean } from './pwa/dirty'
 import { SharePage, shareToken } from '../features/share/SharePage'
 import { AccountLinkPage, isAccountLinkPath } from '../features/auth/AccountLinkPages'
+import { SearchPage } from '../features/search/SearchPage'
 
 const queryClient = new QueryClient({
   // A successful save leaves nothing unsaved, so updates may apply again.
@@ -68,6 +69,7 @@ const router = createBrowserRouter([
       { path: 'repairs', element: <RequirePermission permission="repairs.view"><RepairBoardPage /></RequirePermission> },
       { path: 'repairs/:id', element: <RequirePermission permission="repairs.view"><RepairDetailPage /></RequirePermission> },
       { path: 'reports', element: <RequirePermission permission="reports.view"><RequirePermission permission="costs.view"><ReportsPage /></RequirePermission></RequirePermission> },
+      { path: 'search', element: <SearchPage /> },
       {
         path: 'settings',
         element: <SettingsLayout />,

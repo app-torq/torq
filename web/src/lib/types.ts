@@ -1191,3 +1191,26 @@ export interface MyEmail {
   /** Read only: confirmed addresses can be used for password reset (#60). */
   confirmed?: boolean
 }
+
+export type SearchKind = 'vehicle' | 'service' | 'project' | 'accessory' | 'spec'
+
+export interface SearchVehicleRef {
+  id: number
+  name: string
+}
+
+export interface SearchHit {
+  kind: SearchKind
+  id: number
+  vehicle: SearchVehicleRef
+  date: string | null
+  title: string
+  matched_field: string
+  excerpt: string
+}
+
+export interface SearchResponse {
+  query: string
+  items: SearchHit[]
+  truncated: boolean
+}

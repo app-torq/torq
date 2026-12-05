@@ -85,7 +85,8 @@
     "typeToConfirm": "Zur Bestätigung <strong>{{value}}</strong> eingeben."
   },
   "quick": {
-    "placeholder": "Aktion eingeben…",
+    "placeholder": "Garage durchsuchen oder Aktion eingeben…",
+    "searchLabel": "Suche oder Schnellaktionen",
     "noResults": "Keine passenden Aktionen",
     "hint": "Enter zum Ausführen, Esc zum Schließen",
     "pickVehicle": "Fahrzeug wählen"

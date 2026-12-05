@@ -27,8 +27,10 @@ import (
 	"github.com/app-torq/torq/internal/reminders"
 	"github.com/app-torq/torq/internal/repairs"
 	"github.com/app-torq/torq/internal/reports"
+	"github.com/app-torq/torq/internal/search"
 	"github.com/app-torq/torq/internal/servicelog"
 	"github.com/app-torq/torq/internal/specfill"
+	"github.com/app-torq/torq/internal/store"
 	"github.com/app-torq/torq/internal/vehicles"
 )
 
@@ -97,7 +99,7 @@ func onVehicle(p auth.Permission) access { return access{level: levelMember, per
 // info.version in openapi.yaml. Within /api/v1 changes are additive only, and
 // every release that adds operations, fields or capabilities raises it by one
 // so clients can detect features (research M7).
-const APIVersion = 23
+const APIVersion = 24
 
 // Server holds the handler dependencies, domain services and the route table.
 type Server struct {
@@ -150,6 +152,7 @@ type Server struct {
 	files       *attachments.Store
 	notify      *notify.Service
 	reports     *reports.Service
+	search      *search.Service
 	// catalogUpdate runs admin-triggered online catalog updates.
 	catalogUpdate *catalogUpdater
 	// specfill looks up spec sheets on the web; nil unless GEMINI_API_KEY and
@@ -226,6 +229,7 @@ func NewServer(d Deps) *Server {
 		CollectFiles: s.files.KeysForAccessory, RemoveFiles: s.files.RemoveFiles,
 	}
 	s.reports = &reports.Service{DB: d.DB, Vehicles: s.vehicles, ServiceLog: s.servicelog, Repairs: s.repairs, Accessories: s.accessories}
+	s.search = search.New(store.New(d.DB.Reader))
 	fetcher := catalogsync.NewFetcher("torq/" + d.Version + " (+https://github.com/app-torq/torq)")
 	if d.Config.GeminiAPIKey != "" && d.Config.TavilyAPIKey != "" {
 		s.specfill = specfill.New(d.Config.GeminiAPIKey, d.Config.TavilyAPIKey, d.Config.GeminiModel)

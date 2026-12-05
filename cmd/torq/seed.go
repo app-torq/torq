@@ -120,7 +120,7 @@ func seedQuickstart(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service
 	clk.At = end
 	logs := []servicelog.Input{
 		{VehicleID: v.ID, ServiceDate: "2026-01-10", OdometerKm: 205000, ExtraCostCents: 2000, ExtraCostLabel: "Shop supplies", Notes: "Oil change before winter.",
-			Items: []servicelog.ItemInput{{CategoryID: 1, Brand: "Mobil 1", Specification: "MB 229.51", QuantityMl: i64(6500), QuantityUnit: "L", OEMPartNumber: "A6511800109", CostCents: i64(9000)}}},
+			Items: []servicelog.ItemInput{{CategoryID: 1, Brand: "Mobil 1", Specification: "MB 229.51", QuantityMl: i64(6500), QuantityUnit: "L", OEMPartNumber: "A6511800109", AftermarketPartNumber: "HU 718/5 x", CostCents: i64(9000)}}},
 		{VehicleID: v.ID, ServiceDate: "2026-06-01", OdometerKm: 215000,
 			Items: []servicelog.ItemInput{{CategoryID: 6, CostCents: i64(2490)}, {CategoryID: 7, CostCents: i64(1990)}, {CategoryID: 3, Specification: "DOT 4", QuantityMl: i64(1000), QuantityUnit: "L", CostCents: i64(26520)}}},
 	}

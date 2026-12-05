@@ -239,6 +239,7 @@ var accessRoutes = []accessRoute{
 	{pattern: "POST /vehicles/{id}/autofill-service-plan", path: id("/vehicles/", vehicleOf, "/autofill-service-plan")},
 	{pattern: "POST /vehicles/{id}/service-plan/reminders", path: id("/vehicles/", vehicleOf, "/service-plan/reminders"), body: func(garageFixture) any { return map[string]any{} }},
 	{pattern: "GET /dashboard", path: fixed("/dashboard"), list: true},
+	{pattern: "GET /search", path: fixed("/search?q=project"), list: true},
 	{pattern: "GET /repairs", path: fixed("/repairs?status=planned&status=in_progress&status=waiting_on_parts&status=completed"), list: true},
 	{pattern: "POST /repairs", path: fixed("/repairs"), body: func(f garageFixture) any { return map[string]any{"vehicle_id": f.vehicle, "title": "Brakes"} }},
 	{pattern: "GET /repairs/{id}", path: id("/repairs/", repairOf, "")},

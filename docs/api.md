@@ -552,6 +552,25 @@ corrected or deleted.
 - History exports (`HistoryRepair`) include `total_minutes` and `work_log[]` for completed projects, omitting entry
   notes when `include_notes=0` or the caller lacks `notes.view`. Public share links continue to exclude repairs.
 
+### Search across the whole garage (API level 24)
+
+- `GET /api/v1/search` (`member`) searches across visible vehicles and their records: `vehicle` (make, model, chassis
+  code, engine code, and VIN/license plate when `vehicle_ids.view` is granted), `service` (category, brand,
+  specification, OEM/aftermarket part numbers, and notes when `notes.view` is granted), `project` (title, symptom, root
+  cause, special tools, fault codes, tags, parts, and procedure/work-log notes when `notes.view` is granted),
+  `accessory` (name, manufacturer, model, part number, and notes when `notes.view` is granted), and `spec` (oil filter
+  part number, fluid/tyre/spark-plug specs, and custom entries).
+- Query parameters: `q` (required, 2–200 characters after trimming; case-insensitive multi-word AND with `"…"` for
+  phrases), optional `vehicle_id` (positive integer), optional `kinds` (comma-separated subset of `vehicle`, `service`,
+  `project`, `accessory`, `spec`), and optional `limit` (per-kind cap, 1–100, default `20`).
+- Part-number fields are matched ignoring spaces, dashes and dots (`1K0 698 151` matches `1K0-698-151` and
+  `1K0698151`).
+- Results return `{query, items, truncated}` where each `SearchHit` has `kind`, `id`, `vehicle` (`{id, name}`), `date`
+  (`YYYY-MM-DD` or `null`), `title`, `matched_field`, and a short `excerpt`. Hits are ranked exact part number or fault
+  code first, then title matches, then other fields, with newer records first within each tier.
+- Areas hidden by the caller's role (`service_logs.view`, `repairs.view`, `accessories.view`), hidden vehicles, hidden
+  fields (`notes.view`, `vehicle_ids.view`), and cost fields are never searched. Public share links do not expose search.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:
