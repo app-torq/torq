@@ -11,8 +11,8 @@ import (
 
 // garageFixture is one vehicle with a record of every kind.
 type garageFixture struct {
-	vehicle, meter, entry, entryFile, log, logFile, reminder, repair, part, repairFile int64
-	accessory, accessoryFile                                                           int64
+	vehicle, meter, entry, entryFile, log, logFile, reminder, repair, part, workLog, repairFile int64
+	accessory, accessoryFile                                                                    int64
 	// odoReading and hourReading are the initial readings (#80).
 	odoReading, hourReading int64
 	// sharee is a user the vehicle can be shared with (set by accessUsers).
@@ -85,6 +85,12 @@ func buildVehicle(t *testing.T, c *client, name string, category int64) garageFi
 	c.call(http.MethodPost, "/repairs/"+itoa(f.repair)+"/parts", map[string]any{"name": name + " part", "unit_cost_cents": 77713}, http.StatusCreated, &part)
 	f.part = part.Part.ID
 
+	var wl struct {
+		Entry workLogEntryJSON `json:"entry"`
+	}
+	c.call(http.MethodPost, "/repairs/"+itoa(f.repair)+"/work-log", map[string]any{"logged_on": "2026-10-01", "note": name + " work log", "duration_minutes": 30}, http.StatusCreated, &wl)
+	f.workLog = wl.Entry.ID
+
 	var acc struct {
 		Accessory accessoryJSON `json:"accessory"`
 	}
@@ -139,6 +145,7 @@ var (
 	reminderOf = func(f garageFixture) int64 { return f.reminder }
 	repairOf   = func(f garageFixture) int64 { return f.repair }
 	partOf     = func(f garageFixture) int64 { return f.part }
+	workLogOf  = func(f garageFixture) int64 { return f.workLog }
 	logFileOf  = func(f garageFixture) int64 { return f.logFile }
 	accOf      = func(f garageFixture) int64 { return f.accessory }
 )
@@ -239,7 +246,13 @@ var accessRoutes = []accessRoute{
 	{pattern: "POST /repairs/{id}/status", path: id("/repairs/", repairOf, "/status"), body: func(garageFixture) any { return map[string]any{"status": "in_progress"} }},
 	{pattern: "POST /repairs/{id}/parts", path: id("/repairs/", repairOf, "/parts"), body: func(garageFixture) any { return map[string]any{"name": "Pads"} }},
 	{pattern: "PUT /repairs/{id}/parts/order", path: id("/repairs/", repairOf, "/parts/order"), body: func(f garageFixture) any { return map[string]any{"ids": []int64{f.part}} }},
+	{pattern: "POST /repairs/{id}/work-log", path: id("/repairs/", repairOf, "/work-log"), body: func(garageFixture) any {
+		return map[string]any{"logged_on": "2026-10-02", "note": "Replaced seal"}
+	}},
 	{pattern: "PATCH /repair-parts/{id}", path: id("/repair-parts/", partOf, ""), body: func(garageFixture) any { return map[string]any{"status": "ordered"} }},
+	{pattern: "PATCH /repair-work-log/{id}", path: id("/repair-work-log/", workLogOf, ""), body: func(garageFixture) any {
+		return map[string]any{"duration_minutes": 45}
+	}},
 	{pattern: "GET /repair-priorities", path: fixed("/repair-priorities"), list: true},
 	{pattern: "POST /repair-priorities"}, {pattern: "PUT /repair-priorities/order"}, {pattern: "PATCH /repair-priorities/{id}"},
 	{pattern: "DELETE /repair-priorities/{id}"},
@@ -274,6 +287,7 @@ var accessRoutes = []accessRoute{
 	{pattern: "DELETE /attachments/{id}", path: id("/attachments/", logFileOf, "")},
 	{pattern: "DELETE /vehicles/{id}/avatar", path: id("/vehicles/", vehicleOf, "/avatar")},
 	{pattern: "DELETE /repair-parts/{id}", path: id("/repair-parts/", partOf, "")},
+	{pattern: "DELETE /repair-work-log/{id}", path: id("/repair-work-log/", workLogOf, "")},
 	{pattern: "DELETE /spec-entries/{id}", path: id("/spec-entries/", entryOf, "")},
 	{pattern: "DELETE /hour-meters/{id}", path: id("/hour-meters/", meterOf, "")},
 	{pattern: "DELETE /reminders/{id}", path: id("/reminders/", reminderOf, "")},

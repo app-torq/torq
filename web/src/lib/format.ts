@@ -89,6 +89,8 @@ export interface Formatter {
   powerShort: (w: number) => string
   /** Hour meter hours, e.g. "1,250.4 h"; never converted. */
   hours: (h: number) => string
+  /** Duration in minutes as hours and minutes, e.g. "2 h 30 min", "45 min", or "2 h". */
+  duration: (minutes: number) => string
   /** A small length in mm or a range, e.g. "0.10–0.15 mm" or "0.004–0.006 in" (fine), "35 mm" (sag). */
   lengthRange: (lo: number, hi: number | null, kind: LengthKind) => string
 }
@@ -206,6 +208,14 @@ export function createFormatter(prefs: FormatPrefs, unit: UnitLabel): Formatter 
     },
     powerShort: (w) => inUnit(w, POWER[prefs.powerUnit ?? 'kw']),
     hours: (h) => `${number(h, { maxDecimals: 1 })} ${unit('h')}`,
+    duration: (minutes) => {
+      const m = Math.max(0, Math.round(minutes))
+      const h = Math.floor(m / 60)
+      const rem = m % 60
+      if (h === 0) return `${number(rem)} ${unit('min')}`
+      if (rem === 0) return `${number(h)} ${unit('h')}`
+      return `${number(h)} ${unit('h')} ${number(rem)} ${unit('min')}`
+    },
     lengthRange: (lo, hi, kind) => {
       const spec = LENGTH[kind][prefs.lengthUnit ?? 'mm']
       // Clearances and gaps keep their decimals ("0.10 mm"), like a manual.

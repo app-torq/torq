@@ -108,6 +108,23 @@ func (l Locale) Hours(tenths int64) string {
 	return l.printer().Sprint(number.Decimal(float64(tenths)/10, number.Scale(1))) + " h"
 }
 
+// Duration formats a duration stored in whole minutes, e.g. "45 min",
+// "2 h", or "2 h 30 min". Negative values are clamped to 0.
+func (l Locale) Duration(minutes int64) string {
+	if minutes < 0 {
+		minutes = 0
+	}
+	h, m := minutes/60, minutes%60
+	switch {
+	case h == 0:
+		return l.Number(m) + " " + l.T("unit.min", nil)
+	case m == 0:
+		return l.Number(h) + " " + l.T("unit.h", nil)
+	default:
+		return l.Number(h) + " " + l.T("unit.h", nil) + " " + l.Number(m) + " " + l.T("unit.min", nil)
+	}
+}
+
 // Date formats a YYYY-MM-DD date per the chosen pattern.
 func (l Locale) Date(iso string) string {
 	t, err := time.Parse("2006-01-02", iso)

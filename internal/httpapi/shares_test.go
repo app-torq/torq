@@ -280,3 +280,49 @@ func TestShareAdminListAndSwitch(t *testing.T) {
 		t.Fatal("link not back after switching on")
 	}
 }
+
+func TestSharedRecordExcludesCompletedRepairWorkLogs(t *testing.T) {
+	e := newEnv(t)
+	c := e.admin()
+	id := sharedVehicle(t, e, c)
+
+	var rep repairResp
+	c.call(http.MethodPost, "/repairs", map[string]any{
+		"vehicle_id": id,
+		"title":      "Completed gearbox overhaul",
+	}, http.StatusCreated, &rep)
+	c.call(http.MethodPost, "/repairs/"+itoa(rep.Repair.ID)+"/work-log", map[string]any{
+		"logged_on":        "2026-09-02",
+		"note":             "Private work log entry note for gearbox",
+		"duration_minutes": 135,
+	}, http.StatusCreated, nil)
+	c.call(http.MethodPost, "/repairs/"+itoa(rep.Repair.ID)+"/status", map[string]any{
+		"status":                 "completed",
+		"completed_on":           "2026-09-03",
+		"completion_odometer_km": 213000,
+	}, http.StatusOK, nil)
+
+	var sh shareResp
+	c.call(http.MethodPut, "/vehicles/"+itoa(id)+"/share", map[string]any{
+		"include_costs": true, "include_vin": true, "include_license_plate": true, "include_accessories": true,
+	}, http.StatusCreated, &sh)
+
+	jsonRec := publicGet(e, "198.51.100.10", sh.Share.Token, "")
+	if jsonRec.Code != http.StatusOK {
+		t.Fatalf("public json %d %s", jsonRec.Code, jsonRec.Body)
+	}
+	pdfRec := publicPDF(e, "198.51.100.10", sh.Share.Token, "", "")
+	pdfBody := pdfText(t, pdfRec)
+
+	for _, secret := range []string{"Completed gearbox overhaul", "Private work log entry note", "2 h 15 min", "Work log", "Time logged"} {
+		if strings.Contains(jsonRec.Body.String(), secret) {
+			t.Errorf("public JSON contains %q", secret)
+		}
+		if strings.Contains(pdfBody, secret) {
+			t.Errorf("public PDF contains %q", secret)
+		}
+	}
+	if strings.Contains(jsonRec.Body.String(), `"work_log"`) || strings.Contains(jsonRec.Body.String(), `"total_minutes"`) {
+		t.Errorf("public JSON exposed repair work log fields: %s", jsonRec.Body.String())
+	}
+}

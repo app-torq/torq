@@ -127,7 +127,8 @@
     "status_use_status_endpoint": "Ändere den Status über das Statusmenü.",
     "vehicle_immutable": "Ein Projekt kann nicht zu einem anderen Fahrzeug wechseln.",
     "tag_invalid": "Tags dürfen keine Kommas oder Anführungszeichen enthalten.",
-    "too_many_tags": "Ein Projekt kann höchstens 50 Tags haben."
+    "too_many_tags": "Ein Projekt kann höchstens 50 Tags haben.",
+    "work_log_wrong_project": "Dieser Arbeitsprotokoll-Eintrag gehört nicht zu diesem Projekt."
   },
   "parts": {
     "order_mismatch": "Die Teileliste hat sich inzwischen geändert. Neu laden und erneut versuchen."

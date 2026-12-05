@@ -223,6 +223,23 @@ export function HistoryPrintPage() {
                     </ul>
                   )}
                   {r.procedure_notes && <p className="mt-1 whitespace-pre-wrap text-zinc-400 print:text-black">{r.procedure_notes}</p>}
+                  {r.total_minutes > 0 && (
+                    <p><span className="text-zinc-400 print:text-black">{t('repairs:workLog.totalTime')}{':'}</span> <span className="tabular-nums">{fmt.duration(r.total_minutes)}</span></p>
+                  )}
+                  {r.work_log.length > 0 && (
+                    <div className="mt-1">
+                      <p className="text-zinc-400 print:text-black">{t('repairs:sections.workLog')}{':'}</p>
+                      <ul className="ml-4 list-disc">
+                        {r.work_log.map((w, i) => (
+                          <li key={i}>
+                            <span className="tabular-nums">{fmt.date(w.logged_on)}</span>
+                            {w.duration_minutes != null && <span className="tabular-nums">{' ('}{fmt.duration(w.duration_minutes)}{')'}</span>}
+                            {w.note && <span className="whitespace-pre-wrap">{' — '}{w.note}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

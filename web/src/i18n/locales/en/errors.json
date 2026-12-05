@@ -127,7 +127,8 @@
     "status_use_status_endpoint": "Change the status with the status menu.",
     "vehicle_immutable": "A project cannot move to another vehicle.",
     "tag_invalid": "Tags cannot contain commas or double quotes.",
-    "too_many_tags": "A project can have at most 50 tags."
+    "too_many_tags": "A project can have at most 50 tags.",
+    "work_log_wrong_project": "That work log entry does not belong to this project."
   },
   "parts": {
     "order_mismatch": "The parts list changed meanwhile. Reload and try again."

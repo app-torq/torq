@@ -1296,4 +1296,116 @@ func TestServicePlanMigration(t *testing.T) {
 	}
 }
 
+func TestRepairWorkLogMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 35); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) error {
+		_, err := d.Writer.ExecContext(ctx, q)
+		return err
+	}
+	if err := exec(`INSERT INTO users (id, username, display_name, role, created_at, updated_at) VALUES (5, 'mech', 'Mech', 'member', 'x', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec(`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at)
+		VALUES (1, 'BMW', 'E46', 100000, 'x', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec(`INSERT INTO repair_logs (id, vehicle_id, title, created_at, updated_at)
+		VALUES (10, 1, 'Clutch replacement', 'x', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec(`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, purpose, repair_log_id, created_at)
+		VALUES (20, '2026/10/abc', 'clutch.jpg', 'image/jpeg', 123, 'file', 10, 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	var wlID sql.NullInt64
+	if err := d.Reader.QueryRowContext(ctx, `SELECT work_log_entry_id FROM attachments WHERE id = 20`).Scan(&wlID); err != nil {
+		t.Fatal(err)
+	}
+	if wlID.Valid {
+		t.Fatalf("existing attachment work_log_entry_id = %v, want NULL", wlID)
+	}
+
+	// CHECK constraints on repair_work_log.
+	for _, bad := range []string{
+		`INSERT INTO repair_work_log (repair_log_id, logged_on, note, created_at, updated_at) VALUES (10, '2026-10-01', '   ', 'x', 'x')`,
+		`INSERT INTO repair_work_log (repair_log_id, logged_on, note, created_at, updated_at) VALUES (10, '2026-10-01', '` + strings.Repeat("a", 10001) + `', 'x', 'x')`,
+		`INSERT INTO repair_work_log (repair_log_id, logged_on, note, duration_minutes, created_at, updated_at) VALUES (10, '2026-10-01', 'ok', 0, 'x', 'x')`,
+		`INSERT INTO repair_work_log (repair_log_id, logged_on, note, duration_minutes, created_at, updated_at) VALUES (10, '2026-10-01', 'ok', 1441, 'x', 'x')`,
+	} {
+		if exec(bad) == nil {
+			t.Errorf("accepted invalid row: %s", bad)
+		}
+	}
+
+	if err := exec(`INSERT INTO repair_work_log (id, repair_log_id, logged_on, note, duration_minutes, created_by, created_at, updated_at)
+		VALUES (1, 10, '2026-10-01', 'Dropped gearbox', 120, 5, 'x', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec(`INSERT INTO repair_work_log (id, repair_log_id, logged_on, note, duration_minutes, created_by, created_at, updated_at)
+		VALUES (2, 10, '2026-10-02', 'Measured flywheel', NULL, 5, 'x', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec(`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, purpose, repair_log_id, work_log_entry_id, created_at)
+		VALUES (21, '2026/10/def', 'flywheel.jpg', 'image/jpeg', 456, 'file', 10, 1, 'x')`); err != nil {
+		t.Fatal(err)
+	}
+
+	// Deleting a user clears created_by to NULL.
+	if err := exec(`DELETE FROM users WHERE id = 5`); err != nil {
+		t.Fatal(err)
+	}
+	var createdBy sql.NullInt64
+	if err := d.Reader.QueryRowContext(ctx, `SELECT created_by FROM repair_work_log WHERE id = 1`).Scan(&createdBy); err != nil {
+		t.Fatal(err)
+	}
+	if createdBy.Valid {
+		t.Fatalf("created_by after user delete = %v, want NULL", createdBy)
+	}
+
+	// Deleting a work log entry clears attachments.work_log_entry_id but keeps the attachment on the repair project.
+	if err := exec(`DELETE FROM repair_work_log WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	var repairID int64
+	if err := d.Reader.QueryRowContext(ctx, `SELECT repair_log_id, work_log_entry_id FROM attachments WHERE id = 21`).Scan(&repairID, &wlID); err != nil {
+		t.Fatal(err)
+	}
+	if repairID != 10 || wlID.Valid {
+		t.Fatalf("attachment after work log delete: repair=%d work_log_entry_id=%v", repairID, wlID)
+	}
+
+	// Deleting the repair project cascades remaining work log entries.
+	if err := exec(`DELETE FROM repair_logs WHERE id = 10`); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := d.Reader.QueryRowContext(ctx, `SELECT COUNT(*) FROM repair_work_log`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Fatalf("%d work log entries after deleting repair project", n)
+	}
+}
+
 func sqlInt(n int64) string { return strconv.FormatInt(n, 10) }

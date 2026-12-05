@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "22"
+  version: "23"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -4355,6 +4355,38 @@ paths:
                       $ref: "#/components/schemas/RepairPart"
         default:
           $ref: "#/components/responses/Error"
+  "/repairs/{id}/work-log":
+    post:
+      operationId: createWorkLogEntry
+      summary: Add a work log entry to a repair project
+      x-torq-access: member
+      x-torq-see: repairs.view
+      x-torq-permission: repairs.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepairWorkLogInput"
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - entry
+                properties:
+                  entry:
+                    $ref: "#/components/schemas/RepairWorkLogEntry"
+        default:
+          $ref: "#/components/responses/Error"
   "/repair-parts/{id}":
     patch:
       operationId: updatePart
@@ -4390,6 +4422,54 @@ paths:
     delete:
       operationId: deletePart
       summary: Delete a part
+      x-torq-access: member
+      x-torq-see: repairs.view
+      x-torq-permission: repairs.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "204":
+          description: "Done; no body."
+        default:
+          $ref: "#/components/responses/Error"
+  "/repair-work-log/{id}":
+    patch:
+      operationId: updateWorkLogEntry
+      summary: Update a work log entry
+      x-torq-access: member
+      x-torq-see: repairs.view
+      x-torq-permission: repairs.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepairWorkLogPatch"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - entry
+                properties:
+                  entry:
+                    $ref: "#/components/schemas/RepairWorkLogEntry"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteWorkLogEntry
+      summary: Delete a work log entry
       x-torq-access: member
       x-torq-see: repairs.view
       x-torq-permission: repairs.write
@@ -4725,12 +4805,18 @@ paths:
               properties:
                 caption:
                   type: string
+                work_log_entry_id:
+                  type:
+                    - integer
+                    - string
+                  description: Optional ID of a work log entry belonging to this project; must precede the file part.
                 file:
                   type: string
                   description: "JPEG, PNG, WebP, HEIC or PDF; at most max_upload_mb."
                   contentMediaType: application/octet-stream
       x-torq-error-codes:
         - demo.uploads_locked
+        - repair.work_log_wrong_project
       responses:
         "201":
           description: Success.
@@ -6175,6 +6261,11 @@ components:
           type: integer
         url:
           type: string
+        work_log_entry_id:
+          type:
+            - integer
+            - "null"
+          description: Optional ID of the work log entry on the repair project this attachment belongs to.
     AutofillValue:
       type: object
       required:
@@ -6806,6 +6897,8 @@ components:
         - symptom
         - title
         - torque_specs
+        - total_minutes
+        - work_log
       properties:
         attachments:
           type: array
@@ -6854,6 +6947,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/HistoryTorque"
+        total_minutes:
+          type: integer
+        work_log:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistoryWorkLogEntry"
     HistoryService:
       type: object
       required:
@@ -6949,6 +7048,21 @@ components:
           type: string
         value_nm:
           type: number
+    HistoryWorkLogEntry:
+      type: object
+      required:
+        - duration_minutes
+        - logged_on
+      properties:
+        duration_minutes:
+          type:
+            - integer
+            - "null"
+        logged_on:
+          type: string
+        note:
+          type: string
+          description: Omitted when include_notes=0 or caller lacks notes.view.
     Formats:
       type: object
       description: Format and unit preferences. Values are always stored and sent in metric units; these only decide how they are shown and entered.
@@ -8524,8 +8638,10 @@ components:
         - symptom
         - title
         - torque_specs
+        - total_minutes
         - updated_at
         - vehicle_id
+        - work_log
       properties:
         attachments:
           type: array
@@ -8596,10 +8712,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TorqueSpec"
+        total_minutes:
+          type: integer
         updated_at:
           type: string
         vehicle_id:
           type: integer
+        work_log:
+          type: array
+          items:
+            $ref: "#/components/schemas/RepairWorkLogEntry"
     RepairInput:
       type: object
       properties:
@@ -9015,6 +9137,7 @@ components:
         - status
         - tags
         - title
+        - total_minutes
         - updated_at
         - vehicle_id
       properties:
@@ -9065,10 +9188,72 @@ components:
             type: string
         title:
           type: string
+        total_minutes:
+          type: integer
         updated_at:
           type: string
         vehicle_id:
           type: integer
+    RepairWorkLogEntry:
+      type: object
+      required:
+        - created_at
+        - duration_minutes
+        - id
+        - logged_on
+        - note
+        - repair_log_id
+        - updated_at
+      properties:
+        created_at:
+          type: string
+        duration_minutes:
+          type:
+            - integer
+            - "null"
+        id:
+          type: integer
+        logged_on:
+          type: string
+        note:
+          type: string
+        repair_log_id:
+          type: integer
+        updated_at:
+          type: string
+    RepairWorkLogInput:
+      type: object
+      required:
+        - logged_on
+        - note
+      properties:
+        duration_minutes:
+          type:
+            - integer
+            - "null"
+          description: Optional duration in whole minutes (1–1440).
+        logged_on:
+          type: string
+          description: Date the work was done (YYYY-MM-DD, not in the future).
+        note:
+          type: string
+          description: Work log note (1–10000 characters).
+      additionalProperties: false
+    RepairWorkLogPatch:
+      type: object
+      properties:
+        duration_minutes:
+          type:
+            - integer
+            - "null"
+          description: Optional duration in whole minutes (1–1440), or null to clear. Omitted means unchanged.
+        logged_on:
+          type: string
+          description: Date the work was done (YYYY-MM-DD, not in the future). Omitted means unchanged.
+        note:
+          type: string
+          description: Work log note (1–10000 characters). Omitted means unchanged; ignored if caller lacks notes.view.
+      additionalProperties: false
     ServerInfo:
       type: object
       required:

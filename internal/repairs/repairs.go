@@ -88,7 +88,9 @@ type Repair struct {
 	CompletionMeterReadings []vehicles.HoursReading
 	TorqueSpecs             []store.RepairTorqueSpec
 	Parts                   []store.RepairPart
+	WorkLog                 []store.RepairWorkLog
 	Totals                  Totals
+	TotalMinutes            int64
 }
 
 func nullStr(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
@@ -523,11 +525,31 @@ func load(ctx context.Context, q *store.Queries, id int64) (Repair, error) {
 	if out.Parts, err = q.ListParts(ctx, id); err != nil {
 		return Repair{}, err
 	}
+	if out.WorkLog, err = q.ListWorkLogEntries(ctx, id); err != nil {
+		return Repair{}, err
+	}
+	for _, e := range out.WorkLog {
+		if e.DurationMinutes.Valid {
+			out.TotalMinutes += e.DurationMinutes.Int64
+		}
+	}
 	totals, err := totalsFor(ctx, q, []int64{id})
 	if err != nil {
 		return Repair{}, err
 	}
 	out.Totals = totals[id]
+	return out, nil
+}
+
+func workLogTotalsFor(ctx context.Context, q *store.Queries, ids []int64) (map[int64]int64, error) {
+	rows, err := q.RepairWorkLogTotals(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]int64, len(ids))
+	for _, r := range rows {
+		out[r.RepairLogID] = r.TotalMinutes
+	}
 	return out, nil
 }
 
@@ -650,8 +672,15 @@ func (s *Service) List(ctx context.Context, f Filter) ([]Repair, int64, error) {
 	if err != nil {
 		return nil, 0, err
 	}
+	workLogTotals, err := workLogTotalsFor(ctx, q, ids)
+	if err != nil {
+		return nil, 0, err
+	}
 	for _, r := range rows {
-		out = append(out, Repair{RepairLog: r, FaultCodes: byRepair[r.ID], Tags: tags[r.ID], CompletionMeterReadings: hours[r.ID], Totals: totals[r.ID]})
+		out = append(out, Repair{
+			RepairLog: r, FaultCodes: byRepair[r.ID], Tags: tags[r.ID],
+			CompletionMeterReadings: hours[r.ID], Totals: totals[r.ID], TotalMinutes: workLogTotals[r.ID],
+		})
 	}
 	return out, total, nil
 }

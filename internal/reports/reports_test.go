@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/csv"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -374,5 +375,75 @@ func TestHoursReports(t *testing.T) {
 	}
 	if len(items) != 1 || items[0].OdometerRecorded || len(items[0].MeterReadings) != 1 {
 		t.Fatalf("timeline %+v", items)
+	}
+}
+
+func TestHistoryExportWorkLog(t *testing.T) {
+	f := setup(t)
+	r, err := f.rep.Create(f.ctx, repairs.Input{VehicleID: f.vid, Title: "Timing belt", StartedOn: "2026-03-01"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Create out of chronological order to verify oldest-first sorting in export.
+	if _, err := f.rep.CreateWorkLogEntry(f.ctx, r.ID, 0, repairs.WorkLogInput{
+		LoggedOn: "2026-03-03", Note: "Torqued tensioner and buttoned up covers", DurationMinutes: i64(90),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.rep.CreateWorkLogEntry(f.ctx, r.ID, 0, repairs.WorkLogInput{
+		LoggedOn: "2026-03-01", Note: "Removed accessory belts and crank pulley", DurationMinutes: i64(60),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.rep.CreateWorkLogEntry(f.ctx, r.ID, 0, repairs.WorkLogInput{
+		LoggedOn: "2026-03-02", Note: "Waiting for coolant seal to cure",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.rep.SetStatus(f.ctx, r.ID, repairs.StatusCompleted, "2026-03-03", i64(210000)); err != nil {
+		t.Fatal(err)
+	}
+
+	// IncludeNotes: true -> total_minutes, chronological entries, and notes.
+	h, err := f.r.History(f.ctx, f.vid, ExportOptions{IncludeNotes: true, Locale: i18n.Default})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(h.Repairs) != 1 {
+		t.Fatalf("repairs %d, want 1", len(h.Repairs))
+	}
+	rep := h.Repairs[0]
+	if rep.TotalMinutes != 150 || len(rep.WorkLog) != 3 {
+		t.Fatalf("total_minutes=%d len=%d", rep.TotalMinutes, len(rep.WorkLog))
+	}
+	if rep.WorkLog[0].LoggedOn != "2026-03-01" || *rep.WorkLog[0].DurationMinutes != 60 || rep.WorkLog[0].Note != "Removed accessory belts and crank pulley" ||
+		rep.WorkLog[1].LoggedOn != "2026-03-02" || rep.WorkLog[1].DurationMinutes != nil || rep.WorkLog[1].Note != "Waiting for coolant seal to cure" ||
+		rep.WorkLog[2].LoggedOn != "2026-03-03" || *rep.WorkLog[2].DurationMinutes != 90 || rep.WorkLog[2].Note != "Torqued tensioner and buttoned up covers" {
+		t.Fatalf("work_log %+v", rep.WorkLog)
+	}
+
+	// IncludeNotes: false -> total_minutes, dates and durations remain; notes omitted in JSON.
+	hNoNotes, err := f.r.History(f.ctx, f.vid, ExportOptions{IncludeNotes: false, Locale: i18n.Default})
+	if err != nil {
+		t.Fatal(err)
+	}
+	repNoNotes := hNoNotes.Repairs[0]
+	if repNoNotes.TotalMinutes != 150 || len(repNoNotes.WorkLog) != 3 {
+		t.Fatalf("no-notes total_minutes=%d len=%d", repNoNotes.TotalMinutes, len(repNoNotes.WorkLog))
+	}
+	for i, wl := range repNoNotes.WorkLog {
+		if wl.Note != "" {
+			t.Errorf("work_log[%d].Note = %q, want empty", i, wl.Note)
+		}
+	}
+	if *repNoNotes.WorkLog[0].DurationMinutes != 60 || repNoNotes.WorkLog[1].DurationMinutes != nil || *repNoNotes.WorkLog[2].DurationMinutes != 90 {
+		t.Fatalf("no-notes durations %+v", repNoNotes.WorkLog)
+	}
+	raw, err := json.Marshal(repNoNotes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"note"`) || strings.Contains(string(raw), "Removed accessory") {
+		t.Fatalf("JSON leaked note: %s", raw)
 	}
 }

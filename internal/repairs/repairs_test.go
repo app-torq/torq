@@ -2,9 +2,12 @@ package repairs
 
 import (
 	"context"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/app-torq/torq/internal/apperr"
+	"github.com/app-torq/torq/internal/clock"
 	"github.com/app-torq/torq/internal/testutil"
 	"github.com/app-torq/torq/internal/vehicles"
 )
@@ -153,5 +156,179 @@ func TestReopenWithoutStartDate(t *testing.T) {
 	}
 	if r.StartedOn.String != "2026-10-01" {
 		t.Fatalf("started_on %q, want the retained completion date", r.StartedOn.String)
+	}
+}
+
+func TestWorkLogCRUDAndOrdering(t *testing.T) {
+	d := testutil.NewDB(t)
+	clk := testutil.FixedClock(t, "2026-10-30")
+	veh := &vehicles.Service{DB: d, Clock: clk}
+	ctx := context.Background()
+	v, err := veh.Create(ctx, vehicles.Profile{Make: "Mercedes-Benz", Model: "C 220 CDI"}, 215200, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Service{DB: d, Clock: clk, Vehicles: veh}
+
+	r1, err := s.Create(ctx, Input{VehicleID: v.ID, Title: "Timing chain"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r2, err := s.Create(ctx, Input{VehicleID: v.ID, Title: "No duration project"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r1.WorkLog) != 0 || r1.TotalMinutes != 0 {
+		t.Fatalf("expected empty work log, got %+v total=%d", r1.WorkLog, r1.TotalMinutes)
+	}
+
+	// Insert out of chronological order and with same-day ties.
+	e1, err := s.CreateWorkLogEntry(ctx, r1.ID, 0, WorkLogInput{LoggedOn: "2026-10-20", Note: "  First same-day  ", DurationMinutes: i64(90)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e1.Note != "First same-day" {
+		t.Fatalf("note not trimmed: %q", e1.Note)
+	}
+	e2, err := s.CreateWorkLogEntry(ctx, r1.ID, 0, WorkLogInput{LoggedOn: "2026-10-15", Note: "Earlier inspection"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e3, err := s.CreateWorkLogEntry(ctx, r1.ID, 0, WorkLogInput{LoggedOn: "2026-10-20", Note: "Full day", DurationMinutes: i64(1440)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e4, err := s.CreateWorkLogEntry(ctx, r1.ID, 0, WorkLogInput{LoggedOn: "2026-10-20", Note: "Evening wrap-up", DurationMinutes: i64(60)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Nil-duration entry on r2 should yield TotalMinutes == 0.
+	if _, err := s.CreateWorkLogEntry(ctx, r2.ID, 0, WorkLogInput{LoggedOn: "2026-10-18", Note: "Looked over"}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.Get(ctx, r1.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.TotalMinutes != 90+1440+60 {
+		t.Fatalf("Get TotalMinutes = %d, want 1590", got.TotalMinutes)
+	}
+	if len(got.WorkLog) != 4 || got.WorkLog[0].ID != e2.ID || got.WorkLog[1].ID != e1.ID || got.WorkLog[2].ID != e3.ID || got.WorkLog[3].ID != e4.ID {
+		t.Fatalf("WorkLog order = %+v", got.WorkLog)
+	}
+
+	list, _, err := s.List(ctx, Filter{VehicleID: v.ID, Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+	totalsByID := map[int64]int64{}
+	for _, item := range list {
+		totalsByID[item.ID] = item.TotalMinutes
+	}
+	if totalsByID[r1.ID] != 1590 || totalsByID[r2.ID] != 0 {
+		t.Fatalf("List TotalMinutes = %+v", totalsByID)
+	}
+
+	// Touch updated_at on create, update, and delete.
+	prevUpdated := got.UpdatedAt
+	clk.Advance(time.Hour)
+	updated, err := s.UpdateWorkLogEntry(ctx, e1.ID, WorkLogInput{LoggedOn: "2026-10-19", Note: "Updated note", DurationMinutes: nil})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.LoggedOn != "2026-10-19" || updated.Note != "Updated note" || updated.DurationMinutes.Valid {
+		t.Fatalf("updated = %+v", updated)
+	}
+	if updated.UpdatedAt != clock.Timestamp(clk.Now()) {
+		t.Fatalf("entry updated_at = %q, want %q", updated.UpdatedAt, clock.Timestamp(clk.Now()))
+	}
+	gotAfterUpdate, err := s.Get(ctx, r1.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotAfterUpdate.UpdatedAt <= prevUpdated || gotAfterUpdate.TotalMinutes != 1440+60 {
+		t.Fatalf("after update: updated_at=%q (was %q) total=%d", gotAfterUpdate.UpdatedAt, prevUpdated, gotAfterUpdate.TotalMinutes)
+	}
+
+	clk.Advance(time.Hour)
+	if err := s.DeleteWorkLogEntry(ctx, e3.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.GetWorkLogEntry(ctx, e3.ID); err == nil {
+		t.Fatal("deleted entry still readable")
+	} else if ae, ok := apperr.As(err); !ok || ae.Code != "not_found" {
+		t.Fatalf("expected not_found, got %v", err)
+	}
+	gotAfterDelete, err := s.Get(ctx, r1.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotAfterDelete.UpdatedAt <= gotAfterUpdate.UpdatedAt || gotAfterDelete.TotalMinutes != 60 {
+		t.Fatalf("after delete: updated_at=%q (was %q) total=%d", gotAfterDelete.UpdatedAt, gotAfterUpdate.UpdatedAt, gotAfterDelete.TotalMinutes)
+	}
+
+	// Missing repair / entry returns not_found.
+	for _, fn := range []func() error{
+		func() error {
+			_, err := s.CreateWorkLogEntry(ctx, 99999, 0, WorkLogInput{LoggedOn: "2026-10-30", Note: "x"})
+			return err
+		},
+		func() error {
+			_, err := s.UpdateWorkLogEntry(ctx, 99999, WorkLogInput{LoggedOn: "2026-10-30", Note: "x"})
+			return err
+		},
+		func() error { return s.DeleteWorkLogEntry(ctx, 99999) },
+	} {
+		if ae, ok := apperr.As(fn()); !ok || ae.Code != "not_found" {
+			t.Fatalf("expected not_found, got %v", ae)
+		}
+	}
+
+	// Deleting project cascades work log entries.
+	if err := s.Delete(ctx, r1.ID); err != nil {
+		t.Fatal(err)
+	}
+	if ae, ok := apperr.As(func() error { _, err := s.GetWorkLogEntry(ctx, e1.ID); return err }()); !ok || ae.Code != "not_found" {
+		t.Fatalf("expected cascade delete, got %v", ae)
+	}
+}
+
+func TestWorkLogValidation(t *testing.T) {
+	s, _, vid, ctx := setup(t)
+	r, err := s.Create(ctx, Input{VehicleID: vid, Title: "Validation"}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name  string
+		in    WorkLogInput
+		field string
+		code  string
+	}{
+		{"empty date", WorkLogInput{LoggedOn: "  ", Note: "ok"}, "logged_on", "validation.required"},
+		{"invalid date", WorkLogInput{LoggedOn: "2026-02-30", Note: "ok"}, "logged_on", "validation.date"},
+		{"future date", WorkLogInput{LoggedOn: "2026-10-31", Note: "ok"}, "logged_on", "validation.future_date"},
+		{"empty note", WorkLogInput{LoggedOn: "2026-10-30", Note: "   \n\t "}, "note", "validation.required"},
+		{"note too long", WorkLogInput{LoggedOn: "2026-10-30", Note: strings.Repeat("ä", 10001)}, "note", "validation.length"},
+		{"duration zero", WorkLogInput{LoggedOn: "2026-10-30", Note: "ok", DurationMinutes: i64(0)}, "duration_minutes", "validation.range"},
+		{"duration negative", WorkLogInput{LoggedOn: "2026-10-30", Note: "ok", DurationMinutes: i64(-1)}, "duration_minutes", "validation.range"},
+		{"duration over 24h", WorkLogInput{LoggedOn: "2026-10-30", Note: "ok", DurationMinutes: i64(1441)}, "duration_minutes", "validation.range"},
+	}
+	for _, tc := range cases {
+		_, err := s.CreateWorkLogEntry(ctx, r.ID, 0, tc.in)
+		ae, ok := apperr.As(err)
+		if !ok || ae.Code != "validation.failed" || ae.Fields[tc.field] != tc.code {
+			t.Errorf("%s: got err=%v (fields=%v), want %s=%s", tc.name, err, ae, tc.field, tc.code)
+		}
+	}
+
+	// Boundary valid inputs: today, 10,000 multi-byte runes, duration 1 and 1440.
+	if _, err := s.CreateWorkLogEntry(ctx, r.ID, 0, WorkLogInput{LoggedOn: "2026-10-30", Note: strings.Repeat("ä", 10000), DurationMinutes: i64(1)}); err != nil {
+		t.Fatalf("min boundary failed: %v", err)
+	}
+	if _, err := s.CreateWorkLogEntry(ctx, r.ID, 0, WorkLogInput{LoggedOn: "2026-10-30", Note: "max dur", DurationMinutes: i64(1440)}); err != nil {
+		t.Fatalf("max boundary failed: %v", err)
 	}
 }

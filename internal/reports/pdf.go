@@ -43,14 +43,16 @@ const (
 
 // Entry is one service entry, repair or accessory.
 type Entry struct {
-	Title       string
-	Amount      string
-	Codes       string
-	Labeled     [][2]string
-	Lines       []string
-	Bullets     []string
-	Notes       string
-	Attachments string
+	Title        string
+	Amount       string
+	Codes        string
+	Labeled      [][2]string
+	Lines        []string
+	Bullets      []string
+	Notes        string
+	WorkLogLabel string
+	WorkLog      []string
+	Attachments  string
 }
 
 // Block is one piece of the document, in order.
@@ -80,12 +82,13 @@ func (d Document) Text() string {
 		}
 		parts = append(parts, b.Items...)
 		e := b.Entry
-		parts = append(parts, e.Title, e.Amount, e.Codes, e.Notes, e.Attachments)
+		parts = append(parts, e.Title, e.Amount, e.Codes, e.Notes, e.WorkLogLabel, e.Attachments)
 		for _, l := range e.Labeled {
 			parts = append(parts, l[0], l[1])
 		}
 		parts = append(parts, e.Lines...)
 		parts = append(parts, e.Bullets...)
+		parts = append(parts, e.WorkLog...)
 	}
 	return strings.Join(parts, "\n")
 }
@@ -337,6 +340,9 @@ func Layout(in PDFInput) Document {
 			if r.RootCause != "" {
 				e.Labeled = append(e.Labeled, [2]string{t("pdf.repairs.rootCause"), r.RootCause})
 			}
+			if r.TotalMinutes > 0 {
+				e.Labeled = append(e.Labeled, [2]string{t("pdf.repairs.totalTime"), l.Duration(r.TotalMinutes)})
+			}
 			if len(r.TorqueSpecs) > 0 {
 				specs := make([]string, 0, len(r.TorqueSpecs))
 				for _, ts := range r.TorqueSpecs {
@@ -357,6 +363,19 @@ func Layout(in PDFInput) Document {
 					line += " — " + l.Money(*p.UnitCostCents*p.Quantity)
 				}
 				e.Bullets = append(e.Bullets, line)
+			}
+			if len(r.WorkLog) > 0 {
+				e.WorkLogLabel = t("pdf.repairs.workLog")
+				for _, wl := range r.WorkLog {
+					line := l.Date(wl.LoggedOn)
+					if wl.DurationMinutes != nil {
+						line += " (" + l.Duration(*wl.DurationMinutes) + ")"
+					}
+					if wl.Note != "" {
+						line += ": " + wl.Note
+					}
+					e.WorkLog = append(e.WorkLog, line)
+				}
 			}
 			add(Block{Kind: BlockEntry, Entry: e})
 		}
@@ -653,6 +672,14 @@ func drawEntry(f *pdf.Flow, e Entry) {
 	}
 	if e.Notes != "" {
 		f.Paragraph([]pdf.Run{{Text: e.Notes, Style: stMuted}}, 0)
+	}
+	if len(e.WorkLog) > 0 {
+		if e.WorkLogLabel != "" {
+			f.Paragraph([]pdf.Run{{Text: e.WorkLogLabel + ":", Style: stMuted}}, 0)
+		}
+		for _, w := range e.WorkLog {
+			f.Bullet([]pdf.Run{{Text: w, Style: stBody}}, pdf.MM(5))
+		}
 	}
 	if e.Attachments != "" {
 		f.Paragraph([]pdf.Run{{Text: e.Attachments, Style: stMuted}}, 0)

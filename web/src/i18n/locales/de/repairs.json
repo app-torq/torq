@@ -45,6 +45,7 @@
     "procedure": "Vorgehen",
     "reference": "Referenz: Drehmomente & Werkzeug",
     "parts": "Teile (Stückliste)",
+    "workLog": "Arbeitsprotokoll",
     "attachments": "Fotos, Handbücher & Rechnungen"
   },
   "parts": {
@@ -158,5 +159,31 @@
     "deleteBody_one": "Diesen Tag von seinem Projekt entfernen?",
     "deleteBody_other": "Diesen Tag von seinen {{count}} Projekten entfernen?",
     "deleteUnused": "Kein Projekt verwendet diesen Tag."
+  },
+  "workLog": {
+    "empty": "Noch keine Einträge im Arbeitsprotokoll.",
+    "totalTime": "Arbeitszeit",
+    "date": "Datum",
+    "note": "Was wurde gemacht",
+    "notePlaceholder": "Halte fest, was du in diesem Schritt gemacht hast …",
+    "timeSpent": "Zeitaufwand",
+    "hours": "Stunden",
+    "minutes": "Minuten",
+    "hoursShort": "h",
+    "minutesShort": "min",
+    "timeHint": "Optional, bis zu 24 Stunden pro Eintrag.",
+    "timeRangeError": "Gib zwischen 1 Minute und 24 Stunden an.",
+    "add": "Eintrag hinzufügen",
+    "addHeading": "Arbeitsschritt festhalten",
+    "editTitle": "Eintrag bearbeiten",
+    "deleteTitle": "Eintrag löschen",
+    "deleteBody": "Den Eintrag vom {{date}} löschen?",
+    "deleteKeepPhotos": "Fotos dieses Eintrags bleiben beim Projekt erhalten.",
+    "photos": "Fotos",
+    "addPhotos": "Fotos hinzufügen",
+    "photosHint": "Fotos erscheinen auch in der Projektgalerie und bleiben erhalten, wenn dieser Eintrag gelöscht wird.",
+    "noteHidden": "Notiz durch deine Rolle ausgeblendet.",
+    "entryCount_one": "{{count}} Eintrag",
+    "entryCount_other": "{{count}} Einträge"
   }
 }

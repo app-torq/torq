@@ -642,6 +642,7 @@ export interface Attachment {
   size_bytes: number
   caption: string
   url: string
+  work_log_entry_id?: number | null
   created_at: string
 }
 
@@ -818,6 +819,7 @@ export interface RepairSummary {
   tags: string[]
   parts_total_cents: number
   part_status_counts: Record<PartStatus, number>
+  total_minutes: number
   updated_at: string
 }
 
@@ -886,6 +888,16 @@ export interface RepairPart {
   sort_order: number
 }
 
+export interface RepairWorkLogEntry {
+  id: number
+  repair_log_id: number
+  logged_on: string
+  note: string
+  duration_minutes: number | null
+  created_at: string
+  updated_at: string
+}
+
 export interface Repair extends RepairSummary {
   symptom: string
   root_cause: string
@@ -893,6 +905,7 @@ export interface Repair extends RepairSummary {
   special_tools: string
   torque_specs: TorqueSpec[]
   parts: RepairPart[]
+  work_log: RepairWorkLogEntry[]
   attachments: Attachment[]
   created_at: string
 }
@@ -1038,6 +1051,12 @@ export interface VehicleHistory {
     torque_specs: TorqueSpec[]
     parts: { name: string; oem_part_number: string; aftermarket_brand: string; aftermarket_part_number: string; quantity: number; unit_cost_cents?: number | null; cost_type: CostType; status: PartStatus }[]
     parts_total_cents?: number
+    total_minutes: number
+    work_log: {
+      logged_on: string
+      duration_minutes: number | null
+      note?: string
+    }[]
   }[]
   accessories?: {
     id: number
