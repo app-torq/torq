@@ -137,8 +137,8 @@ describe('SearchPage', () => {
         kinds: undefined,
         limit: 50,
       })
+      expect(screen.getByTestId('search-url')).toHaveTextContent('/search?q=brake')
     })
-    expect(screen.getByTestId('search-url')).toHaveTextContent('/search?q=brake')
     expect(await screen.findByText('1 match')).toBeInTheDocument()
     expect(screen.getByText(/Showing the top matches per category/)).toBeInTheDocument()
 
