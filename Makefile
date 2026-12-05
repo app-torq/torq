@@ -1,6 +1,7 @@
 # torq — see CONTRIBUTING.md
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 DATA_DIR ?= ./.data
+GOVULNCHECK_VERSION ?= v1.10.0
 
 # Optional local settings for `make dev`, e.g. GEMINI_API_KEY=… (one KEY=value
 # per line, no quotes). The file is git-ignored.
@@ -37,6 +38,7 @@ build: build-web
 check:
 	go vet ./...
 	golangci-lint run ./...
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
 	sqlc diff
 	npm run typecheck --prefix web
 	npm run lint --prefix web
