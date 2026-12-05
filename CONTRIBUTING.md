@@ -16,7 +16,7 @@ torq is a Go backend (`net/http`, SQLite via `modernc.org/sqlite`, queries gener
 ```bash
 make setup     # go mod download + npm ci
 make dev       # Go API on :8080 (data in ./.data) + Vite on :5173 (proxies /api)
-make check     # go vet, golangci-lint, sqlc diff, tsc, eslint, i18n key and error-code check
+make check     # go vet, golangci-lint, govulncheck, sqlc diff, tsc, eslint, i18n key and error-code check
 make test      # go test + vitest
 make e2e       # builds bin/torq and runs the Playwright suite against it (run the whole suite)
 make build     # bin/torq with the frontend embedded
