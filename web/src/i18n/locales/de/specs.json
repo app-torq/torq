@@ -78,7 +78,7 @@
     "deleteTitle": "Eintrag löschen",
     "deleteBody": "„{{label}}“ löschen?",
     "image": "Bild",
-    "valueOrImage": "Gib einen Wert ein oder hänge nach dem Speichern ein Bild oder PDF an."
+    "valueOrImage": "Gib einen Wert ein oder hänge nach dem Speichern ein Bild, ein PDF oder ein ZIP-Archiv an."
   },
   "hint": "Vorgabe: {{value}}",
   "autofill": {

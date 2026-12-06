@@ -86,6 +86,35 @@ func TestSaveRejectsDisguisedAndOversize(t *testing.T) {
 	}
 }
 
+// ZIP archives are kept as uploaded, but only on spec entries (#112).
+func TestSaveZIPOnlyOnSpecEntries(t *testing.T) {
+	s, logID := newStore(t, 1<<20)
+	ctx := context.Background()
+	e, err := store.New(s.DB.Writer).CreateSpecEntry(ctx, store.CreateSpecEntryParams{VehicleID: 1, Label: "Wiring", Value: "", CreatedAt: "x", UpdatedAt: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.Save(ctx, bytes.NewReader(zipBytes), "diagrams.zip", Owner{SpecEntryID: e.ID}, PurposeFile, "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.MimeType != MimeZIP || a.OriginalName != "diagrams.zip" || a.SizeBytes != int64(len(zipBytes)) {
+		t.Fatalf("saved %+v", a)
+	}
+	if got, err := os.ReadFile(s.path(a.StorageKey)); err != nil || !bytes.Equal(got, zipBytes) {
+		t.Fatalf("stored bytes differ: %v", err)
+	}
+	for _, o := range []struct {
+		owner   Owner
+		purpose string
+	}{{Owner{ServiceLogID: logID}, PurposeFile}, {Owner{VehicleID: 1}, PurposeAvatar}} {
+		_, err := s.Save(ctx, bytes.NewReader(zipBytes), "a.zip", o.owner, o.purpose, "", 0)
+		if e, ok := apperr.As(err); !ok || e.Code != "attachment.type_not_allowed" || e.Status != 415 {
+			t.Fatalf("%+v: got %v", o.owner, err)
+		}
+	}
+}
+
 func TestSaveDeleteCascadeAndSweep(t *testing.T) {
 	s, logID := newStore(t, 1<<20)
 	ctx := context.Background()

@@ -218,6 +218,10 @@ func (s *Server) deleteAvatar(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// inlineTypes are shown in the browser; everything else (HEIC, ZIP) is always
+// a download.
+var inlineTypes = map[string]bool{"image/jpeg": true, "image/png": true, "image/webp": true, "application/pdf": true}
+
 // getAttachment serves a file to signed-in users with headers that prevent the
 // browser from interpreting it as anything but the sniffed type (R18).
 func (s *Server) getAttachment(w http.ResponseWriter, r *http.Request) error {
@@ -233,9 +237,9 @@ func (s *Server) getAttachment(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	defer func() { _ = f.Close() }()
-	disposition := "inline"
-	if r.URL.Query().Get("download") == "1" || a.MimeType == "image/heic" || a.MimeType == "image/heif" {
-		disposition = "attachment"
+	disposition := "attachment"
+	if r.URL.Query().Get("download") != "1" && inlineTypes[a.MimeType] {
+		disposition = "inline"
 	}
 	h := w.Header()
 	h.Set("Content-Type", a.MimeType)

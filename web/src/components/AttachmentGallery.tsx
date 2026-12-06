@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Download, FileText, Pencil, Trash2 } from 'lucide-react'
+import { Download, FileArchive, FileText, Pencil, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { useErrorText } from '../lib/errors'
 import { useFormat } from '../lib/useFormat'
@@ -41,7 +41,7 @@ export function AttachmentGallery({ items, onChanged, readOnly = false }: { item
               </button>
             ) : (
               <a href={a.mime_type === 'application/pdf' ? a.url : `${a.url}?download=1`} target="_blank" rel="noopener noreferrer" className="focus-ring flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 text-zinc-400 hover:text-zinc-200">
-                <FileText size={28} />
+                {a.mime_type === 'application/zip' ? <FileArchive size={28} /> : <FileText size={28} />}
                 <span className="px-2 text-center text-xs">{a.original_name}</span>
               </a>
             )}

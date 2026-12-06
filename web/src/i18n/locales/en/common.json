@@ -100,6 +100,7 @@
   "attachments": {
     "drop": "Drop files here or click to choose",
     "types": "JPEG, PNG, WebP, HEIC or PDF, up to {{mb}} MB",
+    "typesWithZip": "JPEG, PNG, WebP, HEIC, PDF or ZIP, up to {{mb}} MB",
     "uploading": "Uploading… {{percent}} %",
     "caption": "Caption",
     "download": "Download",
