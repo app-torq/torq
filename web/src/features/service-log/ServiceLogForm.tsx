@@ -2,14 +2,15 @@ import { useState, type SubmitEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Plus, Trash2 } from 'lucide-react'
+import { ClipboardList, History, Plus, Trash2 } from 'lucide-react'
 import { api } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { distanceField, hoursToInput, metricField, type MetricField, parseHours, parseMoneyToCents, readDistance, readMetricField, toInputValue } from '../../lib/format'
 import { QUANTITY, QUANTITY_UNITS, type QuantityUnit } from '../../lib/units'
 import { fieldErrors, useErrorText } from '../../lib/errors'
 import { canOn, useCan } from '../../lib/permissions'
-import { vehicleName, type CostType, type ServiceCategory, type ServiceLog } from '../../lib/types'
+import { vehicleName, type CostType, type ServiceCategory, type ServiceItemLast, type ServiceLog } from '../../lib/types'
+import { useFormat } from '../../lib/useFormat'
 import { useSession } from '../../app/session'
 import { Button, IconButton } from '../../components/Button'
 import { FieldPair, SelectField, TextAreaField, TextField } from '../../components/Field'
@@ -18,25 +19,9 @@ import { NumberField } from '../../components/NumberField'
 import { Card, ErrorBanner, Loading, PageHeader } from '../../components/ui'
 import { PendingAttachments, usePendingAttachments } from '../../components/PendingAttachments'
 import { invalidateOdometerDependents, useOdometerUnit, useVehicles } from '../vehicles/hooks'
-import { appliesTo, categoryLabel, useCategories } from './hooks'
+import { appliesTo, categoryLabel, useCategories, useServiceItemDefaults } from './hooks'
+import { fillEmpty, filledAnything, hasFill, undoFill, type ItemDraft } from './itemDefaults'
 import { SpecHint } from './SpecHint'
-
-interface ItemDraft {
-  key: number
-  categoryId: string
-  brand: string
-  specification: string
-  quantity: string
-  unit: QuantityUnit
-  /** The stored amount and its text, so an untouched quantity is saved unchanged. */
-  initialQuantity: MetricField
-  oemPart: string
-  aftermarketPart: string
-  cost: string
-  costType: CostType | ''
-  /** The stored item this one edits, so the server keeps what the user doesn't see. */
-  id?: number
-}
 
 let nextKey = 1
 function emptyItem(unit: QuantityUnit): ItemDraft {
@@ -73,6 +58,7 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
   const vehicles = useVehicles('false')
   const categories = useCategories(log !== undefined)
   const odometerUnit = useOdometerUnit()
+  const fmt = useFormat()
   const largeUnit = QUANTITY_UNITS[user.volume_unit][0] ?? 'L'
 
   const [vehicleId, setVehicleId] = useState(String(log?.vehicle_id ?? params.get('vehicle') ?? ''))
@@ -84,6 +70,11 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
   const vehicle = vehicles.data?.items.find((v) => String(v.id) === vehicleId)
   const hasOdometer = vehicle?.has_odometer ?? true
   const meter = vehicle?.hour_meters[0]
+  // What each category's item used last time on this vehicle, for "Same as last time".
+  const defaults = useServiceItemDefaults(Number(vehicleId) || undefined, log?.id, vehicle !== undefined && canOn(vehicle, 'service_logs.write'))
+  const lastByCategory = new Map(defaults.data?.flatMap((d) => (d.last ? [[d.service_category_id, d.last] as const] : [])))
+  // The plan's parts per category, filled in when an item's category is chosen.
+  const planByCategory = new Map(defaults.data?.flatMap((d) => (d.plan ? [[d.service_category_id, d.plan] as const] : [])))
   const [hours, setHours] = useState(() => hoursToInput(log?.meter_readings.find((r) => r.hour_meter_id === meter?.id)?.hours ?? log?.meter_readings[0]?.hours, nf))
   const [notes, setNotes] = useState(log?.notes ?? '')
   const [extraCost, setExtraCost] = useState(log && log.extra_cost_cents > 0 ? toInputValue(log.extra_cost_cents / 100, nf, 2) : '')
@@ -128,6 +119,30 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
   const update = (key: number, patch: Partial<ItemDraft>) => {
     setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch } : it)))
   }
+  const fillFromLast = (key: number, last: ServiceItemLast) => {
+    setItems((prev) => prev.map((it) => (it.key === key ? fillEmpty(it, last, nf).draft : it)))
+  }
+  // Choosing a category fills its plan parts into the empty fields; a note
+  // about an earlier fill no longer applies, but its values stay.
+  const chooseCategory = (key: number, categoryId: string) => {
+    const plan = planByCategory.get(Number(categoryId))
+    setItems((prev) => prev.map((it) => {
+      if (it.key !== key) return it
+      const next: ItemDraft = { ...it, categoryId, planFill: undefined }
+      if (!hasFill(plan)) return next
+      const { draft, filled } = fillEmpty(next, plan, nf)
+      return filledAnything(filled) ? { ...draft, planFill: filled } : next
+    }))
+  }
+  const undoPlanFill = (key: number) => {
+    setItems((prev) => prev.map((it) => (it.key === key && it.planFill ? { ...undoFill(it, it.planFill), planFill: undefined } : it)))
+  }
+  const lastPreview = (last: ServiceItemLast) =>
+    [
+      fmt.date(last.service_date),
+      last.brand.trim(),
+      last.quantity_ml === null ? '' : fmt.quantity(last.quantity_ml, last.quantity_unit ?? largeUnit),
+    ].filter((s) => s !== '').join(' · ')
 
   const submit = (e: SubmitEvent) => {
     e.preventDefault()
@@ -226,13 +241,14 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
             {items.map((it, i) => {
               const p = `items.${i}.`
               const cat = catById.get(Number(it.categoryId))
+              const last = lastByCategory.get(Number(it.categoryId))
               return (
                 <fieldset key={it.key} className="space-y-3 rounded-md border border-zinc-800 bg-zinc-950 p-3">
                   <div className="flex items-start gap-2">
                     <SelectField
                       label={t('fields.category')}
                       value={it.categoryId}
-                      onChange={(v) => { update(it.key, { categoryId: v }) }}
+                      onChange={(v) => { chooseCategory(it.key, v) }}
                       options={categoryOptions(it.categoryId)}
                       error={fe[`${p}category_id`]}
                       className="flex-1"
@@ -241,7 +257,23 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
                       <Trash2 size={15} />
                     </IconButton>
                   </div>
+                  {it.planFill && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                      <ClipboardList size={14} aria-hidden />
+                      <span>{t('items.fromPlan')}</span>
+                      <Button size="sm" variant="ghost" className="h-6 px-1.5 text-xs" onClick={() => { undoPlanFill(it.key) }}>
+                        {t('items.undoFill')}
+                      </Button>
+                    </div>
+                  )}
                   {vehicleId && <SpecHint vehicleId={Number(vehicleId)} category={cat} />}
+                  {last && (
+                    <Button size="sm" className="max-w-full" onClick={() => { fillFromLast(it.key, last) }}>
+                      <History size={15} aria-hidden />
+                      {t('items.sameAsLast')}
+                      <span className="truncate font-normal text-zinc-400">{lastPreview(last)}</span>
+                    </Button>
+                  )}
                   <div className="form-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <TextField label={t('fields.brand')} value={it.brand} onChange={(v) => { update(it.key, { brand: v }) }} error={fe[`${p}brand`]} optional />
                     <TextField label={t('fields.specification')} value={it.specification} onChange={(v) => { update(it.key, { specification: v }) }} error={fe[`${p}specification`]} optional />

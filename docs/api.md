@@ -571,6 +571,19 @@ corrected or deleted.
 - Areas hidden by the caller's role (`service_logs.view`, `repairs.view`, `accessories.view`), hidden vehicles, hidden
   fields (`notes.view`, `vehicle_ids.view`), and cost fields are never searched. Public share links do not expose search.
 
+### Service item defaults (API level 25)
+
+- `GET /vehicles/{id}/service-item-defaults` (vehicle permission `service_logs.write`, area `service_logs.view`)
+  returns, per service category, the values a new service entry item can be filled with: `plan` (the service plan
+  item's parts) and `last` (the most recent entry item with the category, with its entry's ID, date and odometer).
+  `exclude_service_log_id` skips the entry being edited. Costs, cost type and notes are never included; the plan's
+  parts are returned without `reminders.view`.
+- Service plan items carry `parts` (`brand`, `specification`, `quantity_ml`, `quantity_unit`, `oem_part_number`,
+  `aftermarket_part_number`), `null` when the item has none. The quantity is in mL; `quantity_unit` is the unit it was
+  entered in. **A `PUT /vehicles/{id}/service-plan` item without `parts` keeps the stored parts of its category**, so
+  clients built before level 25 never clear them; `"parts": null` clears them. Field errors are named
+  `items.N.parts.<field>`.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

@@ -1,7 +1,8 @@
 // Pure rules of the service plan page (#28): the editable rows, comparing
 // a plan item with the vehicle's reminder, and applying the plan to it.
-import { distanceField, parseNumber, readDistance, type MetricField } from '../../lib/format'
-import type { DistanceUnit, NumberFormat, PlanReminder, Reminder, ServicePlanItem, ServicePlanItemInput } from '../../lib/types'
+import { distanceField, metricField, parseNumber, readDistance, readMetricField, type MetricField } from '../../lib/format'
+import { QUANTITY, type QuantityUnit } from '../../lib/units'
+import type { DistanceUnit, NumberFormat, PlanReminder, Reminder, ServiceItemParts, ServicePlanItem, ServicePlanItemInput } from '../../lib/types'
 
 /** An editable plan row; distance in the vehicle's unit. */
 export interface PlanRow {
@@ -14,22 +15,68 @@ export interface PlanRow {
   months: string
   hours: string
   note: string
+  /** Parts filled into new service entries; quantity in unit. */
+  brand: string
+  specification: string
+  quantity: string
+  unit: QuantityUnit
+  /** The mL the quantity text stands for, so an untouched value is saved unchanged. */
+  quantityBase: MetricField
+  oemPart: string
+  aftermarketPart: string
 }
 
 let nextKey = 0
 const newKey = () => `row-${String(++nextKey)}`
 const str = (n: number | null) => (n === null ? '' : String(n))
 
-export function rowOf(item: Pick<ServicePlanItem, 'service_category_id' | 'interval_km' | 'interval_months' | 'interval_hours' | 'note'>, unit: DistanceUnit, nf: NumberFormat): PlanRow {
+type RowSource = Pick<ServicePlanItem, 'service_category_id' | 'interval_km' | 'interval_months' | 'interval_hours' | 'note'> & {
+  parts?: ServiceItemParts | null
+}
+
+/**
+ * The editable row of a plan item; quantityUnit is the unit a quantity
+ * without a stored unit is shown in (the user's large volume unit).
+ */
+export function rowOf(item: RowSource, unit: DistanceUnit, nf: NumberFormat, quantityUnit: QuantityUnit): PlanRow {
   const kmBase = distanceField(item.interval_km, unit, nf)
+  const parts = item.parts ?? null
+  const qUnit = parts?.quantity_unit ?? quantityUnit
+  const quantityBase = metricField(parts?.quantity_ml, QUANTITY[qUnit], nf)
   return {
     key: newKey(), categoryId: String(item.service_category_id), km: kmBase.text, kmBase,
     months: str(item.interval_months), hours: str(item.interval_hours), note: item.note,
+    brand: parts?.brand ?? '', specification: parts?.specification ?? '', quantity: quantityBase.text, unit: qUnit, quantityBase,
+    oemPart: parts?.oem_part_number ?? '', aftermarketPart: parts?.aftermarket_part_number ?? '',
   }
 }
 
-export function emptyRow(categoryId: string): PlanRow {
-  return { key: newKey(), categoryId, km: '', kmBase: { text: '', value: null }, months: '', hours: '', note: '' }
+export function emptyRow(categoryId: string, quantityUnit: QuantityUnit): PlanRow {
+  return {
+    key: newKey(), categoryId, km: '', kmBase: { text: '', value: null }, months: '', hours: '', note: '',
+    brand: '', specification: '', quantity: '', unit: quantityUnit, quantityBase: { text: '', value: null }, oemPart: '', aftermarketPart: '',
+  }
+}
+
+/** The row's parts for the PUT body: null when every part field is empty. */
+function partsOf(r: PlanRow, i: number, nf: NumberFormat, errors: Record<string, string>): ServiceItemParts | null {
+  let quantityMl: number | null = null
+  if (r.quantity.trim() !== '') {
+    const q = readMetricField(r.quantity, r.quantityBase, QUANTITY[r.unit], nf, true)
+    if (q === null || q === undefined || q <= 0) errors[`items.${String(i)}.parts.quantity_ml`] = 'validation.positive'
+    else quantityMl = q
+  }
+  const parts: ServiceItemParts = {
+    brand: r.brand.trim(),
+    specification: r.specification.trim(),
+    quantity_ml: quantityMl,
+    quantity_unit: quantityMl === null ? null : r.unit,
+    oem_part_number: r.oemPart.trim(),
+    aftermarket_part_number: r.aftermarketPart.trim(),
+  }
+  const empty = r.quantity.trim() === '' && parts.brand === '' && parts.specification === '' &&
+    parts.oem_part_number === '' && parts.aftermarket_part_number === ''
+  return empty ? null : parts
 }
 
 /** The PUT body, or field errors keyed like the server's (items.N.field). */
@@ -56,6 +103,7 @@ export function planBody(rows: PlanRow[], unit: DistanceUnit, nf: NumberFormat):
       interval_months: whole('interval_months', r.months),
       interval_hours: whole('interval_hours', r.hours),
       note: r.note.trim(),
+      parts: partsOf(r, i, nf, errors),
     }
   })
   return { items, errors }
@@ -114,11 +162,12 @@ export interface PlanSuggestion {
 
 /**
  * Merges ticked suggestions into the rows: a category in the plan takes the
- * suggested intervals (the ones the source gives), a new one is appended.
+ * suggested intervals (the ones the source gives) and keeps its note and
+ * parts, a new one is appended.
  * Intervals the vehicle can't track are dropped.
  */
 export function mergeSuggestions(
-  rows: PlanRow[], picks: PlanSuggestion[], opts: { unit: DistanceUnit; nf: NumberFormat; hasOdometer: boolean; hasMeter: boolean },
+  rows: PlanRow[], picks: PlanSuggestion[], opts: { unit: DistanceUnit; nf: NumberFormat; hasOdometer: boolean; hasMeter: boolean; quantityUnit: QuantityUnit },
 ): PlanRow[] {
   const out = [...rows]
   for (const p of picks) {
@@ -130,7 +179,7 @@ export function mergeSuggestions(
     const next = rowOf({
       service_category_id: p.categoryId, note: base?.note ?? '',
       interval_km: km, interval_months: p.months, interval_hours: hours,
-    }, opts.unit, opts.nf)
+    }, opts.unit, opts.nf, opts.quantityUnit)
     if (base) {
       out[i] = {
         ...base,

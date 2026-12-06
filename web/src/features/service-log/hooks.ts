@@ -2,13 +2,27 @@ import { useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { api } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
-import type { ListResponse, ServiceCategory, VehicleType } from '../../lib/types'
+import type { ListResponse, ServiceCategory, ServiceItemDefaults, VehicleType } from '../../lib/types'
 
 export function useCategories(includeArchived = false) {
   return useQuery({
     queryKey: [...queryKeys.categories, includeArchived],
     queryFn: () => api.get<ListResponse<ServiceCategory>>('/service-categories', { include_archived: includeArchived ? 'true' : undefined }),
     staleTime: 60_000,
+  })
+}
+
+/** Parts used last time (and planned) per category of a vehicle, for prefilling items. */
+export function useServiceItemDefaults(vehicleId: number | undefined, excludeLogId: number | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.serviceItemDefaults(vehicleId, excludeLogId),
+    queryFn: () =>
+      api
+        .get<{ items: ServiceItemDefaults[] }>(`/vehicles/${vehicleId ?? ''}/service-item-defaults`, {
+          exclude_service_log_id: excludeLogId === undefined ? undefined : String(excludeLogId),
+        })
+        .then((r) => r.items),
+    enabled: enabled && vehicleId !== undefined,
   })
 }
 

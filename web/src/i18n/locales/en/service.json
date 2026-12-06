@@ -54,7 +54,10 @@
   "items": {
     "title": "Work done",
     "add": "Add item",
-    "remove": "Remove item"
+    "remove": "Remove item",
+    "sameAsLast": "Same as last time",
+    "fromPlan": "Filled in from the service plan",
+    "undoFill": "Undo"
   },
   "filters": {
     "allVehicles": "All vehicles",

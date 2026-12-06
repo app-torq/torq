@@ -104,6 +104,10 @@
       "note": "Note",
       "notePlaceholder": "e.g. check, adjust if needed"
     },
+    "parts": {
+      "title": "Parts",
+      "hint": "Filled into new service entries for this category."
+    },
     "notForType": "Not for this vehicle type",
     "archived": "Archived category",
     "remove": "Remove {{name}}",

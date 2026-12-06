@@ -22,21 +22,29 @@ func (q *Queries) DeleteServicePlanItems(ctx context.Context, vehicleID int64) e
 
 const insertServicePlanItem = `-- name: InsertServicePlanItem :one
 INSERT INTO service_plan_items (vehicle_id, service_category_id, interval_km, interval_months, interval_hours,
-                                note, sort_order, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, vehicle_id, service_category_id, interval_km, interval_months, interval_hours, note, sort_order, created_at, updated_at
+                                note, sort_order, created_at, updated_at,
+                                parts_brand, parts_specification, parts_quantity_ml, parts_quantity_unit,
+                                parts_oem_part_number, parts_aftermarket_part_number)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, vehicle_id, service_category_id, interval_km, interval_months, interval_hours, note, sort_order, created_at, updated_at, parts_brand, parts_specification, parts_quantity_ml, parts_quantity_unit, parts_oem_part_number, parts_aftermarket_part_number
 `
 
 type InsertServicePlanItemParams struct {
-	VehicleID         int64
-	ServiceCategoryID int64
-	IntervalKm        sql.NullInt64
-	IntervalMonths    sql.NullInt64
-	IntervalHours     sql.NullInt64
-	Note              string
-	SortOrder         int64
-	CreatedAt         string
-	UpdatedAt         string
+	VehicleID                  int64
+	ServiceCategoryID          int64
+	IntervalKm                 sql.NullInt64
+	IntervalMonths             sql.NullInt64
+	IntervalHours              sql.NullInt64
+	Note                       string
+	SortOrder                  int64
+	CreatedAt                  string
+	UpdatedAt                  string
+	PartsBrand                 string
+	PartsSpecification         string
+	PartsQuantityMl            sql.NullInt64
+	PartsQuantityUnit          sql.NullString
+	PartsOemPartNumber         string
+	PartsAftermarketPartNumber string
 }
 
 func (q *Queries) InsertServicePlanItem(ctx context.Context, arg InsertServicePlanItemParams) (ServicePlanItem, error) {
@@ -50,6 +58,12 @@ func (q *Queries) InsertServicePlanItem(ctx context.Context, arg InsertServicePl
 		arg.SortOrder,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.PartsBrand,
+		arg.PartsSpecification,
+		arg.PartsQuantityMl,
+		arg.PartsQuantityUnit,
+		arg.PartsOemPartNumber,
+		arg.PartsAftermarketPartNumber,
 	)
 	var i ServicePlanItem
 	err := row.Scan(
@@ -63,12 +77,18 @@ func (q *Queries) InsertServicePlanItem(ctx context.Context, arg InsertServicePl
 		&i.SortOrder,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.PartsBrand,
+		&i.PartsSpecification,
+		&i.PartsQuantityMl,
+		&i.PartsQuantityUnit,
+		&i.PartsOemPartNumber,
+		&i.PartsAftermarketPartNumber,
 	)
 	return i, err
 }
 
 const listServicePlanItems = `-- name: ListServicePlanItems :many
-SELECT id, vehicle_id, service_category_id, interval_km, interval_months, interval_hours, note, sort_order, created_at, updated_at FROM service_plan_items WHERE vehicle_id = ? ORDER BY sort_order, id
+SELECT id, vehicle_id, service_category_id, interval_km, interval_months, interval_hours, note, sort_order, created_at, updated_at, parts_brand, parts_specification, parts_quantity_ml, parts_quantity_unit, parts_oem_part_number, parts_aftermarket_part_number FROM service_plan_items WHERE vehicle_id = ? ORDER BY sort_order, id
 `
 
 func (q *Queries) ListServicePlanItems(ctx context.Context, vehicleID int64) ([]ServicePlanItem, error) {
@@ -91,6 +111,12 @@ func (q *Queries) ListServicePlanItems(ctx context.Context, vehicleID int64) ([]
 			&i.SortOrder,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PartsBrand,
+			&i.PartsSpecification,
+			&i.PartsQuantityMl,
+			&i.PartsQuantityUnit,
+			&i.PartsOemPartNumber,
+			&i.PartsAftermarketPartNumber,
 		); err != nil {
 			return nil, err
 		}
@@ -106,7 +132,7 @@ func (q *Queries) ListServicePlanItems(ctx context.Context, vehicleID int64) ([]
 }
 
 const listServicePlanItemsForVehicles = `-- name: ListServicePlanItemsForVehicles :many
-SELECT id, vehicle_id, service_category_id, interval_km, interval_months, interval_hours, note, sort_order, created_at, updated_at FROM service_plan_items WHERE vehicle_id IN (/*SLICE:ids*/?) ORDER BY vehicle_id, sort_order, id
+SELECT id, vehicle_id, service_category_id, interval_km, interval_months, interval_hours, note, sort_order, created_at, updated_at, parts_brand, parts_specification, parts_quantity_ml, parts_quantity_unit, parts_oem_part_number, parts_aftermarket_part_number FROM service_plan_items WHERE vehicle_id IN (/*SLICE:ids*/?) ORDER BY vehicle_id, sort_order, id
 `
 
 func (q *Queries) ListServicePlanItemsForVehicles(ctx context.Context, ids []int64) ([]ServicePlanItem, error) {
@@ -139,6 +165,12 @@ func (q *Queries) ListServicePlanItemsForVehicles(ctx context.Context, ids []int
 			&i.SortOrder,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.PartsBrand,
+			&i.PartsSpecification,
+			&i.PartsQuantityMl,
+			&i.PartsQuantityUnit,
+			&i.PartsOemPartNumber,
+			&i.PartsAftermarketPartNumber,
 		); err != nil {
 			return nil, err
 		}

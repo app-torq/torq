@@ -55,6 +55,11 @@ func TestPutPlanValidation(t *testing.T) {
 		{"km range", []PlanItemInput{{ServiceCategoryID: cats["engine_oil"], IntervalKm: i64(1_000_001)}}, "items.0.interval_km", "validation.range"},
 		{"km zero", []PlanItemInput{{ServiceCategoryID: cats["engine_oil"], IntervalKm: i64(0)}}, "items.0.interval_km", "validation.range"},
 		{"months range", []PlanItemInput{{ServiceCategoryID: cats["engine_oil"], IntervalMonths: i64(241)}}, "items.0.interval_months", "validation.range"},
+		{"parts brand too long", []PlanItemInput{{ServiceCategoryID: cats["engine_oil"], IntervalKm: i64(10000), Parts: &servicelog.Parts{Brand: strings.Repeat("ö", 121)}}}, "items.0.parts.brand", "validation.length"},
+		{"parts part number too long", []PlanItemInput{{ServiceCategoryID: cats["engine_oil"], IntervalKm: i64(10000), Parts: &servicelog.Parts{OEMPartNumber: strings.Repeat("x", 65)}}}, "items.0.parts.oem_part_number", "validation.length"},
+		{"parts zero quantity", []PlanItemInput{{ServiceCategoryID: cats["engine_oil"], IntervalKm: i64(10000), Parts: &servicelog.Parts{QuantityMl: i64(0), QuantityUnit: "L"}}}, "items.0.parts.quantity_ml", "validation.positive"},
+		{"parts bad unit", []PlanItemInput{{ServiceCategoryID: cats["engine_oil"], IntervalKm: i64(10000), Parts: &servicelog.Parts{QuantityMl: i64(4500), QuantityUnit: "pint"}}}, "items.0.parts.quantity_unit", "validation.invalid_choice"},
+		{"parts quantity without unit", []PlanItemInput{{ServiceCategoryID: cats["engine_oil"], IntervalKm: i64(10000), Parts: &servicelog.Parts{QuantityMl: i64(4500)}}}, "items.0.parts.quantity_unit", "validation.invalid_choice"},
 	} {
 		_, err := f.rem.PutPlan(f.ctx, f.vehicleID, tc.items)
 		if got := fieldErrors(t, err)[tc.field]; got != tc.code {
@@ -119,6 +124,91 @@ func TestPutPlanKeepsOrderAndArchivedCategories(t *testing.T) {
 	_, err = f.rem.PutPlan(f.ctx, f.vehicleID, append(items, PlanItemInput{ServiceCategoryID: cats["brake_fluid"], IntervalMonths: i64(24)}))
 	if got := fieldErrors(t, err)["items.3.service_category_id"]; got != "validation.invalid_choice" {
 		t.Fatalf("new archived item: %q", got)
+	}
+}
+
+func TestPutPlanParts(t *testing.T) {
+	f := newFixture(t, 10000)
+	cats := f.categories(t)
+	oil := servicelog.Parts{
+		Brand: "  Castrol EDGE ", Specification: "5W-30 LL04", QuantityMl: i64(5200), QuantityUnit: "L",
+		OEMPartNumber: "83 21 2 365 946", AftermarketPartNumber: "",
+	}
+	put := func(items ...PlanItemInput) []PlanItem {
+		t.Helper()
+		plan, err := f.rem.PutPlan(f.ctx, f.vehicleID, items)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plan
+	}
+	parts := func(plan []PlanItem, cat int64) servicelog.Parts {
+		t.Helper()
+		for _, it := range plan {
+			if it.ServiceCategoryID == cat {
+				return servicelog.PlanParts(it.ServicePlanItem)
+			}
+		}
+		t.Fatalf("category %d not in plan", cat)
+		return servicelog.Parts{}
+	}
+	wantOil := func(p servicelog.Parts) {
+		t.Helper()
+		if p.Brand != "Castrol EDGE" || p.Specification != "5W-30 LL04" || p.QuantityMl == nil || *p.QuantityMl != 5200 ||
+			p.QuantityUnit != "L" || p.OEMPartNumber != "83 21 2 365 946" || p.AftermarketPartNumber != "" {
+			t.Fatalf("parts %+v", p)
+		}
+	}
+
+	// Round trip, the brand trimmed.
+	in := oil
+	plan := put(PlanItemInput{ServiceCategoryID: cats["engine_oil"], IntervalKm: i64(15000), Parts: &in})
+	wantOil(parts(plan, cats["engine_oil"]))
+	plan, err := f.rem.Plan(f.ctx, f.vehicleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantOil(parts(plan, cats["engine_oil"]))
+
+	// KeepParts keeps the stored parts, also when Parts is set; a category
+	// that wasn't in the plan gets none.
+	plan = put(
+		PlanItemInput{ServiceCategoryID: cats["engine_oil"], IntervalKm: i64(12000), KeepParts: true, Parts: &servicelog.Parts{Brand: "other"}},
+		PlanItemInput{ServiceCategoryID: cats["coolant"], IntervalMonths: i64(36), KeepParts: true},
+	)
+	wantOil(parts(plan, cats["engine_oil"]))
+	if p := parts(plan, cats["coolant"]); !p.Empty() {
+		t.Fatalf("new item kept parts %+v", p)
+	}
+
+	// An empty object stores none; a unit without a quantity is dropped.
+	plan = put(
+		PlanItemInput{ServiceCategoryID: cats["engine_oil"], IntervalKm: i64(12000), Parts: &servicelog.Parts{Brand: "  ", QuantityUnit: "L"}},
+		PlanItemInput{ServiceCategoryID: cats["coolant"], IntervalMonths: i64(36), Parts: &servicelog.Parts{Brand: "G13", QuantityUnit: "L"}},
+	)
+	if it := plan[0].ServicePlanItem; !servicelog.PlanParts(it).Empty() || it.PartsQuantityUnit.Valid {
+		t.Fatalf("empty parts stored %+v", it)
+	}
+	if it := plan[1].ServicePlanItem; it.PartsBrand != "G13" || it.PartsQuantityMl.Valid || it.PartsQuantityUnit.Valid {
+		t.Fatalf("unit without quantity %+v", it)
+	}
+
+	// nil clears.
+	in = oil
+	put(PlanItemInput{ServiceCategoryID: cats["engine_oil"], IntervalKm: i64(12000), Parts: &in})
+	plan = put(PlanItemInput{ServiceCategoryID: cats["engine_oil"], IntervalKm: i64(12000)})
+	if p := parts(plan, cats["engine_oil"]); !p.Empty() {
+		t.Fatalf("nil kept parts %+v", p)
+	}
+
+	// Removing the item drops its parts: adding it back with KeepParts
+	// finds none.
+	in = oil
+	put(PlanItemInput{ServiceCategoryID: cats["engine_oil"], IntervalKm: i64(12000), Parts: &in})
+	put(PlanItemInput{ServiceCategoryID: cats["coolant"], IntervalMonths: i64(36), KeepParts: true})
+	plan = put(PlanItemInput{ServiceCategoryID: cats["engine_oil"], IntervalKm: i64(12000), KeepParts: true})
+	if p := parts(plan, cats["engine_oil"]); !p.Empty() {
+		t.Fatalf("removed item kept parts %+v", p)
 	}
 }
 
