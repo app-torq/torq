@@ -76,6 +76,7 @@
   "categories.fork_service": "Gabelservice",
   "categories.rear_shock_service": "Federbeinservice",
   "categories.tyres": "Reifen",
+  "categories.other": "Sonstiges",
   "unit.h": "h",
   "unit.min": "min",
   "unit.km": "km",

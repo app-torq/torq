@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Archive, ArchiveRestore, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, Trash2, Upload } from 'lucide-react'
 import { api } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { useFormat } from '../../lib/useFormat'
@@ -34,6 +34,7 @@ export function VehicleOverview() {
   const [deleting, setDeleting] = useState(false)
   const canEdit = canOn(v, 'vehicles.edit')
   const canDelete = canOn(v, 'vehicles.delete')
+  const canImportRecords = canOn(v, 'service_logs.write') || canOn(v, 'repairs.write') || canOn(v, 'accessories.write')
   const isAdmin = useIsAdmin()
   const seesIds = useCan('vehicle_ids.view')
 
@@ -76,7 +77,20 @@ export function VehicleOverview() {
           <Notice>{t('sharedWith.sharedByYou', { name: v.shared_by.display_name })}</Notice>
         </div>
       )}
-      <Card title={t('details')}>
+      <Card
+        title={t('details')}
+        actions={
+          canImportRecords ? (
+            <Link
+              to={`/vehicles/${v.id}/import`}
+              className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-900 px-2.5 text-sm font-medium text-zinc-100 hover:bg-zinc-800"
+            >
+              <Upload size={14} aria-hidden />
+              {t('importRecords')}
+            </Link>
+          ) : undefined
+        }
+      >
         <DefinitionList
           items={[
             { label: t('fields.vehicleType'), value: t(`vehicleType.${v.vehicle_type === 'motorcycle' ? 'motorcycle' : 'car'}`) },

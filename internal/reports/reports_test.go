@@ -185,8 +185,25 @@ func TestHistoryExport(t *testing.T) {
 	if h.Specs["tire_size_front"] != "225/45 R17 94W XL" || h.Specs["oil_filter_part_number"] != "A 611 180 00 09" || h.Specs["sag_front_mm"] != nil {
 		t.Fatalf("specs %v", h.Specs)
 	}
-	if h.Services[0].Items[0].Category == "" || h.Services[len(h.Services)-1].Items[0].Category != "Motoröl & Filter" {
+	if h.Services[0].Items[0].Category == "" || h.Services[0].Items[0].CategoryKey != "air_filter" ||
+		h.Services[len(h.Services)-1].Items[0].Category != "Motoröl & Filter" || h.Services[len(h.Services)-1].Items[0].CategoryKey != "engine_oil" {
 		t.Fatalf("localized category: %+v", h.Services[len(h.Services)-1].Items[0])
+	}
+	// Custom category exports empty CategoryKey.
+	customCat, err := f.svc.CreateCategory(f.ctx, servicelog.CategoryInput{CustomName: ptr("Underbody Coating")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.svc.Create(f.ctx, servicelog.Input{VehicleID: f.vid, ServiceDate: "2026-06-15", OdometerKm: 216000,
+		Items: []servicelog.ItemInput{{CategoryID: customCat.ID}}}, 0); err != nil {
+		t.Fatal(err)
+	}
+	hCustom, err := f.r.History(f.ctx, f.vid, ExportOptions{Locale: i18n.Locale{Lang: "de"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := hCustom.Services[0].Items[0]; got.Category != "Underbody Coating" || got.CategoryKey != "" {
+		t.Fatalf("custom category item = %+v", got)
 	}
 
 	var buf bytes.Buffer

@@ -25,7 +25,8 @@
     "drive_belt": "Zahnriemen (Antrieb)",
     "fork_service": "Gabelservice",
     "rear_shock_service": "Federbeinservice",
-    "tyres": "Reifen"
+    "tyres": "Reifen",
+    "other": "Sonstiges"
   },
   "fields": {
     "vehicle": "Fahrzeug",

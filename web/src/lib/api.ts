@@ -1,5 +1,12 @@
 // Thin fetch wrapper for the torq API (contracts/rest-api.md).
 
+import type {
+  BatchImportPreview,
+  BatchImportRequest,
+  ImportResult,
+  TorqImportPreview,
+} from './types'
+
 export interface ApiErrorBody {
   code: string
   fields?: Record<string, string>
@@ -124,4 +131,20 @@ export const api = {
 
 export function isApiError(err: unknown, code?: string): err is ApiError {
   return err instanceof ApiError && (code === undefined || err.code === code)
+}
+
+export function previewTorqImport(doc: unknown): Promise<TorqImportPreview> {
+  return api.post<TorqImportPreview>('/import/torq/preview', doc)
+}
+
+export function commitTorqImport(doc: unknown): Promise<ImportResult> {
+  return api.post<ImportResult>('/import/torq', doc)
+}
+
+export function previewVehicleImport(vehicleId: number, body: BatchImportRequest): Promise<BatchImportPreview> {
+  return api.post<BatchImportPreview>(`/vehicles/${vehicleId}/import/preview`, body)
+}
+
+export function commitVehicleImport(vehicleId: number, body: BatchImportRequest): Promise<ImportResult> {
+  return api.post<ImportResult>(`/vehicles/${vehicleId}/import`, body)
 }

@@ -23,6 +23,7 @@ import (
 	"github.com/app-torq/torq/internal/clock"
 	"github.com/app-torq/torq/internal/config"
 	"github.com/app-torq/torq/internal/db"
+	"github.com/app-torq/torq/internal/importer"
 	"github.com/app-torq/torq/internal/notify"
 	"github.com/app-torq/torq/internal/reminders"
 	"github.com/app-torq/torq/internal/repairs"
@@ -99,7 +100,7 @@ func onVehicle(p auth.Permission) access { return access{level: levelMember, per
 // info.version in openapi.yaml. Within /api/v1 changes are additive only, and
 // every release that adds operations, fields or capabilities raises it by one
 // so clients can detect features (research M7).
-const APIVersion = 25
+const APIVersion = 26
 
 // Server holds the handler dependencies, domain services and the route table.
 type Server struct {
@@ -152,6 +153,7 @@ type Server struct {
 	files       *attachments.Store
 	notify      *notify.Service
 	reports     *reports.Service
+	importer    *importer.Service
 	search      *search.Service
 	// catalogUpdate runs admin-triggered online catalog updates.
 	catalogUpdate *catalogUpdater
@@ -229,6 +231,7 @@ func NewServer(d Deps) *Server {
 		CollectFiles: s.files.KeysForAccessory, RemoveFiles: s.files.RemoveFiles,
 	}
 	s.reports = &reports.Service{DB: d.DB, Vehicles: s.vehicles, ServiceLog: s.servicelog, Repairs: s.repairs, Accessories: s.accessories}
+	s.importer = &importer.Service{DB: d.DB, Clock: d.Clock}
 	s.search = search.New(store.New(d.DB.Reader))
 	fetcher := catalogsync.NewFetcher("torq/" + d.Version + " (+https://github.com/app-torq/torq)")
 	if d.Config.GeminiAPIKey != "" && d.Config.TavilyAPIKey != "" {

@@ -1,0 +1,357 @@
+import { describe, expect, it } from 'vitest'
+import type { ServiceCategory } from '../../lib/types'
+import { parseCSV } from './csv'
+import {
+  classifySkipReason,
+  matchCategory,
+  parseCostCents,
+  parseDate,
+  parseOdometerKm,
+} from './parse'
+import {
+  buildRowsFromCSV,
+  guessColumnMapping,
+  isLubeLoggerFuelCSV,
+  parseHammondJSON,
+  toBatchImportRequest,
+} from './presets'
+
+function makeCat(id: number, builtinKey: string | null, customName: string | null = null): ServiceCategory {
+  return {
+    id,
+    builtin_key: builtinKey,
+    custom_name: customName,
+    is_fluid: builtinKey === 'engine_oil' || builtinKey === 'brake_fluid' || builtinKey === 'coolant',
+    default_interval_km: null,
+    default_interval_months: null,
+    archived: false,
+    vehicle_type: null,
+  }
+}
+
+const CATEGORIES: ServiceCategory[] = [
+  makeCat(1, 'engine_oil'),
+  makeCat(2, 'transmission_fluid'),
+  makeCat(3, 'brake_fluid'),
+  makeCat(4, 'coolant'),
+  makeCat(5, 'air_filter'),
+  makeCat(6, 'cabin_filter'),
+  makeCat(7, 'fuel_filter'),
+  makeCat(8, 'spark_glow_plugs'),
+  makeCat(9, 'brake_pads_rotors'),
+  makeCat(10, 'timing_belt_chain'),
+  makeCat(11, 'tyres'),
+  makeCat(12, 'other'),
+  makeCat(13, null, 'Battery'),
+]
+
+const OTHER_ID = 12
+
+describe('parse utilities', () => {
+  it('parses ISO, EU dot, DMY, and MDY dates and rejects invalid calendar dates', () => {
+    expect(parseDate('2024-05-15', 'auto')).toBe('2024-05-15')
+    expect(parseDate('2024-05-15T14:30:00Z', 'auto')).toBe('2024-05-15')
+    expect(parseDate('15.05.2024', 'auto')).toBe('2024-05-15')
+    expect(parseDate('05/06/2024', 'dmy')).toBe('2024-06-05')
+    expect(parseDate('05/06/2024', 'mdy')).toBe('2024-05-06')
+    expect(parseDate('2024-02-29', 'ymd')).toBe('2024-02-29')
+    expect(parseDate('2023-02-29', 'ymd')).toBeNull()
+    expect(parseDate('31.04.2024', 'dmy')).toBeNull()
+    expect(parseDate('', 'auto')).toBeNull()
+  })
+
+  it('parses US and EU currency strings to cents', () => {
+    expect(parseCostCents('')).toBeNull()
+    expect(parseCostCents('$1,234.56')).toBe(123456)
+    expect(parseCostCents('1.234,56 €')).toBe(123456)
+    expect(parseCostCents('45,50 €')).toBe(4550)
+    expect(parseCostCents('CHF 89.90')).toBe(8990)
+    expect(parseCostCents("CHF 1'250.00")).toBe(125000)
+    expect(parseCostCents('£42')).toBe(4200)
+    expect(Number.isNaN(parseCostCents('-10.00'))).toBe(true)
+    expect(Number.isNaN(parseCostCents('free'))).toBe(true)
+  })
+
+  it('parses odometers with separators and converts miles to km', () => {
+    expect(parseOdometerKm('', 'km')).toBeNull()
+    expect(parseOdometerKm('125,000 km', 'km')).toBe(125000)
+    expect(parseOdometerKm('125.000', 'km')).toBe(125000)
+    expect(parseOdometerKm('125 000 km', 'km')).toBe(125000)
+    expect(parseOdometerKm('100,000 miles', 'mi')).toBe(160934)
+    expect(parseOdometerKm('1000 mi', 'mi')).toBe(1609)
+    expect(Number.isNaN(parseOdometerKm('-500', 'km'))).toBe(true)
+  })
+
+  it('classifies fuel and compliance rows while sparing fuel components', () => {
+    expect(classifySkipReason('Fuel fill-up')).toBe('fuel')
+    expect(classifySkipReason('Gasoline')).toBe('fuel')
+    expect(classifySkipReason('Diesel')).toBe('fuel')
+    expect(classifySkipReason('Tanken Super E10')).toBe('fuel')
+    expect(classifySkipReason('Fuel filter')).toBeNull()
+    expect(classifySkipReason('Fuel pump replacement')).toBeNull()
+    expect(classifySkipReason('Kraftstofffilter')).toBeNull()
+
+    expect(classifySkipReason('Road Tax')).toBe('compliance')
+    expect(classifySkipReason('Car Insurance')).toBe('compliance')
+    expect(classifySkipReason('TÜV / HU/AU')).toBe('compliance')
+    expect(classifySkipReason('MOT Inspection')).toBe('compliance')
+    expect(classifySkipReason('Highway Toll / Vignette')).toBe('compliance')
+    expect(classifySkipReason('Kfz-Steuer')).toBe('compliance')
+    expect(classifySkipReason('Engine Oil Change')).toBeNull()
+  })
+
+  it('matches categories in English and German including Fuel filter', () => {
+    expect(matchCategory('Engine Oil & Filter', CATEGORIES, OTHER_ID)).toBe(1)
+    expect(matchCategory('Motorölwechsel 5W-30', CATEGORIES, OTHER_ID)).toBe(1)
+    expect(matchCategory('Bremsflüssigkeit', CATEGORIES, OTHER_ID)).toBe(3)
+    expect(matchCategory('Fuel filter', CATEGORIES, OTHER_ID)).toBe(7)
+    expect(matchCategory('Zündkerzen', CATEGORIES, OTHER_ID)).toBe(8)
+    expect(matchCategory('Reifen wechseln', CATEGORIES, OTHER_ID)).toBe(11)
+    expect(matchCategory('12V Battery replacement', CATEGORIES, OTHER_ID)).toBe(13)
+    expect(matchCategory('Unrelated misc task', CATEGORIES, OTHER_ID)).toBe(OTHER_ID)
+  })
+})
+
+describe('LubeLogger CSV presets', () => {
+  it('detects LubeLogger Fuel CSVs and skips all rows as fuel', () => {
+    const csv = parseCSV(
+      'Date,Odometer,FuelConsumed,Cost,IsFillToFull,MissedFuelUp,Notes\n05/12/2024,100000,12.5,$45.00,True,False,Shell',
+    )
+    expect(isLubeLoggerFuelCSV(csv.headers)).toBe(true)
+    const mapping = guessColumnMapping(csv.headers, 'lubelogger_service')
+    const built = buildRowsFromCSV(csv.headers, csv.rows, {
+      source: 'lubelogger_service',
+      mapping,
+      distanceUnit: 'mi',
+      dateFormat: 'mdy',
+      defaultKind: 'service',
+      defaultCategoryId: OTHER_ID,
+      categories: CATEGORIES,
+    })
+    expect(built.skippedFuel).toBe(1)
+    expect(built.rows[0]?.kind).toBe('skip')
+    expect(built.rows[0]?.skipReason).toBe('fuel')
+    expect(toBatchImportRequest(built.rows)).toEqual({ services: [], repairs: [], accessories: [] })
+  })
+
+  it('parses LubeLogger Service CSV with mile-to-km conversion and skips compliance rows', () => {
+    const csv = parseCSV(
+      [
+        'Date,Odometer,Description,Cost,Notes,Tags',
+        '03/15/2024,100000,Engine Oil & Filter,$85.50,Liqui Moly 5W-30,maintenance',
+        '04/01/2024,100500,Fuel filter,$32.00,Bosch filter,',
+        '04/10/2024,100800,Annual Registration Tax,$150.00,DMV,',
+      ].join('\n'),
+    )
+    expect(isLubeLoggerFuelCSV(csv.headers)).toBe(false)
+    const mapping = guessColumnMapping(csv.headers, 'lubelogger_service')
+    const built = buildRowsFromCSV(csv.headers, csv.rows, {
+      source: 'lubelogger_service',
+      mapping,
+      distanceUnit: 'mi',
+      dateFormat: 'mdy',
+      defaultKind: 'service',
+      defaultCategoryId: OTHER_ID,
+      categories: CATEGORIES,
+    })
+
+    expect(built.skippedFuel).toBe(0)
+    expect(built.skippedCompliance).toBe(1)
+    expect(built.rows).toHaveLength(3)
+    expect(built.rows[2]?.kind).toBe('skip')
+    expect(built.rows[2]?.skipReason).toBe('compliance')
+
+    const batch = toBatchImportRequest(built.rows)
+    expect(batch.services).toEqual([
+      {
+        row_index: 1,
+        service_date: '2024-03-15',
+        odometer_km: 160934,
+        category_id: 1,
+        category_key: null,
+        category_name: null,
+        brand: '',
+        specification: 'Engine Oil & Filter',
+        quantity_ml: null,
+        oem_part_number: '',
+        aftermarket_part_number: '',
+        cost_cents: 8550,
+        cost_type: '',
+        notes: 'Liqui Moly 5W-30',
+      },
+      {
+        row_index: 2,
+        service_date: '2024-04-01',
+        odometer_km: 161739,
+        category_id: 7,
+        category_key: null,
+        category_name: null,
+        brand: '',
+        specification: 'Fuel filter',
+        quantity_ml: null,
+        oem_part_number: '',
+        aftermarket_part_number: '',
+        cost_cents: 3200,
+        cost_type: '',
+        notes: 'Bosch filter',
+      },
+    ])
+    expect(batch.repairs).toEqual([])
+    expect(batch.accessories).toEqual([])
+  })
+
+  it('parses LubeLogger Repair and Upgrade CSVs into repairs and accessories', () => {
+    const repairCsv = parseCSV('Date,Odometer,Description,Cost,Notes\n2024-05-10,145000,Alternator replacement,€320.00,Bosch unit')
+    const repairBuilt = buildRowsFromCSV(repairCsv.headers, repairCsv.rows, {
+      source: 'lubelogger_repair',
+      mapping: guessColumnMapping(repairCsv.headers, 'lubelogger_repair'),
+      distanceUnit: 'km',
+      dateFormat: 'ymd',
+      defaultKind: 'repair',
+      defaultCategoryId: OTHER_ID,
+      categories: CATEGORIES,
+    })
+    const repairBatch = toBatchImportRequest(repairBuilt.rows)
+    expect(repairBatch.repairs).toEqual([
+      {
+        row_index: 1,
+        title: 'Alternator replacement',
+        completed_on: '2024-05-10',
+        odometer_km: 145000,
+        symptom: '',
+        root_cause: '',
+        procedure_notes: 'Bosch unit',
+        cost_cents: 32000,
+        cost_type: '',
+      },
+    ])
+
+    const upgradeCsv = parseCSV('DatePurchased,Odometer,Description,Cost,Notes\n2024-06-01,146000,Skid Plate,249.99,Aluminum')
+    const upgradeBuilt = buildRowsFromCSV(upgradeCsv.headers, upgradeCsv.rows, {
+      source: 'lubelogger_upgrade',
+      mapping: guessColumnMapping(upgradeCsv.headers, 'lubelogger_upgrade'),
+      distanceUnit: 'km',
+      dateFormat: 'ymd',
+      defaultKind: 'accessory',
+      defaultCategoryId: OTHER_ID,
+      categories: CATEGORIES,
+    })
+    const upgradeBatch = toBatchImportRequest(upgradeBuilt.rows)
+    expect(upgradeBatch.accessories).toEqual([
+      {
+        row_index: 1,
+        name: 'Skid Plate',
+        manufacturer: '',
+        model: '',
+        part_number: '',
+        installed_on: '2024-06-01',
+        installed_odometer_km: 146000,
+        part_cost_cents: 24999,
+        notes: 'Aluminum',
+      },
+    ])
+  })
+})
+
+describe('Hammond JSON & CSV and Generic CSV presets', () => {
+  it('parses multi-vehicle Hammond JSON, skips fuel_logs and insurance/tax, and separates repairs', () => {
+    const hammondJson = JSON.stringify({
+      vehicles: [
+        { id: 1, year: 2003, make: 'BMW', model: '325i' },
+        { id: 2, year: 2018, make: 'Mazda', model: 'MX-5' },
+      ],
+      fuel_logs: [
+        { vehicle_id: 1, date: '2024-01-10', odometer: 180000, cost: 75.5 },
+        { vehicle_id: 2, date: '2024-01-12', odometer: 40000, cost: 52.0 },
+      ],
+      expenses: [
+        { vehicle_id: 1, date: '2024-02-01', odometer: 181000, type: 'Maintenance', category: 'Oil', description: 'Oil change', cost: 80 },
+        { vehicle_id: 1, date: '2024-02-15', odometer: 181200, type: 'Insurance', description: 'Annual insurance', cost: 620 },
+        { vehicle_id: 1, date: '2024-03-01', odometer: 181500, type: 'Repair', description: 'Starter motor fix', cost: 350, notes: 'Replaced starter' },
+        { vehicle_id: 2, date: '2024-04-01', odometer: 41000, type: 'Service', description: 'Brake fluid flush', cost: 90 },
+      ],
+    })
+
+    const parsed = parseHammondJSON(hammondJson)
+    expect(parsed.vehicles).toEqual([
+      { id: '1', name: '2003 BMW 325i' },
+      { id: '2', name: '2018 Mazda MX-5' },
+    ])
+
+    const bmw = parsed.extract('1', {
+      distanceUnit: 'km',
+      defaultCategoryId: OTHER_ID,
+      categories: CATEGORIES,
+    })
+    expect(bmw.skippedFuel).toBe(1)
+    expect(bmw.skippedCompliance).toBe(1)
+    const bmwBatch = toBatchImportRequest(bmw.rows)
+    expect(bmwBatch.services).toHaveLength(1)
+    expect(bmwBatch.services[0]?.category_id).toBe(1)
+    expect(bmwBatch.services[0]?.cost_cents).toBe(8000)
+    expect(bmwBatch.repairs).toHaveLength(1)
+    expect(bmwBatch.repairs[0]?.title).toBe('Starter motor fix')
+    expect(bmwBatch.repairs[0]?.cost_cents).toBe(35000)
+  })
+
+  it('parses Hammond CSV with type column separating services, repairs, and skipped rows', () => {
+    const csv = parseCSV(
+      [
+        'date,mileage,type,description,amount,notes',
+        '2024-01-20,50000,Maintenance,Coolant flush,$65.00,Done',
+        '2024-02-20,50500,Repair,Water pump leak,$420.00,OEM pump',
+        '2024-03-01,51000,Fuel,Gas station,$48.00,Full tank',
+      ].join('\n'),
+    )
+    const mapping = guessColumnMapping(csv.headers, 'hammond_csv')
+    const built = buildRowsFromCSV(csv.headers, csv.rows, {
+      source: 'hammond_csv',
+      mapping,
+      distanceUnit: 'mi',
+      dateFormat: 'ymd',
+      defaultKind: 'service',
+      defaultCategoryId: OTHER_ID,
+      categories: CATEGORIES,
+    })
+
+    expect(built.skippedFuel).toBe(1)
+    const batch = toBatchImportRequest(built.rows)
+    expect(batch.services).toHaveLength(1)
+    expect(batch.services[0]?.category_id).toBe(4)
+    expect(batch.services[0]?.odometer_km).toBe(Math.round(50000 * 1.609344))
+    expect(batch.repairs).toHaveLength(1)
+    expect(batch.repairs[0]?.title).toBe('Water pump leak')
+  })
+
+  it('parses Generic semicolon CSV with German headers, EU decimals, and EU dates', () => {
+    const csv = parseCSV(
+      [
+        'Datum;Kilometerstand;Beschreibung;Kosten;Notizen',
+        '15.05.2024;125.000;Motoröl & Filter;1.234,56 €;5W-40',
+        '20.06.2024;126 500;TÜV / HU/AU;149,00 €;Bestanden',
+        '01.07.2024;127.000;Kraftstofffilter;39,95 €;Mann Filter',
+      ].join('\n'),
+    )
+    expect(csv.delimiter).toBe(';')
+    const mapping = guessColumnMapping(csv.headers, 'generic_csv')
+    const built = buildRowsFromCSV(csv.headers, csv.rows, {
+      source: 'generic_csv',
+      mapping,
+      distanceUnit: 'km',
+      dateFormat: 'dmy',
+      defaultKind: 'service',
+      defaultCategoryId: OTHER_ID,
+      categories: CATEGORIES,
+    })
+
+    expect(built.skippedCompliance).toBe(1)
+    const batch = toBatchImportRequest(built.rows)
+    expect(batch.services).toHaveLength(2)
+    expect(batch.services[0]?.service_date).toBe('2024-05-15')
+    expect(batch.services[0]?.odometer_km).toBe(125000)
+    expect(batch.services[0]?.cost_cents).toBe(123456)
+    expect(batch.services[0]?.category_id).toBe(1)
+    expect(batch.services[1]?.category_id).toBe(7)
+    expect(batch.services[1]?.cost_cents).toBe(3995)
+  })
+})

@@ -285,6 +285,14 @@ var accessRoutes = []accessRoute{
 	{pattern: "GET /vehicles/{id}/timeline", path: id("/vehicles/", vehicleOf, "/timeline")},
 	{pattern: "GET /vehicles/{id}/history", path: id("/vehicles/", vehicleOf, "/history?format=json&download=0")},
 	{pattern: "POST /vehicles/{id}/history/email", path: id("/vehicles/", vehicleOf, "/history/email")},
+	{pattern: "POST /import/torq/preview"},
+	{pattern: "POST /import/torq"},
+	{pattern: "POST /vehicles/{id}/import/preview", path: id("/vehicles/", vehicleOf, "/import/preview"), body: func(garageFixture) any {
+		return map[string]any{"services": []map[string]any{{"row_index": 0, "service_date": "2026-10-01"}}}
+	}},
+	{pattern: "POST /vehicles/{id}/import", path: id("/vehicles/", vehicleOf, "/import"), body: func(garageFixture) any {
+		return map[string]any{"services": []map[string]any{{"row_index": 0, "service_date": "2026-10-01"}}}
+	}},
 	// Deletes: children first, the vehicle last.
 	{pattern: "DELETE /attachments/{id}", path: id("/attachments/", logFileOf, "")},
 	{pattern: "DELETE /vehicles/{id}/avatar", path: id("/vehicles/", vehicleOf, "/avatar")},

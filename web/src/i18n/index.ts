@@ -31,6 +31,7 @@ export const namespaces = [
   'errors',
   'share',
   'search',
+  'importer',
 ] as const
 
 void i18n.use(initReactI18next).init({

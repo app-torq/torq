@@ -594,6 +594,30 @@ corrected or deleted.
 - Every other upload (service entries, repair projects, accessories, vehicle photo) still answers
   `415 attachment.type_not_allowed` for a ZIP archive. Public share links don't expose spec entry files.
 
+### Data import (API level 26)
+
+- **torq JSON export (`torq.vehicle-history/v1`):**
+  - `POST /import/torq/preview` and `POST /import/torq` (`vehicles.create` plus the write/view permissions for any
+    non-empty section in the document; max 10 MiB; unknown fields ignored for forward compatibility).
+  - Always creates a new vehicle atomically with its hour meters, structured specs, custom spec entries, service plan,
+    service logs, completed repairs (with parts, torque specs, fault codes, and work log), and accessories. Scoped
+    creators receive edit access to the newly created vehicle.
+  - Built-in service categories match by `category_key` or English/German name; unrecognized names create custom
+    categories when the caller has `categories.manage`, otherwise fall back to built-in `other` with a warning
+    (`import.category_fallback_other`). Attachments in JSON exports are metadata-only and are skipped
+    (`import.attachments_not_restored`).
+- **Vehicle record batch import:**
+  - `POST /vehicles/{id}/import/preview` and `POST /vehicles/{id}/import` (`member` on vehicle `{id}`, requiring the
+    write and view permissions for each non-empty section: `services`, `repairs`, `accessories`; max 10 MiB and
+    5,000 records per batch).
+  - All quantities are strictly metric (`odometer_km`, `quantity_ml`, `cost_cents`). The preview checks row-level
+    validation, flags likely duplicates against existing vehicle records (`import.duplicate_entry`), and reports any
+    `odometer_update_km`. The commit writes atomically and raises `current_odometer_km` if a higher odometer was
+    imported on a vehicle with `has_odometer = true`.
+- **Export addition:** `HistoryServiceItem` in `GET /vehicles/{id}/history?format=json` now includes optional
+  `category_key` (empty for custom categories).
+- In demo mode, all four import routes answer `403 demo.imports_locked`.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

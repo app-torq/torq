@@ -1,0 +1,151 @@
+{
+  "title": "Import data",
+  "subtitle": "Restore a torq vehicle backup or bring in service, repair and accessory records from another tracker.",
+  "modes": {
+    "torq": "torq JSON export",
+    "lubelogger": "LubeLogger",
+    "hammond": "Hammond",
+    "csv": "Generic CSV"
+  },
+  "presets": {
+    "label": "Import format",
+    "lubelogger_service": "LubeLogger — Service records",
+    "lubelogger_repair": "LubeLogger — Repair records",
+    "lubelogger_upgrade": "LubeLogger — Upgrade records",
+    "hammond_json": "Hammond — JSON export",
+    "hammond_csv": "Hammond — CSV",
+    "generic_csv": "Generic CSV"
+  },
+  "upload": {
+    "label": "Export file",
+    "choose": "Choose file",
+    "dropHint": "Drop a file here or click to choose",
+    "maxSize": "Max 10 MB",
+    "selected": "Selected: {{name}}",
+    "tooLarge": "The file is larger than 10 MB.",
+    "invalidJson": "The file does not contain valid JSON.",
+    "emptyCsv": "The CSV file has no data rows.",
+    "noVehiclesInExport": "No vehicles were found in this Hammond export."
+  },
+  "targetVehicle": {
+    "label": "Target vehicle",
+    "placeholder": "Select a vehicle",
+    "createsNewNote": "Creates a new vehicle in your garage from the exported data. Existing vehicles are not changed."
+  },
+  "hammondVehicle": {
+    "label": "Vehicle in export",
+    "placeholder": "Select a vehicle from the export"
+  },
+  "options": {
+    "title": "Import options",
+    "delimiter": "Delimiter",
+    "delimiters": {
+      "auto": "Auto",
+      "comma": "Comma (,)",
+      "semicolon": "Semicolon (;)"
+    },
+    "dateFormat": "Date format",
+    "dateFormats": {
+      "auto": "Auto",
+      "ymd": "YYYY-MM-DD",
+      "dmy": "DD.MM.YYYY",
+      "mdy": "MM/DD/YYYY"
+    },
+    "distanceUnit": "Distance unit",
+    "distanceUnits": {
+      "km": "Kilometres (km)",
+      "mi": "Miles (mi)"
+    },
+    "defaultType": "Default record type",
+    "defaultTypes": {
+      "service": "Service Logbook",
+      "repair": "Self-Repair Log",
+      "accessory": "Accessory"
+    },
+    "defaultCategory": "Default service category"
+  },
+  "mapping": {
+    "title": "Column mapping",
+    "notMapped": "Not mapped",
+    "date": "Date",
+    "odometer": "Odometer",
+    "description": "Description / Title",
+    "category": "Category",
+    "cost": "Cost",
+    "notes": "Notes",
+    "recordType": "Record type",
+    "brand": "Brand",
+    "specification": "Specification",
+    "oemPartNumber": "OEM part number",
+    "aftermarketPartNumber": "Aftermarket part number"
+  },
+  "preview": {
+    "title": "Preview",
+    "vehicleInfo": "Vehicle",
+    "counts": {
+      "specsPopulated": "Technical specs",
+      "specEntries": "Custom spec entries",
+      "servicePlan": "Service plan items",
+      "serviceLogs": "Service entries",
+      "repairs": "Completed repairs",
+      "accessories": "Accessories",
+      "attachmentsSkipped": "Attachments not restored",
+      "skippedFuel": "Skipped fuel records",
+      "skippedCompliance": "Skipped compliance records",
+      "duplicates": "Potential duplicates",
+      "errors": "Row errors"
+    },
+    "odometerUpdate": "Vehicle odometer will update to {{value}}",
+    "skippedExplanation": "Fuel and compliance records (taxes, insurance, registration, inspection, tolls) are skipped on purpose because torq focuses on maintenance and repairs.",
+    "warnings": "Warnings"
+  },
+  "categories": {
+    "title": "Category resolution",
+    "source": "Source category",
+    "resolvedTo": "Resolved to",
+    "status": "Resolution",
+    "matched": "Matched",
+    "willCreate": "Will create",
+    "fallbackOther": "Fallback to Other"
+  },
+  "table": {
+    "row": "Row",
+    "type": "Type",
+    "date": "Date",
+    "odometer": "Odometer",
+    "description": "Description",
+    "category": "Category",
+    "cost": "Cost",
+    "status": "Status",
+    "types": {
+      "service": "Service",
+      "repair": "Repair",
+      "accessory": "Accessory",
+      "skip": "Skip"
+    },
+    "skipAllDuplicates": "Skip all duplicates",
+    "badges": {
+      "duplicate": "Duplicate",
+      "invalid": "Invalid",
+      "fuelSkipped": "Fuel skipped",
+      "complianceSkipped": "Compliance skipped",
+      "ready": "Ready",
+      "skipped": "Skipped"
+    }
+  },
+  "actions": {
+    "preview": "Preview import",
+    "confirm": "Confirm import",
+    "importing": "Importing…",
+    "startOver": "Start over",
+    "openVehicle": "Open vehicle",
+    "cancel": "Cancel"
+  },
+  "result": {
+    "title": "Import complete",
+    "summary": "Your records have been imported.",
+    "createdVehicle": "Vehicle created",
+    "openVehicle": "Open vehicle"
+  },
+  "demoNotice": "Imports are disabled in demo mode."
+}

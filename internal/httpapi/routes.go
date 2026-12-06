@@ -216,6 +216,12 @@ func (s *Server) routes() {
 	s.route("GET /vehicles/{id}/timeline", onVehicle("").seeing(auth.PermReportsView), s.timeline)
 	s.route("GET /vehicles/{id}/history", onVehicle(auth.PermHistoryExport), s.history)
 	s.route("POST /vehicles/{id}/history/email", onVehicle(auth.PermHistoryExport), s.demoLocked(emailLocked, s.emailHistory))
+
+	// Data import (#103)
+	s.route("POST /import/torq/preview", garage(auth.PermVehiclesCreate), s.demoLocked(importsLocked, s.previewTorqImport))
+	s.route("POST /import/torq", garage(auth.PermVehiclesCreate), s.demoLocked(importsLocked, s.commitTorqImport))
+	s.route("POST /vehicles/{id}/import/preview", onVehicle(""), s.demoLocked(importsLocked, s.previewVehicleImport))
+	s.route("POST /vehicles/{id}/import", onVehicle(""), s.demoLocked(importsLocked, s.commitVehicleImport))
 }
 
 // Demo mode error codes (see demoLocked).
@@ -227,6 +233,7 @@ const (
 	sharesLocked   = "demo.shares_locked"
 	legalLocked    = "demo.legal_locked"
 	emailLocked    = "demo.email_locked"
+	importsLocked  = "demo.imports_locked"
 )
 
 // demoLocked refuses fn with code in demo mode. Accounts are locked so nobody

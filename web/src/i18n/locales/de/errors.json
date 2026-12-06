@@ -46,7 +46,8 @@
     "branding_locked": "Name und Logo können in der Demo nicht geändert werden.",
     "shares_locked": "Öffentliche Links können in der Demo nicht geändert werden.",
     "legal_locked": "Die rechtlichen Links können in der Demo nicht geändert werden.",
-    "email_locked": "E-Mail ist in der Demo ausgeschaltet."
+    "email_locked": "E-Mail ist in der Demo ausgeschaltet.",
+    "imports_locked": "Importe sind in der Demo abgeschaltet."
   },
   "user": {
     "last_admin": "Mindestens ein aktiver Administrator ist erforderlich.",
@@ -205,5 +206,14 @@
     "recipient_changed": "Nicht gesendet: Der Empfänger wurde deaktiviert oder gelöscht, hat seine Adresse geändert oder vor dem Versand den Zugriff verloren.",
     "invitations_unavailable": "Einladungen brauchen eingeschaltete E-Mail und TORQ_BASE_URL.",
     "address_unconfirmed": "Bestätige zuerst deine E-Mail-Adresse: Öffne den Link, den torq dir geschickt hat, oder bitte einen Administrator, deine Adresse einzutragen."
+  },
+  "import": {
+    "unsupported_schema": "Diese Datei verwendet kein unterstütztes torq-Exportformat (torq.vehicle-history/v1).",
+    "empty_batch": "Wähle mindestens einen Eintrag zum Importieren aus.",
+    "too_many_records": "Ein Import darf höchstens 5.000 Einträge enthalten.",
+    "attachments_not_restored": "Anhänge sind in JSON-Exporten nicht enthalten und wurden nicht wiederhergestellt.",
+    "category_fallback_other": "Einige Kategorien konnten nicht angelegt werden und wurden „Sonstiges“ zugeordnet.",
+    "vehicle_ids_omitted": "FIN und Kennzeichen wurden ausgelassen, da deine Rolle keine Fahrzeugkennungen sehen darf.",
+    "duplicate_entry": "Ein passender Eintrag existiert bereits."
   }
 }

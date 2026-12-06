@@ -124,6 +124,7 @@ type HistoryAttachment struct {
 }
 
 type HistoryServiceItem struct {
+	CategoryKey           string  `json:"category_key,omitempty"`
 	Category              string  `json:"category"`
 	Brand                 string  `json:"brand"`
 	Specification         string  `json:"specification"`
@@ -325,7 +326,7 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 			if err != nil {
 				return History{}, err
 			}
-			h.ServicePlan = append(h.ServicePlan, HistoryPlanItem{CategoryKey: c.BuiltinKey.String, CategoryName: cats[it.ServiceCategoryID],
+			h.ServicePlan = append(h.ServicePlan, HistoryPlanItem{CategoryKey: c.BuiltinKey.String, CategoryName: cats[it.ServiceCategoryID].name,
 				IntervalKm: ptrI(it.IntervalKm), IntervalMonths: ptrI(it.IntervalMonths), IntervalHours: ptrI(it.IntervalHours), Note: it.Note})
 		}
 	}
@@ -351,7 +352,8 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 			hs.ExtraCostCents, hs.TotalCents, hs.ExtraCostLabel = &extra, &total, l.ExtraCostLabel
 		}
 		for _, it := range l.Items {
-			item := HistoryServiceItem{Category: cats[it.CategoryID], Brand: it.Brand, Specification: it.Specification,
+			cat := cats[it.CategoryID]
+			item := HistoryServiceItem{CategoryKey: cat.key, Category: cat.name, Brand: it.Brand, Specification: it.Specification,
 				QuantityMl: ptrI(it.QuantityMl), QuantityUnit: ptrS(it.QuantityUnit), OEMPartNumber: it.OemPartNumber,
 				AftermarketPartNumber: it.AftermarketPartNumber, CostType: it.CostType}
 			if opt.IncludeCosts {
@@ -471,17 +473,22 @@ func (s *Service) addAccessories(ctx context.Context, q *store.Queries, vehicleI
 	return nil
 }
 
-func (s *Service) categoryNames(ctx context.Context, q *store.Queries, loc i18n.Locale) (map[int64]string, error) {
+type categoryInfo struct {
+	key  string
+	name string
+}
+
+func (s *Service) categoryNames(ctx context.Context, q *store.Queries, loc i18n.Locale) (map[int64]categoryInfo, error) {
 	rows, err := q.ListCategories(ctx, store.ListCategoriesParams{IncludeArchived: 1})
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[int64]string, len(rows))
+	out := make(map[int64]categoryInfo, len(rows))
 	for _, c := range rows {
 		if c.BuiltinKey.Valid {
-			out[c.ID] = loc.T("categories."+c.BuiltinKey.String, nil)
+			out[c.ID] = categoryInfo{key: c.BuiltinKey.String, name: loc.T("categories."+c.BuiltinKey.String, nil)}
 		} else {
-			out[c.ID] = c.CustomName.String
+			out[c.ID] = categoryInfo{name: c.CustomName.String}
 		}
 	}
 	return out, nil

@@ -46,7 +46,8 @@
     "branding_locked": "The name and logo cannot be changed in the demo.",
     "shares_locked": "Public links cannot be changed in the demo.",
     "legal_locked": "The legal links cannot be changed in the demo.",
-    "email_locked": "Email is turned off in the demo."
+    "email_locked": "Email is turned off in the demo.",
+    "imports_locked": "Imports are turned off in the demo."
   },
   "user": {
     "last_admin": "At least one active administrator is required.",
@@ -205,5 +206,14 @@
     "recipient_changed": "Not sent: the recipient was disabled or deleted, changed their address or lost access before it could be sent.",
     "invitations_unavailable": "Invitations need email switched on and TORQ_BASE_URL set.",
     "address_unconfirmed": "Confirm your email address first: open the link torq sent you, or ask an administrator to set your address."
+  },
+  "import": {
+    "unsupported_schema": "This file does not use a supported torq export format (torq.vehicle-history/v1).",
+    "empty_batch": "Select at least one record to import.",
+    "too_many_records": "An import batch can contain at most 5,000 records.",
+    "attachments_not_restored": "Attachments are not included in JSON exports and were not restored.",
+    "category_fallback_other": "Some categories could not be created and were mapped to Other.",
+    "vehicle_ids_omitted": "VIN and license plate were omitted because your role cannot view vehicle identifiers.",
+    "duplicate_entry": "A matching entry already exists."
   }
 }
