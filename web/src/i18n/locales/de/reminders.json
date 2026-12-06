@@ -104,6 +104,10 @@
       "note": "Notiz",
       "notePlaceholder": "z. B. prüfen, bei Bedarf einstellen"
     },
+    "parts": {
+      "title": "Teile",
+      "hint": "Wird in neue Serviceeinträge dieser Kategorie übernommen."
+    },
     "notForType": "Nicht für diese Fahrzeugart",
     "archived": "Archivierte Kategorie",
     "remove": "{{name}} entfernen",

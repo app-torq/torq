@@ -11,6 +11,7 @@ import (
 
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/clock"
+	"github.com/app-torq/torq/internal/servicelog"
 	"github.com/app-torq/torq/internal/store"
 	"github.com/app-torq/torq/internal/vehicles"
 )
@@ -23,6 +24,11 @@ type PlanItemInput struct {
 	IntervalMonths    *int64
 	IntervalHours     *int64
 	Note              string
+	// Parts are the item's parts; nil (or empty parts) stores none.
+	Parts *servicelog.Parts
+	// KeepParts keeps the stored parts of the category's item, if it was in
+	// the plan, and ignores Parts.
+	KeepParts bool
 }
 
 // PlanReminder is the vehicle's reminder for a plan item's category.
@@ -171,6 +177,9 @@ func (s *Service) PutPlan(ctx context.Context, vehicleID int64, items []PlanItem
 			old, inPlan := stored[it.ServiceCategoryID]
 			v.Check(it.IntervalKm != nil && veh.HasOdometer == 0 && (!inPlan || !sameInt(it.IntervalKm, old.IntervalKm)), p+"interval_km", "validation.invalid_choice")
 			v.Check(it.IntervalHours != nil && len(meters) == 0 && (!inPlan || !sameInt(it.IntervalHours, old.IntervalHours)), p+"interval_hours", "validation.invalid_choice")
+			if !it.KeepParts && it.Parts != nil {
+				servicelog.ValidateParts(&v, it.Parts, p+"parts.")
+			}
 			if seen[it.ServiceCategoryID] {
 				v.Add(p+"service_category_id", "validation.duplicate")
 				continue
@@ -195,14 +204,23 @@ func (s *Service) PutPlan(ctx context.Context, vehicleID int64, items []PlanItem
 		now := clock.Timestamp(s.Clock.Now())
 		for i, it := range items {
 			created := now
+			parts := it.Parts
 			if old, ok := stored[it.ServiceCategoryID]; ok {
 				created = old.CreatedAt
+				if it.KeepParts {
+					kept := servicelog.PlanParts(old)
+					parts = &kept
+				}
+			} else if it.KeepParts {
+				parts = nil
 			}
-			if _, err := q.InsertServicePlanItem(ctx, store.InsertServicePlanItemParams{
+			params := store.InsertServicePlanItemParams{
 				VehicleID: vehicleID, ServiceCategoryID: it.ServiceCategoryID,
 				IntervalKm: nullInt(it.IntervalKm), IntervalMonths: nullInt(it.IntervalMonths), IntervalHours: nullInt(it.IntervalHours),
 				Note: it.Note, SortOrder: int64(i), CreatedAt: created, UpdatedAt: now,
-			}); err != nil {
+			}
+			servicelog.PlanPartsParams(parts, &params)
+			if _, err := q.InsertServicePlanItem(ctx, params); err != nil {
 				return err
 			}
 		}

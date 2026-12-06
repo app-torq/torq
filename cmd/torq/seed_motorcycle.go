@@ -82,9 +82,11 @@ func seedMotorcycle(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service
 		return 0, err
 	}
 	// The owner's manual intervals (#28). The chain item differs from the
-	// reminder above, so the plan shows how to apply it.
+	// reminder above, so the plan shows how to apply it. The oil item's
+	// parts fill new oil changes (#102).
 	if _, err := rem.PutPlan(ctx, bike.ID, []reminders.PlanItemInput{
-		{ServiceCategoryID: ids["engine_oil"], IntervalKm: i64(10000), IntervalMonths: i64(12)},
+		{ServiceCategoryID: ids["engine_oil"], IntervalKm: i64(10000), IntervalMonths: i64(12),
+			Parts: &servicelog.Parts{Brand: "Motul 7100", Specification: "10W-40", QuantityMl: i64(3000), QuantityUnit: "L"}},
 		{ServiceCategoryID: ids["valve_clearance"], IntervalKm: i64(40000), Note: "Check, adjust if needed"},
 		{ServiceCategoryID: ids["spark_glow_plugs"], IntervalKm: i64(20000)},
 		{ServiceCategoryID: ids["chain_maintenance"], IntervalKm: i64(800), Note: "Clean, lube, adjust"},

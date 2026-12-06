@@ -397,16 +397,22 @@ type ServiceLogItem struct {
 }
 
 type ServicePlanItem struct {
-	ID                int64
-	VehicleID         int64
-	ServiceCategoryID int64
-	IntervalKm        sql.NullInt64
-	IntervalMonths    sql.NullInt64
-	IntervalHours     sql.NullInt64
-	Note              string
-	SortOrder         int64
-	CreatedAt         string
-	UpdatedAt         string
+	ID                         int64
+	VehicleID                  int64
+	ServiceCategoryID          int64
+	IntervalKm                 sql.NullInt64
+	IntervalMonths             sql.NullInt64
+	IntervalHours              sql.NullInt64
+	Note                       string
+	SortOrder                  int64
+	CreatedAt                  string
+	UpdatedAt                  string
+	PartsBrand                 string
+	PartsSpecification         string
+	PartsQuantityMl            sql.NullInt64
+	PartsQuantityUnit          sql.NullString
+	PartsOemPartNumber         string
+	PartsAftermarketPartNumber string
 }
 
 type Session struct {

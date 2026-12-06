@@ -21,7 +21,7 @@ const category = (id: number, key: string, km: number | null, months: number | n
 })
 
 const plan: ServicePlan = {
-  items: [{ id: 1, service_category_id: 6, interval_km: 12000, interval_months: null, interval_hours: null, note: '', category_applies: true, reminder: null }],
+  items: [{ id: 1, service_category_id: 6, interval_km: 12000, interval_months: null, interval_hours: null, note: '', category_applies: true, reminder: null, parts: null }],
 }
 
 function mockApi(unit: DistanceUnit) {

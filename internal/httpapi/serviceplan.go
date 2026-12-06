@@ -8,6 +8,7 @@ import (
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/i18n"
 	"github.com/app-torq/torq/internal/reminders"
+	"github.com/app-torq/torq/internal/servicelog"
 	"github.com/app-torq/torq/internal/specfill"
 	"github.com/app-torq/torq/internal/store"
 )
@@ -30,6 +31,19 @@ type planItemJSON struct {
 	Note              string            `json:"note"`
 	CategoryApplies   bool              `json:"category_applies"`
 	Reminder          *planReminderJSON `json:"reminder"`
+	// Added in API level 25 (#102): null when the item has no parts.
+	Parts *serviceItemPartsJSON `json:"parts"`
+}
+
+// planPartsInput is a plan item's parts in a request; every field is
+// optional.
+type planPartsInput struct {
+	Brand                 string  `json:"brand"`
+	Specification         string  `json:"specification"`
+	QuantityMl            *int64  `json:"quantity_ml"`
+	QuantityUnit          *string `json:"quantity_unit"`
+	OEMPartNumber         string  `json:"oem_part_number"`
+	AftermarketPartNumber string  `json:"aftermarket_part_number"`
 }
 
 func toPlanJSON(items []reminders.PlanItem) map[string]any {
@@ -43,6 +57,10 @@ func toPlanJSON(items []reminders.PlanItem) map[string]any {
 		if r := it.Reminder; r != nil {
 			j.Reminder = &planReminderJSON{ID: r.ID, IntervalKm: r.IntervalKm, IntervalMonths: r.IntervalMonths,
 				IntervalDays: r.IntervalDays, IntervalHours: r.IntervalHours, Paused: r.Paused}
+		}
+		if parts := servicelog.PlanParts(it.ServicePlanItem); !parts.Empty() {
+			pj := toServiceItemPartsJSON(parts)
+			j.Parts = &pj
 		}
 		out = append(out, j)
 	}
@@ -78,6 +96,8 @@ func (s *Server) putServicePlan(w http.ResponseWriter, r *http.Request) error {
 			IntervalMonths    *int64 `json:"interval_months"`
 			IntervalHours     *int64 `json:"interval_hours"`
 			Note              string `json:"note"`
+			// Added in API level 25 (#102): omitted keeps the stored parts.
+			Parts optional[planPartsInput] `json:"parts"`
 		} `json:"items"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
@@ -85,10 +105,20 @@ func (s *Server) putServicePlan(w http.ResponseWriter, r *http.Request) error {
 	}
 	items := make([]reminders.PlanItemInput, 0, len(in.Items))
 	for _, it := range in.Items {
-		items = append(items, reminders.PlanItemInput{
+		item := reminders.PlanItemInput{
 			ServiceCategoryID: it.ServiceCategoryID, IntervalKm: it.IntervalKm, IntervalMonths: it.IntervalMonths,
-			IntervalHours: it.IntervalHours, Note: it.Note,
-		})
+			IntervalHours: it.IntervalHours, Note: it.Note, KeepParts: !it.Parts.Set,
+		}
+		if p := it.Parts.Value; p != nil {
+			item.Parts = &servicelog.Parts{
+				Brand: p.Brand, Specification: p.Specification, QuantityMl: p.QuantityMl,
+				OEMPartNumber: p.OEMPartNumber, AftermarketPartNumber: p.AftermarketPartNumber,
+			}
+			if p.QuantityUnit != nil {
+				item.Parts.QuantityUnit = *p.QuantityUnit
+			}
+		}
+		items = append(items, item)
 	}
 	plan, err := s.reminders.PutPlan(r.Context(), id, items)
 	if err != nil {

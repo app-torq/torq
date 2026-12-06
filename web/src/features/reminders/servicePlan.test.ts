@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Reminder } from '../../lib/types'
+import type { Reminder, ServiceItemParts } from '../../lib/types'
 import { suggestionRows } from './PlanAutofillDialog'
 import { applyPlanBody, emptyRow, mergeSuggestions, planBody, planDiffers, rowOf } from './servicePlan'
 
@@ -11,19 +11,46 @@ const reminder: Reminder = {
   interval_hours: null, lead_hours: null, start_hours: null, last_done_hours: null, next_due_hours: null, remaining_hours: null,
 }
 
+const oil: ServiceItemParts = {
+  brand: 'Motul', specification: '10W-40', quantity_ml: 4732, quantity_unit: 'qt', oem_part_number: '', aftermarket_part_number: 'HF204',
+}
+
 describe('service plan rows', () => {
   it('saves an untouched miles value as its km and parses new input', () => {
-    const row = rowOf({ service_category_id: 6, interval_km: 12000, interval_months: null, interval_hours: null, note: 'x' }, 'mi', 'point')
+    const row = rowOf({ service_category_id: 6, interval_km: 12000, interval_months: null, interval_hours: null, note: 'x' }, 'mi', 'point', 'L')
     expect(row.km).toBe('7456')
-    const fresh = { ...emptyRow('3'), months: '24' }
+    const fresh = { ...emptyRow('3', 'L'), months: '24' }
     const { items, errors } = planBody([row, fresh], 'mi', 'point')
     expect(errors).toEqual({})
     expect(items).toEqual([
-      { service_category_id: 6, interval_km: 12000, interval_months: null, interval_hours: null, note: 'x' },
-      { service_category_id: 3, interval_km: null, interval_months: 24, interval_hours: null, note: '' },
+      { service_category_id: 6, interval_km: 12000, interval_months: null, interval_hours: null, note: 'x', parts: null },
+      { service_category_id: 3, interval_km: null, interval_months: 24, interval_hours: null, note: '', parts: null },
     ])
     expect(planBody([{ ...fresh, months: '1.5', km: 'abc' }], 'km', 'point').errors).toEqual({
       'items.0.interval_months': 'validation.number', 'items.0.interval_km': 'validation.number',
+    })
+  })
+
+  it('round-trips untouched parts with their exact mL and unit', () => {
+    const row = rowOf({ service_category_id: 1, interval_km: null, interval_months: 12, interval_hours: null, note: '', parts: oil }, 'km', 'point', 'L')
+    expect(row).toMatchObject({ brand: 'Motul', specification: '10W-40', unit: 'qt', oemPart: '', aftermarketPart: 'HF204' })
+    expect(row.quantity).not.toBe('')
+    const { items, errors } = planBody([row], 'km', 'point')
+    expect(errors).toEqual({})
+    expect(items[0]?.parts).toEqual(oil)
+    // A row without parts shows the user's large unit.
+    expect(rowOf({ service_category_id: 1, interval_km: null, interval_months: 12, interval_hours: null, note: '', parts: null }, 'km', 'point', 'qt').unit).toBe('qt')
+  })
+
+  it('sends null for empty parts, trims text and checks the quantity', () => {
+    const blank = { ...emptyRow('3', 'L'), months: '12', brand: '  ', oemPart: ' ' }
+    expect(planBody([blank], 'km', 'point').items[0]?.parts).toBeNull()
+    const typed = { ...emptyRow('3', 'L'), months: '12', brand: ' Ate ', quantity: '0.5' }
+    expect(planBody([typed], 'km', 'point').items[0]?.parts).toEqual({
+      brand: 'Ate', specification: '', quantity_ml: 500, quantity_unit: 'L', oem_part_number: '', aftermarket_part_number: '',
+    })
+    expect(planBody([{ ...typed, brand: '', quantity: 'x' }, { ...typed, quantity: '0' }], 'km', 'point').errors).toEqual({
+      'items.0.parts.quantity_ml': 'validation.positive', 'items.1.parts.quantity_ml': 'validation.positive',
     })
   })
 
@@ -60,16 +87,16 @@ describe('plan auto-fill suggestions', () => {
   })
 
   it('merges ticked suggestions: existing items take the found intervals, new ones are appended', () => {
-    const rows = [{ ...rowOf({ service_category_id: 1, interval_km: 8000, interval_months: null, interval_hours: null, note: 'keep' }, 'km', 'point') }]
+    const rows = [{ ...rowOf({ service_category_id: 1, interval_km: 8000, interval_months: null, interval_hours: null, note: 'keep', parts: oil }, 'km', 'point', 'L') }]
     const merged = mergeSuggestions(rows, [
       { categoryId: 1, km: 10000, months: 12, hours: 100 },
       { categoryId: 5, km: 40000, months: null, hours: null },
-    ], { unit: 'km', nf: 'point', hasOdometer: true, hasMeter: false })
+    ], { unit: 'km', nf: 'point', hasOdometer: true, hasMeter: false, quantityUnit: 'L' })
     expect(planBody(merged, 'km', 'point').items).toEqual([
-      { service_category_id: 1, interval_km: 10000, interval_months: 12, interval_hours: null, note: 'keep' },
-      { service_category_id: 5, interval_km: 40000, interval_months: null, interval_hours: null, note: '' },
+      { service_category_id: 1, interval_km: 10000, interval_months: 12, interval_hours: null, note: 'keep', parts: oil },
+      { service_category_id: 5, interval_km: 40000, interval_months: null, interval_hours: null, note: '', parts: null },
     ])
     // Nothing the vehicle can track: nothing added.
-    expect(mergeSuggestions([], [{ categoryId: 5, km: 40000, months: null, hours: null }], { unit: 'km', nf: 'point', hasOdometer: false, hasMeter: false })).toEqual([])
+    expect(mergeSuggestions([], [{ categoryId: 5, km: 40000, months: null, hours: null }], { unit: 'km', nf: 'point', hasOdometer: false, hasMeter: false, quantityUnit: 'L' })).toEqual([])
   })
 })

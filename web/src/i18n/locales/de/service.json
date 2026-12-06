@@ -54,7 +54,10 @@
   "items": {
     "title": "Durchgeführte Arbeiten",
     "add": "Position hinzufügen",
-    "remove": "Position entfernen"
+    "remove": "Position entfernen",
+    "sameAsLast": "Wie beim letzten Mal",
+    "fromPlan": "Aus dem Wartungsplan übernommen",
+    "undoFill": "Rückgängig"
   },
   "filters": {
     "allVehicles": "Alle Fahrzeuge",

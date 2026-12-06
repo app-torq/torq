@@ -318,6 +318,71 @@ func (q *Queries) ListServiceLogItemsForLogs(ctx context.Context, ids []int64) (
 	return items, nil
 }
 
+const listServiceLogItemsForVehicle = `-- name: ListServiceLogItemsForVehicle :many
+SELECT i.id, i.service_log_id, i.category_id, i.brand, i.specification, i.quantity_ml, i.quantity_unit,
+       i.oem_part_number, i.aftermarket_part_number, sl.service_date, sl.odometer_km, sl.odometer_recorded
+FROM service_log_items i
+JOIN service_logs sl ON sl.id = i.service_log_id
+WHERE sl.vehicle_id = ?1 AND sl.id <> ?2
+ORDER BY sl.service_date DESC, sl.odometer_km DESC, sl.id DESC, i.sort_order, i.id
+`
+
+type ListServiceLogItemsForVehicleParams struct {
+	VehicleID int64
+	ExcludeID int64
+}
+
+type ListServiceLogItemsForVehicleRow struct {
+	ID                    int64
+	ServiceLogID          int64
+	CategoryID            int64
+	Brand                 string
+	Specification         string
+	QuantityMl            sql.NullInt64
+	QuantityUnit          sql.NullString
+	OemPartNumber         string
+	AftermarketPartNumber string
+	ServiceDate           string
+	OdometerKm            int64
+	OdometerRecorded      int64
+}
+
+func (q *Queries) ListServiceLogItemsForVehicle(ctx context.Context, arg ListServiceLogItemsForVehicleParams) ([]ListServiceLogItemsForVehicleRow, error) {
+	rows, err := q.db.QueryContext(ctx, listServiceLogItemsForVehicle, arg.VehicleID, arg.ExcludeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListServiceLogItemsForVehicleRow{}
+	for rows.Next() {
+		var i ListServiceLogItemsForVehicleRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ServiceLogID,
+			&i.CategoryID,
+			&i.Brand,
+			&i.Specification,
+			&i.QuantityMl,
+			&i.QuantityUnit,
+			&i.OemPartNumber,
+			&i.AftermarketPartNumber,
+			&i.ServiceDate,
+			&i.OdometerKm,
+			&i.OdometerRecorded,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listServiceLogs = `-- name: ListServiceLogs :many
 SELECT sl.id, sl.vehicle_id, sl.service_date, sl.odometer_km, sl.notes, sl.extra_cost_cents, sl.extra_cost_label, sl.created_by, sl.created_at, sl.updated_at, sl.odometer_recorded FROM service_logs sl
 WHERE (CAST(?1 AS INTEGER) = 0 OR sl.vehicle_id = ?1)

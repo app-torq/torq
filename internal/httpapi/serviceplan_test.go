@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/app-torq/torq/internal/specfill"
@@ -209,5 +210,90 @@ func TestAutofillServicePlan(t *testing.T) {
 	c.call(http.MethodPost, "/vehicles/"+itoa(out.Vehicle.ID)+"/autofill-specs", nil, http.StatusOK, &fields)
 	if _, ok := fields.Fields["chain_links"]; !ok || fake.got.VehicleType != "motorcycle" {
 		t.Fatalf("motorcycle fields %v", fields.Fields)
+	}
+}
+
+func TestServicePlanParts(t *testing.T) {
+	e := newEnv(t)
+	c := e.admin()
+	cats := categoryIDs(t, c)
+	v := createVehicle(t, c, 50000)
+	path := "/vehicles/" + itoa(v.ID) + "/service-plan"
+
+	type partsJSON struct {
+		Brand                 string  `json:"brand"`
+		Specification         string  `json:"specification"`
+		QuantityMl            *int64  `json:"quantity_ml"`
+		QuantityUnit          *string `json:"quantity_unit"`
+		OEMPartNumber         string  `json:"oem_part_number"`
+		AftermarketPartNumber string  `json:"aftermarket_part_number"`
+	}
+	var plan struct {
+		Plan struct {
+			Items []struct {
+				ServiceCategoryID int64      `json:"service_category_id"`
+				Parts             *partsJSON `json:"parts"`
+			} `json:"items"`
+		} `json:"plan"`
+	}
+	put := func(items ...map[string]any) {
+		t.Helper()
+		plan.Plan.Items = nil
+		c.call(http.MethodPut, path, map[string]any{"items": items}, http.StatusOK, &plan)
+	}
+	wantOil := func(p *partsJSON) {
+		t.Helper()
+		// 4.73 qt stored as typed: the mL value comes back unchanged.
+		if p == nil || p.Brand != "Castrol EDGE" || p.Specification != "5W-30 LL04" || p.QuantityMl == nil || *p.QuantityMl != 4473 ||
+			p.QuantityUnit == nil || *p.QuantityUnit != "qt" || p.OEMPartNumber != "" || p.AftermarketPartNumber != "HU 816 x" {
+			t.Fatalf("oil parts %+v", p)
+		}
+	}
+	oilParts := map[string]any{"brand": " Castrol EDGE ", "specification": "5W-30 LL04", "quantity_ml": 4473, "quantity_unit": "qt",
+		"aftermarket_part_number": "HU 816 x"}
+
+	put(
+		map[string]any{"service_category_id": cats["engine_oil"], "interval_km": 15000, "note": "secret plan note", "parts": oilParts},
+		map[string]any{"service_category_id": cats["coolant"], "interval_months": 48},
+	)
+	wantOil(plan.Plan.Items[0].Parts)
+	if plan.Plan.Items[1].Parts != nil {
+		t.Fatalf("coolant parts %+v", plan.Plan.Items[1].Parts)
+	}
+	c.call(http.MethodGet, path, nil, http.StatusOK, &plan)
+	wantOil(plan.Plan.Items[0].Parts)
+
+	// An older client sends no parts: they stay.
+	put(
+		map[string]any{"service_category_id": cats["engine_oil"], "interval_km": 12000},
+		map[string]any{"service_category_id": cats["coolant"], "interval_months": 48},
+	)
+	wantOil(plan.Plan.Items[0].Parts)
+
+	// An object with only empty fields stores none, null clears.
+	put(map[string]any{"service_category_id": cats["engine_oil"], "interval_km": 12000, "parts": map[string]any{"brand": "", "quantity_ml": nil, "quantity_unit": "L"}})
+	if plan.Plan.Items[0].Parts != nil {
+		t.Fatalf("empty object stored %+v", plan.Plan.Items[0].Parts)
+	}
+	put(map[string]any{"service_category_id": cats["engine_oil"], "interval_km": 12000, "parts": oilParts})
+	wantOil(plan.Plan.Items[0].Parts)
+	put(map[string]any{"service_category_id": cats["engine_oil"], "interval_km": 12000, "parts": nil})
+	if plan.Plan.Items[0].Parts != nil {
+		t.Fatalf("null kept %+v", plan.Plan.Items[0].Parts)
+	}
+
+	var bad struct {
+		Error struct {
+			Code   string            `json:"code"`
+			Fields map[string]string `json:"fields"`
+		} `json:"error"`
+	}
+	c.call(http.MethodPut, path, map[string]any{"items": []map[string]any{
+		{"service_category_id": cats["engine_oil"], "interval_km": 12000, "parts": map[string]any{"quantity_ml": 0, "quantity_unit": "L"}},
+		{"service_category_id": cats["coolant"], "interval_months": 48, "parts": map[string]any{"quantity_ml": 500, "quantity_unit": "pint", "specification": strings.Repeat("x", 121)}},
+	}}, http.StatusUnprocessableEntity, &bad)
+	if f := bad.Error.Fields; f["items.0.parts.quantity_ml"] != "validation.positive" || f["items.1.parts.quantity_unit"] != "validation.invalid_choice" ||
+		f["items.1.parts.specification"] != "validation.length" {
+		t.Fatalf("errors %+v", bad.Error)
 	}
 }
