@@ -690,6 +690,31 @@ export interface ServiceItem {
   cost_type: CostType
 }
 
+/** The part fields of a service item that can prefill a new one. */
+export interface ServiceItemParts {
+  brand: string
+  specification: string
+  quantity_ml: number | null
+  quantity_unit: QuantityUnit | null
+  oem_part_number: string
+  aftermarket_part_number: string
+}
+
+/** The parts of the most recent entry with an item in a category. */
+export interface ServiceItemLast extends ServiceItemParts {
+  service_log_id: number
+  service_date: string
+  odometer_km: number
+  odometer_recorded: boolean
+}
+
+/** Prefill sources for one category of a vehicle; plan is always null for now. */
+export interface ServiceItemDefaults {
+  service_category_id: number
+  plan: ServiceItemParts | null
+  last: ServiceItemLast | null
+}
+
 export interface ServiceLog {
   id: number
   vehicle_id: number
@@ -765,6 +790,8 @@ export interface ServicePlanItem {
   /** false when the category is archived or meant for another vehicle type. */
   category_applies: boolean
   reminder: PlanReminder | null
+  /** Parts filled into new service entries of this category; null when none. */
+  parts: ServiceItemParts | null
 }
 
 export interface ServicePlan {
@@ -777,6 +804,8 @@ export interface ServicePlanItemInput {
   interval_months: number | null
   interval_hours: number | null
   note: string
+  /** Absent keeps the stored parts, null clears them. */
+  parts?: ServiceItemParts | null
 }
 
 /** Why "Create reminders" skipped a plan item; the list can grow. */

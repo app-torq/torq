@@ -8,10 +8,11 @@ import { queryKeys } from '../../lib/queryKeys'
 import { useFormat } from '../../lib/useFormat'
 import { fieldErrors, useErrorText } from '../../lib/errors'
 import { canOn } from '../../lib/permissions'
-import type { PlanReminderResult, Reminder, ServiceCategory, ServicePlanAutofill, ServicePlanItem } from '../../lib/types'
+import { QUANTITY, QUANTITY_UNITS, type QuantityUnit } from '../../lib/units'
+import type { PlanReminderResult, Reminder, ServiceCategory, ServiceItemParts, ServicePlanAutofill, ServicePlanItem } from '../../lib/types'
 import { useSession } from '../../app/session'
 import { Button, IconButton } from '../../components/Button'
-import { SelectField, TextField } from '../../components/Field'
+import { FieldPair, SelectField, TextField } from '../../components/Field'
 import { NumberField } from '../../components/NumberField'
 import { Badge, Card, ErrorBanner, Loading, Notice, PageHeader } from '../../components/ui'
 import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
@@ -34,6 +35,7 @@ export function ServicePlanPage() {
   const nf = user.number_format
   const unit = v.odometer_unit
   const meter = v.hour_meters[0]
+  const largeUnit = QUANTITY_UNITS[user.volume_unit][0] ?? 'L'
   const canEdit = canOn(v, 'reminders.write')
   const errorText = useErrorText()
   const qc = useQueryClient()
@@ -44,7 +46,7 @@ export function ServicePlanPage() {
 
   // Unsaved edits; without them the form shows the saved plan.
   const [edits, setEdits] = useState<PlanRow[] | null>(null)
-  const savedRows = useMemo(() => plan.data?.items.map((it) => rowOf(it, unit, nf)) ?? null, [plan.data, unit, nf])
+  const savedRows = useMemo(() => plan.data?.items.map((it) => rowOf(it, unit, nf, largeUnit)) ?? null, [plan.data, unit, nf, largeUnit])
   const rows = edits ?? savedRows
   const dirty = edits !== null
   const [local, setLocal] = useState<Record<string, string>>({})
@@ -102,6 +104,16 @@ export function ServicePlanPage() {
     if (Object.keys(errors).length > 0) return
     save.mutate(items, { onSuccess: () => { setEdits(null) } })
   }
+  const quantityOptions = (current: QuantityUnit) =>
+    [...new Set([...QUANTITY_UNITS[user.volume_unit], current])].map((u) => ({ value: u, label: t(`common:units.${QUANTITY[u].label}`) }))
+  const partsSummary = (p: ServiceItemParts) =>
+    [
+      p.brand,
+      p.specification,
+      p.quantity_ml === null ? '' : fmt.quantity(p.quantity_ml, p.quantity_unit ?? largeUnit),
+      p.oem_part_number,
+      p.aftermarket_part_number,
+    ].filter((x) => x.trim() !== '').join(' · ')
   const interval = (it: { interval_km: number | null; interval_months: number | null; interval_hours: number | null; interval_days?: number | null }) =>
     intervalText({ ...it, interval_days: it.interval_days ?? null }, t, fmt, unit)
 
@@ -171,6 +183,33 @@ export function ServicePlanPage() {
                 ) : item && (
                   <p className="text-sm text-zinc-300">{interval(item)}{item.note && <span className="text-zinc-400"> · {item.note}</span>}</p>
                 )}
+                {canEdit ? (
+                  <div className="space-y-2">
+                    <div>
+                      <h3 className="text-sm font-medium text-zinc-200">{t('plan.parts.title')}</h3>
+                      <p className="text-xs text-zinc-400">{t('plan.parts.hint')}</p>
+                    </div>
+                    <div className="form-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <TextField label={t('service:fields.brand')} maxLength={120} optional
+                        value={r.brand} onChange={(x) => { edit(i, { brand: x }) }} error={err('parts.brand')} />
+                      <TextField label={t('service:fields.specification')} maxLength={120} optional
+                        value={r.specification} onChange={(x) => { edit(i, { specification: x }) }} error={err('parts.specification')} />
+                      <FieldPair>
+                        <NumberField label={t('service:fields.quantity')} className="flex-1" optional
+                          value={r.quantity} onChange={(x) => { edit(i, { quantity: x }) }} error={err('parts.quantity_ml')} />
+                        <SelectField label={t('service:fields.unit')} className="w-20"
+                          value={r.unit} options={quantityOptions(r.unit)} error={err('parts.quantity_unit')}
+                          onChange={(x) => { edit(i, { unit: x as QuantityUnit, quantityBase: { text: '', value: null } }) }} />
+                      </FieldPair>
+                      <TextField label={t('service:fields.oemPart')} maxLength={64} optional
+                        value={r.oemPart} onChange={(x) => { edit(i, { oemPart: x }) }} error={err('parts.oem_part_number')} />
+                      <TextField label={t('service:fields.aftermarketPart')} maxLength={64} optional
+                        value={r.aftermarketPart} onChange={(x) => { edit(i, { aftermarketPart: x }) }} error={err('parts.aftermarket_part_number')} />
+                    </div>
+                  </div>
+                ) : item?.parts && (
+                  <p className="text-sm text-zinc-300"><span className="text-zinc-400">{t('plan.parts.title')}:</span> {partsSummary(item.parts)}</p>
+                )}
                 {item && !dirty && <ReminderStatus item={item} interval={interval} canEdit={canEdit}
                   busy={applyToReminder.isPending} onApply={() => { applyToReminder.mutate(item) }} />}
               </li>
@@ -188,7 +227,7 @@ export function ServicePlanPage() {
             className="min-w-64 flex-1 sm:flex-none"
             options={[{ value: '', label: '—' }, ...addable.map((c: ServiceCategory) => ({ value: String(c.id), label: categoryLabel(c, t) }))]}
           />
-          <Button disabled={adding === ''} onClick={() => { change([...rows, emptyRow(adding)]); setAdding('') }}>
+          <Button disabled={adding === ''} onClick={() => { change([...rows, emptyRow(adding, largeUnit)]); setAdding('') }}>
             <Plus size={15} />
             {t('plan.add')}
           </Button>
@@ -218,7 +257,7 @@ export function ServicePlanPage() {
           rows={suggestions}
           categories={catById}
           unit={unit}
-          onApply={(picks) => { change(mergeSuggestions(rows, picks, { unit, nf, hasOdometer: v.has_odometer, hasMeter: meter !== undefined })) }}
+          onApply={(picks) => { change(mergeSuggestions(rows, picks, { unit, nf, hasOdometer: v.has_odometer, hasMeter: meter !== undefined, quantityUnit: largeUnit })) }}
           onClose={() => { setSuggestions(null) }}
         />
       )}

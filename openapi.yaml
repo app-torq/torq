@@ -3839,6 +3839,35 @@ paths:
                     $ref: "#/components/schemas/Reminder"
         default:
           $ref: "#/components/responses/Error"
+  "/vehicles/{id}/service-item-defaults":
+    get:
+      operationId: getServiceItemDefaults
+      summary: "Values to fill a new service entry item with (API level 25)"
+      description: "Per service category, the parts of the vehicle's service plan item (plan) and of its most recent service entry item with that category (last; latest by service_date, then odometer_km, then entry ID). Only categories with plan parts or such an entry item are listed, ordered by category ID. The plan's parts are included without reminders.view. Costs, cost type and notes (also the plan's) are never included."
+      x-torq-access: member
+      x-torq-see: service_logs.view
+      x-torq-permission: service_logs.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - name: exclude_service_log_id
+          in: query
+          description: "Ignore this service entry when finding the latest, typically the one being edited. A positive integer; anything else answers validation.failed on exclude_service_log_id."
+          schema:
+            type: integer
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceItemDefaults"
+        default:
+          $ref: "#/components/responses/Error"
   "/vehicles/{id}/service-plan":
     get:
       operationId: getServicePlan
@@ -3867,8 +3896,8 @@ paths:
           $ref: "#/components/responses/Error"
     put:
       operationId: putServicePlan
-      summary: "Replace the vehicle's service plan (API level 22)"
-      description: "Replaces every item; the order of items is the plan order. Reminders don't change: to apply a plan interval to a reminder, send PATCH /reminders/{id}. New items need a category that applies to the vehicle's type and isn't archived; items already in the plan keep theirs. km intervals need an odometer and hours intervals an hour meter, unless the item already had the same value. Field errors are named items.N.field."
+      summary: "Replace the vehicle's service plan (API level 22; parts API level 25)"
+      description: "Replaces every item; the order of items is the plan order. Reminders don't change: to apply a plan interval to a reminder, send PATCH /reminders/{id}. New items need a category that applies to the vehicle's type and isn't archived; items already in the plan keep theirs. km intervals need an odometer and hours intervals an hour meter, unless the item already had the same value. An item without parts keeps the parts stored for its category (none when the category wasn't in the plan); parts null clears them, and an object replaces them (all fields empty = no parts). Field errors are named items.N.field, and items.N.parts.field for parts (brand, specification, quantity_ml, quantity_unit, oem_part_number, aftermarket_part_number)."
       x-torq-access: member
       x-torq-see: reminders.view
       x-torq-permission: reminders.write
@@ -9401,6 +9430,102 @@ components:
         version:
           type: string
           description: torq version of the server.
+    ServiceItemDefaults:
+      type: object
+      description: "API level 25."
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+              - service_category_id
+              - plan
+              - last
+            properties:
+              service_category_id:
+                type: integer
+              plan:
+                oneOf:
+                  - $ref: "#/components/schemas/ServiceItemParts"
+                  - type: "null"
+                description: "The service plan's parts for this category, or null."
+              last:
+                oneOf:
+                  - $ref: "#/components/schemas/ServiceItemLast"
+                  - type: "null"
+                description: "The most recent other service entry item with this category, or null."
+    ServiceItemParts:
+      type: object
+      description: "What was used for a service item: brand, specification, amount and part numbers. API level 25."
+      required:
+        - aftermarket_part_number
+        - brand
+        - oem_part_number
+        - quantity_ml
+        - quantity_unit
+        - specification
+      properties:
+        aftermarket_part_number:
+          type: string
+        brand:
+          type: string
+        oem_part_number:
+          type: string
+        quantity_ml:
+          type:
+            - integer
+            - "null"
+        quantity_unit:
+          type:
+            - string
+            - "null"
+          description: "L, mL, qt, gal or fl_oz (US units): the unit the amount was entered in. The amount is always quantity_ml."
+        specification:
+          type: string
+    ServiceItemLast:
+      type: object
+      description: "The parts of a service entry item with the entry it belongs to. API level 25."
+      required:
+        - aftermarket_part_number
+        - brand
+        - oem_part_number
+        - odometer_km
+        - odometer_recorded
+        - quantity_ml
+        - quantity_unit
+        - service_date
+        - service_log_id
+        - specification
+      properties:
+        aftermarket_part_number:
+          type: string
+        brand:
+          type: string
+        oem_part_number:
+          type: string
+        odometer_km:
+          type: integer
+        odometer_recorded:
+          type: boolean
+          description: False for a vehicle without an odometer; odometer_km is then 0.
+        quantity_ml:
+          type:
+            - integer
+            - "null"
+        quantity_unit:
+          type:
+            - string
+            - "null"
+          description: "L, mL, qt, gal or fl_oz (US units): the unit the amount was entered in. The amount is always quantity_ml."
+        service_date:
+          type: string
+        service_log_id:
+          type: integer
+        specification:
+          type: string
     ServicePlan:
       type: object
       description: "API level 22."
@@ -9422,6 +9547,7 @@ components:
         - note
         - category_applies
         - reminder
+        - parts
       properties:
         id:
           type: integer
@@ -9453,6 +9579,11 @@ components:
             - $ref: "#/components/schemas/ServicePlanReminder"
             - type: "null"
           description: "The vehicle's reminder for this category (an active one before a paused one), or null."
+        parts:
+          oneOf:
+            - $ref: "#/components/schemas/ServiceItemParts"
+            - type: "null"
+          description: "The parts the item uses, filled into new service entry items; null when the item has no parts. API level 25."
     ServicePlanReminder:
       type: object
       required:
@@ -9511,6 +9642,35 @@ components:
                   - "null"
               note:
                 type: string
+              parts:
+                type:
+                  - object
+                  - "null"
+                description: "API level 25. Absent keeps the stored parts of the category's item, null clears them, an object replaces them (all fields empty = no parts). Every field is optional: a missing text is empty, a missing quantity none."
+                properties:
+                  brand:
+                    type: string
+                    description: "At most 120 characters."
+                  specification:
+                    type: string
+                    description: "At most 120 characters."
+                  quantity_ml:
+                    type:
+                      - integer
+                      - "null"
+                    description: "The amount in mL, greater than 0."
+                  quantity_unit:
+                    type:
+                      - string
+                      - "null"
+                    description: "L, mL, qt, gal or fl_oz (US units): the unit the amount was entered in. Required with quantity_ml, ignored without it."
+                  oem_part_number:
+                    type: string
+                    description: "At most 64 characters."
+                  aftermarket_part_number:
+                    type: string
+                    description: "At most 64 characters."
+                additionalProperties: false
             additionalProperties: false
       additionalProperties: false
     ServicePlanAutofill:

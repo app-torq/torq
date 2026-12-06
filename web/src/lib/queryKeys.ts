@@ -25,6 +25,8 @@ export const queryKeys = {
   serviceLogs: ['service-logs'] as const,
   serviceLogList: (filters: object) => ['service-logs', 'list', filters] as const,
   serviceLog: (id: number) => ['service-logs', 'detail', id] as const,
+  /** Under service-logs: saving an entry changes what was used last time. */
+  serviceItemDefaults: (vehicleId: number | undefined, excludeId: number | undefined) => ['service-logs', 'defaults', vehicleId, excludeId] as const,
   accessories: (vehicleId: number) => ['accessories', 'vehicle', vehicleId] as const,
   accessory: (id: number) => ['accessories', 'detail', id] as const,
   repairs: ['repairs'] as const,

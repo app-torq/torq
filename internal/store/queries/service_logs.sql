@@ -71,3 +71,11 @@ DELETE FROM odometer_readings WHERE service_log_id = ?;
 
 -- name: LinkReadingToServiceLog :exec
 UPDATE odometer_readings SET service_log_id = ? WHERE id = ?;
+
+-- name: ListServiceLogItemsForVehicle :many
+SELECT i.id, i.service_log_id, i.category_id, i.brand, i.specification, i.quantity_ml, i.quantity_unit,
+       i.oem_part_number, i.aftermarket_part_number, sl.service_date, sl.odometer_km, sl.odometer_recorded
+FROM service_log_items i
+JOIN service_logs sl ON sl.id = i.service_log_id
+WHERE sl.vehicle_id = sqlc.arg(vehicle_id) AND sl.id <> sqlc.arg(exclude_id)
+ORDER BY sl.service_date DESC, sl.odometer_km DESC, sl.id DESC, i.sort_order, i.id;

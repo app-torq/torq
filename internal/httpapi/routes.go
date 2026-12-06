@@ -133,6 +133,7 @@ func (s *Server) routes() {
 	s.route("GET /service-logs/{id}", onVehicle("").seeing(auth.PermServiceLogsView), s.getServiceLog)
 	s.route("PUT /service-logs/{id}", onVehicle(auth.PermServiceLogsWrite).seeing(auth.PermServiceLogsView), s.replaceServiceLog)
 	s.route("DELETE /service-logs/{id}", onVehicle(auth.PermServiceLogsDelete).seeing(auth.PermServiceLogsView), s.deleteServiceLog)
+	s.route("GET /vehicles/{id}/service-item-defaults", onVehicle(auth.PermServiceLogsWrite).seeing(auth.PermServiceLogsView), s.getServiceItemDefaults)
 
 	// Reminders & dashboard
 	s.route("GET /reminders", member.seeing(auth.PermRemindersView), s.listReminders)
