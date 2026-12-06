@@ -25,7 +25,8 @@
     "drive_belt": "Drive Belt",
     "fork_service": "Fork Service",
     "rear_shock_service": "Rear Shock Service",
-    "tyres": "Tires"
+    "tyres": "Tires",
+    "other": "Other"
   },
   "fields": {
     "vehicle": "Vehicle",

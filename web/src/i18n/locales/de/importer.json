@@ -1,0 +1,151 @@
+{
+  "title": "Daten importieren",
+  "subtitle": "Stelle ein torq-Fahrzeugbackup wieder her oder übernimm Wartungs-, Reparatur- und Zubehöreinträge aus einer anderen Anwendung.",
+  "modes": {
+    "torq": "torq-JSON-Export",
+    "lubelogger": "LubeLogger",
+    "hammond": "Hammond",
+    "csv": "Allgemeine CSV-Datei"
+  },
+  "presets": {
+    "label": "Importformat",
+    "lubelogger_service": "LubeLogger — Wartungseinträge",
+    "lubelogger_repair": "LubeLogger — Reparatureinträge",
+    "lubelogger_upgrade": "LubeLogger — Umbauten & Zubehör",
+    "hammond_json": "Hammond — JSON-Export",
+    "hammond_csv": "Hammond — CSV",
+    "generic_csv": "Allgemeine CSV-Datei"
+  },
+  "upload": {
+    "label": "Exportdatei",
+    "choose": "Datei auswählen",
+    "dropHint": "Datei hier ablegen oder klicken",
+    "maxSize": "Max. 10 MB",
+    "selected": "Ausgewählt: {{name}}",
+    "tooLarge": "Die Datei ist größer als 10 MB.",
+    "invalidJson": "Die Datei enthält kein gültiges JSON.",
+    "emptyCsv": "Die CSV-Datei enthält keine Datenzeilen.",
+    "noVehiclesInExport": "In diesem Hammond-Export wurden keine Fahrzeuge gefunden."
+  },
+  "targetVehicle": {
+    "label": "Zielfahrzeug",
+    "placeholder": "Fahrzeug auswählen",
+    "createsNewNote": "Legt aus den exportierten Daten ein neues Fahrzeug in deiner Garage an. Bestehende Fahrzeuge bleiben unverändert."
+  },
+  "hammondVehicle": {
+    "label": "Fahrzeug im Export",
+    "placeholder": "Fahrzeug aus dem Export wählen"
+  },
+  "options": {
+    "title": "Importoptionen",
+    "delimiter": "Trennzeichen",
+    "delimiters": {
+      "auto": "Automatisch",
+      "comma": "Komma (,)",
+      "semicolon": "Semikolon (;)"
+    },
+    "dateFormat": "Datumsformat",
+    "dateFormats": {
+      "auto": "Automatisch",
+      "ymd": "JJJJ-MM-TT",
+      "dmy": "TT.MM.JJJJ",
+      "mdy": "MM/TT/JJJJ"
+    },
+    "distanceUnit": "Streckeneinheit",
+    "distanceUnits": {
+      "km": "Kilometer (km)",
+      "mi": "Meilen (mi)"
+    },
+    "defaultType": "Standard-Eintragstyp",
+    "defaultTypes": {
+      "service": "Wartungsheft",
+      "repair": "Reparaturprojekt",
+      "accessory": "Zubehör"
+    },
+    "defaultCategory": "Standard-Wartungskategorie"
+  },
+  "mapping": {
+    "title": "Spaltenzuordnung",
+    "notMapped": "Nicht zugeordnet",
+    "date": "Datum",
+    "odometer": "Kilometerstand",
+    "description": "Beschreibung / Titel",
+    "category": "Kategorie",
+    "cost": "Kosten",
+    "notes": "Notizen",
+    "recordType": "Eintragstyp",
+    "brand": "Marke",
+    "specification": "Spezifikation",
+    "oemPartNumber": "OE-Teilenummer",
+    "aftermarketPartNumber": "Zubehör-Teilenummer"
+  },
+  "preview": {
+    "title": "Vorschau",
+    "vehicleInfo": "Fahrzeug",
+    "counts": {
+      "specsPopulated": "Technische Daten",
+      "specEntries": "Eigene Datenblatt-Einträge",
+      "servicePlan": "Wartungsplan-Einträge",
+      "serviceLogs": "Wartungseinträge",
+      "repairs": "Abgeschlossene Reparaturen",
+      "accessories": "Zubehör",
+      "attachmentsSkipped": "Nicht wiederhergestellte Anhänge",
+      "skippedFuel": "Übersprungene Tankeinträge",
+      "skippedCompliance": "Übersprungene Abgaben- & Prüfeinträge",
+      "duplicates": "Mögliche Duplikate",
+      "errors": "Zeilenfehler"
+    },
+    "odometerUpdate": "Der Kilometerstand des Fahrzeugs wird auf {{value}} aktualisiert",
+    "skippedExplanation": "Tank- und Abgabeneinträge (Steuern, Versicherung, Zulassung, Hauptuntersuchung, Maut) werden bewusst übersprungen, da torq auf Wartung und Reparaturen ausgerichtet ist.",
+    "warnings": "Hinweise"
+  },
+  "categories": {
+    "title": "Kategoriezuordnung",
+    "source": "Quellkategorie",
+    "resolvedTo": "Zugeordnet zu",
+    "status": "Auflösung",
+    "matched": "Zugeordnet",
+    "willCreate": "Wird angelegt",
+    "fallbackOther": "Ausweichkategorie Sonstiges"
+  },
+  "table": {
+    "row": "Zeile",
+    "type": "Typ",
+    "date": "Datum",
+    "odometer": "Stand",
+    "description": "Beschreibung",
+    "category": "Kategorie",
+    "cost": "Kosten",
+    "status": "Status",
+    "types": {
+      "service": "Wartung",
+      "repair": "Reparatur",
+      "accessory": "Zubehör",
+      "skip": "Überspringen"
+    },
+    "skipAllDuplicates": "Alle Duplikate überspringen",
+    "badges": {
+      "duplicate": "Duplikat",
+      "invalid": "Ungültig",
+      "fuelSkipped": "Tanken übersprungen",
+      "complianceSkipped": "Abgaben übersprungen",
+      "ready": "Bereit",
+      "skipped": "Übersprungen"
+    }
+  },
+  "actions": {
+    "preview": "Import prüfen",
+    "confirm": "Import bestätigen",
+    "importing": "Importiert…",
+    "startOver": "Neu beginnen",
+    "openVehicle": "Fahrzeug öffnen",
+    "cancel": "Abbrechen"
+  },
+  "result": {
+    "title": "Import abgeschlossen",
+    "summary": "Deine Einträge wurden importiert.",
+    "createdVehicle": "Fahrzeug angelegt",
+    "openVehicle": "Fahrzeug öffnen"
+  },
+  "demoNotice": "Importe sind im Demomodus deaktiviert."
+}

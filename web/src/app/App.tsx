@@ -37,6 +37,7 @@ import { markClean } from './pwa/dirty'
 import { SharePage, shareToken } from '../features/share/SharePage'
 import { AccountLinkPage, isAccountLinkPath } from '../features/auth/AccountLinkPages'
 import { SearchPage } from '../features/search/SearchPage'
+import { ImportPage } from '../features/importer/ImportPage'
 
 const queryClient = new QueryClient({
   // A successful save leaves nothing unsaved, so updates may apply again.
@@ -56,6 +57,8 @@ const router = createBrowserRouter([
       { path: 'vehicles', element: <VehicleListPage /> },
       { path: 'vehicles/new', element: <VehicleFormPage /> },
       { path: 'vehicles/:id/edit', element: <VehicleFormPage /> },
+      { path: 'vehicles/:id/import', element: <ImportPage /> },
+      { path: 'import', element: <ImportPage /> },
       {
         path: 'vehicles/:id',
         element: <VehicleDetailLayout />,

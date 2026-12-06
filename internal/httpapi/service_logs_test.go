@@ -21,10 +21,10 @@ func categoryIDs(t *testing.T, c *client) map[string]int64 {
 			out[*cat.BuiltinKey] = cat.ID
 		}
 	}
-	// 11 shared or car built-ins, 6 for motorcycles (migration 00019) and
-	// fork service, rear shock service and tyres (00035).
-	if len(out) != 20 {
-		t.Fatalf("expected 20 built-in categories, got %d", len(out))
+	// 11 shared or car built-ins, 6 for motorcycles (migration 00019),
+	// fork service, rear shock service and tyres (00035), and other (00039).
+	if len(out) != 21 {
+		t.Fatalf("expected 21 built-in categories, got %d", len(out))
 	}
 	return out
 }

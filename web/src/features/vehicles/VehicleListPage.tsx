@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { Plus } from 'lucide-react'
+import { Plus, Upload } from 'lucide-react'
 import { useFormat } from '../../lib/useFormat'
 import { useErrorText } from '../../lib/errors'
 import { useCan } from '../../lib/permissions'
 import { vehicleName } from '../../lib/types'
 import { Badge, EmptyState, ErrorBanner, Loading, PageHeader } from '../../components/ui'
-import { useVehicles, type ArchiveFilter } from './hooks'
+import { useAnyVehicleCan, useVehicles, type ArchiveFilter } from './hooks'
 import { VehicleAvatar } from './VehicleAvatar'
 import { currentReading } from './readings'
 
@@ -19,16 +19,33 @@ export function VehicleListPage() {
   const vehicles = useVehicles(filter)
 
   const canCreate = useCan('vehicles.create')
+  const canWriteService = useAnyVehicleCan('service_logs.write')
+  const canWriteRepairs = useAnyVehicleCan('repairs.write')
+  const canWriteAccessories = useAnyVehicleCan('accessories.write')
+  const canImport = canCreate || canWriteService || canWriteRepairs || canWriteAccessories
+
+  const importLink = canImport && (
+    <Link to="/import" className="focus-ring inline-flex h-10 items-center gap-2 rounded-md border border-zinc-700 bg-zinc-900 px-4 text-sm font-medium text-zinc-100 hover:bg-zinc-800">
+      <Upload size={16} />
+      {t('import')}
+    </Link>
+  )
   const addLink = canCreate && (
     <Link to="/vehicles/new" className="focus-ring inline-flex h-10 items-center gap-2 rounded-md bg-sky-500 px-4 text-sm font-medium text-zinc-950 hover:bg-sky-400">
       <Plus size={16} />
       {t('add')}
     </Link>
   )
+  const headerActions = canImport ? (
+    <>
+      {importLink}
+      {addLink}
+    </>
+  ) : undefined
 
   return (
     <div>
-      <PageHeader title={t('title')} subtitle={t('subtitle')} actions={addLink} />
+      <PageHeader title={t('title')} subtitle={t('subtitle')} actions={headerActions} />
       <div className="mb-4 inline-flex rounded-md border border-zinc-800 bg-zinc-900 p-0.5" role="group">
         {(['false', 'true', 'all'] as const).map((f) => (
           <button

@@ -233,7 +233,7 @@ func TestCategoriesByVehicleType(t *testing.T) {
 		return out
 	}
 	all := list("")
-	if len(all) != 21 || all["cabin_filter"].VehicleType == nil || *all["cabin_filter"].VehicleType != "car" ||
+	if len(all) != 22 || all["cabin_filter"].VehicleType == nil || *all["cabin_filter"].VehicleType != "car" ||
 		*all["fork_oil"].VehicleType != "motorcycle" || all["engine_oil"].VehicleType != nil || all["Battery"].VehicleType != nil {
 		t.Fatalf("all categories: %d", len(all))
 	}
@@ -250,7 +250,7 @@ func TestCategoriesByVehicleType(t *testing.T) {
 		}
 	}
 	car := list("?vehicle_type=car")
-	if _, ok := car["fork_oil"]; ok || len(car) != 13 {
+	if _, ok := car["fork_oil"]; ok || len(car) != 14 {
 		t.Errorf("car list: %d entries", len(car))
 	}
 	// Tyres apply to every type; the suspension services only to motorcycles.

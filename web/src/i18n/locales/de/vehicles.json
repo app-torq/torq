@@ -3,6 +3,8 @@
   "subtitle": "Deine Garage",
   "add": "Fahrzeug hinzufügen",
   "edit": "Fahrzeug bearbeiten",
+  "import": "Importieren",
+  "importRecords": "Einträge importieren",
   "empty": "Noch keine Fahrzeuge. Lege dein erstes Auto an.",
   "filter": {
     "active": "Aktiv",

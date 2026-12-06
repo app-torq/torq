@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "25"
+  version: "26"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -6081,6 +6081,133 @@ paths:
                     $ref: "#/components/schemas/EmailResult"
         default:
           $ref: "#/components/responses/Error"
+  /import/torq/preview:
+    post:
+      operationId: previewTorqImport
+      summary: Preview importing a torq JSON vehicle history
+      description: "Validates a torq.vehicle-history/v1 export and reports counts, category resolutions, and warnings without writing to the database. Unknown fields are ignored for forward compatibility. Requires vehicles.create plus write+view permissions for any non-empty section present in the export. API level 26."
+      x-torq-access: member
+      x-torq-permission: vehicles.create
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/History"
+      x-torq-error-codes:
+        - auth.forbidden
+        - demo.imports_locked
+        - import.unsupported_schema
+        - request.too_large
+        - validation.failed
+      responses:
+        "200":
+          description: Validation summary and category resolutions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TorqImportPreview"
+        default:
+          $ref: "#/components/responses/Error"
+  /import/torq:
+    post:
+      operationId: commitTorqImport
+      summary: Import a torq JSON vehicle history as a new vehicle
+      description: "Atomically creates a new vehicle and its specs, service plan, service logs, completed repairs, and accessories from a torq.vehicle-history/v1 export. Grants edit access to the creator if on a scoped role. Requires vehicles.create plus write+view permissions for any non-empty section present in the export. API level 26."
+      x-torq-access: member
+      x-torq-permission: vehicles.create
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/History"
+      x-torq-error-codes:
+        - auth.forbidden
+        - demo.imports_locked
+        - import.unsupported_schema
+        - request.too_large
+        - validation.failed
+      responses:
+        "201":
+          description: Created vehicle and imported entity counts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/import/preview":
+    post:
+      operationId: previewVehicleImport
+      summary: Preview importing a batch of maintenance records into a vehicle
+      description: "Validates a strictly-metric batch of service logs, completed repairs, and accessories against the vehicle and detects likely duplicates without writing to the database. Requires write+view permissions on the vehicle for each non-empty section included. API level 26."
+      x-torq-access: member
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchImportRequest"
+      x-torq-error-codes:
+        - auth.forbidden
+        - demo.imports_locked
+        - import.empty_batch
+        - import.too_many_records
+        - request.too_large
+      responses:
+        "200":
+          description: Batch validation results, duplicate hints, and potential odometer update.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchImportPreview"
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/import":
+    post:
+      operationId: commitVehicleImport
+      summary: Import a batch of maintenance records into an existing vehicle
+      description: "Atomically validates and inserts service logs, completed repairs, and accessories onto the vehicle, updating current_odometer_km if a higher odometer reading is imported on a vehicle with an odometer. Requires write+view permissions on the vehicle for each non-empty section included. API level 26."
+      x-torq-access: member
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchImportRequest"
+      x-torq-error-codes:
+        - auth.forbidden
+        - demo.imports_locked
+        - import.empty_batch
+        - import.too_many_records
+        - request.too_large
+        - validation.failed
+      responses:
+        "201":
+          description: Created entity counts and optional odometer update.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+        default:
+          $ref: "#/components/responses/Error"
 components:
   securitySchemes:
     cookieAuth:
@@ -6364,6 +6491,158 @@ components:
             - number
             - "null"
           description: "Upper end of a range, e.g. tyre pressure at full load; absent for single values."
+    BatchAccessoryInput:
+      type: object
+      properties:
+        installed_odometer_km:
+          type:
+            - integer
+            - "null"
+        installed_on:
+          type: string
+          description: Installation date (YYYY-MM-DD, not in the future).
+        manufacturer:
+          type: string
+        model:
+          type: string
+        name:
+          type: string
+        notes:
+          type: string
+        part_cost_cents:
+          type:
+            - integer
+            - "null"
+        part_number:
+          type: string
+        row_index:
+          type: integer
+      additionalProperties: false
+    BatchCounts:
+      type: object
+      required:
+        - accessories
+        - repairs
+        - service_logs
+      properties:
+        accessories:
+          type: integer
+        repairs:
+          type: integer
+        service_logs:
+          type: integer
+    BatchImportPreview:
+      type: object
+      required:
+        - duplicates
+        - errors
+        - odometer_update_km
+        - valid_counts
+      properties:
+        duplicates:
+          type: array
+          items:
+            $ref: "#/components/schemas/DuplicateHit"
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/RowError"
+        odometer_update_km:
+          type:
+            - integer
+            - "null"
+        valid_counts:
+          $ref: "#/components/schemas/BatchCounts"
+    BatchImportRequest:
+      type: object
+      properties:
+        accessories:
+          type: array
+          items:
+            $ref: "#/components/schemas/BatchAccessoryInput"
+        repairs:
+          type: array
+          items:
+            $ref: "#/components/schemas/BatchRepairInput"
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/BatchServiceInput"
+      additionalProperties: false
+    BatchRepairInput:
+      type: object
+      properties:
+        completed_on:
+          type: string
+          description: Completion date (YYYY-MM-DD, not in the future).
+        cost_cents:
+          type:
+            - integer
+            - "null"
+        cost_type:
+          type: string
+          description: parts or fluids.
+        odometer_km:
+          type:
+            - integer
+            - "null"
+        procedure_notes:
+          type: string
+        root_cause:
+          type: string
+        row_index:
+          type: integer
+        symptom:
+          type: string
+        title:
+          type: string
+      additionalProperties: false
+    BatchServiceInput:
+      type: object
+      properties:
+        aftermarket_part_number:
+          type: string
+        brand:
+          type: string
+        category_id:
+          type:
+            - integer
+            - "null"
+        category_key:
+          type:
+            - string
+            - "null"
+        category_name:
+          type:
+            - string
+            - "null"
+        cost_cents:
+          type:
+            - integer
+            - "null"
+        cost_type:
+          type: string
+          description: parts or fluids.
+        notes:
+          type: string
+        odometer_km:
+          type:
+            - integer
+            - "null"
+        oem_part_number:
+          type: string
+        quantity_ml:
+          type:
+            - integer
+            - "null"
+        row_index:
+          type: integer
+        service_date:
+          type: string
+          description: Service date (YYYY-MM-DD, not in the future).
+        specification:
+          type: string
+      additionalProperties: false
     Branding:
       type: object
       description: "The instance name and logo, shown in the apps and on the printed history. Contact details are only included for signed-in users."
@@ -6707,6 +6986,57 @@ components:
         to:
           type: string
         total_cents:
+          type: integer
+    CategoryResolution:
+      type: object
+      required:
+        - action
+        - resolved_name
+        - source_name
+      properties:
+        action:
+          type: string
+          description: matched, will_create, or fallback_other.
+        resolved_name:
+          type: string
+        source_name:
+          type: string
+    CreatedCounts:
+      type: object
+      required:
+        - accessories
+        - repairs
+        - service_logs
+        - service_plan
+        - spec_entries
+        - vehicle
+      properties:
+        accessories:
+          type: integer
+        repairs:
+          type: integer
+        service_logs:
+          type: integer
+        service_plan:
+          type: integer
+        spec_entries:
+          type: integer
+        vehicle:
+          type: integer
+    DuplicateHit:
+      type: object
+      required:
+        - kind
+        - reason
+        - row_index
+      properties:
+        kind:
+          type: string
+          description: service, repair, or accessory.
+        reason:
+          type: string
+          description: Dotted reason code, e.g. import.duplicate_entry.
+        row_index:
           type: integer
     Error:
       type: object
@@ -7092,6 +7422,9 @@ components:
           type: string
         category:
           type: string
+        category_key:
+          type: string
+          description: "The built-in key; omitted for custom categories (API level 26)."
         cost_cents:
           type:
             - integer
@@ -7582,6 +7915,21 @@ components:
           readOnly: true
           description: "The address was confirmed by link (or set by an administrator for you) and can be used to reset your password; ignored in requests. API level 17."
       additionalProperties: false
+    ImportResult:
+      type: object
+      required:
+        - created
+        - odometer_updated_to_km
+        - vehicle_id
+      properties:
+        created:
+          $ref: "#/components/schemas/CreatedCounts"
+        odometer_updated_to_km:
+          type:
+            - integer
+            - "null"
+        vehicle_id:
+          type: integer
     InstanceInfo:
       type: object
       required:
@@ -8249,6 +8597,9 @@ components:
           type: string
         category:
           type: string
+        category_key:
+          type: string
+          description: "The built-in key; omitted for custom categories (API level 26)."
         cost_cents:
           type:
             - integer
@@ -9331,6 +9682,23 @@ components:
           type: string
           description: Work log note (1–10000 characters). Omitted means unchanged; ignored if caller lacks notes.view.
       additionalProperties: false
+    RowError:
+      type: object
+      required:
+        - code
+        - field
+        - kind
+        - row_index
+      properties:
+        code:
+          type: string
+        field:
+          type: string
+        kind:
+          type: string
+          description: service, repair, or accessory.
+        row_index:
+          type: integer
     SearchHit:
       type: object
       description: A single matching record from whole-garage search (API level 24).
@@ -10132,6 +10500,91 @@ components:
           type: string
         value_nm:
           type: number
+    TorqImportPreview:
+      type: object
+      required:
+        - categories
+        - counts
+        - schema
+        - vehicle
+        - warnings
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryResolution"
+        counts:
+          $ref: "#/components/schemas/TorqPreviewCounts"
+        schema:
+          type: string
+        vehicle:
+          $ref: "#/components/schemas/TorqPreviewVehicle"
+        warnings:
+          type: array
+          items:
+            type: string
+          description: "Warning codes such as import.attachments_not_restored, import.category_fallback_other, or import.vehicle_ids_omitted."
+    TorqPreviewCounts:
+      type: object
+      required:
+        - accessories
+        - attachments_skipped
+        - repairs
+        - service_logs
+        - service_plan
+        - spec_entries
+        - specs_populated
+      properties:
+        accessories:
+          type: integer
+        attachments_skipped:
+          type: integer
+        repairs:
+          type: integer
+        service_logs:
+          type: integer
+        service_plan:
+          type: integer
+        spec_entries:
+          type: integer
+        specs_populated:
+          type: integer
+    TorqPreviewVehicle:
+      type: object
+      required:
+        - chassis_code
+        - current_odometer_km
+        - engine_code
+        - has_odometer
+        - hour_meters_count
+        - make
+        - model
+        - model_year
+        - odometer_unit
+        - vehicle_type
+      properties:
+        chassis_code:
+          type: string
+        current_odometer_km:
+          type: integer
+        engine_code:
+          type: string
+        has_odometer:
+          type: boolean
+        hour_meters_count:
+          type: integer
+        make:
+          type: string
+        model:
+          type: string
+        model_year:
+          type:
+            - integer
+            - "null"
+        odometer_unit:
+          type: string
+        vehicle_type:
+          type: string
     User:
       type: object
       required:

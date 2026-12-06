@@ -512,15 +512,16 @@ func TestMotorcyclesMigration(t *testing.T) {
 		"cabin_filter": "car|15000|12|0", "differential_fluid": "car|60000||1", "engine_oil": "|15000|12|1", "timing_belt_chain": "|120000|72|0",
 		"chain_maintenance": "motorcycle|1000||0", "chain_sprockets": "motorcycle|||0", "valve_clearance": "motorcycle|24000||0",
 		"fork_oil": "motorcycle||24|1", "final_drive_oil": "motorcycle||24|1", "drive_belt": "motorcycle|||0",
+		"other": "|||0",
 	}
 	for k, v := range want {
 		if types[k] != v {
 			t.Errorf("%s = %q, want %q", k, types[k], v)
 		}
 	}
-	// 17 after this migration, 3 more from 00035.
-	if len(types) != 20 {
-		t.Errorf("%d built-ins, want 20", len(types))
+	// 17 after this migration, 3 more from 00035, 1 more from 00039.
+	if len(types) != 21 {
+		t.Errorf("%d built-ins, want 21", len(types))
 	}
 
 	for _, stmt := range []string{

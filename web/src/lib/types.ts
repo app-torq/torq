@@ -1243,3 +1243,132 @@ export interface SearchResponse {
   items: SearchHit[]
   truncated: boolean
 }
+
+export type CategoryResolutionAction = 'matched' | 'will_create' | 'fallback_other'
+
+export interface CategoryResolution {
+  source_name: string
+  resolved_name: string
+  action: CategoryResolutionAction
+}
+
+export interface TorqPreviewVehicle {
+  vehicle_type: string
+  make: string
+  model: string
+  chassis_code: string
+  model_year: number | null
+  engine_code: string
+  current_odometer_km: number
+  odometer_unit: string
+  has_odometer: boolean
+  hour_meters_count: number
+}
+
+export interface TorqPreviewCounts {
+  specs_populated: number
+  spec_entries: number
+  service_plan: number
+  service_logs: number
+  repairs: number
+  accessories: number
+  attachments_skipped: number
+}
+
+export interface TorqImportPreview {
+  schema: string
+  vehicle: TorqPreviewVehicle
+  counts: TorqPreviewCounts
+  categories: CategoryResolution[]
+  warnings: string[]
+}
+
+export interface BatchServiceInput {
+  row_index: number
+  service_date: string
+  odometer_km: number | null
+  category_id: number | null
+  category_key: string | null
+  category_name: string | null
+  brand: string
+  specification: string
+  quantity_ml: number | null
+  oem_part_number: string
+  aftermarket_part_number: string
+  cost_cents: number | null
+  cost_type: CostType | ''
+  notes: string
+}
+
+export interface BatchRepairInput {
+  row_index: number
+  title: string
+  completed_on: string
+  odometer_km: number | null
+  symptom: string
+  root_cause: string
+  procedure_notes: string
+  cost_cents: number | null
+  cost_type: CostType | ''
+}
+
+export interface BatchAccessoryInput {
+  row_index: number
+  name: string
+  manufacturer: string
+  model: string
+  part_number: string
+  installed_on: string
+  installed_odometer_km: number | null
+  part_cost_cents: number | null
+  notes: string
+}
+
+export interface BatchImportRequest {
+  services: BatchServiceInput[]
+  repairs: BatchRepairInput[]
+  accessories: BatchAccessoryInput[]
+}
+
+export interface BatchCounts {
+  service_logs: number
+  repairs: number
+  accessories: number
+}
+
+export type BatchRecordKind = 'service' | 'repair' | 'accessory'
+
+export interface DuplicateHit {
+  kind: BatchRecordKind
+  row_index: number
+  reason: string
+}
+
+export interface RowError {
+  kind: BatchRecordKind
+  row_index: number
+  field: string
+  code: string
+}
+
+export interface BatchImportPreview {
+  valid_counts: BatchCounts
+  duplicates: DuplicateHit[]
+  errors: RowError[]
+  odometer_update_km: number | null
+}
+
+export interface CreatedCounts {
+  vehicle: number
+  spec_entries: number
+  service_plan: number
+  service_logs: number
+  repairs: number
+  accessories: number
+}
+
+export interface ImportResult {
+  vehicle_id: number
+  created: CreatedCounts
+  odometer_updated_to_km: number | null
+}
