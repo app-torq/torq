@@ -1408,4 +1408,99 @@ func TestRepairWorkLogMigration(t *testing.T) {
 	}
 }
 
+// TestZIPAttachmentsMigration covers migration 00038: the attachments rebuild
+// keeps every row, column and index and lets ZIP archives in (#112).
+func TestZIPAttachmentsMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 36); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) error {
+		_, err := d.Writer.ExecContext(ctx, q)
+		return err
+	}
+	for _, stmt := range []string{
+		`INSERT INTO users (id, username, display_name, role, created_at, updated_at) VALUES (5, 'mech', 'Mech', 'member', 'x', 'x')`,
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (1, 'BMW', 'E46', 100000, 'x', 'x')`,
+		`INSERT INTO repair_logs (id, vehicle_id, title, created_at, updated_at) VALUES (10, 1, 'Clutch', 'x', 'x')`,
+		`INSERT INTO repair_work_log (id, repair_log_id, logged_on, note, created_at, updated_at) VALUES (3, 10, '2026-10-01', 'Gearbox out', 'x', 'x')`,
+		`INSERT INTO vehicle_spec_entries (id, vehicle_id, label, value, sort_order, created_at, updated_at) VALUES (4, 1, 'Wiring', '', 1, 'x', 'x')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, purpose, repair_log_id, work_log_entry_id, caption, uploaded_by, created_at)
+			VALUES (20, 'k1', 'clutch.jpg', 'image/jpeg', 123, 'file', 10, 3, 'Clutch', 5, 'x')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, created_at)
+			VALUES (21, 'k2', 'car.png', 'image/png', 9, 'avatar', 1, 'x')`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := exec(`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, spec_entry_id, created_at)
+		VALUES ('k3', 'a.zip', 'application/zip', 1, 4, 'x')`); err == nil {
+		t.Fatal("zip accepted before the migration")
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	var caption string
+	var wl, by sql.NullInt64
+	if err := d.Reader.QueryRowContext(ctx, `SELECT caption, work_log_entry_id, uploaded_by FROM attachments WHERE id = 20 AND repair_log_id = 10`).Scan(&caption, &wl, &by); err != nil {
+		t.Fatal(err)
+	}
+	if caption != "Clutch" || wl.Int64 != 3 || by.Int64 != 5 {
+		t.Fatalf("attachment after rebuild: %q %v %v", caption, wl, by)
+	}
+	var indexes string
+	if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(name, ',') FROM (
+		SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'attachments' AND name NOT LIKE 'sqlite_%' ORDER BY name)`).Scan(&indexes); err != nil {
+		t.Fatal(err)
+	}
+	if want := "attachments_accessory,attachments_one_avatar,attachments_repair_log,attachments_service_log,attachments_spec_entry,idx_attachments_work_log_entry"; indexes != want {
+		t.Fatalf("indexes %q, want %q", indexes, want)
+	}
+
+	if err := exec(`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, spec_entry_id, created_at)
+		VALUES ('k3', 'a.zip', 'application/zip', 1, 4, 'x')`); err != nil {
+		t.Fatalf("zip after the migration: %v", err)
+	}
+	for _, bad := range []string{
+		`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, spec_entry_id, created_at) VALUES ('k4', 'a.html', 'text/html', 1, 4, 'x')`,
+		`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, spec_entry_id, repair_log_id, created_at) VALUES ('k5', 'a.pdf', 'application/pdf', 1, 4, 10, 'x')`,
+		`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, created_at) VALUES ('k6', 'b.png', 'image/png', 1, 'avatar', 1, 'x')`,
+	} {
+		if exec(bad) == nil {
+			t.Errorf("accepted invalid row: %s", bad)
+		}
+	}
+
+	// Foreign keys still act: the work log link is cleared, the vehicle takes its files along.
+	if err := exec(`DELETE FROM repair_work_log WHERE id = 3`); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Reader.QueryRowContext(ctx, `SELECT work_log_entry_id FROM attachments WHERE id = 20`).Scan(&wl); err != nil || wl.Valid {
+		t.Fatalf("work log link after delete: %v %v", wl, err)
+	}
+	if err := exec(`DELETE FROM vehicles WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := d.Reader.QueryRowContext(ctx, `SELECT count(*) FROM attachments`).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("attachments survived their vehicle: %d %v", left, err)
+	}
+}
+
 func sqlInt(n int64) string { return strconv.FormatInt(n, 10) }

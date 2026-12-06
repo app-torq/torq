@@ -13,16 +13,19 @@ interface Props {
   method?: 'POST' | 'PUT'
   fields?: Record<string, string>
   imagesOnly?: boolean | undefined
+  /** Also accept ZIP archives (spec entries only). */
+  allowZip?: boolean | undefined
   multiple?: boolean
   onUploaded: (a: Attachment | undefined) => void
   compact?: boolean | undefined
 }
 
 const ACCEPT_ALL = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,application/pdf'
+const ACCEPT_ZIP = `${ACCEPT_ALL},.zip,application/zip,application/x-zip-compressed`
 const ACCEPT_IMAGES = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif'
 
 /** Drag-and-drop or picker upload with size pre-check and progress (research R18). */
-export function FileDrop({ path, method = 'POST', fields, imagesOnly, multiple = true, onUploaded, compact }: Props) {
+export function FileDrop({ path, method = 'POST', fields, imagesOnly, allowZip, multiple = true, onUploaded, compact }: Props) {
   const { t } = useTranslation()
   const { instance } = useSession()
   const errorText = useErrorText()
@@ -54,6 +57,7 @@ export function FileDrop({ path, method = 'POST', fields, imagesOnly, multiple =
       <DropZone
         multiple={multiple}
         imagesOnly={imagesOnly}
+        allowZip={allowZip}
         compact={compact}
         progress={progress}
         onFiles={(files) => void send(files)}
@@ -67,13 +71,15 @@ interface DropZoneProps {
   onFiles: (files: File[]) => void
   multiple?: boolean
   imagesOnly?: boolean | undefined
+  /** Also accept ZIP archives; imagesOnly takes precedence. */
+  allowZip?: boolean | undefined
   compact?: boolean | undefined
   /** Upload progress 0–1, or null when idle. */
   progress?: number | null
 }
 
 /** The drop area and file picker of FileDrop, for callers that handle the files themselves. */
-export function DropZone({ onFiles, multiple = true, imagesOnly, compact, progress = null }: DropZoneProps) {
+export function DropZone({ onFiles, multiple = true, imagesOnly, allowZip, compact, progress = null }: DropZoneProps) {
   const { t } = useTranslation()
   const { instance } = useSession()
   const input = useRef<HTMLInputElement>(null)
@@ -98,7 +104,7 @@ export function DropZone({ onFiles, multiple = true, imagesOnly, compact, progre
       >
         <Upload size={18} />
         {progress === null ? t('attachments.drop') : t('attachments.uploading', { percent: Math.round(progress * 100) })}
-        {!compact && <span className="text-xs text-zinc-400">{t('attachments.types', { mb: instance.max_upload_mb })}</span>}
+        {!compact && <span className="text-xs text-zinc-400">{t(allowZip && !imagesOnly ? 'attachments.typesWithZip' : 'attachments.types', { mb: instance.max_upload_mb })}</span>}
         {progress !== null && (
           <span className="mt-1 h-1 w-40 overflow-hidden rounded bg-zinc-800">
             <span className="block h-full bg-sky-400" style={{ width: `${Math.round(progress * 100)}%` }} />
@@ -110,7 +116,7 @@ export function DropZone({ onFiles, multiple = true, imagesOnly, compact, progre
         type="file"
         hidden
         multiple={multiple}
-        accept={imagesOnly ? ACCEPT_IMAGES : ACCEPT_ALL}
+        accept={imagesOnly ? ACCEPT_IMAGES : allowZip ? ACCEPT_ZIP : ACCEPT_ALL}
         onChange={(e) => {
           const files = Array.from(e.target.files ?? [])
           e.target.value = ''

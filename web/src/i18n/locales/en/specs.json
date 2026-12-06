@@ -78,7 +78,7 @@
     "deleteTitle": "Delete entry",
     "deleteBody": "Delete \"{{label}}\"?",
     "image": "Image",
-    "valueOrImage": "Enter a value or attach an image or PDF after saving."
+    "valueOrImage": "Enter a value or attach an image, PDF or ZIP archive after saving."
   },
   "hint": "Spec: {{value}}",
   "autofill": {

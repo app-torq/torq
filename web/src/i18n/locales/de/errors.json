@@ -117,7 +117,7 @@
   },
   "attachment": {
     "too_large": "Die Datei ist größer als {{max_mb}} MB.",
-    "type_not_allowed": "Erlaubt sind nur JPEG-, PNG-, WebP-, HEIC-Bilder und PDF-Dateien.",
+    "type_not_allowed": "Erlaubt sind nur JPEG-, PNG-, WebP-, HEIC-Bilder und PDF-Dateien, bei Datenblatt-Einträgen auch ZIP-Archive.",
     "empty": "Die Datei ist leer.",
     "missing_file": "Es wurde keine Datei gesendet."
   },

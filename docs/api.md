@@ -584,6 +584,16 @@ corrected or deleted.
   clients built before level 25 never clear them; `"parts": null` clears them. Field errors are named
   `items.N.parts.<field>`.
 
+### ZIP archives on spec entries (API level 25)
+
+- `POST /spec-entries/{id}/attachments` also takes ZIP archives (detected from the content, `mime_type`
+  `application/zip`; Office files such as `.docx` count as ZIP too). torq stores them as uploaded and never opens or
+  extracts them, so there is no list of contents or preview.
+- `GET /attachments/{id}` always serves a ZIP archive as a download (`Content-Disposition: attachment`), with or
+  without `?download=1`.
+- Every other upload (service entries, repair projects, accessories, vehicle photo) still answers
+  `415 attachment.type_not_allowed` for a ZIP archive. Public share links don't expose spec entry files.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

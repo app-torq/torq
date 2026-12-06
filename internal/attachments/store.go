@@ -1,6 +1,7 @@
-// Package attachments stores uploaded images and PDFs on the data volume
-// (research R18). Metadata lives in the attachments table; files live under
-// <data>/attachments/<yyyy>/<mm>/<random hex>.
+// Package attachments stores uploaded images and PDFs, and ZIP archives on
+// spec entries, on the data volume (research R18). ZIP archives are stored
+// byte for byte and never opened or extracted (#112). Metadata lives in the
+// attachments table; files live under <data>/attachments/<yyyy>/<mm>/<random hex>.
 package attachments
 
 import (
@@ -66,6 +67,10 @@ var allowed = map[string]bool{
 	"image/jpeg": true, "image/png": true, "image/webp": true,
 	"image/heic": true, "image/heif": true, "application/pdf": true,
 }
+
+// MimeZIP is accepted only on spec entries. Office files (.docx, .xlsx)
+// sniff as ZIP too, which is fine: the archive is never opened.
+const MimeZIP = "application/zip"
 
 // Sniff detects the content type from the first bytes. It never trusts the
 // client-supplied type, so disguised HTML/SVG uploads are rejected.
@@ -139,8 +144,10 @@ func (s *Store) Save(ctx context.Context, r io.Reader, originalName string, owne
 		return store.Attachment{}, apperr.Unprocessable("attachment.empty", nil)
 	}
 	mt := Sniff(head)
-	// Only vehicle photos must be images; spec entries take PDFs too (#27).
-	if !allowed[mt] || (purpose == PurposeAvatar && !IsImage(mt)) {
+	// Only vehicle photos must be images; PDFs are fine elsewhere (#27), ZIP
+	// archives only on spec entries (#112).
+	zipOK := mt == MimeZIP && owner.SpecEntryID > 0 && purpose != PurposeAvatar
+	if (!allowed[mt] && !zipOK) || (purpose == PurposeAvatar && !IsImage(mt)) {
 		return store.Attachment{}, apperr.Unsupported("attachment.type_not_allowed")
 	}
 	written, err := io.Copy(tmp, io.MultiReader(bytes.NewReader(head), io.LimitReader(r, s.MaxBytes+1-int64(n))))

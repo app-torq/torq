@@ -1,7 +1,11 @@
 package httpapi
 
 import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -260,6 +264,75 @@ func TestSpecSheet(t *testing.T) {
 	c.call(http.MethodGet, base+"/specs", nil, http.StatusOK, &specs)
 	if got := specs.Entries[0].Attachments; len(got) != 1 || got[0].MimeType != "application/pdf" {
 		t.Fatalf("attachments %+v", got)
+	}
+}
+
+// TestSpecEntryZIPAttachment: spec entries take ZIP archives, stored as
+// uploaded and always served as a download; other owners refuse them (#112).
+func TestSpecEntryZIPAttachment(t *testing.T) {
+	e := newEnv(t)
+	c := e.admin()
+	v := createVehicle(t, c, 1000)
+	var entry struct {
+		Entry specEntryJSON `json:"entry"`
+	}
+	c.call(http.MethodPost, "/vehicles/"+itoa(v.ID)+"/spec-entries", map[string]string{"label": "Wiring diagrams"}, http.StatusCreated, &entry)
+
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	fw, _ := zw.Create("diagram.txt")
+	_, _ = fw.Write([]byte("pin 1: ground"))
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	archive := buf.Bytes()
+
+	rec := c.upload("/spec-entries/"+itoa(entry.Entry.ID)+"/attachments", "wiring.zip", archive, "")
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("zip upload: %d %s", rec.Code, rec.Body)
+	}
+	var att struct {
+		Attachment attachmentJSON `json:"attachment"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &att)
+	if att.Attachment.MimeType != "application/zip" || att.Attachment.OriginalName != "wiring.zip" || att.Attachment.SizeBytes != int64(len(archive)) {
+		t.Fatalf("attachment %+v", att.Attachment)
+	}
+	serve := c.do(http.MethodGet, "/attachments/"+itoa(att.Attachment.ID), nil)
+	h := serve.Header()
+	if serve.Code != http.StatusOK || h.Get("Content-Type") != "application/zip" || !strings.HasPrefix(h.Get("Content-Disposition"), "attachment") ||
+		h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Content-Security-Policy") != "sandbox" || !bytes.Equal(serve.Body.Bytes(), archive) {
+		t.Fatalf("serve %d %v", serve.Code, h)
+	}
+
+	// A PDF on the same entry stays inline unless ?download=1.
+	rec = c.upload("/spec-entries/"+itoa(entry.Entry.ID)+"/attachments", "manual.pdf", testPDF, "")
+	_ = json.Unmarshal(rec.Body.Bytes(), &att)
+	if cd := c.do(http.MethodGet, "/attachments/"+itoa(att.Attachment.ID), nil).Header().Get("Content-Disposition"); !strings.HasPrefix(cd, "inline") {
+		t.Fatalf("pdf disposition %q", cd)
+	}
+	if cd := c.do(http.MethodGet, "/attachments/"+itoa(att.Attachment.ID)+"?download=1", nil).Header().Get("Content-Disposition"); !strings.HasPrefix(cd, "attachment") {
+		t.Fatalf("pdf download disposition %q", cd)
+	}
+
+	// Repairs and accessories still refuse ZIP archives.
+	var rep struct {
+		Repair repairJSON `json:"repair"`
+	}
+	c.call(http.MethodPost, "/repairs", map[string]any{"vehicle_id": v.ID, "title": "Wiring"}, http.StatusCreated, &rep)
+	var acc accessoryResp
+	c.call(http.MethodPost, "/vehicles/"+itoa(v.ID)+"/accessories", map[string]any{"name": "Tow bar", "installed_on": "2026-03-15"}, http.StatusCreated, &acc)
+	for _, path := range []string{"/repairs/" + itoa(rep.Repair.ID) + "/attachments", "/accessories/" + itoa(acc.Accessory.ID) + "/attachments"} {
+		rec := c.upload(path, "wiring.zip", archive, "")
+		var body struct {
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		if rec.Code != http.StatusUnsupportedMediaType || body.Error.Code != "attachment.type_not_allowed" {
+			t.Fatalf("%s: %d %s", path, rec.Code, rec.Body)
+		}
 	}
 }
 

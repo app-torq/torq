@@ -117,7 +117,7 @@
   },
   "attachment": {
     "too_large": "The file is larger than {{max_mb}} MB.",
-    "type_not_allowed": "Only JPEG, PNG, WebP, HEIC images and PDF files are allowed.",
+    "type_not_allowed": "Only JPEG, PNG, WebP, HEIC images and PDF files are allowed, and ZIP archives on spec entries.",
     "empty": "The file is empty.",
     "missing_file": "No file was sent."
   },
