@@ -251,12 +251,26 @@ func TestOpenAPICoversRoutes(t *testing.T) {
 	permissions := map[string]string{}
 	setup := map[string]bool{}
 	see := map[string]string{}
+	tokenScope := map[string]string{}
+	hasAPITokenSec := map[string]bool{}
 	for _, o := range cd.ops {
+		k := key(o.method, o.path)
 		level, _ := o.op["x-torq-access"].(string)
-		documented[key(o.method, o.path)] = level
-		permissions[key(o.method, o.path)], _ = o.op["x-torq-permission"].(string)
-		setup[key(o.method, o.path)], _ = o.op["x-torq-mfa-setup"].(bool)
-		see[key(o.method, o.path)], _ = o.op["x-torq-see"].(string)
+		documented[k] = level
+		permissions[k], _ = o.op["x-torq-permission"].(string)
+		setup[k], _ = o.op["x-torq-mfa-setup"].(bool)
+		see[k], _ = o.op["x-torq-see"].(string)
+		tokenScope[k], _ = o.op["x-torq-token-scope"].(string)
+		if sec, ok := o.op["security"].([]any); ok {
+			for _, item := range sec {
+				if m, ok := item.(map[string]any); ok {
+					if _, has := m["apiToken"]; has {
+						hasAPITokenSec[k] = true
+						break
+					}
+				}
+			}
+		}
 	}
 	names := map[level]string{levelPublic: "public", levelMember: "member", levelAdmin: "admin"}
 	for k, a := range registered {
@@ -272,6 +286,10 @@ func TestOpenAPICoversRoutes(t *testing.T) {
 			t.Errorf("%s: openapi.yaml says x-torq-mfa-setup %v, the route has %v", k, setup[k], a.setup)
 		case see[k] != string(a.see):
 			t.Errorf("%s: openapi.yaml says x-torq-see %q, the route needs %q", k, see[k], a.see)
+		case tokenScope[k] != string(a.tokenScope):
+			t.Errorf("%s: openapi.yaml says x-torq-token-scope %q, the route has %q", k, tokenScope[k], a.tokenScope)
+		case hasAPITokenSec[k] != (a.tokenScope != ""):
+			t.Errorf("%s: openapi.yaml security apiToken = %v, route tokenScope = %q", k, hasAPITokenSec[k], a.tokenScope)
 		}
 	}
 	for k := range documented {

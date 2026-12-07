@@ -33,6 +33,23 @@ type Access struct {
 	// user may only set one up.
 	MFARequired      bool
 	MFASetupRequired bool
+	// RestrictedVehicles, when non-nil, further limits the vehicles this caller
+	// may see or change (used by vehicle-scoped API tokens). An empty non-nil
+	// map means zero vehicles are visible.
+	RestrictedVehicles map[int64]bool
+}
+
+// RestrictVehicles returns a copy of a further limited to ids. If a already has
+// RestrictedVehicles set, the result is the intersection.
+func (a Access) RestrictVehicles(ids []int64) Access {
+	m := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		if a.RestrictedVehicles == nil || a.RestrictedVehicles[id] {
+			m[id] = true
+		}
+	}
+	a.RestrictedVehicles = m
+	return a
 }
 
 // Can reports whether the user holds a garage-wide permission.
@@ -40,6 +57,9 @@ func (a Access) Can(p Permission) bool { return a.Admin || a.Perms[p] }
 
 // Sees reports whether the user can see the vehicle.
 func (a Access) Sees(vehicleID int64) bool {
+	if a.RestrictedVehicles != nil && !a.RestrictedVehicles[vehicleID] {
+		return false
+	}
 	if a.Admin || a.AllVehicles {
 		return true
 	}
@@ -50,6 +70,9 @@ func (a Access) Sees(vehicleID int64) bool {
 // CanOn reports whether the user holds a per-vehicle permission on the
 // vehicle: the role grants it and the vehicle is editable for them.
 func (a Access) CanOn(p Permission, vehicleID int64) bool {
+	if a.RestrictedVehicles != nil && !a.RestrictedVehicles[vehicleID] {
+		return false
+	}
 	if a.Admin {
 		return true
 	}
@@ -97,6 +120,22 @@ func changesVehicle(p Permission) bool {
 // Scope returns the visible vehicle IDs; all is true when every vehicle is
 // visible, and ids is then nil.
 func (a Access) Scope() (ids []int64, all bool) {
+	if a.RestrictedVehicles != nil {
+		ids = make([]int64, 0, len(a.RestrictedVehicles))
+		if a.Admin || a.AllVehicles {
+			for id := range a.RestrictedVehicles {
+				ids = append(ids, id)
+			}
+		} else {
+			for id := range a.RestrictedVehicles {
+				if _, ok := a.Vehicles[id]; ok {
+					ids = append(ids, id)
+				}
+			}
+		}
+		slices.Sort(ids)
+		return ids, false
+	}
 	if a.Admin || a.AllVehicles {
 		return nil, true
 	}

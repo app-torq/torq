@@ -16,13 +16,47 @@ const sessionCookie = "torq_session"
 // viaBearerKey marks a request whose session came from a bearer token.
 type viaBearerKey struct{}
 
-// authorize resolves the session from a bearer token or the session cookie and
-// enforces the route's access level and garage-wide permission. It returns the
-// request with the authenticated user in its context.
+// authorize resolves the session or scoped API token from a bearer token or
+// the session cookie and enforces the route's access level, token scope,
+// vehicle restrictions, and garage-wide permission. It returns the request with
+// the authenticated user in its context.
 func (s *Server) authorize(r *http.Request, a access) (*http.Request, error) {
 	raw, viaBearer, ok := sessionToken(r)
 	if !ok {
 		return r, apperr.Unauthenticated()
+	}
+	if strings.HasPrefix(raw, auth.APITokenPrefix) {
+		if !viaBearer {
+			return r, apperr.Unauthenticated()
+		}
+		user, tok, err := s.apiTokens.Lookup(r.Context(), raw, auth.ClientIP(r, s.Config.TrustedProxies))
+		if errors.Is(err, auth.ErrNoAPIToken) {
+			return r, apperr.Unauthenticated()
+		}
+		if err != nil {
+			return r, err
+		}
+		if user.Access.MFASetupRequired {
+			return r, apperr.Forbidden("auth.mfa_setup_required")
+		}
+		if a.tokenScope == "" || !tok.HasScope(a.tokenScope) {
+			return r, apperr.Forbidden("auth.forbidden")
+		}
+		if a.level == levelAdmin && !user.Access.Admin {
+			return r, apperr.Forbidden("auth.forbidden")
+		}
+		if !tok.AllVehicles {
+			user.Access = user.Access.RestrictVehicles(tok.VehicleIDs)
+		}
+		if a.see != "" && !user.Access.Can(a.see) {
+			return r, apperr.Forbidden("auth.forbidden")
+		}
+		if a.perm != "" && !a.vehicle && !user.Access.Can(a.perm) {
+			return r, apperr.Forbidden("auth.forbidden")
+		}
+		ctx := auth.WithUser(r.Context(), user, 0)
+		ctx = context.WithValue(ctx, viaBearerKey{}, true)
+		return r.WithContext(ctx), nil
 	}
 	user, sessionID, err := s.sessions.Lookup(r.Context(), raw, auth.ClientIP(r, s.Config.TrustedProxies))
 	if errors.Is(err, auth.ErrNoSession) {

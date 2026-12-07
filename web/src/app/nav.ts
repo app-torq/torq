@@ -34,6 +34,7 @@ export const settingsNav: SettingsNavItem[] = [
   { to: '/settings/notifications', labelKey: 'nav.notifications' },
   { to: '/settings/security', labelKey: 'nav.security' },
   { to: '/settings/devices', labelKey: 'nav.devices' },
+  { to: '/settings/api-tokens', labelKey: 'nav.apiTokens' },
   { to: '/settings/categories', labelKey: 'nav.categories', permission: 'categories.manage' },
   { to: '/settings/priorities', labelKey: 'nav.priorities', permission: 'repair_lists.manage' },
   { to: '/settings/tags', labelKey: 'nav.tags', permission: 'repair_lists.manage' },

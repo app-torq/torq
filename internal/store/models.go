@@ -45,6 +45,25 @@ type AccountToken struct {
 	ExpiresAt string
 }
 
+type ApiToken struct {
+	ID          int64
+	UserID      int64
+	Name        string
+	TokenPrefix string
+	TokenHash   []byte
+	Scopes      string
+	AllVehicles int64
+	ExpiresAt   sql.NullString
+	CreatedAt   string
+	LastUsedAt  sql.NullString
+	LastUsedIp  string
+}
+
+type ApiTokenVehicle struct {
+	TokenID   int64
+	VehicleID int64
+}
+
 type Attachment struct {
 	ID             int64
 	StorageKey     string

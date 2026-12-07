@@ -197,6 +197,62 @@
     "demo": "The device list is not available in the demo, because every visitor shares the demo account.",
     "viaOidc": "via single sign-on"
   },
+  "apiTokens": {
+    "title": "API tokens",
+    "intro": "Scoped tokens for Home Assistant, scripts and integrations. Each token can be limited to specific permissions, vehicles and an expiry date.",
+    "create": "Create token",
+    "demo": "API tokens are not available in the demo, because every visitor shares the demo account.",
+    "empty": "No API tokens yet.",
+    "secretTitle": "Token created: {{name}}",
+    "secretOnce": "Copy this token now. You won’t be able to see it again.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "done": "Done",
+    "allVehicles": "All vehicles",
+    "noVehicles": "No vehicles",
+    "neverUsed": "Never used",
+    "neverExpires": "Never",
+    "expired": "Expired",
+    "archived": "Archived",
+    "noVehiclesAvailable": "No vehicles available.",
+    "revoke": "Revoke",
+    "revokeTitle": "Revoke API token",
+    "revokeBody": "Revoke {{name}}? Any script or integration using it will stop working immediately.",
+    "columns": {
+      "name": "Name",
+      "scopes": "Scopes",
+      "vehicles": "Vehicles",
+      "lastUsed": "Last used",
+      "expires": "Expires"
+    },
+    "fields": {
+      "name": "Name",
+      "namePlaceholder": "e.g. Home Assistant",
+      "scopes": "Scopes",
+      "vehicles": "Vehicles",
+      "allVehicles": "All my vehicles",
+      "selectedVehicles": "Selected vehicles",
+      "expires": "Expiration",
+      "customDate": "Expiration date"
+    },
+    "expiry": {
+      "never": "Never",
+      "30d": "30 days",
+      "90d": "90 days",
+      "365d": "1 year",
+      "custom": "Custom date"
+    },
+    "scopes": {
+      "readings_write": "Write readings",
+      "reminders_read": "Read reminders",
+      "vehicles_read": "Read vehicles"
+    },
+    "scopeDesc": {
+      "readings_write": "Add odometer and hour meter readings",
+      "reminders_read": "List and read maintenance reminders",
+      "vehicles_read": "List and read vehicles and reading history"
+    }
+  },
   "instance": {
     "title": "Instance",
     "intro": "Settings that apply to the whole torq instance.",

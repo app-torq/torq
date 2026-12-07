@@ -197,6 +197,62 @@
     "demo": "Die Geräteliste ist in der Demo nicht verfügbar, weil alle Besucher das Demo-Konto teilen.",
     "viaOidc": "per Single Sign-on"
   },
+  "apiTokens": {
+    "title": "API-Tokens",
+    "intro": "Eingeschränkte Tokens für Home Assistant, Skripte und Integrationen. Jedes Token lässt sich auf bestimmte Berechtigungen, Fahrzeuge und ein Ablaufdatum begrenzen.",
+    "create": "Token erstellen",
+    "demo": "API-Tokens sind in der Demo nicht verfügbar, weil alle Besucher das Demo-Konto teilen.",
+    "empty": "Noch keine API-Tokens.",
+    "secretTitle": "Token erstellt: {{name}}",
+    "secretOnce": "Kopiere dieses Token jetzt. Du kannst es später nicht mehr einsehen.",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "done": "Fertig",
+    "allVehicles": "Alle Fahrzeuge",
+    "noVehicles": "Keine Fahrzeuge",
+    "neverUsed": "Nie verwendet",
+    "neverExpires": "Nie",
+    "expired": "Abgelaufen",
+    "archived": "Archiviert",
+    "noVehiclesAvailable": "Keine Fahrzeuge vorhanden.",
+    "revoke": "Widerrufen",
+    "revokeTitle": "API-Token widerrufen",
+    "revokeBody": "{{name}} widerrufen? Jedes Skript und jede Integration damit funktioniert sofort nicht mehr.",
+    "columns": {
+      "name": "Name",
+      "scopes": "Berechtigungen",
+      "vehicles": "Fahrzeuge",
+      "lastUsed": "Zuletzt verwendet",
+      "expires": "Läuft ab"
+    },
+    "fields": {
+      "name": "Name",
+      "namePlaceholder": "z. B. Home Assistant",
+      "scopes": "Berechtigungen",
+      "vehicles": "Fahrzeuge",
+      "allVehicles": "Alle meine Fahrzeuge",
+      "selectedVehicles": "Ausgewählte Fahrzeuge",
+      "expires": "Gültigkeit",
+      "customDate": "Ablaufdatum"
+    },
+    "expiry": {
+      "never": "Nie",
+      "30d": "30 Tage",
+      "90d": "90 Tage",
+      "365d": "1 Jahr",
+      "custom": "Eigenes Datum"
+    },
+    "scopes": {
+      "readings_write": "Ablesungen schreiben",
+      "reminders_read": "Erinnerungen lesen",
+      "vehicles_read": "Fahrzeuge lesen"
+    },
+    "scopeDesc": {
+      "readings_write": "Kilometer- und Betriebsstunden-Ablesungen hinzufügen",
+      "reminders_read": "Wartungserinnerungen auflisten und lesen",
+      "vehicles_read": "Fahrzeuge und Ableseverlauf auflisten und lesen"
+    }
+  },
   "instance": {
     "title": "Instanz",
     "intro": "Einstellungen, die für die gesamte torq-Instanz gelten.",

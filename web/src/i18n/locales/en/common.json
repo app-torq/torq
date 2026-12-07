@@ -10,6 +10,7 @@
     "preferences": "Preferences",
     "notifications": "Email notifications",
     "devices": "Devices",
+    "apiTokens": "API tokens",
     "users": "Users",
     "categories": "Service categories",
     "webhooks": "Webhooks",

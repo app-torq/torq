@@ -5,11 +5,11 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "27"
+  version: "28"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
-    **Authentication.** Browsers use the `torq_session` cookie and send `X-Torq-Request: 1` on every request that is not GET or HEAD. Apps and other clients sign in with `"token": true` and send the token as `Authorization: Bearer <token>`; such requests need no extra header. Tokens expire after 30 days without use and can be revoked under `/me/sessions`.
+    **Authentication.** Browsers use the `torq_session` cookie and send `X-Torq-Request: 1` on every request that is not GET or HEAD. Apps and other clients sign in with `"token": true` and send the token as `Authorization: Bearer <token>`; such requests need no extra header. Tokens expire after 30 days without use and can be revoked under `/me/sessions`. Automation clients can also use scoped API tokens (`torq_pat_...`) managed under `/me/api-tokens`; operations accepting them declare `x-torq-token-scope`.
 
     **Errors.** Errors are JSON with a dotted code (`{"error": {"code": "validation.failed", "fields": {...}}}`), never prose. Every operation can return `auth.unauthenticated` (401), `request.malformed` (400) and `internal` (500); operations with a path ID can return `not_found` (404); cookie requests can return `csrf.missing_header` and `csrf.origin_mismatch` (403). `x-torq-error-codes` lists the codes specific to an operation. `x-torq-access` states who may call it: `public`, `member` (any signed-in user) or `admin`. `x-torq-permission` names the permission a `member` operation also needs: garage-wide permissions are checked for every call, per-vehicle ones on the vehicle the request is about. A vehicle the caller can't see answers `not_found` like a missing one; a visible vehicle without the permission answers `auth.forbidden` (403). Operations on a vehicle's data without `x-torq-permission` only need the vehicle to be visible. While a user must set up a second factor first, only operations with `x-torq-mfa-setup: true` are allowed; all others answer `auth.mfa_setup_required` (403). `x-torq-see` (API level 12) names the "see" permission an operation also needs: without it the area is hidden and the operation answers `auth.forbidden` (403). Values a role doesn't see (costs, notes, attachments, VIN and license plate) are left out of responses: fields that can be `null` are `null` or empty, totals are 0.
 
@@ -1288,6 +1288,91 @@ paths:
           description: "Done; no body."
         default:
           $ref: "#/components/responses/Error"
+  /me/api-tokens:
+    get:
+      operationId: listAPITokens
+      summary: Your scoped API tokens
+      description: API level 28.
+      x-torq-access: member
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      x-torq-error-codes:
+        - demo.accounts_locked
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - total
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/APIToken"
+                  total:
+                    type: integer
+                    description: Number of matching items, independent of limit and offset.
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createAPIToken
+      summary: Create a scoped API token
+      description: "API level 28. Returns the token metadata and the one-time raw secret starting with `torq_pat_`."
+      x-torq-access: member
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAPITokenRequest"
+      x-torq-error-codes:
+        - demo.accounts_locked
+        - validation.failed
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - api_token
+                  - token
+                properties:
+                  api_token:
+                    $ref: "#/components/schemas/APIToken"
+                  token:
+                    type: string
+                    description: The raw API token; shown only once.
+        default:
+          $ref: "#/components/responses/Error"
+  "/me/api-tokens/{id}":
+    delete:
+      operationId: revokeAPIToken
+      summary: Revoke one of your scoped API tokens
+      description: API level 28.
+      x-torq-access: member
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - demo.accounts_locked
+        - not_found
+      responses:
+        "204":
+          description: "Done; no body."
+        default:
+          $ref: "#/components/responses/Error"
   /me/email:
     get:
       operationId: getMyEmail
@@ -2177,9 +2262,11 @@ paths:
       operationId: listVehicles
       summary: List vehicles
       x-torq-access: member
+      x-torq-token-scope: vehicles:read
       security:
         - cookieAuth: []
         - bearerAuth: []
+        - apiToken: []
       parameters:
         - name: archived
           in: query
@@ -2243,9 +2330,11 @@ paths:
       operationId: getVehicle
       summary: Get a vehicle
       x-torq-access: member
+      x-torq-token-scope: vehicles:read
       security:
         - cookieAuth: []
         - bearerAuth: []
+        - apiToken: []
       parameters:
         - $ref: "#/components/parameters/id"
       x-torq-error-codes:
@@ -2626,9 +2715,11 @@ paths:
       summary: Record an odometer reading
       x-torq-access: member
       x-torq-permission: vehicles.edit
+      x-torq-token-scope: readings:write
       security:
         - cookieAuth: []
         - bearerAuth: []
+        - apiToken: []
       parameters:
         - $ref: "#/components/parameters/id"
       requestBody:
@@ -2679,9 +2770,11 @@ paths:
       operationId: listOdometerReadings
       summary: Odometer history
       x-torq-access: member
+      x-torq-token-scope: vehicles:read
       security:
         - cookieAuth: []
         - bearerAuth: []
+        - apiToken: []
       parameters:
         - $ref: "#/components/parameters/id"
         - name: from
@@ -2824,9 +2917,11 @@ paths:
       operationId: listHourMeterReadings
       summary: Hour meter history
       x-torq-access: member
+      x-torq-token-scope: vehicles:read
       security:
         - cookieAuth: []
         - bearerAuth: []
+        - apiToken: []
       parameters:
         - $ref: "#/components/parameters/id"
         - name: from
@@ -2865,9 +2960,11 @@ paths:
       description: Same rules as the odometer quick update. A lower value or a jump of more than double the current value or more than 5,000 h needs the matching confirm flag.
       x-torq-access: member
       x-torq-permission: vehicles.edit
+      x-torq-token-scope: readings:write
       security:
         - cookieAuth: []
         - bearerAuth: []
+        - apiToken: []
       parameters:
         - $ref: "#/components/parameters/id"
       requestBody:
@@ -3612,9 +3709,11 @@ paths:
       summary: Service reminders
       x-torq-access: member
       x-torq-see: reminders.view
+      x-torq-token-scope: reminders:read
       security:
         - cookieAuth: []
         - bearerAuth: []
+        - apiToken: []
       parameters:
         - name: vehicle_id
           in: query
@@ -3696,9 +3795,11 @@ paths:
       summary: Get a reminder
       x-torq-access: member
       x-torq-see: reminders.view
+      x-torq-token-scope: reminders:read
       security:
         - cookieAuth: []
         - bearerAuth: []
+        - apiToken: []
       parameters:
         - $ref: "#/components/parameters/id"
       responses:
@@ -6563,6 +6664,11 @@ components:
       type: http
       description: "Session token from POST /auth/login or POST /setup with \"token\": true. Exempt from the X-Torq-Request header."
       scheme: bearer
+    apiToken:
+      type: http
+      scheme: bearer
+      bearerFormat: "torq_pat_..."
+      description: "Scoped API token created in Settings -> API tokens (prefix torq_pat_). Exempt from the X-Torq-Request header. Operations that accept an API token declare x-torq-token-scope (readings:write, reminders:read, or vehicles:read) and list apiToken in their security alternatives."
   parameters:
     id:
       name: id
@@ -6594,6 +6700,55 @@ components:
               vehicle:
                 $ref: "#/components/schemas/Vehicle"
   schemas:
+    APIToken:
+      type: object
+      description: Scoped API token metadata (API level 28). Never includes the raw secret.
+      required:
+        - id
+        - name
+        - prefix
+        - scopes
+        - all_vehicles
+        - vehicle_ids
+        - expires_at
+        - created_at
+        - last_used_at
+        - last_used_ip
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        prefix:
+          type: string
+          description: Leading prefix of the token (including torq_pat_) for identification.
+        scopes:
+          type: array
+          items:
+            type: string
+          description: "Granted scopes: readings:write, reminders:read, vehicles:read."
+        all_vehicles:
+          type: boolean
+        vehicle_ids:
+          type: array
+          items:
+            type: integer
+          description: Vehicle IDs this token is restricted to when all_vehicles is false; empty otherwise.
+        expires_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        last_used_ip:
+          type: string
     Accessory:
       type: object
       description: A part or extension fitted to a vehicle after purchase (API level 15).
@@ -7763,6 +7918,36 @@ components:
           type: integer
         vehicle:
           type: integer
+    CreateAPITokenRequest:
+      type: object
+      description: Payload to create a scoped API token (API level 28).
+      required:
+        - name
+        - scopes
+      properties:
+        name:
+          type: string
+          description: Human-readable label for the token (up to 100 characters).
+        scopes:
+          type: array
+          items:
+            type: string
+          description: "Non-empty list of scopes: readings:write, reminders:read, vehicles:read."
+        all_vehicles:
+          type: boolean
+          description: Whether the token may access every vehicle the user can access (default true).
+        vehicle_ids:
+          type: array
+          items:
+            type: integer
+          description: Required non-empty list of visible vehicle IDs when all_vehicles is false.
+        expires_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Optional RFC3339 expiration timestamp in the future.
+      additionalProperties: false
     DuplicateHit:
       type: object
       required:

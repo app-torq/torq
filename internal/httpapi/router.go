@@ -72,12 +72,20 @@ type access struct {
 	vehicle bool
 	setup   bool
 	// see is the "see" permission of the area the route belongs to (#49).
-	see auth.Permission
+	see        auth.Permission
+	tokenScope auth.TokenScope
 }
 
 // seeing marks a route as part of an area a role may hide.
 func (a access) seeing(p auth.Permission) access {
 	a.see = p
+	return a
+}
+
+// withTokenScope marks a route as callable with a scoped API token that
+// holds scope s.
+func (a access) withTokenScope(s auth.TokenScope) access {
+	a.tokenScope = s
 	return a
 }
 
@@ -101,17 +109,18 @@ func onVehicle(p auth.Permission) access { return access{level: levelMember, per
 // info.version in openapi.yaml. Within /api/v1 changes are additive only, and
 // every release that adds operations, fields or capabilities raises it by one
 // so clients can detect features (research M7).
-const APIVersion = 27
+const APIVersion = 28
 
 // Server holds the handler dependencies, domain services and the route table.
 type Server struct {
 	Deps
-	mux      *http.ServeMux
-	sessions *auth.Sessions
-	users    *auth.Users
-	roles    *auth.Roles
-	mfa      *mfa.Service
-	password auth.PasswordAuthenticator
+	mux       *http.ServeMux
+	sessions  *auth.Sessions
+	apiTokens *auth.APITokens
+	users     *auth.Users
+	roles     *auth.Roles
+	mfa       *mfa.Service
+	password  auth.PasswordAuthenticator
 	// throttle blocks an IP, or a username from one IP, after a few failed
 	// logins; userThrottle blocks a username everywhere only after many, so
 	// a stranger can't easily lock someone out.
@@ -175,6 +184,7 @@ func NewRouter(d Deps) http.Handler { return NewServer(d).Handler() }
 func NewServer(d Deps) *Server {
 	s := &Server{Deps: d, mux: http.NewServeMux()}
 	s.sessions = &auth.Sessions{DB: d.DB, Clock: d.Clock}
+	s.apiTokens = &auth.APITokens{DB: d.DB, Clock: d.Clock}
 	s.users = &auth.Users{DB: d.DB, Clock: d.Clock, Sessions: s.sessions}
 	s.roles = &auth.Roles{DB: d.DB, Clock: d.Clock}
 	box := d.Box

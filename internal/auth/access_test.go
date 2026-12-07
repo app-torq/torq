@@ -97,3 +97,47 @@ func TestCanShare(t *testing.T) {
 		t.Error("admin can't share")
 	}
 }
+
+func TestRestrictVehicles(t *testing.T) {
+	admin := (Access{Admin: true}).RestrictVehicles([]int64{2, 5})
+	if ids, all := admin.Scope(); all || !slices.Equal(ids, []int64{2, 5}) {
+		t.Fatalf("admin restricted scope = %v, %v", ids, all)
+	}
+	if !admin.Sees(2) || !admin.CanOn(PermVehiclesEdit, 5) || admin.Sees(1) || admin.CanOn(PermVehiclesEdit, 1) {
+		t.Fatal("admin restriction mismatch")
+	}
+
+	memberAll := (Access{AllVehicles: true, Perms: map[Permission]bool{PermVehiclesEdit: true}}).RestrictVehicles([]int64{2})
+	if ids, all := memberAll.Scope(); all || !slices.Equal(ids, []int64{2}) {
+		t.Fatalf("memberAll restricted scope = %v, %v", ids, all)
+	}
+	if !memberAll.Sees(2) || !memberAll.CanOn(PermVehiclesEdit, 2) || memberAll.Sees(3) || memberAll.CanOn(PermVehiclesEdit, 3) {
+		t.Fatal("memberAll restriction mismatch")
+	}
+
+	assigned := (Access{
+		Perms:    map[Permission]bool{PermVehiclesEdit: true},
+		Vehicles: map[int64]Level{1: LevelEdit, 2: LevelEdit},
+	}).RestrictVehicles([]int64{2, 3})
+	if ids, all := assigned.Scope(); all || !slices.Equal(ids, []int64{2}) {
+		t.Fatalf("assigned restricted scope = %v, %v", ids, all)
+	}
+	if !assigned.Sees(2) || !assigned.CanOn(PermVehiclesEdit, 2) || assigned.Sees(1) || assigned.Sees(3) || assigned.CanOn(PermVehiclesEdit, 3) {
+		t.Fatal("assigned restriction mismatch")
+	}
+
+	// Empty restriction leaves zero vehicles visible even for Admin.
+	empty := (Access{Admin: true}).RestrictVehicles([]int64{})
+	if ids, all := empty.Scope(); all || len(ids) != 0 {
+		t.Fatalf("empty restricted scope = %v, %v", ids, all)
+	}
+	if empty.Sees(1) || empty.CanOn(PermVehiclesEdit, 1) {
+		t.Fatal("empty restriction allowed vehicle access")
+	}
+
+	// Chained RestrictVehicles intersects further.
+	chained := admin.RestrictVehicles([]int64{5, 9})
+	if ids, all := chained.Scope(); all || !slices.Equal(ids, []int64{5}) {
+		t.Fatalf("chained restricted scope = %v, %v", ids, all)
+	}
+}

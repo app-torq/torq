@@ -643,6 +643,20 @@ corrected or deleted.
     `Tires` and `Brake Pads/Rotors`); duplicate same-axle items or combining `both` with `front`/`rear` still answer
     `422 service_log.duplicate_category`.
 
+### Scoped API tokens (API level 28)
+
+- **Scoped automation tokens (#105):**
+  - `GET /me/api-tokens`, `POST /me/api-tokens`, and `DELETE /me/api-tokens/{id}` let a signed-in user list, create,
+    and revoke scoped API tokens (demo-locked with `403 demo.accounts_locked`). Tokens are returned once at creation
+    with prefix `torq_pat_` and stored as SHA-256 digests only.
+  - Send `Authorization: Bearer torq_pat_...` (no `X-Torq-Request` header needed; never accepted in the session cookie).
+  - Supported scopes (`x-torq-token-scope` and `apiToken` in `security`):
+    - `readings:write`: `POST /vehicles/{id}/odometer`, `POST /hour-meters/{id}/readings`
+    - `reminders:read`: `GET /reminders`, `GET /reminders/{id}`
+    - `vehicles:read`: `GET /vehicles`, `GET /vehicles/{id}`, `GET /vehicles/{id}/odometer-readings`, `GET /hour-meters/{id}/readings`
+  - Every token is bounded by its scopes, its vehicle selection (`all_vehicles` or explicit `vehicle_ids`), optional
+    `expires_at`, and the owning user's current role permissions, vehicle visibility, enabled state, and MFA setup state.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

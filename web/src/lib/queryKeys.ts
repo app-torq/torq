@@ -10,6 +10,7 @@ export const queryKeys = {
   vehicleUsers: (vehicleId: number) => ['vehicles', vehicleId, 'access'] as const,
   sharedWith: (vehicleId: number) => ['vehicles', vehicleId, 'shared-with'] as const,
   sessions: ['sessions'] as const,
+  apiTokens: ['api-tokens'] as const,
   instance: ['instance-settings'] as const,
   serverInfo: ['server-info'] as const,
   share: (vehicleId: number) => ['share', vehicleId] as const,

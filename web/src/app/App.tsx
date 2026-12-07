@@ -10,6 +10,7 @@ import { PreferencesPage } from '../features/settings/PreferencesPage'
 import { UsersPage } from '../features/settings/UsersPage'
 import { RolesPage } from '../features/settings/RolesPage'
 import { DevicesPage } from '../features/settings/DevicesPage'
+import { ApiTokensPage } from '../features/settings/ApiTokensPage'
 import { WebhooksPage } from '../features/settings/WebhooksPage'
 import { EmailServerPage } from '../features/settings/EmailServerPage'
 import { EmailNotificationsPage } from '../features/settings/EmailNotificationsPage'
@@ -83,6 +84,7 @@ const router = createBrowserRouter([
           { path: 'security', element: <SecurityPage /> },
           { path: 'password', element: <Navigate to="../security" replace /> },
           { path: 'devices', element: <DevicesPage /> },
+          { path: 'api-tokens', element: <ApiTokensPage /> },
           { path: 'categories', element: <RequirePermission permission="categories.manage"><CategoriesPage /></RequirePermission> },
           { path: 'priorities', element: <RequirePermission permission="repair_lists.manage"><PrioritiesPage /></RequirePermission> },
           { path: 'tags', element: <RequirePermission permission="repair_lists.manage"><TagsPage /></RequirePermission> },

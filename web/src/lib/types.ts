@@ -378,6 +378,35 @@ export interface Session {
   sign_in_method: 'local' | 'oidc'
 }
 
+export type APITokenScope = 'readings:write' | 'reminders:read' | 'vehicles:read'
+
+/** A user's scoped automation token without its secret (#105). */
+export interface APIToken {
+  id: number
+  name: string
+  prefix: string
+  scopes: APITokenScope[]
+  all_vehicles: boolean
+  vehicle_ids: number[]
+  expires_at: string | null
+  created_at: string
+  last_used_at: string | null
+  last_used_ip: string
+}
+
+export interface CreateAPITokenInput {
+  name: string
+  scopes: APITokenScope[]
+  all_vehicles: boolean
+  vehicle_ids: number[]
+  expires_at?: string
+}
+
+export interface CreatedAPIToken {
+  api_token: APIToken
+  token: string
+}
+
 export interface MeResponse {
   user: User
   instance: InstanceInfo
