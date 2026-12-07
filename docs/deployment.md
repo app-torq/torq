@@ -1,19 +1,26 @@
 # Deploying torq to a VPS
 
-Every push to `main` that passes CI is built into an image, published to the GitHub Container Registry
-(GHCR) and rolled out on your server automatically:
+Pushes to `main` run CI checks only (lint, tests, container and e2e suite) and update a draft **Release PR**
+via `release-please`. Merging the Release PR tags the release, builds and attests the multi-arch image, and
+stages `ghcr.io/<owner>/torq:<version>` (and `:sha-<commit>`) behind the protected `release` environment.
+Publishing the GitHub Release promotes `:<version>` to `:latest` and rolls it out on your server:
 
 ```
-git push ─▶ GitHub Actions: lint, tests, container + e2e checks
-              └▶ publish: multi-arch image → ghcr.io/<owner>/torq:sha-<commit> and :latest
-                   └▶ deploy: SSH to the VPS → docker compose pull && up -d → wait until healthy
+git push (main) ─▶ CI: lint, tests, container + e2e checks
+                    └▶ release-please: opens/updates Release PR
+
+merge Release PR ─▶ stage-release (env: release): multi-arch image :<version> + :sha-<commit>,
+                    build provenance attestation, draft GitHub Release + openapi.yaml
+
+publish release ─▶ promote-latest: tags :<version> as :latest
+                    └▶ deploy (env: production): SSH to the VPS → docker compose pull && up -d → wait until healthy
+
 browser ─▶ https://torq.<your-domain> ─▶ Cloudflare ─▶ tunnel (cloudflared on the VPS) ─▶ torq
 ```
 
-Images report their version from `git describe`: `v1.12.0-2-gabc1234` for a commit after a release. A
-release tag (`v1.12.0`) runs the same checks and rebuilds `:latest` as `v1.12.0`, also tagged `:1.12.0`, so
-a server following `:latest` shows the release once it pulls again. Release candidate tags (`v1.11.0-rc.1`)
-publish `:1.11.0-rc.1` and `:preview` for testing, but never `:latest`, and nothing is deployed.
+Images report their version from the release tag (for example `v1.29.0`). Release candidate tags
+(`v1.29.0-rc.1`) publish and attest `:<version>` and `:preview` for testing, but never `:latest`, and
+nothing is deployed.
 
 The VPS never builds anything and needs no open web ports. Cloudflare Tunnel connects outward, so only SSH
 is reachable from the internet. Images are pinned to the commit they were built from, so rolling back is
@@ -86,6 +93,8 @@ only replace `docker-compose.yml` and `.env` (the pinned image) next to it.
 
 In the repository: **Settings → Secrets and variables → Actions**.
 
+For VPS deployments:
+
 | Kind | Name | Value |
 |---|---|---|
 | Variable | `DEPLOY_HOST` | Server IP or host name. Deployments stay off until this is set. |
@@ -93,19 +102,29 @@ In the repository: **Settings → Secrets and variables → Actions**.
 | Secret | `DEPLOY_SSH_KEY` | Contents of the private key file `torq-deploy` |
 | Secret | `DEPLOY_KNOWN_HOSTS` | Output of `ssh-keyscan -t ed25519 <server-ip>` |
 
+Optional variable and secret for `release-please` (if unset, the workflow falls back to `GITHUB_TOKEN`):
+
+| Kind | Name | Value |
+|---|---|---|
+| Variable | `RELEASE_PLEASE_APP_ID` | GitHub App ID used by `release-please` |
+| Secret | `RELEASE_PLEASE_APP_PRIVATE_KEY` | Private key for that GitHub App |
+
 Check the `ssh-keyscan` fingerprint against the one in your provider's console (or `ssh-keygen -lf
 /etc/ssh/ssh_host_ed25519_key.pub` on the server). Then delete the private key file from your machine.
 
-The deploy job runs in the GitHub environment **production**, which GitHub creates on the first run. Under
-**Settings → Environments → production** you can add required reviewers if you want to approve each
-rollout.
+Staging and deployment use two GitHub environments:
+
+- **release**: gates `stage-release` when a Release PR is merged (configure required reviewers or branch
+  protection under **Settings → Environments → release**).
+- **production**: gates `deploy` when a release is published (GitHub creates it on the first run; add required
+  reviewers under **Settings → Environments → production** if you want to approve each rollout).
 
 The VPS pulls the image with the workflow's short-lived token and logs out afterwards, so the image can
 stay private and no registry credential is stored on the server.
 
 ## 6. First deployment
 
-Push to `main` (or re-run the latest CI run). When the **deploy** job is green, open
+Merge a Release PR and publish the resulting GitHub Release. When the **deploy** job is green, open
 `https://torq.<your-domain>` and create the first administrator account. Do this right away: until an
 admin exists, anyone who reaches the URL can create it.
 
@@ -139,3 +158,12 @@ Schema migrations only move forward. Before each upgrade, torq copies the databa
 - For an extra copy, download the data volume now and then:
   `ssh deploy@<server-ip> "docker run --rm -v torq_torq-data:/data:ro alpine tar czf - -C /data ." > torq-backup.tgz`
   (stop torq first, `docker compose stop torq`, for a guaranteed consistent database copy).
+
+### Verifying image provenance
+
+Release and preview images include SLSA build provenance attestations stored in GHCR. Verify an image
+before pulling or deploying it with the GitHub CLI:
+
+```sh
+gh attestation verify oci://ghcr.io/app-torq/torq:<version> --owner app-torq
+```
