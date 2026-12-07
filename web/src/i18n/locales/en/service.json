@@ -52,6 +52,13 @@
     "parts": "Parts",
     "fluids": "Fluids & consumables"
   },
+  "axle": {
+    "label": "Axle",
+    "both": "Front & rear",
+    "front": "Front",
+    "rear": "Rear",
+    "split": "Split front / rear"
+  },
   "items": {
     "title": "Work done",
     "add": "Add item",

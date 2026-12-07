@@ -618,6 +618,31 @@ corrected or deleted.
   `category_key` (empty for custom categories).
 - In demo mode, all four import routes answer `403 demo.imports_locked`.
 
+### Tyre and wheel sets & service item axle (API level 27)
+
+- **Tyre and wheel sets (#104):**
+  - `GET`/`POST /vehicles/{id}/tyre-sets` and `GET`/`PUT`/`DELETE /tyre-sets/{id}` manage summer, winter, all-season,
+    or other tyre and wheel sets per vehicle (brand, model, single or staggered front/rear tyre sizes and `WWYY` DOT
+    codes, wheel/rim details, storage location, optional purchase date and cost, retired flag, notes). Responses also
+    report derived `mounted`, `distance_km`, `latest_tread`, and `tread_count`.
+  - `GET`/`POST /vehicles/{id}/tyre-swaps` and `PUT`/`DELETE /tyre-swaps/{id}` record seasonal mounts, swaps
+    (automatically unmounting the currently mounted set when `unmounted_set_id` is omitted), and unmounts with optional
+    odometer or hour-meter readings.
+  - `GET`/`POST /tyre-sets/{id}/tread` and `PUT`/`DELETE /tyre-tread/{id}` log per-wheel tread depth measurements in
+    millimetres (`front_left_mm`, `front_right_mm`, `rear_left_mm`, `rear_right_mm` for cars; `front_mm`, `rear_mm` for
+    motorcycles).
+  - Role permissions `tyres.view`, `tyres.write`, and `tyres.delete` gate all tyre endpoints (backfilled for roles that
+    already hold `accessories.*`). Purchase costs require `costs.view`, notes require `notes.view`, and hidden fields
+    are preserved unchanged on `PUT`.
+  - Timeline (`kind: "tyre_swap"`), cost reports (`by_source.tyres_cents`), JSON/CSV/PDF history exports (`tyre_sets`,
+    `tyre_swaps`), and public share links (`include_tyres`, omitting purchase costs and notes) all include tyre data.
+- **Front/rear axle on service items (#117):**
+  - `ServiceItem`, `ServiceItemInput`, `HistoryServiceItem`, and `PublicServiceItem` accept and return an optional
+    nullable `axle` (`both`, `front`, or `rear`).
+  - Within one service entry, a category may appear twice when paired as distinct `front` and `rear` items (used for
+    `Tires` and `Brake Pads/Rotors`); duplicate same-axle items or combining `both` with `front`/`rear` still answer
+    `422 service_log.duplicate_category`.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

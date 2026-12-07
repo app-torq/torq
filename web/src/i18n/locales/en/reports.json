@@ -35,6 +35,7 @@
     "service": "Routine service",
     "repairs": "Self-repair projects",
     "accessories": "Accessories",
+    "tyres": "Tyres",
     "parts": "Parts",
     "fluids": "Fluids & consumables",
     "other": "Other",
@@ -49,7 +50,8 @@
     "repair": "Repair",
     "export": "Export & print",
     "accessory_installed": "Accessory fitted",
-    "accessory_removed": "Accessory removed"
+    "accessory_removed": "Accessory removed",
+    "tyre_swap": "Tyre swap"
   },
   "history": {
     "title": "Vehicle history report",
@@ -72,6 +74,10 @@
     "noServices": "No service entries.",
     "noRepairs": "No completed repairs.",
     "back": "Back to vehicle",
-    "servicePlan": "Service plan"
+    "servicePlan": "Service plan",
+    "tyreSets": "Tyre and wheel sets",
+    "tyreSwaps": "Tyre swaps",
+    "noTyreSets": "No tyre sets.",
+    "noTyreSwaps": "No tyre swaps."
   }
 }

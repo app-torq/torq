@@ -60,14 +60,17 @@ func TestParsePermissions(t *testing.T) {
 }
 
 func TestChangeNeedsView(t *testing.T) {
-	a := Access{AllVehicles: true, Perms: map[Permission]bool{PermServiceLogsWrite: true, PermRepairsWrite: true, PermRepairsView: true}}
+	a := Access{AllVehicles: true, Perms: map[Permission]bool{PermServiceLogsWrite: true, PermRepairsWrite: true, PermRepairsView: true, PermTyresWrite: true}}
 	if a.CanOn(PermServiceLogsWrite, 1) {
 		t.Error("changes service entries without seeing them")
+	}
+	if a.CanOn(PermTyresWrite, 1) {
+		t.Error("changes tyres without seeing them")
 	}
 	if !a.CanOn(PermRepairsWrite, 1) {
 		t.Error("can't change projects it sees")
 	}
-	if len(ViewPermissions()) != 9 {
+	if len(ViewPermissions()) != 10 {
 		t.Errorf("view permissions %v", ViewPermissions())
 	}
 }

@@ -128,6 +128,7 @@ type serviceItemJSON struct {
 	AftermarketPartNumber string  `json:"aftermarket_part_number"`
 	CostCents             *int64  `json:"cost_cents"`
 	CostType              string  `json:"cost_type"`
+	Axle                  *string `json:"axle"`
 }
 
 type serviceLogJSON struct {
@@ -154,7 +155,7 @@ func toServiceLogJSON(l servicelog.Log) serviceLogJSON {
 			ID: it.ID, CategoryID: it.CategoryID, Brand: it.Brand, Specification: it.Specification,
 			QuantityMl: intPtr(it.QuantityMl), QuantityUnit: strPtr(it.QuantityUnit),
 			OEMPartNumber: it.OemPartNumber, AftermarketPartNumber: it.AftermarketPartNumber,
-			CostCents: intPtr(it.CostCents), CostType: it.CostType,
+			CostCents: intPtr(it.CostCents), CostType: it.CostType, Axle: strPtr(it.Axle),
 		})
 	}
 	return serviceLogJSON{
@@ -176,16 +177,17 @@ type serviceLogInput struct {
 	Items          []struct {
 		// ID names a stored item on replace, so values the user can't see
 		// are kept (#49).
-		ID                    *int64 `json:"id"`
-		CategoryID            int64  `json:"category_id"`
-		Brand                 string `json:"brand"`
-		Specification         string `json:"specification"`
-		QuantityMl            *int64 `json:"quantity_ml"`
-		QuantityUnit          string `json:"quantity_unit"`
-		OEMPartNumber         string `json:"oem_part_number"`
-		AftermarketPartNumber string `json:"aftermarket_part_number"`
-		CostCents             *int64 `json:"cost_cents"`
-		CostType              string `json:"cost_type"`
+		ID                    *int64  `json:"id"`
+		CategoryID            int64   `json:"category_id"`
+		Brand                 string  `json:"brand"`
+		Specification         string  `json:"specification"`
+		QuantityMl            *int64  `json:"quantity_ml"`
+		QuantityUnit          string  `json:"quantity_unit"`
+		OEMPartNumber         string  `json:"oem_part_number"`
+		AftermarketPartNumber string  `json:"aftermarket_part_number"`
+		CostCents             *int64  `json:"cost_cents"`
+		CostType              string  `json:"cost_type"`
+		Axle                  *string `json:"axle"`
 	} `json:"items"`
 }
 
@@ -205,10 +207,14 @@ func (in serviceLogInput) domain() (servicelog.Input, error) {
 		return servicelog.Input{}, err
 	}
 	for _, it := range in.Items {
+		var axle string
+		if it.Axle != nil {
+			axle = *it.Axle
+		}
 		out.Items = append(out.Items, servicelog.ItemInput{
 			CategoryID: it.CategoryID, Brand: it.Brand, Specification: it.Specification, QuantityMl: it.QuantityMl,
 			QuantityUnit: it.QuantityUnit, OEMPartNumber: it.OEMPartNumber, AftermarketPartNumber: it.AftermarketPartNumber,
-			CostCents: it.CostCents, CostType: it.CostType,
+			CostCents: it.CostCents, CostType: it.CostType, Axle: axle,
 		})
 	}
 	return out, nil

@@ -13,6 +13,7 @@ import (
 type garageFixture struct {
 	vehicle, meter, entry, entryFile, log, logFile, reminder, repair, part, workLog, repairFile int64
 	accessory, accessoryFile                                                                    int64
+	tyreSet, tyreSwap, tyreTread                                                                int64
 	// odoReading and hourReading are the initial readings (#80).
 	odoReading, hourReading int64
 	// sharee is a user the vehicle can be shared with (set by accessUsers).
@@ -99,6 +100,30 @@ func buildVehicle(t *testing.T, c *client, name string, category int64) garageFi
 	}, http.StatusCreated, &acc)
 	f.accessory = acc.Accessory.ID
 
+	var ts struct {
+		TyreSet tyreSetJSON `json:"tyre_set"`
+	}
+	c.call(http.MethodPost, base+"/tyre-sets", map[string]any{
+		"name": name + " summer tyres", "season": "summer", "purchase_cost_cents": 43219, "notes": name + " notes",
+	}, http.StatusCreated, &ts)
+	f.tyreSet = ts.TyreSet.ID
+
+	var sw struct {
+		TyreSwap tyreSwapJSON `json:"tyre_swap"`
+	}
+	c.call(http.MethodPost, base+"/tyre-swaps", map[string]any{
+		"mounted_set_id": f.tyreSet, "swapped_on": "2026-09-01", "odometer_km": 1000, "notes": name + " notes",
+	}, http.StatusCreated, &sw)
+	f.tyreSwap = sw.TyreSwap.ID
+
+	var tm struct {
+		Measurement tyreTreadJSON `json:"measurement"`
+	}
+	c.call(http.MethodPost, "/tyre-sets/"+itoa(f.tyreSet)+"/tread", map[string]any{
+		"measured_on": "2026-09-01", "front_left_mm": 6.5, "notes": name + " notes",
+	}, http.StatusCreated, &tm)
+	f.tyreTread = tm.Measurement.ID
+
 	c.call(http.MethodPut, base+"/share", map[string]any{}, http.StatusCreated, nil)
 
 	upload := func(path string) int64 {
@@ -138,16 +163,19 @@ func id(base string, field func(f garageFixture) int64, suffix string) func(f ga
 func fixed(path string) func(garageFixture) string { return func(garageFixture) string { return path } }
 
 var (
-	vehicleOf  = func(f garageFixture) int64 { return f.vehicle }
-	meterOf    = func(f garageFixture) int64 { return f.meter }
-	entryOf    = func(f garageFixture) int64 { return f.entry }
-	logOf      = func(f garageFixture) int64 { return f.log }
-	reminderOf = func(f garageFixture) int64 { return f.reminder }
-	repairOf   = func(f garageFixture) int64 { return f.repair }
-	partOf     = func(f garageFixture) int64 { return f.part }
-	workLogOf  = func(f garageFixture) int64 { return f.workLog }
-	logFileOf  = func(f garageFixture) int64 { return f.logFile }
-	accOf      = func(f garageFixture) int64 { return f.accessory }
+	vehicleOf   = func(f garageFixture) int64 { return f.vehicle }
+	meterOf     = func(f garageFixture) int64 { return f.meter }
+	entryOf     = func(f garageFixture) int64 { return f.entry }
+	logOf       = func(f garageFixture) int64 { return f.log }
+	reminderOf  = func(f garageFixture) int64 { return f.reminder }
+	repairOf    = func(f garageFixture) int64 { return f.repair }
+	partOf      = func(f garageFixture) int64 { return f.part }
+	workLogOf   = func(f garageFixture) int64 { return f.workLog }
+	logFileOf   = func(f garageFixture) int64 { return f.logFile }
+	accOf       = func(f garageFixture) int64 { return f.accessory }
+	tyreSetOf   = func(f garageFixture) int64 { return f.tyreSet }
+	tyreSwapOf  = func(f garageFixture) int64 { return f.tyreSwap }
+	tyreTreadOf = func(f garageFixture) int64 { return f.tyreTread }
 )
 
 func odoReadingPath(f garageFixture) string {
@@ -273,6 +301,28 @@ var accessRoutes = []accessRoute{
 		return map[string]any{"name": "Tow bar", "installed_on": "2026-09-01"}
 	}},
 	{pattern: "POST /accessories/{id}/attachments", path: id("/accessories/", accOf, "/attachments")},
+	{pattern: "GET /vehicles/{id}/tyre-sets", path: id("/vehicles/", vehicleOf, "/tyre-sets")},
+	{pattern: "POST /vehicles/{id}/tyre-sets", path: id("/vehicles/", vehicleOf, "/tyre-sets"), body: func(garageFixture) any {
+		return map[string]any{"name": "Winter set", "season": "winter"}
+	}},
+	{pattern: "GET /tyre-sets/{id}", path: id("/tyre-sets/", tyreSetOf, "")},
+	{pattern: "PUT /tyre-sets/{id}", path: id("/tyre-sets/", tyreSetOf, ""), body: func(garageFixture) any {
+		return map[string]any{"name": "Summer set", "season": "summer"}
+	}},
+	{pattern: "GET /vehicles/{id}/tyre-swaps", path: id("/vehicles/", vehicleOf, "/tyre-swaps")},
+	{pattern: "POST /vehicles/{id}/tyre-swaps", path: id("/vehicles/", vehicleOf, "/tyre-swaps"), body: func(f garageFixture) any {
+		return map[string]any{"unmounted_set_id": f.tyreSet, "swapped_on": "2026-10-02"}
+	}},
+	{pattern: "PUT /tyre-swaps/{id}", path: id("/tyre-swaps/", tyreSwapOf, ""), body: func(f garageFixture) any {
+		return map[string]any{"mounted_set_id": f.tyreSet, "swapped_on": "2026-09-01"}
+	}},
+	{pattern: "GET /tyre-sets/{id}/tread", path: id("/tyre-sets/", tyreSetOf, "/tread")},
+	{pattern: "POST /tyre-sets/{id}/tread", path: id("/tyre-sets/", tyreSetOf, "/tread"), body: func(garageFixture) any {
+		return map[string]any{"measured_on": "2026-10-02", "front_left_mm": 6.0}
+	}},
+	{pattern: "PUT /tyre-tread/{id}", path: id("/tyre-tread/", tyreTreadOf, ""), body: func(garageFixture) any {
+		return map[string]any{"measured_on": "2026-09-01", "front_left_mm": 7.0}
+	}},
 	{pattern: "GET /attachments/{id}", path: id("/attachments/", logFileOf, "")},
 	{pattern: "PATCH /attachments/{id}", path: id("/attachments/", logFileOf, ""), body: func(garageFixture) any { return map[string]any{"caption": "receipt"} }},
 	{pattern: "GET /webhooks"}, {pattern: "POST /webhooks"}, {pattern: "GET /webhooks/{id}"}, {pattern: "PATCH /webhooks/{id}"},
@@ -304,6 +354,9 @@ var accessRoutes = []accessRoute{
 	{pattern: "DELETE /service-logs/{id}", path: id("/service-logs/", logOf, "")},
 	{pattern: "DELETE /repairs/{id}", path: id("/repairs/", repairOf, "")},
 	{pattern: "DELETE /accessories/{id}", path: id("/accessories/", accOf, "")},
+	{pattern: "DELETE /tyre-tread/{id}", path: id("/tyre-tread/", tyreTreadOf, "")},
+	{pattern: "DELETE /tyre-swaps/{id}", path: id("/tyre-swaps/", tyreSwapOf, "")},
+	{pattern: "DELETE /tyre-sets/{id}", path: id("/tyre-sets/", tyreSetOf, "")},
 	{pattern: "DELETE /vehicles/{id}/share", path: id("/vehicles/", vehicleOf, "/share")},
 	{pattern: "DELETE /vehicles/{id}/shared-with/{user_id}", path: func(f garageFixture) string {
 		return "/vehicles/" + itoa(f.vehicle) + "/shared-with/" + itoa(f.sharee)

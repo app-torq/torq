@@ -107,7 +107,7 @@ type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'onChange'
   label: ReactNode
   value: string
   onChange: (value: string) => void
-  options: readonly { value: string; label: string }[]
+  options: readonly { value: string; label: string; disabled?: boolean }[]
   error?: string | undefined
   hint?: ReactNode
   optional?: boolean
@@ -120,7 +120,7 @@ export function SelectField({ label, value, onChange, options, error, hint, opti
       {(a) => (
         <select {...a} {...rest} value={value} onChange={(e) => { onChange(e.target.value) }} className={fieldInputClass(highlighted)}>
           {options.map((o) => (
-            <option key={o.value} value={o.value}>
+            <option key={o.value} value={o.value} disabled={o.disabled}>
               {o.label}
             </option>
           ))}

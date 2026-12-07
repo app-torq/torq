@@ -1,0 +1,65 @@
+import type { TFunction } from 'i18next'
+import type { Formatter } from '../../lib/format'
+import type { DistanceUnit, HistoryTyreSet, HistoryTyreTread, PublicTyreSet, PublicTyreTread } from '../../lib/types'
+
+type TyreSetSummary = Pick<
+  HistoryTyreSet | PublicTyreSet,
+  'name' | 'season' | 'brand' | 'model' | 'size_front' | 'size_rear' | 'dot_front' | 'dot_rear' | 'wheel_details' | 'storage_location' | 'purchase_date' | 'retired' | 'mounted' | 'distance_km'
+>
+
+type TreadSummary = HistoryTyreTread | PublicTyreTread
+
+function pairValue(front: string, rear: string): string | null {
+  if (!front && !rear) return null
+  if (front && rear && front !== rear) return `${front} / ${rear}`
+  return front || rear
+}
+
+/** Display title for a tyre set in history exports and public share pages. */
+export function tyreSetTitle(ts: Pick<TyreSetSummary, 'name' | 'brand' | 'model' | 'season' | 'mounted' | 'retired'>, t: TFunction): string {
+  const statusKey = ts.mounted ? 'tyres:status.mounted' : ts.retired ? 'tyres:status.retired' : 'tyres:status.stored'
+  return [ts.name, [ts.brand, ts.model].filter(Boolean).join(' '), t(`tyres:seasons.${ts.season}`), t(statusKey)].filter(Boolean).join(' · ')
+}
+
+/** Single-line summary of size, wheels, DOT, storage, purchase date and distance. */
+export function tyreSetDetails(ts: TyreSetSummary, hasOdometer: boolean, odometerUnit: DistanceUnit, fmt: Formatter, t: TFunction): string {
+  const size = pairValue(ts.size_front, ts.size_rear)
+  const dot = pairValue(ts.dot_front, ts.dot_rear)
+  return [
+    size ? `${t('tyres:fields.size')}: ${size}` : null,
+    ts.wheel_details ? `${t('tyres:fields.wheelDetails')}: ${ts.wheel_details}` : null,
+    dot ? `DOT ${dot}` : null,
+    ts.storage_location ? `${t('tyres:fields.storageLocation')}: ${ts.storage_location}` : null,
+    ts.purchase_date ? `${t('tyres:fields.purchaseDate')}: ${fmt.date(ts.purchase_date)}` : null,
+    ts.distance_km != null && hasOdometer ? t('tyres:distance', { distance: fmt.distance(ts.distance_km, odometerUnit) }) : null,
+  ].filter(Boolean).join(' · ')
+}
+
+/** Formatted latest tread measurement line using the reader's tread length unit. */
+export function tyreTreadLine(m: TreadSummary | null, fmt: Formatter, t: TFunction): string | null {
+  if (!m) return null
+  const positions: [string, number | null][] = [
+    ['fl', m.front_left_mm],
+    ['fr', m.front_right_mm],
+    ['rl', m.rear_left_mm],
+    ['rr', m.rear_right_mm],
+    ['f', m.front_mm],
+    ['r', m.rear_mm],
+  ]
+  const values = positions
+    .filter(([, v]) => v !== null)
+    .map(([k, v]) => `${t(`tyres:tread.positions.${k}`)} ${fmt.lengthRange(v as number, null, 'tread')}`)
+  if (values.length === 0) {
+    if (m.min_depth_mm === null) return null
+    return `${t('tyres:tread.latest', { date: fmt.date(m.measured_on) })}: ${t('tyres:tread.minDepth', { depth: fmt.lengthRange(m.min_depth_mm, null, 'tread') })}`
+  }
+  return `${t('tyres:tread.latest', { date: fmt.date(m.measured_on) })}: ${values.join(' · ')}`
+}
+
+/** Formatted mounted/unmounted set names for a tyre swap entry. */
+export function tyreSwapSetsLine(sw: { mounted_set_name: string; unmounted_set_name: string }, t: TFunction): string {
+  return [
+    sw.mounted_set_name ? t('tyres:swaps.mountedLabel', { name: sw.mounted_set_name }) : null,
+    sw.unmounted_set_name ? t('tyres:swaps.unmountedLabel', { name: sw.unmounted_set_name }) : null,
+  ].filter(Boolean).join(' · ')
+}

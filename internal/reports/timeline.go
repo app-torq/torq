@@ -17,16 +17,20 @@ const (
 	// An accessory appears when fitted and, once removed, again (#79).
 	KindAccessoryInstalled = "accessory_installed"
 	KindAccessoryRemoved   = "accessory_removed"
+	// A tyre swap appears on its swap date (#104).
+	KindTyreSwap = "tyre_swap"
 )
 
 // TimelineItem is one read-only entry: a service session, a completed repair
-// (FR-046), or an accessory fitted or removed (#79).
+// (FR-046), an accessory fitted or removed (#79), or a tyre swap (#104).
 type TimelineItem struct {
 	Kind        string
-	ID          int64 // the service entry, repair or accessory
+	ID          int64 // the service entry, repair, accessory, or tyre swap
 	Date        string
 	OdometerKm  int64
-	Title       string  // repairs and accessories
+	Title       string  // repairs, accessories, and tyre swaps
+	Subtitle    string  // tyre swaps: unmounted set name when both sets are recorded
+	EntityID    *int64  // tyre swaps: mounted set ID if present, else unmounted set ID
 	CategoryIDs []int64 // services
 	TotalCents  int64
 	// OdometerRecorded is false for entries of a vehicle without an odometer.
@@ -114,8 +118,14 @@ func (s *Service) Timeline(ctx context.Context, vehicleID int64, from, to string
 			return nil, 0, err
 		}
 	}
-	// On equal dates and readings, services come before repairs and accessories.
-	merged := slices.Concat(services, repairsOut, acc)
+	var tyr []TimelineItem
+	if kinds.Tyres && s.Tyres != nil {
+		if tyr, err = s.tyreSwapItems(ctx, vehicleID, lo, hi); err != nil {
+			return nil, 0, err
+		}
+	}
+	// On equal dates and readings, services come before repairs, accessories, and tyre swaps.
+	merged := slices.Concat(services, repairsOut, acc, tyr)
 	sort.SliceStable(merged, func(i, j int) bool { return before(merged[i], merged[j]) })
 	total := int64(len(merged))
 	if offset >= total {
@@ -126,10 +136,10 @@ func (s *Service) Timeline(ctx context.Context, vehicleID int64, from, to string
 }
 
 // TimelineKinds says which kinds of entries the timeline contains.
-type TimelineKinds struct{ Services, Repairs, Accessories bool }
+type TimelineKinds struct{ Services, Repairs, Accessories, Tyres bool }
 
 // AllKinds is a timeline with every kind of entry.
-var AllKinds = TimelineKinds{Services: true, Repairs: true, Accessories: true}
+var AllKinds = TimelineKinds{Services: true, Repairs: true, Accessories: true, Tyres: true}
 
 // before orders entries newest first: by date, then by reading.
 func before(a, b TimelineItem) bool {
@@ -165,6 +175,51 @@ func (s *Service) accessoryItems(ctx context.Context, vehicleID int64, lo, hi st
 				OdometerKm: a.RemovedOdometerKm.Int64, OdometerRecorded: a.RemovedOdometerKm.Valid,
 				TotalCents: -a.RefundCents.Int64, MeterReadings: readings(a.RemovedHours())})
 		}
+	}
+	return out, nil
+}
+
+// tyreSwapItems lists the vehicle's tyre swaps within [lo, hi].
+func (s *Service) tyreSwapItems(ctx context.Context, vehicleID int64, lo, hi string) ([]TimelineItem, error) {
+	list, err := s.Tyres.ListSwaps(ctx, vehicleID)
+	if err != nil {
+		return nil, err
+	}
+	var out []TimelineItem
+	for _, sw := range list {
+		if sw.SwappedOn < lo || sw.SwappedOn > hi {
+			continue
+		}
+		title := sw.MountedSetName
+		subtitle := ""
+		if title == "" {
+			title = sw.UnmountedSetName
+		} else if sw.UnmountedSetName != "" {
+			subtitle = sw.UnmountedSetName
+		}
+		var entityID *int64
+		if sw.MountedSetID.Valid {
+			id := sw.MountedSetID.Int64
+			entityID = &id
+		} else if sw.UnmountedSetID.Valid {
+			id := sw.UnmountedSetID.Int64
+			entityID = &id
+		}
+		var readings []vehicles.HoursReading
+		if sw.HourMeterID.Valid && sw.HoursTenths.Valid {
+			readings = []vehicles.HoursReading{{MeterID: sw.HourMeterID.Int64, HoursTenths: sw.HoursTenths.Int64}}
+		}
+		out = append(out, TimelineItem{
+			Kind:             KindTyreSwap,
+			ID:               sw.ID,
+			Date:             sw.SwappedOn,
+			OdometerKm:       sw.OdometerKm.Int64,
+			OdometerRecorded: sw.OdometerKm.Valid,
+			Title:            title,
+			Subtitle:         subtitle,
+			EntityID:         entityID,
+			MeterReadings:    readings,
+		})
 	}
 	return out, nil
 }

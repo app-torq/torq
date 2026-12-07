@@ -52,6 +52,13 @@
     "parts": "Teile",
     "fluids": "Flüssigkeiten & Verbrauchsmaterial"
   },
+  "axle": {
+    "label": "Achse",
+    "both": "Vorne & hinten",
+    "front": "Vorne",
+    "rear": "Hinten",
+    "split": "Vorne / hinten trennen"
+  },
   "items": {
     "title": "Durchgeführte Arbeiten",
     "add": "Position hinzufügen",

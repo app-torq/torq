@@ -19,9 +19,10 @@ export type LegacyRole = 'admin' | 'member'
 export type Permission =
   | 'vehicles.edit' | 'vehicles.delete' | 'specs.edit' | 'service_logs.write' | 'service_logs.delete'
   | 'reminders.write' | 'repairs.write' | 'repairs.delete' | 'accessories.write' | 'accessories.delete'
+  | 'tyres.write' | 'tyres.delete'
   | 'shares.manage' | 'vehicle_access.share' | 'history.export'
   | 'vehicles.create' | 'categories.manage' | 'repair_lists.manage' | 'catalog.update'
-  | 'costs.view' | 'service_logs.view' | 'repairs.view' | 'accessories.view' | 'reminders.view' | 'reports.view'
+  | 'costs.view' | 'service_logs.view' | 'repairs.view' | 'accessories.view' | 'tyres.view' | 'reminders.view' | 'reports.view'
   | 'attachments.view' | 'notes.view' | 'vehicle_ids.view'
 
 export type RoleBuiltinKey = 'admin' | 'member' | 'viewer'
@@ -242,6 +243,8 @@ export interface Share {
   include_vin: boolean
   /** Accessories are shown on the link, without costs (#56). */
   include_accessories: boolean
+  /** Tyre sets and swap history are shown on the link (#104). */
+  include_tyres: boolean
   created_at: string
   last_opened_at: string | null
 }
@@ -294,6 +297,10 @@ export interface PublicVehicleRecord {
     installed_odometer_km: number | null
     installed_hours: MeterReading | null
   }[]
+  /** Empty unless the owner included tyres. */
+  tyre_sets?: PublicTyreSet[]
+  /** Empty unless the owner included tyres. */
+  tyre_swaps?: PublicTyreSwap[]
   service_logs: {
     service_date: string
     odometer_km: number
@@ -308,6 +315,7 @@ export interface PublicVehicleRecord {
       oem_part_number: string
       aftermarket_part_number: string
       cost_cents: number | null
+      axle?: ServiceItemAxle | null
     }[]
     extra_cost_cents: number | null
     extra_cost_label: string
@@ -677,6 +685,8 @@ export interface ServiceCategory {
   vehicle_type: VehicleType | null
 }
 
+export type ServiceItemAxle = 'both' | 'front' | 'rear'
+
 export interface ServiceItem {
   id: number
   category_id: number
@@ -688,6 +698,7 @@ export interface ServiceItem {
   aftermarket_part_number: string
   cost_cents: number | null
   cost_type: CostType
+  axle?: ServiceItemAxle | null
 }
 
 /** The part fields of a service item that can prefill a new one. */
@@ -1005,7 +1016,7 @@ export interface InstanceSettings {
 
 export interface Costs {
   total_cents: number
-  by_source: { routine_service_cents: number; self_repair_cents: number; accessories_cents?: number }
+  by_source: { routine_service_cents: number; self_repair_cents: number; accessories_cents?: number; tyres_cents?: number }
   by_cost_type: { parts_cents: number; fluids_cents: number; other_cents: number }
   /** Received back for removed accessories, already subtracted (API level 21, #79). */
   accessory_refunds_cents?: number
@@ -1023,12 +1034,14 @@ export interface CostReport extends Costs {
 }
 
 export interface TimelineItem {
-  /** Accessory kinds since API level 21 (#79); id is then the accessory. */
-  kind: 'service' | 'repair' | 'accessory_installed' | 'accessory_removed'
+  /** Accessory kinds since API level 21 (#79); tyre swap since API level 27 (#104). */
+  kind: 'service' | 'repair' | 'accessory_installed' | 'accessory_removed' | 'tyre_swap'
   id: number
   date: string
   odometer_km: number
   title?: string
+  subtitle?: string
+  entity_id?: number
   category_ids?: number[]
   total_cents: number
   odometer_recorded: boolean
@@ -1062,7 +1075,7 @@ export interface VehicleHistory {
     extra_cost_cents?: number
     extra_cost_label?: string
     total_cents?: number
-    items: { category: string; brand: string; specification: string; quantity_ml: number | null; quantity_unit: QuantityUnit | null; oem_part_number: string; aftermarket_part_number: string; cost_cents?: number | null; cost_type: CostType }[]
+    items: { category: string; brand: string; specification: string; quantity_ml: number | null; quantity_unit: QuantityUnit | null; oem_part_number: string; aftermarket_part_number: string; cost_cents?: number | null; cost_type: CostType; axle?: ServiceItemAxle | null }[]
   }[]
   repairs: {
     id: number
@@ -1109,6 +1122,154 @@ export interface VehicleHistory {
     total_cents?: number
     notes?: string
   }[]
+  tyre_sets?: HistoryTyreSet[]
+  tyre_swaps?: HistoryTyreSwap[]
+}
+
+export type TyreSeason = 'summer' | 'winter' | 'all_season' | 'other'
+
+export interface TyreTreadMeasurement {
+  id: number
+  tyre_set_id: number
+  measured_on: string
+  odometer_km: number | null
+  hour_meter_id: number | null
+  hours: number | null
+  front_left_mm: number | null
+  front_right_mm: number | null
+  rear_left_mm: number | null
+  rear_right_mm: number | null
+  front_mm: number | null
+  rear_mm: number | null
+  min_depth_mm: number | null
+  notes: string
+  created_at: string
+  updated_at: string
+}
+
+export interface TyreSet {
+  id: number
+  vehicle_id: number
+  name: string
+  season: TyreSeason
+  brand: string
+  model: string
+  size_front: string
+  size_rear: string
+  dot_front: string
+  dot_rear: string
+  wheel_details: string
+  storage_location: string
+  purchase_date: string | null
+  purchase_cost_cents: number | null
+  retired: boolean
+  notes: string
+  mounted: boolean
+  distance_km: number | null
+  latest_tread: TyreTreadMeasurement | null
+  tread_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface TyreSwap {
+  id: number
+  vehicle_id: number
+  mounted_set_id: number | null
+  mounted_set_name: string
+  unmounted_set_id: number | null
+  unmounted_set_name: string
+  swapped_on: string
+  odometer_km: number | null
+  hour_meter_id: number | null
+  hours: number | null
+  notes: string
+  created_at: string
+  updated_at: string
+}
+
+export interface HistoryTyreTread {
+  measured_on: string
+  min_depth_mm: number | null
+  front_left_mm: number | null
+  front_right_mm: number | null
+  rear_left_mm: number | null
+  rear_right_mm: number | null
+  front_mm: number | null
+  rear_mm: number | null
+}
+
+export interface HistoryTyreSet {
+  id: number
+  name: string
+  season: TyreSeason
+  brand: string
+  model: string
+  size_front: string
+  size_rear: string
+  dot_front: string
+  dot_rear: string
+  wheel_details: string
+  storage_location: string
+  purchase_date: string | null
+  purchase_cost_cents?: number | null
+  retired: boolean
+  mounted: boolean
+  distance_km: number | null
+  latest_tread: HistoryTyreTread | null
+  notes?: string
+}
+
+export interface HistoryTyreSwap {
+  id: number
+  mounted_set_id: number | null
+  mounted_set_name: string
+  unmounted_set_id: number | null
+  unmounted_set_name: string
+  swapped_on: string
+  odometer_km: number | null
+  meter_readings: MeterReading[]
+  notes?: string
+}
+
+export interface PublicTyreTread {
+  measured_on: string
+  min_depth_mm: number | null
+  front_left_mm: number | null
+  front_right_mm: number | null
+  rear_left_mm: number | null
+  rear_right_mm: number | null
+  front_mm: number | null
+  rear_mm: number | null
+}
+
+export interface PublicTyreSet {
+  id: number
+  name: string
+  season: TyreSeason
+  brand: string
+  model: string
+  size_front: string
+  size_rear: string
+  dot_front: string
+  dot_rear: string
+  wheel_details: string
+  storage_location: string
+  purchase_date: string | null
+  retired: boolean
+  mounted: boolean
+  distance_km: number | null
+  latest_tread: PublicTyreTread | null
+}
+
+export interface PublicTyreSwap {
+  mounted_set_id: number | null
+  mounted_set_name: string
+  unmounted_set_id: number | null
+  unmounted_set_name: string
+  swapped_on: string
+  odometer_km: number | null
+  hours: MeterReading | null
 }
 
 /** A part or extension fitted to a vehicle after purchase (#56). */

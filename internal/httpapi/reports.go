@@ -28,7 +28,7 @@ type costsJSON struct {
 func toCostsJSON(c reports.Costs) costsJSON {
 	return costsJSON{
 		TotalCents: c.TotalCents,
-		BySource:   map[string]int64{"routine_service_cents": c.RoutineServiceCents, "self_repair_cents": c.SelfRepairCents, "accessories_cents": c.AccessoriesCents},
+		BySource:   map[string]int64{"routine_service_cents": c.RoutineServiceCents, "self_repair_cents": c.SelfRepairCents, "accessories_cents": c.AccessoriesCents, "tyres_cents": c.TyresCents},
 		ByCostType: map[string]int64{"parts_cents": c.PartsCents, "fluids_cents": c.FluidsCents, "other_cents": c.OtherCents},
 		DistanceKm: c.DistanceKm, CostPerKmCents: c.CostPerKmCents(),
 		Hours: hoursOf(c.HoursTenths), CostPerHourCents: c.CostPerHourCents(),
@@ -50,7 +50,7 @@ func (s *Server) costReport(w http.ResponseWriter, r *http.Request) error {
 		return apperr.Forbidden("auth.forbidden")
 	}
 	q := r.URL.Query()
-	src := reports.CostSources{Services: vis.serviceLogs, Repairs: vis.repairs, Accessories: vis.accessories}
+	src := reports.CostSources{Services: vis.serviceLogs, Repairs: vis.repairs, Accessories: vis.accessories, Tyres: vis.tyres}
 	rep, err := s.reports.CostReportFrom(r.Context(), vehicleID, q.Get("from"), q.Get("to"), visibleVehicles(r), src)
 	if err != nil {
 		return err
@@ -81,6 +81,8 @@ type timelineJSON struct {
 	Date        string  `json:"date"`
 	OdometerKm  int64   `json:"odometer_km"`
 	Title       string  `json:"title,omitempty"`
+	Subtitle    string  `json:"subtitle,omitempty"`
+	EntityID    *int64  `json:"entity_id,omitempty"`
 	CategoryIDs []int64 `json:"category_ids,omitempty"`
 	TotalCents  int64   `json:"total_cents"`
 	// OdometerRecorded is false for entries of a vehicle without an odometer.
@@ -99,13 +101,13 @@ func (s *Server) timeline(w http.ResponseWriter, r *http.Request) error {
 	}
 	q := r.URL.Query()
 	v := visibilityOf(r.Context())
-	items, total, err := s.reports.Timeline(r.Context(), id, q.Get("from"), q.Get("to"), limit, offset, reports.TimelineKinds{Services: v.serviceLogs, Repairs: v.repairs, Accessories: v.accessories})
+	items, total, err := s.reports.Timeline(r.Context(), id, q.Get("from"), q.Get("to"), limit, offset, reports.TimelineKinds{Services: v.serviceLogs, Repairs: v.repairs, Accessories: v.accessories, Tyres: v.tyres})
 	if err != nil {
 		return err
 	}
 	out := make([]timelineJSON, 0, len(items))
 	for _, it := range items {
-		j := timelineJSON{Kind: it.Kind, ID: it.ID, Date: it.Date, OdometerKm: it.OdometerKm, Title: it.Title, CategoryIDs: it.CategoryIDs,
+		j := timelineJSON{Kind: it.Kind, ID: it.ID, Date: it.Date, OdometerKm: it.OdometerKm, Title: it.Title, Subtitle: it.Subtitle, EntityID: it.EntityID, CategoryIDs: it.CategoryIDs,
 			TotalCents: it.TotalCents, OdometerRecorded: it.OdometerRecorded, MeterReadings: readingsOut(it.MeterReadings)}
 		if !v.costs {
 			j.TotalCents = 0
@@ -124,7 +126,7 @@ func (s *Server) userHistory(r *http.Request, id int64, costs, notes bool) (repo
 	return s.reports.History(r.Context(), id, reports.ExportOptions{
 		IncludeCosts: costs && v.costs, IncludeNotes: notes && v.notes,
 		OmitServices: !v.serviceLogs, OmitRepairs: !v.repairs, OmitAttachments: !v.attachments, OmitVehicleIDs: !v.vehicleIDs,
-		OmitAccessories: !v.accessories, OmitServicePlan: !v.reminders,
+		OmitAccessories: !v.accessories, OmitServicePlan: !v.reminders, OmitTyres: !v.tyres,
 		Locale: i18n.Locale{Lang: u.Prefs.Locale, DateFormat: u.Prefs.DateFormat, NumberFormat: u.Prefs.NumberFormat},
 	})
 }

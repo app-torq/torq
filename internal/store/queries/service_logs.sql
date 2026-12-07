@@ -48,8 +48,8 @@ DELETE FROM service_logs WHERE id = ?;
 
 -- name: InsertServiceLogItem :exec
 INSERT INTO service_log_items (service_log_id, category_id, brand, specification, quantity_ml, quantity_unit,
-                               oem_part_number, aftermarket_part_number, cost_cents, cost_type, sort_order)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                               oem_part_number, aftermarket_part_number, cost_cents, cost_type, sort_order, axle)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: DeleteServiceLogItems :exec
 DELETE FROM service_log_items WHERE service_log_id = ?;
@@ -74,7 +74,7 @@ UPDATE odometer_readings SET service_log_id = ? WHERE id = ?;
 
 -- name: ListServiceLogItemsForVehicle :many
 SELECT i.id, i.service_log_id, i.category_id, i.brand, i.specification, i.quantity_ml, i.quantity_unit,
-       i.oem_part_number, i.aftermarket_part_number, sl.service_date, sl.odometer_km, sl.odometer_recorded
+       i.oem_part_number, i.aftermarket_part_number, i.axle, sl.service_date, sl.odometer_km, sl.odometer_recorded
 FROM service_log_items i
 JOIN service_logs sl ON sl.id = i.service_log_id
 WHERE sl.vehicle_id = sqlc.arg(vehicle_id) AND sl.id <> sqlc.arg(exclude_id)

@@ -182,6 +182,21 @@ func (s *Server) routes() {
 	s.route("PUT /accessories/{id}", onVehicle(auth.PermAccessoriesWrite).seeing(auth.PermAccessoriesView), s.replaceAccessory)
 	s.route("DELETE /accessories/{id}", onVehicle(auth.PermAccessoriesDelete).seeing(auth.PermAccessoriesView), s.deleteAccessory)
 
+	// Tyre and wheel sets (#104)
+	s.route("GET /vehicles/{id}/tyre-sets", onVehicle("").seeing(auth.PermTyresView), s.listTyreSets)
+	s.route("POST /vehicles/{id}/tyre-sets", onVehicle(auth.PermTyresWrite).seeing(auth.PermTyresView), s.createTyreSet)
+	s.route("GET /tyre-sets/{id}", onVehicle("").seeing(auth.PermTyresView), s.getTyreSet)
+	s.route("PUT /tyre-sets/{id}", onVehicle(auth.PermTyresWrite).seeing(auth.PermTyresView), s.replaceTyreSet)
+	s.route("DELETE /tyre-sets/{id}", onVehicle(auth.PermTyresDelete).seeing(auth.PermTyresView), s.deleteTyreSet)
+	s.route("GET /vehicles/{id}/tyre-swaps", onVehicle("").seeing(auth.PermTyresView), s.listTyreSwaps)
+	s.route("POST /vehicles/{id}/tyre-swaps", onVehicle(auth.PermTyresWrite).seeing(auth.PermTyresView), s.createTyreSwap)
+	s.route("PUT /tyre-swaps/{id}", onVehicle(auth.PermTyresWrite).seeing(auth.PermTyresView), s.replaceTyreSwap)
+	s.route("DELETE /tyre-swaps/{id}", onVehicle(auth.PermTyresDelete).seeing(auth.PermTyresView), s.deleteTyreSwap)
+	s.route("GET /tyre-sets/{id}/tread", onVehicle("").seeing(auth.PermTyresView), s.listTyreTread)
+	s.route("POST /tyre-sets/{id}/tread", onVehicle(auth.PermTyresWrite).seeing(auth.PermTyresView), s.createTyreTread)
+	s.route("PUT /tyre-tread/{id}", onVehicle(auth.PermTyresWrite).seeing(auth.PermTyresView), s.replaceTyreTread)
+	s.route("DELETE /tyre-tread/{id}", onVehicle(auth.PermTyresDelete).seeing(auth.PermTyresView), s.deleteTyreTread)
+
 	// Attachments
 	s.route("POST /service-logs/{id}/attachments", onVehicle(auth.PermServiceLogsWrite).seeing(auth.PermServiceLogsView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{ServiceLogID: id} })))
 	s.route("POST /repairs/{id}/attachments", onVehicle(auth.PermRepairsWrite).seeing(auth.PermRepairsView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{RepairLogID: id} })))

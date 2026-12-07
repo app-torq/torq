@@ -215,5 +215,11 @@
     "category_fallback_other": "Some categories could not be created and were mapped to Other.",
     "vehicle_ids_omitted": "VIN and license plate were omitted because your role cannot view vehicle identifiers.",
     "duplicate_entry": "A matching entry already exists."
+  },
+  "tyres": {
+    "dot_invalid": "Enter a 4-digit WWYY DOT code with week 01–53.",
+    "cannot_retire_mounted": "Unmount this tyre set before retiring it.",
+    "cannot_mount_retired": "A retired tyre set cannot be mounted.",
+    "already_mounted": "This tyre set is already mounted."
   }
 }

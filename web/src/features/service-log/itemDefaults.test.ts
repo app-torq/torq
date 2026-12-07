@@ -6,7 +6,7 @@ import { fillEmpty, filledAnything, hasFill, type ItemDraft, undoFill } from './
 
 const draft = (patch: Partial<ItemDraft> = {}): ItemDraft => ({
   key: 1, categoryId: '3', brand: '', specification: '', quantity: '', unit: 'L',
-  initialQuantity: { text: '', value: null }, oemPart: '', aftermarketPart: '', cost: '', costType: '',
+  initialQuantity: { text: '', value: null }, oemPart: '', aftermarketPart: '', cost: '', costType: '', axle: '',
   ...patch,
 })
 

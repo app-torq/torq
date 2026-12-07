@@ -35,6 +35,7 @@
     "service": "Regelwartung",
     "repairs": "Reparaturprojekte",
     "accessories": "Zubehör",
+    "tyres": "Reifen",
     "parts": "Teile",
     "fluids": "Flüssigkeiten & Verbrauchsmaterial",
     "other": "Sonstiges",
@@ -49,7 +50,8 @@
     "repair": "Reparatur",
     "export": "Export & Druck",
     "accessory_installed": "Zubehör eingebaut",
-    "accessory_removed": "Zubehör ausgebaut"
+    "accessory_removed": "Zubehör ausgebaut",
+    "tyre_swap": "Reifenwechsel"
   },
   "history": {
     "title": "Fahrzeughistorie",
@@ -72,6 +74,10 @@
     "noServices": "Keine Wartungseinträge.",
     "noRepairs": "Keine abgeschlossenen Reparaturen.",
     "back": "Zurück zum Fahrzeug",
-    "servicePlan": "Wartungsplan"
+    "servicePlan": "Wartungsplan",
+    "tyreSets": "Reifen- und Radsätze",
+    "tyreSwaps": "Reifenwechsel",
+    "noTyreSets": "Keine Reifensätze.",
+    "noTyreSwaps": "Keine Reifenwechsel."
   }
 }

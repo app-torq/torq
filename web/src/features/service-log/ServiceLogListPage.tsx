@@ -128,7 +128,12 @@ export function ServiceLogListPage({ vehicleId }: { vehicleId?: number }) {
                   <td className="tabular-nums text-zinc-300">{entryReading(fmt, odometerUnit(l.vehicle_id), l.odometer_km, l.odometer_recorded, l.meter_readings)}</td>
                   <td>
                     <div className="flex max-w-md flex-wrap gap-1">
-                      {l.items.map((it) => <Badge key={it.id}>{categoryLabel(catById.get(it.category_id), t)}</Badge>)}
+                      {l.items.map((it) => (
+                        <Badge key={it.id}>
+                          {categoryLabel(catById.get(it.category_id), t)}
+                          {it.axle && <span className="text-zinc-400">({t(`axle.${it.axle}`)})</span>}
+                        </Badge>
+                      ))}
                     </div>
                   </td>
                   {seesCosts && <td className="text-right tabular-nums text-zinc-100">{fmt.money(l.total_cents)}</td>}

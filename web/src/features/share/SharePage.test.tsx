@@ -97,4 +97,61 @@ describe('SharePage', () => {
     expect(await screen.findByText('Wartungsnachweis')).toBeInTheDocument()
     expect(screen.getByText('Wartungshistorie')).toBeInTheDocument()
   })
+
+  it('shows tyre sets and swaps when included without costs or notes', async () => {
+    respond(200, {
+      ...record,
+      tyre_sets: [
+        {
+          id: 5,
+          name: 'Winter 17"',
+          season: 'winter',
+          brand: 'Continental',
+          model: 'WinterContact TS 870',
+          size_front: '205/55 R16',
+          size_rear: '205/55 R16',
+          dot_front: '3524',
+          dot_rear: '3524',
+          wheel_details: '6.5Jx16 steel',
+          storage_location: 'Basement',
+          purchase_date: '2024-10-15',
+          retired: false,
+          mounted: false,
+          distance_km: 8200,
+          latest_tread: {
+            measured_on: '2026-03-20',
+            min_depth_mm: 6.5,
+            front_left_mm: 6.8,
+            front_right_mm: 6.7,
+            rear_left_mm: 6.5,
+            rear_right_mm: 6.6,
+            front_mm: null,
+            rear_mm: null,
+          },
+        },
+      ],
+      tyre_swaps: [
+        {
+          mounted_set_id: 5,
+          mounted_set_name: 'Winter 17"',
+          unmounted_set_id: 4,
+          unmounted_set_name: 'Summer 18"',
+          swapped_on: '2025-11-01',
+          odometer_km: 115000,
+          hours: null,
+        },
+      ],
+    })
+    renderWithApp(<SharePage token="tok" />)
+    expect(await screen.findByRole('heading', { name: 'Tyre and wheel sets' })).toBeInTheDocument()
+    expect(screen.getByText('Winter 17" · Continental WinterContact TS 870 · Winter · Stored')).toBeInTheDocument()
+    expect(screen.getByText(/205\/55 R16/)).toBeInTheDocument()
+    expect(screen.getByText(/DOT 3524/)).toBeInTheDocument()
+    expect(screen.getByText(/8,200 km driven/)).toBeInTheDocument()
+    expect(screen.getByText(/Latest tread \(2026-03-20\): FL 6\.8 mm · FR 6\.7 mm · RL 6\.5 mm · RR 6\.6 mm/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Tyre swaps' })).toBeInTheDocument()
+    expect(screen.getByText('2025-11-01 · 115,000 km')).toBeInTheDocument()
+    expect(screen.getByText('Mounted: Winter 17" · Unmounted: Summer 18"')).toBeInTheDocument()
+    expect(screen.queryByText(/€/)).toBeNull()
+  })
 })

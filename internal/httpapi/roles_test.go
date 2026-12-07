@@ -58,7 +58,7 @@ func TestRolesKeepExistingBehavior(t *testing.T) {
 		t.Fatalf("member permissions %v", *me.User.Permissions)
 	}
 	v := createVehicle(t, member, 1000)
-	if len(v.Permissions) != 12 {
+	if len(v.Permissions) != 14 {
 		t.Fatalf("member's vehicle permissions %v", v.Permissions)
 	}
 	member.call(http.MethodDelete, "/vehicles/"+itoa(v.ID), map[string]any{"confirm_name": "Mercedes-Benz C 220 CDI"}, http.StatusNoContent, nil)
@@ -198,7 +198,7 @@ func TestVehicleAccessAssignments(t *testing.T) {
 
 	var vs listResponse[vehicleJSON]
 	scoped.call(http.MethodGet, "/vehicles", nil, http.StatusOK, &vs)
-	if len(vs.Items) != 1 || vs.Items[0].ID != a.vehicle || len(vs.Items[0].Permissions) != 13 {
+	if len(vs.Items) != 1 || vs.Items[0].ID != a.vehicle || len(vs.Items[0].Permissions) != 15 {
 		t.Fatalf("scoped vehicles %+v", vs.Items)
 	}
 	viewOnly.call(http.MethodGet, "/vehicles", nil, http.StatusOK, &vs)
@@ -287,7 +287,7 @@ func TestVehicleAccessAssignments(t *testing.T) {
 	}
 	var own vehicleResp
 	scoped.call(http.MethodPost, "/vehicles", map[string]any{"make": "Own", "model": "Car", "current_odometer_km": 1}, http.StatusCreated, &own)
-	if len(own.Vehicle.Permissions) != 13 {
+	if len(own.Vehicle.Permissions) != 15 {
 		t.Fatalf("own vehicle permissions %v", own.Vehicle.Permissions)
 	}
 	scoped.call(http.MethodPatch, "/vehicles/"+itoa(own.Vehicle.ID), map[string]any{"chassis_code": "X1"}, http.StatusOK, nil)

@@ -53,6 +53,7 @@
     "reminders": "Reminders",
     "repairs": "Repairs",
     "accessories": "Accessories",
+    "tyres": "Tyres",
     "history": "History"
   },
   "actions": {
@@ -213,7 +214,8 @@
       "include_costs": "Costs",
       "include_license_plate": "License plate",
       "include_vin": "VIN",
-      "include_accessories": "Accessories"
+      "include_accessories": "Accessories",
+      "include_tyres": "Tyre sets"
     },
     "lastOpened": "Last opened {{date}}",
     "neverOpened": "Not opened yet",

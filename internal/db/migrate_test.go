@@ -659,8 +659,8 @@ func TestRolesMigration(t *testing.T) {
 		(SELECT count(*) FROM vehicle_access)`).Scan(&member, &viewer, &admin, &access); err != nil {
 		t.Fatal(err)
 	}
-	// 13 from this migration plus accessories.write and .delete (00026).
-	if member != 15 || viewer != 0 || admin != 0 || access != 0 {
+	// 13 from this migration plus accessories.write/.delete (00026) and tyres.write/.delete (00040).
+	if member != 17 || viewer != 0 || admin != 0 || access != 0 {
 		t.Fatalf("permissions: member %d, viewer %d, admin %d; access rows %d", member, viewer, admin, access)
 	}
 
@@ -801,8 +801,8 @@ func TestViewPermissionsMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	// Eight from this migration plus accessories.view (00026).
-	want := map[string]int{"admin": 0, "member": 9, "viewer": 9, "Customer": 9}
+	// Eight from this migration plus accessories.view (00026) and tyres.view (00040).
+	want := map[string]int{"admin": 0, "member": 10, "viewer": 10, "Customer": 10}
 	for rows.Next() {
 		var name string
 		var n int
@@ -1501,6 +1501,246 @@ func TestZIPAttachmentsMigration(t *testing.T) {
 	var left int
 	if err := d.Reader.QueryRowContext(ctx, `SELECT count(*) FROM attachments`).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("attachments survived their vehicle: %d %v", left, err)
+	}
+}
+
+// TestTyreSetsMigration covers migration 00040: tyre_sets, tyre_swaps and
+// tyre_tread_measurements tables, vehicle_shares.include_tyres, and role_permissions backfill.
+func TestTyreSetsMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 39); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) error {
+		_, err := d.Writer.ExecContext(ctx, q)
+		return err
+	}
+	for _, stmt := range []string{
+		`INSERT INTO roles (id, custom_name, all_vehicles, created_at, updated_at) VALUES (10, 'AccLooker', 0, 'x', 'x')`,
+		`INSERT INTO role_permissions (role_id, permission) VALUES (10, 'accessories.view')`,
+		`INSERT INTO roles (id, custom_name, all_vehicles, created_at, updated_at) VALUES (11, 'AccEditor', 0, 'x', 'x')`,
+		`INSERT INTO role_permissions (role_id, permission) VALUES (11, 'accessories.view'), (11, 'accessories.write')`,
+		`INSERT INTO roles (id, custom_name, all_vehicles, created_at, updated_at) VALUES (12, 'Nothing', 0, 'x', 'x')`,
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (1, 'BMW', '330d', 100000, 'x', 'x')`,
+		`INSERT INTO vehicle_shares (vehicle_id, token, token_sha256, created_at) VALUES (1, 'tok', x'01', 'x')`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	// role_permissions backfill from accessories.* to tyres.*
+	perms := func(role string) string {
+		var out string
+		if err := d.Reader.QueryRowContext(ctx, `SELECT COALESCE(group_concat(permission, ','), '') FROM (
+			SELECT permission FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
+			WHERE COALESCE(r.builtin_key, r.custom_name) = ? AND permission LIKE 'tyres.%' ORDER BY permission)`, role).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for role, want := range map[string]string{
+		"member":    "tyres.delete,tyres.view,tyres.write",
+		"viewer":    "tyres.view",
+		"AccLooker": "tyres.view",
+		"AccEditor": "tyres.view,tyres.write",
+		"Nothing":   "",
+		"admin":     "",
+	} {
+		if got := perms(role); got != want {
+			t.Errorf("%s: %q, want %q", role, got, want)
+		}
+	}
+
+	// vehicle_shares.include_tyres defaults to 0 and enforces 0/1
+	var incTyres int
+	if err := d.Reader.QueryRowContext(ctx, `SELECT include_tyres FROM vehicle_shares WHERE vehicle_id = 1`).Scan(&incTyres); err != nil || incTyres != 0 {
+		t.Fatalf("include_tyres = %d (%v)", incTyres, err)
+	}
+	if err := exec(`UPDATE vehicle_shares SET include_tyres = 2 WHERE vehicle_id = 1`); err == nil {
+		t.Error("accepted include_tyres = 2")
+	}
+
+	// Valid inserts into tyre_sets, tyre_swaps, tyre_tread_measurements
+	for _, stmt := range []string{
+		`INSERT INTO tyre_sets (id, vehicle_id, name, season, created_at, updated_at) VALUES (1, 1, 'Summer', 'summer', 'x', 'x')`,
+		`INSERT INTO tyre_sets (id, vehicle_id, name, season, purchase_cost_cents, retired, created_at, updated_at) VALUES (2, 1, 'Winter', 'winter', 50000, 0, 'x', 'x')`,
+		`INSERT INTO tyre_swaps (id, vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km, created_at, updated_at) VALUES (1, 1, 1, NULL, '2026-04-01', 100000, 'x', 'x')`,
+		`INSERT INTO tyre_tread_measurements (id, tyre_set_id, measured_on, front_left_mm, front_right_mm, rear_left_mm, rear_right_mm, created_at, updated_at) VALUES (1, 1, '2026-05-01', 6.5, 6.4, 7.0, 7.1, 'x', 'x')`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+
+	// CHECK constraints
+	for _, bad := range []string{
+		`INSERT INTO tyre_sets (vehicle_id, name, season, created_at, updated_at) VALUES (1, '   ', 'summer', 'x', 'x')`,
+		`INSERT INTO tyre_sets (vehicle_id, name, season, created_at, updated_at) VALUES (1, '` + strings.Repeat("a", 121) + `', 'summer', 'x', 'x')`,
+		`INSERT INTO tyre_sets (vehicle_id, name, season, created_at, updated_at) VALUES (1, 'Track', 'slick', 'x', 'x')`,
+		`INSERT INTO tyre_sets (vehicle_id, name, season, purchase_cost_cents, created_at, updated_at) VALUES (1, 'BadCost', 'other', -1, 'x', 'x')`,
+		`INSERT INTO tyre_sets (vehicle_id, name, season, retired, created_at, updated_at) VALUES (1, 'BadRetired', 'other', 2, 'x', 'x')`,
+		`INSERT INTO tyre_swaps (vehicle_id, mounted_set_id, swapped_on, odometer_km, created_at, updated_at) VALUES (1, 1, '2026-04-02', -1, 'x', 'x')`,
+		`INSERT INTO tyre_tread_measurements (tyre_set_id, measured_on, front_left_mm, created_at, updated_at) VALUES (1, '2026-05-02', -0.1, 'x', 'x')`,
+		`INSERT INTO tyre_tread_measurements (tyre_set_id, measured_on, rear_mm, created_at, updated_at) VALUES (1, '2026-05-02', 50.1, 'x', 'x')`,
+	} {
+		if exec(bad) == nil {
+			t.Errorf("accepted invalid row: %s", bad)
+		}
+	}
+
+	// Deleting tyre set 1 clears mounted_set_id on swap 1 and cascades tread measurement 1.
+	if err := exec(`DELETE FROM tyre_sets WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	var mounted sql.NullInt64
+	if err := d.Reader.QueryRowContext(ctx, `SELECT mounted_set_id FROM tyre_swaps WHERE id = 1`).Scan(&mounted); err != nil || mounted.Valid {
+		t.Fatalf("mounted_set_id after set delete = %v (%v)", mounted, err)
+	}
+	var treadLeft int
+	if err := d.Reader.QueryRowContext(ctx, `SELECT count(*) FROM tyre_tread_measurements`).Scan(&treadLeft); err != nil || treadLeft != 0 {
+		t.Fatalf("tread measurements left = %d (%v)", treadLeft, err)
+	}
+
+	// Deleting the vehicle cascades remaining tyre_sets and tyre_swaps.
+	if err := exec(`DELETE FROM vehicles WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := d.Reader.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM tyre_sets) + (SELECT count(*) FROM tyre_swaps)`).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("rows survived their vehicle: %d %v", left, err)
+	}
+}
+
+// TestServiceItemAxleMigration covers migration 00041: service_log_items
+// adds axle with its CHECK constraint, keeps existing columns and CHECKs
+// (including quantity_unit), and replaces the unique constraint so front+rear
+// pairs succeed while duplicate same-axle rows fail (#117).
+func TestServiceItemAxleMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 40); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) error {
+		_, err := d.Writer.ExecContext(ctx, q)
+		return err
+	}
+	for _, stmt := range []string{
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (1, 'BMW', '330d', 100000, 'x', 'x')`,
+		`INSERT INTO service_logs (id, vehicle_id, service_date, odometer_km, created_at, updated_at) VALUES (1, 1, '2026-10-01', 100000, 'x', 'x')`,
+		`INSERT INTO service_logs (id, vehicle_id, service_date, odometer_km, created_at, updated_at) VALUES (2, 1, '2026-10-02', 100500, 'x', 'x')`,
+		`INSERT INTO service_log_items (id, service_log_id, category_id, brand, quantity_ml, quantity_unit, cost_type, sort_order) VALUES (1, 1, 1, 'Castrol', 6500, 'L', 'fluids', 1)`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Before migration, duplicate (service_log_id, category_id) fails.
+	if exec(`INSERT INTO service_log_items (service_log_id, category_id, cost_type, sort_order) VALUES (1, 1, 'fluids', 2)`) == nil {
+		t.Fatal("duplicate category accepted before migration")
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	var fk int
+	if err := d.Writer.QueryRowContext(ctx, "PRAGMA foreign_keys").Scan(&fk); err != nil || fk != 1 {
+		t.Fatalf("foreign_keys = %d (%v)", fk, err)
+	}
+	rows, err := d.Writer.QueryContext(ctx, "PRAGMA foreign_key_check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows.Next() {
+		t.Fatal("foreign key violations after migration")
+	}
+	if err := rows.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	var brand, unit string
+	var ml int64
+	var axle sql.NullString
+	if err := d.Reader.QueryRowContext(ctx, `SELECT brand, quantity_ml, quantity_unit, axle FROM service_log_items WHERE id = 1`).
+		Scan(&brand, &ml, &unit, &axle); err != nil {
+		t.Fatal(err)
+	}
+	if brand != "Castrol" || ml != 6500 || unit != "L" || axle.Valid {
+		t.Fatalf("existing row changed: %q %d %q %v", brand, ml, unit, axle)
+	}
+
+	var indexes string
+	if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(name, ',') FROM (
+		SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'service_log_items' AND name NOT LIKE 'sqlite_%' ORDER BY name)`).Scan(&indexes); err != nil {
+		t.Fatal(err)
+	}
+	if want := "service_log_items_category,service_log_items_unique"; indexes != want {
+		t.Fatalf("indexes %q, want %q", indexes, want)
+	}
+
+	// Valid front + rear pair on the same service_log_id + category_id succeeds, and 'both' on another log succeeds.
+	for _, stmt := range []string{
+		`INSERT INTO service_log_items (service_log_id, category_id, brand, cost_type, sort_order, axle) VALUES (1, 10, 'ATE', 'parts', 2, 'front')`,
+		`INSERT INTO service_log_items (service_log_id, category_id, brand, cost_type, sort_order, axle) VALUES (1, 10, 'Brembo', 'parts', 3, 'rear')`,
+		`INSERT INTO service_log_items (service_log_id, category_id, brand, cost_type, sort_order, axle) VALUES (2, 10, 'Textar', 'parts', 1, 'both')`,
+		`UPDATE service_log_items SET quantity_ml = 4732, quantity_unit = 'qt' WHERE id = 1`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+
+	// Duplicate same-axle (including NULL+NULL), invalid axle, and preserved CHECK constraints fail.
+	for _, bad := range []string{
+		`INSERT INTO service_log_items (service_log_id, category_id, cost_type, sort_order) VALUES (1, 1, 'fluids', 4)`,
+		`INSERT INTO service_log_items (service_log_id, category_id, cost_type, sort_order, axle) VALUES (1, 10, 'parts', 4, 'front')`,
+		`INSERT INTO service_log_items (service_log_id, category_id, cost_type, sort_order, axle) VALUES (2, 10, 'parts', 2, 'both')`,
+		`INSERT INTO service_log_items (service_log_id, category_id, cost_type, sort_order, axle) VALUES (2, 11, 'parts', 2, 'left')`,
+		`UPDATE service_log_items SET quantity_unit = 'pt' WHERE id = 1`,
+	} {
+		if exec(bad) == nil {
+			t.Errorf("accepted invalid row: %s", bad)
+		}
+	}
+
+	// Cascade delete from service_logs still works.
+	if err := exec(`DELETE FROM service_logs WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := d.Reader.QueryRowContext(ctx, `SELECT count(*) FROM service_log_items WHERE service_log_id = 1`).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("items left after log delete = %d (%v)", left, err)
 	}
 }
 

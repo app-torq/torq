@@ -14,6 +14,7 @@ import (
 	"github.com/app-torq/torq/internal/repairs"
 	"github.com/app-torq/torq/internal/servicelog"
 	"github.com/app-torq/torq/internal/store"
+	"github.com/app-torq/torq/internal/tyres"
 	"github.com/app-torq/torq/internal/vehicles"
 )
 
@@ -25,6 +26,8 @@ type Service struct {
 	Repairs    *repairs.Service
 	// Accessories are read for the cost report and the history (#56).
 	Accessories *accessories.Service
+	// Tyres are read for the timeline, cost report, and history (#104).
+	Tyres *tyres.Service
 }
 
 // Range bounds; empty means open-ended.
@@ -68,9 +71,11 @@ type Costs struct {
 	AccessoriesCents int64
 	// AccessoryRefundsCents is what was received back, already subtracted.
 	AccessoryRefundsCents int64
-	PartsCents            int64
-	FluidsCents           int64
-	OtherCents            int64
+	// TyresCents is the purchase cost of tyre and wheel sets (#104).
+	TyresCents  int64
+	PartsCents  int64
+	FluidsCents int64
+	OtherCents  int64
 	// DistanceKm is nil when fewer than two readings exist or the distance is zero.
 	DistanceKm *int64
 	// HoursTenths is the operating hours of a vehicle tracked by hours only,
@@ -121,11 +126,11 @@ func (s *Service) CostReport(ctx context.Context, vehicleID int64, from, to stri
 // CostSources picks the areas a cost report adds up, so a role that doesn't
 // see e.g. projects doesn't learn their costs from the totals (#49).
 type CostSources struct {
-	Services, Repairs, Accessories bool
+	Services, Repairs, Accessories, Tyres bool
 }
 
 // AllSources adds up everything.
-var AllSources = CostSources{Services: true, Repairs: true, Accessories: true}
+var AllSources = CostSources{Services: true, Repairs: true, Accessories: true, Tyres: true}
 
 // CostReportFrom is CostReport limited to the areas in src.
 func (s *Service) CostReportFrom(ctx context.Context, vehicleID int64, from, to string, visible []int64, src CostSources) (CostReport, error) {
@@ -207,6 +212,17 @@ func (s *Service) CostReportFrom(ctx context.Context, vehicleID int64, from, to 
 			c.AccessoryRefundsCents += r.RefundCents
 		}
 	}
+	if src.Tyres {
+		tyr, err := q.TyreSetCosts(ctx, store.TyreSetCostsParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
+		if err != nil {
+			return CostReport{}, err
+		}
+		for _, r := range tyr {
+			c := get(r.VehicleID)
+			c.TyresCents += r.PurchaseCents
+			c.PartsCents += r.PurchaseCents
+		}
+	}
 	ranges, err := q.ReadingRange(ctx, store.ReadingRangeParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
 	if err != nil {
 		return CostReport{}, err
@@ -241,12 +257,13 @@ func (s *Service) CostReportFrom(ctx context.Context, vehicleID int64, from, to 
 	hasDistance := false
 	for _, id := range ids {
 		c := per[id]
-		c.TotalCents = c.RoutineServiceCents + c.SelfRepairCents + c.AccessoriesCents
+		c.TotalCents = c.RoutineServiceCents + c.SelfRepairCents + c.AccessoriesCents + c.TyresCents
 		out.TotalCents += c.TotalCents
 		out.RoutineServiceCents += c.RoutineServiceCents
 		out.SelfRepairCents += c.SelfRepairCents
 		out.AccessoriesCents += c.AccessoriesCents
 		out.AccessoryRefundsCents += c.AccessoryRefundsCents
+		out.TyresCents += c.TyresCents
 		out.PartsCents += c.PartsCents
 		out.FluidsCents += c.FluidsCents
 		out.OtherCents += c.OtherCents

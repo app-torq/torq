@@ -15,5 +15,6 @@ export const vehicleTabs: VehicleTab[] = [
   { to: 'reminders', labelKey: 'tabs.reminders', sees: 'reminders.view' },
   { to: 'repairs', labelKey: 'tabs.repairs', sees: 'repairs.view' },
   { to: 'accessories', labelKey: 'tabs.accessories', sees: 'accessories.view' },
+  { to: 'tyres', labelKey: 'tabs.tyres', sees: 'tyres.view' },
   { to: 'history', labelKey: 'tabs.history', sees: 'reports.view' },
 ]

@@ -182,7 +182,7 @@ func (s *Server) getSharedRecordPDF(w http.ResponseWriter, r *http.Request) erro
 		CurrencyCode: defaults.CurrencyCode, Units: unitsOf(defaults)}
 	h, err := s.reports.History(ctx, sh.VehicleID, reports.ExportOptions{
 		IncludeCosts: sh.IncludeCosts == 1, OmitRepairs: true, OmitAttachments: true, OmitAccessories: sh.IncludeAccessories != 1,
-		OmitServicePlan: true, Locale: loc,
+		OmitTyres: sh.IncludeTyres != 1, OmitServicePlan: true, Locale: loc,
 	})
 	if err != nil {
 		return err

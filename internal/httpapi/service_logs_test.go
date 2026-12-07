@@ -1,8 +1,15 @@
 package httpapi
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/app-torq/torq/internal/reports"
 )
 
 type serviceLogResp struct {
@@ -215,5 +222,173 @@ func TestReminderLastDoneUnknown(t *testing.T) {
 	c.call(http.MethodPatch, "/reminders/"+itoa(rem.Reminder.ID), map[string]any{"title": "Brake fluid", "interval_months": 36, "last_done_unknown": false}, http.StatusOK, &rem)
 	if rem.Reminder.LastDoneUnknown || rem.Reminder.State != "upcoming" || rem.Reminder.Baseline.Source != "start" {
 		t.Fatalf("flag not cleared %+v", rem.Reminder)
+	}
+}
+
+func TestServiceItemAxle(t *testing.T) {
+	e := newEnv(t)
+	c := e.admin()
+	v := createVehicle(t, c, 50000)
+	cats := categoryIDs(t, c)
+
+	// 1. Single tyres item with axle "front", and another entry with axle "both".
+	var single serviceLogResp
+	c.call(http.MethodPost, "/service-logs", map[string]any{
+		"vehicle_id": v.ID, "service_date": "2026-09-01", "odometer_km": 48000,
+		"items": []map[string]any{
+			{"category_id": cats["tyres"], "brand": "Michelin", "specification": "225/45 R17", "axle": "front", "cost_cents": 32000},
+		},
+	}, http.StatusCreated, &single)
+	if len(single.ServiceLog.Items) != 1 || single.ServiceLog.Items[0].Axle == nil || *single.ServiceLog.Items[0].Axle != "front" {
+		t.Fatalf("single front item: %+v", single.ServiceLog.Items)
+	}
+
+	var both serviceLogResp
+	c.call(http.MethodPost, "/service-logs", map[string]any{
+		"vehicle_id": v.ID, "service_date": "2026-09-10", "odometer_km": 48500,
+		"items": []map[string]any{
+			{"category_id": cats["tyres"], "brand": "Continental", "specification": "225/45 R17", "axle": "both", "cost_cents": 64000},
+		},
+	}, http.StatusCreated, &both)
+	if len(both.ServiceLog.Items) != 1 || both.ServiceLog.Items[0].Axle == nil || *both.ServiceLog.Items[0].Axle != "both" {
+		t.Fatalf("single both item: %+v", both.ServiceLog.Items)
+	}
+
+	// 2. Front + rear pair for both tyres and brake_pads_rotors in one service entry,
+	// plus a regular item without axle (null).
+	var pair serviceLogResp
+	c.call(http.MethodPost, "/service-logs", map[string]any{
+		"vehicle_id": v.ID, "service_date": "2026-10-01", "odometer_km": 50000,
+		"items": []map[string]any{
+			{"category_id": cats["tyres"], "brand": "Pilot Sport 5", "specification": "225/40 R18", "axle": "front", "cost_cents": 34000},
+			{"category_id": cats["tyres"], "brand": "Pilot Sport 5", "specification": "255/35 R18", "axle": "rear", "cost_cents": 41000},
+			{"category_id": cats["brake_pads_rotors"], "brand": "ATE", "specification": "Front Ceramic", "oem_part_number": "34116850568", "axle": "front", "cost_cents": 18000},
+			{"category_id": cats["brake_pads_rotors"], "brand": "Brembo", "specification": "Rear Coated", "oem_part_number": "34216855007", "axle": "rear", "cost_cents": 14500},
+			{"category_id": cats["brake_fluid"], "brand": "ATE SL.6", "quantity_ml": 1000, "quantity_unit": "L", "cost_cents": 1800},
+		},
+	}, http.StatusCreated, &pair)
+	if len(pair.ServiceLog.Items) != 5 || pair.ServiceLog.TotalCents != 109300 {
+		t.Fatalf("pair log: %+v", pair.ServiceLog)
+	}
+	if *pair.ServiceLog.Items[0].Axle != "front" || *pair.ServiceLog.Items[1].Axle != "rear" ||
+		*pair.ServiceLog.Items[2].Axle != "front" || *pair.ServiceLog.Items[3].Axle != "rear" ||
+		pair.ServiceLog.Items[4].Axle != nil {
+		t.Fatalf("pair axles: %+v", pair.ServiceLog.Items)
+	}
+
+	// 3. Reject duplicate front+front, both+front, front+rear+front, front+unspecified, and invalid axle.
+	for _, tc := range []struct {
+		name  string
+		items []map[string]any
+		code  string
+	}{
+		{
+			name:  "front+front",
+			items: []map[string]any{{"category_id": cats["tyres"], "axle": "front"}, {"category_id": cats["tyres"], "axle": "front"}},
+			code:  "service_log.duplicate_category",
+		},
+		{
+			name:  "both+front",
+			items: []map[string]any{{"category_id": cats["tyres"], "axle": "both"}, {"category_id": cats["tyres"], "axle": "front"}},
+			code:  "service_log.duplicate_category",
+		},
+		{
+			name:  "front+rear+both",
+			items: []map[string]any{{"category_id": cats["brake_pads_rotors"], "axle": "front"}, {"category_id": cats["brake_pads_rotors"], "axle": "rear"}, {"category_id": cats["brake_pads_rotors"], "axle": "both"}},
+			code:  "service_log.duplicate_category",
+		},
+		{
+			name:  "front+unset",
+			items: []map[string]any{{"category_id": cats["tyres"], "axle": "front"}, {"category_id": cats["tyres"]}},
+			code:  "service_log.duplicate_category",
+		},
+		{
+			name:  "invalid axle",
+			items: []map[string]any{{"category_id": cats["tyres"], "axle": "left"}},
+			code:  "validation.failed",
+		},
+	} {
+		code := c.errorCode(http.MethodPost, "/service-logs", map[string]any{
+			"vehicle_id": v.ID, "service_date": "2026-10-05", "odometer_km": 50100, "items": tc.items,
+		}, http.StatusUnprocessableEntity)
+		if code != tc.code {
+			t.Errorf("%s: got %q, want %q", tc.name, code, tc.code)
+		}
+	}
+
+	// 4. PUT can update/replace axle pairs too.
+	var replaced serviceLogResp
+	c.call(http.MethodPut, "/service-logs/"+itoa(single.ServiceLog.ID), map[string]any{
+		"vehicle_id": v.ID, "service_date": "2026-09-01", "odometer_km": 48000,
+		"items": []map[string]any{
+			{"category_id": cats["tyres"], "brand": "Michelin", "specification": "225/45 R17", "axle": "rear", "cost_cents": 33000},
+			{"category_id": cats["tyres"], "brand": "Michelin", "specification": "205/50 R17", "axle": "front", "cost_cents": 30000},
+		},
+	}, http.StatusOK, &replaced)
+	if len(replaced.ServiceLog.Items) != 2 || *replaced.ServiceLog.Items[0].Axle != "rear" || *replaced.ServiceLog.Items[1].Axle != "front" {
+		t.Fatalf("replaced items: %+v", replaced.ServiceLog.Items)
+	}
+
+	// 5. Verify axle in JSON history export and validate against OpenAPI schema.
+	rec := c.do(http.MethodGet, "/vehicles/"+itoa(v.ID)+"/history?download=0", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("history json: %d %s", rec.Code, rec.Body)
+	}
+	cd := contract(t)
+	o, _ := cd.find(http.MethodGet, "/vehicles/{id}/history")
+	s, err := cd.responseSchema(o, http.StatusOK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(rec.Body.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Validate(doc); err != nil {
+		t.Fatalf("history export schema: %v", err)
+	}
+	var hist reports.History
+	if err := json.Unmarshal(rec.Body.Bytes(), &hist); err != nil {
+		t.Fatal(err)
+	}
+	if len(hist.Services) != 3 || hist.Services[0].Items[0].Axle == nil || *hist.Services[0].Items[0].Axle != "front" ||
+		hist.Services[0].Items[1].Axle == nil || *hist.Services[0].Items[1].Axle != "rear" {
+		t.Fatalf("history service items: %+v", hist.Services[0].Items)
+	}
+
+	// 6. Verify axle in PDF export (EN and DE).
+	pdfEN := pdfText(t, c.do(http.MethodGet, "/vehicles/"+itoa(v.ID)+"/history?format=pdf", nil))
+	for _, want := range []string{"Tires (Front)", "Tires (Rear)", "Tires (Front & rear)", "Brake Pads/Rotors (Front)", "Brake Pads/Rotors (Rear)"} {
+		if !strings.Contains(pdfEN, want) {
+			t.Errorf("EN PDF missing %q:\n%s", want, pdfEN)
+		}
+	}
+	c.call(http.MethodPatch, "/me/preferences", map[string]any{"locale": "de"}, http.StatusOK, nil)
+	pdfDE := pdfText(t, c.do(http.MethodGet, "/vehicles/"+itoa(v.ID)+"/history?format=pdf", nil))
+	for _, want := range []string{"Reifen (Vorne)", "Reifen (Hinten)", "Reifen (Vorne & hinten)", "Bremsbeläge/-scheiben (Vorne)", "Bremsbeläge/-scheiben (Hinten)"} {
+		if !strings.Contains(pdfDE, want) {
+			t.Errorf("DE PDF missing %q:\n%s", want, pdfDE)
+		}
+	}
+
+	// 7. Verify axle in public share record (JSON + PDF) and OpenAPI validation.
+	var sh shareResp
+	c.call(http.MethodPut, "/vehicles/"+itoa(v.ID)+"/share", map[string]any{"include_costs": true}, http.StatusCreated, &sh)
+	pubRec := publicGet(e, "198.51.100.10", sh.Share.Token, "")
+	if pubRec.Code != http.StatusOK {
+		t.Fatalf("public share: %d %s", pubRec.Code, pubRec.Body)
+	}
+	var pub publicRecordJSON
+	if err := json.Unmarshal(pubRec.Body.Bytes(), &pub); err != nil {
+		t.Fatal(err)
+	}
+	if len(pub.ServiceLogs) != 3 || pub.ServiceLogs[0].Items[0].Axle == nil || *pub.ServiceLogs[0].Items[0].Axle != "front" ||
+		pub.ServiceLogs[0].Items[1].Axle == nil || *pub.ServiceLogs[0].Items[1].Axle != "rear" ||
+		pub.ServiceLogs[0].Items[4].Axle != nil {
+		t.Fatalf("public share items: %+v", pub.ServiceLogs[0].Items)
+	}
+	pubPDF := pdfText(t, publicPDF(e, "198.51.100.11", sh.Share.Token, "?lang=de", ""))
+	if !strings.Contains(pubPDF, "Reifen (Vorne)") || !strings.Contains(pubPDF, "Reifen (Hinten)") {
+		t.Errorf("public DE PDF missing axle labels:\n%s", pubPDF)
 	}
 }

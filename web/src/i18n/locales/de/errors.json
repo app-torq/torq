@@ -215,5 +215,11 @@
     "category_fallback_other": "Einige Kategorien konnten nicht angelegt werden und wurden „Sonstiges“ zugeordnet.",
     "vehicle_ids_omitted": "FIN und Kennzeichen wurden ausgelassen, da deine Rolle keine Fahrzeugkennungen sehen darf.",
     "duplicate_entry": "Ein passender Eintrag existiert bereits."
+  },
+  "tyres": {
+    "dot_invalid": "Gib einen vierstelligen WWJJ-DOT-Code mit Woche 01–53 ein.",
+    "cannot_retire_mounted": "Demontiere diesen Reifensatz, bevor du ihn ausmusterst.",
+    "cannot_mount_retired": "Ein ausgemusterter Reifensatz kann nicht montiert werden.",
+    "already_mounted": "Dieser Reifensatz ist bereits montiert."
   }
 }

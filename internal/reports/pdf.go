@@ -314,7 +314,11 @@ func Layout(in PDFInput) Document {
 				if it.QuantityMl != nil && it.QuantityUnit != nil {
 					qty = l.Quantity(float64(*it.QuantityMl), *it.QuantityUnit)
 				}
-				line := join(it.Category, it.Brand, it.Specification, qty, it.OEMPartNumber, it.AftermarketPartNumber)
+				cat := it.Category
+				if it.Axle != nil && *it.Axle != "" {
+					cat += " (" + t("pdf.axle."+*it.Axle) + ")"
+				}
+				line := join(cat, it.Brand, it.Specification, qty, it.OEMPartNumber, it.AftermarketPartNumber)
 				if it.CostCents != nil {
 					line += " — " + l.Money(*it.CostCents)
 				}
@@ -416,6 +420,110 @@ func Layout(in PDFInput) Document {
 				}
 			}
 			add(Block{Kind: BlockEntry, Entry: e})
+		}
+	}
+
+	// Tyre and wheel sets, when the reader sees any (#104).
+	if len(h.TyreSets) > 0 {
+		add(Block{Kind: BlockHeading, Text: t("pdf.tyres.title")})
+		for _, ts := range h.TyreSets {
+			statusKey := "pdf.tyres.status.stored"
+			if ts.Mounted {
+				statusKey = "pdf.tyres.status.mounted"
+			} else if ts.Retired {
+				statusKey = "pdf.tyres.status.retired"
+			}
+			seasonLabel := ""
+			if ts.Season != "" {
+				seasonLabel = t("pdf.tyres.season." + ts.Season)
+			}
+			title := join(ts.Name, strings.TrimSpace(ts.Brand+" "+ts.Model), seasonLabel, t(statusKey))
+			var details []string
+			if ts.SizeFront != "" || ts.SizeRear != "" {
+				size := ts.SizeFront
+				if ts.SizeRear != "" && ts.SizeRear != ts.SizeFront {
+					if size != "" {
+						size += " / " + ts.SizeRear
+					} else {
+						size = ts.SizeRear
+					}
+				}
+				details = append(details, t("pdf.tyres.size", "value", size))
+			}
+			if ts.WheelDetails != "" {
+				details = append(details, t("pdf.tyres.wheels", "value", ts.WheelDetails))
+			}
+			if ts.DotFront != "" || ts.DotRear != "" {
+				dot := ts.DotFront
+				if ts.DotRear != "" && ts.DotRear != ts.DotFront {
+					if dot != "" {
+						dot += " / " + ts.DotRear
+					} else {
+						dot = ts.DotRear
+					}
+				}
+				details = append(details, t("pdf.tyres.dot", "value", dot))
+			}
+			if ts.StorageLocation != "" {
+				details = append(details, t("pdf.tyres.storage", "location", ts.StorageLocation))
+			}
+			if ts.PurchaseDate != nil && *ts.PurchaseDate != "" {
+				details = append(details, t("pdf.tyres.purchased", "date", l.Date(*ts.PurchaseDate)))
+			}
+			if ts.DistanceKm != nil && v.HasOdometer {
+				details = append(details, t("pdf.tyres.distance", "distance", l.DistanceIn(float64(*ts.DistanceKm), v.OdometerUnit)))
+			}
+			var lines []string
+			if len(details) > 0 {
+				lines = append(lines, join(details...))
+			}
+			if ts.LatestTread != nil {
+				m := ts.LatestTread
+				var treads []string
+				for _, pos := range []struct {
+					key string
+					val *float64
+				}{
+					{"pdf.tyres.treadFL", m.FrontLeftMM},
+					{"pdf.tyres.treadFR", m.FrontRightMM},
+					{"pdf.tyres.treadRL", m.RearLeftMM},
+					{"pdf.tyres.treadRR", m.RearRightMM},
+					{"pdf.tyres.treadF", m.FrontMM},
+					{"pdf.tyres.treadR", m.RearMM},
+				} {
+					if pos.val != nil {
+						treads = append(treads, t(pos.key, "value", l.LengthRange(*pos.val, nil, "tread")))
+					}
+				}
+				if len(treads) > 0 {
+					lines = append(lines, t("pdf.tyres.tread", "date", l.Date(m.MeasuredOn), "values", join(treads...)))
+				}
+			}
+			add(Block{Kind: BlockEntry, Entry: Entry{Title: title, Amount: money(ts.PurchaseCostCents), Lines: lines, Notes: ts.Notes}})
+		}
+	}
+
+	// Tyre swaps, when the reader sees any (#104).
+	if len(h.TyreSwaps) > 0 {
+		add(Block{Kind: BlockHeading, Text: t("pdf.tyres.swapsTitle")})
+		for _, sw := range h.TyreSwaps {
+			var km int64
+			if sw.OdometerKm != nil {
+				km = *sw.OdometerKm
+			}
+			title := join(l.Date(sw.SwappedOn), reading(km, sw.OdometerKm != nil, sw.Hours))
+			var parts []string
+			if sw.MountedSetName != "" {
+				parts = append(parts, t("pdf.tyres.swapMounted", "name", sw.MountedSetName))
+			}
+			if sw.UnmountedSetName != "" {
+				parts = append(parts, t("pdf.tyres.swapUnmounted", "name", sw.UnmountedSetName))
+			}
+			var lines []string
+			if len(parts) > 0 {
+				lines = append(lines, join(parts...))
+			}
+			add(Block{Kind: BlockEntry, Entry: Entry{Title: title, Lines: lines, Notes: sw.Notes}})
 		}
 	}
 	return doc

@@ -22,7 +22,10 @@ const (
 	// Accessories fitted to a vehicle (#56).
 	PermAccessoriesWrite  Permission = "accessories.write"
 	PermAccessoriesDelete Permission = "accessories.delete"
-	PermSharesManage      Permission = "shares.manage"
+	// Tyre and wheel sets (#104).
+	PermTyresWrite   Permission = "tyres.write"
+	PermTyresDelete  Permission = "tyres.delete"
+	PermSharesManage Permission = "shares.manage"
 	// PermVehicleAccessShare lets users give other users access to vehicles
 	// they hold themselves (#50); see Access.CanOn.
 	PermVehicleAccessShare Permission = "vehicle_access.share"
@@ -38,6 +41,7 @@ const (
 	PermServiceLogsView Permission = "service_logs.view"
 	PermRepairsView     Permission = "repairs.view"
 	PermAccessoriesView Permission = "accessories.view"
+	PermTyresView       Permission = "tyres.view"
 	PermRemindersView   Permission = "reminders.view"
 	PermReportsView     Permission = "reports.view"
 	PermAttachmentsView Permission = "attachments.view"
@@ -73,6 +77,8 @@ var Permissions = []PermissionInfo{
 	{PermRepairsDelete, ScopeVehicle},
 	{PermAccessoriesWrite, ScopeVehicle},
 	{PermAccessoriesDelete, ScopeVehicle},
+	{PermTyresWrite, ScopeVehicle},
+	{PermTyresDelete, ScopeVehicle},
 	{PermSharesManage, ScopeVehicle},
 	{PermVehicleAccessShare, ScopeVehicle},
 	{PermHistoryExport, ScopeVehicle},
@@ -84,6 +90,7 @@ var Permissions = []PermissionInfo{
 	{PermServiceLogsView, ScopeView},
 	{PermRepairsView, ScopeView},
 	{PermAccessoriesView, ScopeView},
+	{PermTyresView, ScopeView},
 	{PermRemindersView, ScopeView},
 	{PermReportsView, ScopeView},
 	{PermAttachmentsView, ScopeView},
@@ -101,6 +108,8 @@ var needsView = map[Permission]Permission{
 	PermRemindersWrite:    PermRemindersView,
 	PermAccessoriesWrite:  PermAccessoriesView,
 	PermAccessoriesDelete: PermAccessoriesView,
+	PermTyresWrite:        PermTyresView,
+	PermTyresDelete:       PermTyresView,
 }
 
 // ViewPermissions returns the "see" permissions; new roles start with them.

@@ -141,4 +141,68 @@ describe('HistoryPrintPage service plan and parts (#28)', () => {
     expect(screen.getByText(/1 h 30 min/)).toBeInTheDocument()
     expect(screen.getByText('(1 h)')).toBeInTheDocument()
   })
+
+  it('renders tyre sets and tyre swaps when present', async () => {
+    respond(() => ({
+      ...history,
+      tyre_sets: [
+        {
+          id: 5,
+          name: 'Summer 18"',
+          season: 'summer',
+          brand: 'Michelin',
+          model: 'Pilot Sport 5',
+          size_front: '225/40 R18',
+          size_rear: '255/35 R18',
+          dot_front: '1424',
+          dot_rear: '1524',
+          wheel_details: '8Jx18 ET45',
+          storage_location: 'Garage rack',
+          purchase_date: '2024-04-01',
+          purchase_cost_cents: 68000,
+          retired: false,
+          mounted: true,
+          distance_km: 12400,
+          latest_tread: {
+            measured_on: '2026-09-15',
+            min_depth_mm: 5.8,
+            front_left_mm: 6.2,
+            front_right_mm: 6.1,
+            rear_left_mm: 5.8,
+            rear_right_mm: 5.9,
+            front_mm: null,
+            rear_mm: null,
+          },
+          notes: 'Balanced with black weights',
+        },
+      ],
+      tyre_swaps: [
+        {
+          id: 9,
+          mounted_set_id: 5,
+          mounted_set_name: 'Summer 18"',
+          unmounted_set_id: 6,
+          unmounted_set_name: 'Winter 17"',
+          swapped_on: '2026-04-10',
+          odometer_km: 205000,
+          meter_readings: [],
+          notes: 'Torqued to 120 Nm',
+        },
+      ],
+    }))
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Tyre and wheel sets' })).toBeInTheDocument()
+    expect(screen.getByText('Summer 18" · Michelin Pilot Sport 5 · Summer · Mounted')).toBeInTheDocument()
+    expect(screen.getByText(/680\.00/)).toBeInTheDocument()
+    expect(screen.getByText(/225\/40 R18 \/ 255\/35 R18/)).toBeInTheDocument()
+    expect(screen.getByText(/DOT 1424 \/ 1524/)).toBeInTheDocument()
+    expect(screen.getByText(/Garage rack/)).toBeInTheDocument()
+    expect(screen.getByText(/12,400 km driven/)).toBeInTheDocument()
+    expect(screen.getByText(/Latest tread \(2026-09-15\): FL 6\.2 mm · FR 6\.1 mm · RL 5\.8 mm · RR 5\.9 mm/)).toBeInTheDocument()
+    expect(screen.getByText('Balanced with black weights')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Tyre swaps' })).toBeInTheDocument()
+    expect(screen.getByText('2026-04-10 · 205,000 km')).toBeInTheDocument()
+    expect(screen.getByText('Mounted: Summer 18" · Unmounted: Winter 17"')).toBeInTheDocument()
+    expect(screen.getByText('Torqued to 120 Nm')).toBeInTheDocument()
+  })
 })

@@ -11,7 +11,7 @@ import { canOn, useCan } from '../../lib/permissions'
 import { vehicleName, type ServiceLog } from '../../lib/types'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/Dialog'
-import { Card, DefinitionList, ErrorBanner, Loading, Notice, PageHeader, Table } from '../../components/ui'
+import { Badge, Card, DefinitionList, ErrorBanner, Loading, Notice, PageHeader, Table } from '../../components/ui'
 import { invalidateOdometerDependents, useOdometerUnit, useVehicle } from '../vehicles/hooks'
 import { categoryLabel, useCategories } from './hooks'
 import { ServiceLogAttachments } from './ServiceLogAttachments'
@@ -108,7 +108,12 @@ export function ServiceLogDetailPage() {
           <tbody>
             {l.items.map((it) => (
               <tr key={it.id}>
-                <td className="text-zinc-100">{categoryLabel(catById.get(it.category_id), t)}</td>
+                <td className="text-zinc-100">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span>{categoryLabel(catById.get(it.category_id), t)}</span>
+                    {it.axle && <Badge>{t(`axle.${it.axle}`)}</Badge>}
+                  </div>
+                </td>
                 <td>{it.brand || none}</td>
                 <td>{it.specification || none}</td>
                 <td className="tabular-nums">{it.quantity_ml !== null && it.quantity_unit ? fmt.quantity(it.quantity_ml, it.quantity_unit) : none}</td>

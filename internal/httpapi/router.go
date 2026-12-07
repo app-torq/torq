@@ -32,6 +32,7 @@ import (
 	"github.com/app-torq/torq/internal/servicelog"
 	"github.com/app-torq/torq/internal/specfill"
 	"github.com/app-torq/torq/internal/store"
+	"github.com/app-torq/torq/internal/tyres"
 	"github.com/app-torq/torq/internal/vehicles"
 )
 
@@ -100,7 +101,7 @@ func onVehicle(p auth.Permission) access { return access{level: levelMember, per
 // info.version in openapi.yaml. Within /api/v1 changes are additive only, and
 // every release that adds operations, fields or capabilities raises it by one
 // so clients can detect features (research M7).
-const APIVersion = 26
+const APIVersion = 27
 
 // Server holds the handler dependencies, domain services and the route table.
 type Server struct {
@@ -150,6 +151,7 @@ type Server struct {
 	reminders   *reminders.Service
 	repairs     *repairs.Service
 	accessories *accessories.Service
+	tyres       *tyres.Service
 	files       *attachments.Store
 	notify      *notify.Service
 	reports     *reports.Service
@@ -230,7 +232,8 @@ func NewServer(d Deps) *Server {
 		DB: d.DB, Clock: d.Clock, Vehicles: s.vehicles,
 		CollectFiles: s.files.KeysForAccessory, RemoveFiles: s.files.RemoveFiles,
 	}
-	s.reports = &reports.Service{DB: d.DB, Vehicles: s.vehicles, ServiceLog: s.servicelog, Repairs: s.repairs, Accessories: s.accessories}
+	s.tyres = &tyres.Service{DB: d.DB, Clock: d.Clock, Vehicles: s.vehicles}
+	s.reports = &reports.Service{DB: d.DB, Vehicles: s.vehicles, ServiceLog: s.servicelog, Repairs: s.repairs, Accessories: s.accessories, Tyres: s.tyres}
 	s.importer = &importer.Service{DB: d.DB, Clock: d.Clock}
 	s.search = search.New(store.New(d.DB.Reader))
 	fetcher := catalogsync.NewFetcher("torq/" + d.Version + " (+https://github.com/app-torq/torq)")

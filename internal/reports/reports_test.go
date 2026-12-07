@@ -15,6 +15,7 @@ import (
 	"github.com/app-torq/torq/internal/servicelog"
 	"github.com/app-torq/torq/internal/store"
 	"github.com/app-torq/torq/internal/testutil"
+	"github.com/app-torq/torq/internal/tyres"
 	"github.com/app-torq/torq/internal/vehicles"
 )
 
@@ -24,6 +25,7 @@ type fx struct {
 	veh *vehicles.Service
 	svc *servicelog.Service
 	rep *repairs.Service
+	tyr *tyres.Service
 	vid int64
 }
 
@@ -37,7 +39,8 @@ func setup(t testing.TB) *fx {
 	f.veh = &vehicles.Service{DB: d, Clock: clk}
 	f.svc = &servicelog.Service{DB: d, Clock: clk, Vehicles: f.veh}
 	f.rep = &repairs.Service{DB: d, Clock: clk, Vehicles: f.veh}
-	f.r = &Service{DB: d, Vehicles: f.veh, ServiceLog: f.svc, Repairs: f.rep}
+	f.tyr = &tyres.Service{DB: d, Clock: clk, Vehicles: f.veh}
+	f.r = &Service{DB: d, Vehicles: f.veh, ServiceLog: f.svc, Repairs: f.rep, Tyres: f.tyr}
 	v, err := f.veh.Create(f.ctx, vehicles.Profile{Make: "Mercedes-Benz", Model: "C 220 CDI", ChassisCode: "S203",
 		HSN: ptr("0710"), TSN: ptr("abc"), DisplacementCC: i64(2148), PowerKW: i64(110), FuelType: ptr("diesel")}, 204000, 0)
 	if err != nil {
@@ -263,6 +266,47 @@ func TestHistoryExport(t *testing.T) {
 			t.Fatalf("costs/notes leaked: %v", r)
 		}
 	}
+
+	// Service items with axle (#117): front + rear pair in JSON and CSV without changing CSV column count.
+	if _, _, err := f.svc.Create(f.ctx, servicelog.Input{
+		VehicleID: f.vid, ServiceDate: "2026-07-01", OdometerKm: 217000,
+		Items: []servicelog.ItemInput{
+			{CategoryID: 10, Brand: "ATE", Specification: "Front", Axle: servicelog.AxleFront, CostCents: i64(15000)},
+			{CategoryID: 10, Brand: "Brembo", Specification: "Rear", Axle: servicelog.AxleRear, CostCents: i64(12000)},
+		},
+	}, 0); err != nil {
+		t.Fatal(err)
+	}
+	hAxle, err := f.r.History(f.ctx, f.vid, ExportOptions{IncludeCosts: true, Locale: i18n.Locale{Lang: "en"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hAxle.Services[0].Items) != 2 || *hAxle.Services[0].Items[0].Axle != "front" || *hAxle.Services[0].Items[1].Axle != "rear" {
+		t.Fatalf("axle items in History: %+v", hAxle.Services[0].Items)
+	}
+	buf.Reset()
+	if err := WriteCSV(&buf, hAxle); err != nil {
+		t.Fatal(err)
+	}
+	axleRows, err := csv.NewReader(bytes.NewReader(buf.Bytes()[3:])).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sawFront, sawRear bool
+	for _, r := range axleRows[1:] {
+		if len(r) != len(CSVHeader) {
+			t.Fatalf("CSV column count %d, want %d", len(r), len(CSVHeader))
+		}
+		if r[0] == "service" && r[4] == "Brake Pads/Rotors (front)" && r[5] == "ATE" {
+			sawFront = true
+		}
+		if r[0] == "service" && r[4] == "Brake Pads/Rotors (rear)" && r[5] == "Brembo" {
+			sawRear = true
+		}
+	}
+	if !sawFront || !sawRear {
+		t.Fatalf("missing axle rows in CSV: %v", axleRows)
+	}
 }
 
 func TestExportPerformance(t *testing.T) {
@@ -462,5 +506,119 @@ func TestHistoryExportWorkLog(t *testing.T) {
 	}
 	if strings.Contains(string(raw), `"note"`) || strings.Contains(string(raw), "Removed accessory") {
 		t.Fatalf("JSON leaked note: %s", raw)
+	}
+}
+
+func TestTyresInReportsAndExports(t *testing.T) {
+	f := setup(t)
+	f64 := func(v float64) *float64 { return &v }
+
+	summer, err := f.tyr.CreateSet(f.ctx, f.vid, tyres.SetInput{
+		Name: "Summer 18", Season: tyres.SeasonSummer, Brand: "Michelin", Model: "Pilot Sport 5",
+		SizeFront: "225/40 R18", SizeRear: "255/35 R18", DotFront: "1225", WheelDetails: "Style 791M",
+		StorageLocation: "Garage rack", PurchaseDate: ptr("2026-03-10"), PurchaseCostCents: i64(120000),
+		Notes: "Private tyre note",
+	}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	winter, err := f.tyr.CreateSet(f.ctx, f.vid, tyres.SetInput{
+		Name: "Winter 17", Season: tyres.SeasonWinter, Brand: "Continental", Model: "TS 870",
+		PurchaseDate: ptr("2025-10-01"), PurchaseCostCents: i64(80000),
+	}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.tyr.CreateTread(f.ctx, summer.ID, tyres.TreadInput{
+		MeasuredOn: "2026-05-01", FrontLeftMM: f64(6.5), FrontRightMM: f64(6.4), RearLeftMM: f64(5.8), RearRightMM: f64(5.9),
+	}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.tyr.CreateSwap(f.ctx, f.vid, tyres.SwapInput{
+		MountedSetID: &summer.ID, UnmountedSetID: &winter.ID, SwappedOn: "2026-04-01", OdometerKm: i64(206000),
+		Notes: "Private swap note",
+	}, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	// Timeline includes tyre_swap and omits when Tyres is false.
+	items, total, err := f.r.Timeline(f.ctx, f.vid, "2026-01-01", "2026-12-31", 50, 0, AllKinds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 1 || items[0].Kind != KindTyreSwap || items[0].Title != "Summer 18" || items[0].Subtitle != "Winter 17" ||
+		items[0].EntityID == nil || *items[0].EntityID != summer.ID || items[0].OdometerKm != 206000 {
+		t.Fatalf("timeline = %+v", items)
+	}
+	hiddenTL, _, err := f.r.Timeline(f.ctx, f.vid, "", "", 50, 0, TimelineKinds{Services: true, Repairs: true, Accessories: true})
+	if err != nil || len(hiddenTL) != 0 {
+		t.Fatalf("timeline without Tyres: %+v err=%v", hiddenTL, err)
+	}
+
+	// History JSON/CSV with costs and notes.
+	h, err := f.r.History(f.ctx, f.vid, ExportOptions{IncludeCosts: true, IncludeNotes: true, Locale: i18n.Default})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(h.TyreSets) != 2 || len(h.TyreSwaps) != 1 {
+		t.Fatalf("history tyres: sets=%d swaps=%d", len(h.TyreSets), len(h.TyreSwaps))
+	}
+	var gotSummer *HistoryTyreSet
+	for i := range h.TyreSets {
+		if h.TyreSets[i].ID == summer.ID {
+			gotSummer = &h.TyreSets[i]
+		}
+	}
+	if gotSummer == nil || !gotSummer.Mounted || gotSummer.PurchaseCostCents == nil || *gotSummer.PurchaseCostCents != 120000 ||
+		gotSummer.Notes != "Private tyre note" || gotSummer.LatestTread == nil || *gotSummer.LatestTread.MinDepthMM != 5.8 {
+		t.Fatalf("history summer set = %+v", gotSummer)
+	}
+	if h.TyreSwaps[0].Notes != "Private swap note" || h.TyreSwaps[0].MountedSetName != "Summer 18" || h.TyreSwaps[0].UnmountedSetName != "Winter 17" {
+		t.Fatalf("history swap = %+v", h.TyreSwaps[0])
+	}
+
+	var buf bytes.Buffer
+	if err := WriteCSV(&buf, h); err != nil {
+		t.Fatal(err)
+	}
+	csvBody := buf.String()
+	if !strings.Contains(csvBody, "tyre_set,2026-03-10,,Summer 18,Pilot Sport 5,Michelin,summer · 225/40 R18 / 255/35 R18,,,,,1200.00,parts,mounted,Private tyre note") {
+		t.Fatalf("CSV missing tyre_set row:\n%s", csvBody)
+	}
+	if !strings.Contains(csvBody, "tyre_swap,2026-04-01,206000,Summer 18,Winter 17,,,,,,,,,swapped,Private swap note") {
+		t.Fatalf("CSV missing tyre_swap row:\n%s", csvBody)
+	}
+
+	// History without costs, without notes, and with OmitTyres.
+	hClean, err := f.r.History(f.ctx, f.vid, ExportOptions{IncludeCosts: false, IncludeNotes: false, Locale: i18n.Default})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawClean, _ := json.Marshal(hClean)
+	if strings.Contains(string(rawClean), "120000") || strings.Contains(string(rawClean), "Private tyre note") || strings.Contains(string(rawClean), "Private swap note") {
+		t.Fatalf("history leaked cost/note: %s", rawClean)
+	}
+	hOmit, err := f.r.History(f.ctx, f.vid, ExportOptions{OmitTyres: true, Locale: i18n.Default})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hOmit.TyreSets) != 0 || len(hOmit.TyreSwaps) != 0 {
+		t.Fatalf("OmitTyres did not omit tyres: %+v", hOmit)
+	}
+
+	// Cost report includes only the 2026 purchase cost when querying 2026.
+	rep, err := f.r.CostReport(f.ctx, f.vid, "2026-01-01", "2026-12-31", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.TyresCents != 120000 || rep.TotalCents != 120000 || rep.PartsCents != 120000 {
+		t.Fatalf("cost report with tyres = %+v", rep.Costs)
+	}
+	noTyresCost, err := f.r.CostReportFrom(f.ctx, f.vid, "2026-01-01", "2026-12-31", nil, CostSources{Services: true, Repairs: true, Accessories: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if noTyresCost.TyresCents != 0 || noTyresCost.TotalCents != 0 {
+		t.Fatalf("cost report without Tyres source = %+v", noTyresCost.Costs)
 	}
 }

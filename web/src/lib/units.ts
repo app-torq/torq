@@ -72,13 +72,14 @@ export const POWER: Record<PowerUnit, UnitSpec> = {
 
 /**
  * Small lengths, stored in mm, per kind: "fine" for valve clearance and spark
- * plug gap (shown with all decimals), "sag" for suspension sag. Mirrors
- * lengthUnits in internal/i18n/units.go.
+ * plug gap (shown with all decimals), "sag" for suspension sag, "tread" for
+ * tyre tread depth. Mirrors lengthUnits in internal/i18n/units.go.
  */
-export type LengthKind = 'fine' | 'sag'
+export type LengthKind = 'fine' | 'sag' | 'tread'
 export const LENGTH: Record<LengthKind, Record<LengthUnit, UnitSpec>> = {
   fine: { mm: { factor: 1, decimals: 2, label: 'mm' }, in: { factor: 25.4, decimals: 3, label: 'in' } },
   sag: { mm: { factor: 1, decimals: 1, label: 'mm' }, in: { factor: 25.4, decimals: 2, label: 'in' } },
+  tread: { mm: { factor: 1, decimals: 1, label: 'mm' }, in: { factor: 25.4, decimals: 2, label: 'in' } },
 }
 
 /** Quantity units offered per volume preference, large unit first. */

@@ -1,0 +1,394 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
+import type { ReactNode } from 'react'
+import type { Permission, TyreSet, TyreSwap, TyreTreadMeasurement, Vehicle } from '../../lib/types'
+import { renderWithApp, testSession } from '../../test/render'
+import { parseDotAge, treadStatus } from './dot'
+import { SwapDialog } from './SwapDialog'
+import { TreadDialog } from './TreadDialog'
+import { TyreSetForm } from './TyreSetFormPage'
+import { TyresTab } from './TyresTab'
+
+function makeVehicle(permissions: Permission[], overrides: Partial<Vehicle> = {}): Vehicle {
+  return {
+    id: 4,
+    vehicle_type: 'car',
+    make: 'Volkswagen',
+    model: 'Golf',
+    chassis_code: '',
+    model_year: 2021,
+    engine_code: '',
+    vin: null,
+    license_plate: null,
+    hsn: null,
+    tsn: null,
+    displacement_cc: null,
+    power_kw: null,
+    power_w: null,
+    fuel_type: null,
+    current_odometer_km: 84000,
+    odometer_unit: 'km',
+    has_odometer: true,
+    hour_meters: [],
+    displacement_unit: null,
+    power_unit: null,
+    avatar_url: null,
+    archived: false,
+    reminder_counts: { due_soon: 0, overdue: 0 },
+    created_at: 'x',
+    updated_at: 'x',
+    permissions,
+    ...overrides,
+  }
+}
+
+function makeSet(overrides: Partial<TyreSet> = {}): TyreSet {
+  return {
+    id: 1,
+    vehicle_id: 4,
+    name: 'Summer 18" Michelin',
+    season: 'summer',
+    brand: 'Michelin',
+    model: 'Pilot Sport 5',
+    size_front: '225/40 R18',
+    size_rear: '',
+    dot_front: '2024',
+    dot_rear: '',
+    wheel_details: '8Jx18 ET45',
+    storage_location: 'Garage rack',
+    purchase_date: '2024-04-01',
+    purchase_cost_cents: 65000,
+    retired: false,
+    notes: '',
+    mounted: false,
+    distance_km: 12500,
+    latest_tread: null,
+    tread_count: 0,
+    created_at: 'x',
+    updated_at: 'x',
+    ...overrides,
+  }
+}
+
+function makeSwap(overrides: Partial<TyreSwap> = {}): TyreSwap {
+  return {
+    id: 10,
+    vehicle_id: 4,
+    mounted_set_id: 1,
+    mounted_set_name: 'Summer 18" Michelin',
+    unmounted_set_id: 2,
+    unmounted_set_name: 'Winter 17" Continental',
+    swapped_on: '2026-04-02',
+    odometer_km: 82000,
+    hour_meter_id: null,
+    hours: null,
+    notes: 'Torqued to 120 Nm',
+    created_at: 'x',
+    updated_at: 'x',
+    ...overrides,
+  }
+}
+
+function makeTread(overrides: Partial<TyreTreadMeasurement> = {}): TyreTreadMeasurement {
+  return {
+    id: 20,
+    tyre_set_id: 1,
+    measured_on: '2026-06-01',
+    odometer_km: 84000,
+    hour_meter_id: null,
+    hours: null,
+    front_left_mm: 6.5,
+    front_right_mm: 6.4,
+    rear_left_mm: 7.0,
+    rear_right_mm: 7.1,
+    front_mm: null,
+    rear_mm: null,
+    min_depth_mm: 6.4,
+    notes: '',
+    created_at: 'x',
+    updated_at: 'x',
+    ...overrides,
+  }
+}
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function inVehicle(v: Vehicle, ui: ReactNode, session = testSession) {
+  return renderWithApp(
+    <MemoryRouter>
+      <Routes>
+        <Route element={<Outlet context={v} />}>
+          <Route path="*" element={ui} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+    session,
+  )
+}
+
+afterEach(() => { vi.restoreAllMocks() })
+
+describe('dot.ts', () => {
+  it('parses valid WWYY DOT codes and classifies age status', () => {
+    const now = new Date(Date.UTC(2026, 5, 15)) // ~week 24 of 2026
+    expect(parseDotAge('2426', now)).toEqual({ week: 24, year: 2026, ageYears: 0, status: 'ok' })
+    expect(parseDotAge('2423', now)).toEqual({ week: 24, year: 2023, ageYears: 3, status: 'ok' })
+    expect(parseDotAge('2520', now)).toEqual({ week: 25, year: 2020, ageYears: 5, status: 'ok' })
+    expect(parseDotAge('2420', now)).toEqual({ week: 24, year: 2020, ageYears: 6, status: 'caution' })
+    expect(parseDotAge('1016', now)).toEqual({ week: 10, year: 2016, ageYears: 10, status: 'old' })
+    expect(parseDotAge('5320', now)).toEqual({ week: 53, year: 2020, ageYears: 5, status: 'ok' })
+  })
+
+  it('returns null for empty or invalid DOT codes', () => {
+    expect(parseDotAge('')).toBeNull()
+    expect(parseDotAge('123')).toBeNull()
+    expect(parseDotAge('12345')).toBeNull()
+    expect(parseDotAge('0023')).toBeNull()
+    expect(parseDotAge('5423')).toBeNull()
+    expect(parseDotAge('abcd')).toBeNull()
+  })
+
+  it('computes treadStatus per season', () => {
+    expect(treadStatus(null, 'summer')).toBeNull()
+    expect(treadStatus(1.5, 'summer')).toBe('critical')
+    expect(treadStatus(1.5, 'winter')).toBe('critical')
+    expect(treadStatus(1.6, 'summer')).toBe('low')
+    expect(treadStatus(2.9, 'summer')).toBe('low')
+    expect(treadStatus(3.0, 'summer')).toBe('ok')
+    expect(treadStatus(3.5, 'all_season')).toBe('ok')
+    expect(treadStatus(3.5, 'other')).toBe('ok')
+    expect(treadStatus(3.9, 'winter')).toBe('low')
+    expect(treadStatus(4.0, 'winter')).toBe('ok')
+  })
+})
+
+describe('TyresTab', () => {
+  it('lists active sets (mounted first, then stored), retired sets, badges, and swap history', async () => {
+    const sets: TyreSet[] = [
+      makeSet({
+        id: 2,
+        name: 'Winter 17" Continental',
+        season: 'winter',
+        brand: 'Continental',
+        model: 'WinterContact TS 870',
+        size_front: '205/55 R17',
+        size_rear: '225/50 R17',
+        dot_front: '0119',
+        storage_location: 'Tyre hotel',
+        mounted: false,
+        distance_km: 9200,
+        latest_tread: makeTread({ min_depth_mm: 3.5 }),
+      }),
+      makeSet({
+        id: 1,
+        name: 'Summer 18" Michelin',
+        season: 'summer',
+        mounted: true,
+        storage_location: 'Garage rack',
+        distance_km: 12500,
+        latest_tread: makeTread({ min_depth_mm: 6.4 }),
+      }),
+      makeSet({
+        id: 3,
+        name: 'Old Track Set',
+        season: 'other',
+        brand: 'Toyo',
+        model: 'R888R',
+        dot_front: '0114',
+        retired: true,
+        mounted: false,
+        distance_km: 4000,
+        latest_tread: makeTread({ min_depth_mm: 1.4 }),
+      }),
+    ]
+    const swaps: TyreSwap[] = [makeSwap()]
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+      if (url.endsWith('/tyre-sets')) return Promise.resolve(json({ items: sets }))
+      if (url.endsWith('/tyre-swaps')) return Promise.resolve(json({ items: swaps }))
+      return Promise.resolve(json({}))
+    })
+
+    inVehicle(makeVehicle(['tyres.write', 'tyres.delete']), <TyresTab />)
+
+    const activeRegion = await screen.findByRole('region', { name: 'Active' })
+    const activeItems = within(activeRegion).getAllByRole('listitem')
+    expect(activeItems).toHaveLength(2)
+    const [firstItem, secondItem] = activeItems
+    if (!firstItem || !secondItem) throw new Error('Expected two active items')
+    // Mounted set must appear before stored set
+    expect(within(firstItem).getByText('Summer 18" Michelin')).toBeInTheDocument()
+    expect(within(firstItem).getByText('Mounted')).toBeInTheDocument()
+    // Storage location is omitted when mounted
+    expect(within(firstItem).queryByText(/Garage rack/)).toBeNull()
+    expect(within(firstItem).getByRole('button', { name: 'Unmount' })).toBeInTheDocument()
+    expect(within(firstItem).getByRole('button', { name: 'Log measurement' })).toBeInTheDocument()
+
+    // Stored set shows stored badge, staggered size, storage location, ageing badge, low winter tread badge, and Mount button
+    expect(within(secondItem).getByText('Winter 17" Continental')).toBeInTheDocument()
+    expect(within(secondItem).getByText('Stored')).toBeInTheDocument()
+    expect(within(secondItem).getByText('205/55 R17 / 225/50 R17')).toBeInTheDocument()
+    expect(within(secondItem).getByText(/Tyre hotel/)).toBeInTheDocument()
+    expect(within(secondItem).getByText('Ageing (6+ yrs)')).toBeInTheDocument()
+    expect(within(secondItem).getByText('Low tread')).toBeInTheDocument()
+    expect(within(secondItem).getByRole('button', { name: 'Mount set' })).toBeInTheDocument()
+
+    // Retired set in its own section with old DOT badge and critical tread badge
+    const retiredRegion = screen.getByRole('region', { name: 'Retired sets' })
+    expect(within(retiredRegion).getByText('Old Track Set')).toBeInTheDocument()
+    expect(within(retiredRegion).getByText('Retired')).toBeInTheDocument()
+    expect(within(retiredRegion).getByText('Old (10+ yrs)')).toBeInTheDocument()
+    expect(within(retiredRegion).getByText('Critical tread')).toBeInTheDocument()
+
+    // Add tyre set link
+    expect(screen.getByRole('link', { name: /Add tyre set/ })).toHaveAttribute('href', '/vehicles/4/tyres/new')
+
+    // Swap history section
+    const swapRegion = screen.getByRole('region', { name: 'Swap history' })
+    expect(within(swapRegion).getByText('2026-04-02')).toBeInTheDocument()
+    expect(within(swapRegion).getByText('82,000 km')).toBeInTheDocument()
+    expect(within(swapRegion).getByRole('button', { name: 'Edit' })).toBeInTheDocument()
+    expect(within(swapRegion).getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+  })
+
+  it('hides write and delete actions for read-only users', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+      if (url.endsWith('/tyre-sets')) return Promise.resolve(json({ items: [makeSet({ mounted: true })] }))
+      if (url.endsWith('/tyre-swaps')) return Promise.resolve(json({ items: [makeSwap()] }))
+      return Promise.resolve(json({}))
+    })
+    const session = {
+      ...testSession,
+      user: { ...testSession.user, role: 'member' as const, permissions: ['tyres.view' as Permission] },
+    }
+
+    inVehicle(makeVehicle([]), <TyresTab />, session)
+    expect(await screen.findByText('Summer 18" Michelin')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Add tyre set/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Unmount' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Mount set' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Log measurement' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Log swap' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+  })
+})
+
+describe('TreadDialog', () => {
+  it('renders 4 wheel inputs for cars and submits mm values', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ measurement: makeTread() }, 201))
+    const onClose = vi.fn()
+    inVehicle(
+      makeVehicle(['tyres.write']),
+      <TreadDialog open onClose={onClose} vehicle={makeVehicle(['tyres.write'])} set={makeSet()} />,
+    )
+
+    await userEvent.type(screen.getByLabelText('Front left'), '6.5')
+    await userEvent.type(screen.getByLabelText('Front right'), '6.4')
+    await userEvent.type(screen.getByLabelText('Rear left'), '7.0')
+    await userEvent.type(screen.getByLabelText('Rear right'), '7.1')
+    expect(screen.queryByLabelText('Front')).toBeNull()
+    expect(screen.queryByLabelText('Rear')).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const post = fetchSpy.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(post?.[0]).toBe('/api/v1/tyre-sets/1/tread')
+    expect(JSON.parse(post?.[1]?.body as string)).toMatchObject({
+      front_left_mm: 6.5,
+      front_right_mm: 6.4,
+      rear_left_mm: 7,
+      rear_right_mm: 7.1,
+      front_mm: null,
+      rear_mm: null,
+    })
+  })
+
+  it('renders 2 wheel inputs for motorcycles', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ measurement: makeTread({ front_mm: 4.5, rear_mm: 5.2 }) }, 201))
+    const moto = makeVehicle(['tyres.write'], { vehicle_type: 'motorcycle' })
+    inVehicle(moto, <TreadDialog open onClose={vi.fn()} vehicle={moto} set={makeSet()} />)
+
+    await userEvent.type(screen.getByLabelText('Front'), '4.5')
+    await userEvent.type(screen.getByLabelText('Rear'), '5.2')
+    expect(screen.queryByLabelText('Front left')).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const post = fetchSpy.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(JSON.parse(post?.[1]?.body as string)).toMatchObject({
+      front_mm: 4.5,
+      rear_mm: 5.2,
+      front_left_mm: null,
+      front_right_mm: null,
+      rear_left_mm: null,
+      rear_right_mm: null,
+    })
+  })
+
+  it('converts inches to mm and preserves untouched values without rounding drift', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ measurement: makeTread() }))
+    const inchSession = { ...testSession, user: { ...testSession.user, length_unit: 'in' as const } }
+    const v = makeVehicle(['tyres.write'])
+    const existing = makeTread({ front_left_mm: 6.5, front_right_mm: 6.4, rear_left_mm: 7.0, rear_right_mm: 7.1 })
+
+    inVehicle(v, <TreadDialog open onClose={vi.fn()} vehicle={v} set={makeSet()} measurement={existing} />, inchSession)
+
+    // 6.5 / 25.4 = 0.2559 -> displayed as "0.26"
+    const flInput = screen.getByLabelText<HTMLInputElement>('Front left')
+    expect(flInput.value).toBe('0.26')
+
+    // Edit only Front right to 0.20 in (= 5.08 mm); Front left stays untouched at 6.5 mm
+    const frInput = screen.getByLabelText('Front right')
+    await userEvent.clear(frInput)
+    await userEvent.type(frInput, '0.20')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const put = fetchSpy.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(put?.[0]).toBe('/api/v1/tyre-tread/20')
+    expect(JSON.parse(put?.[1]?.body as string)).toMatchObject({
+      front_left_mm: 6.5,
+      front_right_mm: 5.08,
+      rear_left_mm: 7.0,
+      rear_right_mm: 7.1,
+    })
+  })
+})
+
+describe('SwapDialog & TyreSetForm', () => {
+  it('prefills odometer on new swap and posts to /tyre-swaps', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ tyre_swap: makeSwap() }, 201))
+    const v = makeVehicle(['tyres.write'], { current_odometer_km: 84500 })
+    inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={[makeSet({ id: 1 })]} initialMountedSetId={1} />)
+
+    expect(screen.getByLabelText<HTMLInputElement>(/Odometer/).value).toBe('84500')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const post = fetchSpy.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(post?.[0]).toBe('/api/v1/vehicles/4/tyre-swaps')
+    expect(JSON.parse(post?.[1]?.body as string)).toMatchObject({
+      mounted_set_id: 1,
+      unmounted_set_id: null,
+      odometer_km: 84500,
+    })
+  })
+
+  it('disables retired checkbox when editing a mounted set and hides purchase cost without costs.view', () => {
+    const session = {
+      ...testSession,
+      user: { ...testSession.user, role: 'member' as const, permissions: ['tyres.view' as Permission, 'tyres.write' as Permission] },
+    }
+    const v = makeVehicle(['tyres.write'])
+    inVehicle(v, <TyreSetForm vehicle={v} tyreSet={makeSet({ mounted: true })} />, session)
+
+    expect(screen.getByLabelText('Retired')).toBeDisabled()
+    expect(screen.getByText('Unmount this tyre set before retiring it.')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Purchase cost/)).toBeNull()
+  })
+})

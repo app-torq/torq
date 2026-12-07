@@ -14,6 +14,7 @@ import { useErrorText } from '../../lib/errors'
 import { dueText, remainingText, stateTone } from '../reminders/dueText'
 import { entryReading } from '../vehicles/readings'
 import { specLines } from '../vehicles/specLines'
+import { tyreSetDetails, tyreSetTitle, tyreSwapSetsLine, tyreTreadLine } from '../reports/tyreLines'
 
 /** The share token from a /s/<token> path. */
 export function shareToken(pathname: string): string {
@@ -65,7 +66,7 @@ export function SharePage({ token }: { token: string }) {
 }
 
 function Record({ record, pdfUrl }: { record: PublicVehicleRecord; pdfUrl: string }) {
-  const { t } = useTranslation(['share', 'common', 'vehicles', 'specs', 'accessories'])
+  const { t } = useTranslation(['share', 'common', 'vehicles', 'specs', 'accessories', 'tyres', 'service'])
   const f = record.formats
   const fmt = useMemo(
     () =>
@@ -179,13 +180,16 @@ function Record({ record, pdfUrl }: { record: PublicVehicleRecord; pdfUrl: strin
                 {l.total_cents !== null && <span className="tabular-nums">{fmt.money(l.total_cents)}</span>}
               </div>
               <ul className="ml-4 list-disc text-zinc-300 print:text-black">
-                {l.items.map((it, j) => (
-                  <li key={j}>
-                    {[it.category, it.brand, it.specification, it.quantity_ml !== null && it.quantity_unit ? fmt.quantity(it.quantity_ml, it.quantity_unit) : null,
-                      it.oem_part_number || it.aftermarket_part_number ? [it.oem_part_number, it.aftermarket_part_number].filter(Boolean).join(' / ') : null,
-                      it.cost_cents !== null ? fmt.money(it.cost_cents) : null].filter(Boolean).join(' · ')}
-                  </li>
-                ))}
+                {l.items.map((it, j) => {
+                  const cat = it.axle ? `${it.category} (${t(`service:axle.${it.axle}`)})` : it.category
+                  return (
+                    <li key={j}>
+                      {[cat, it.brand, it.specification, it.quantity_ml !== null && it.quantity_unit ? fmt.quantity(it.quantity_ml, it.quantity_unit) : null,
+                        it.oem_part_number || it.aftermarket_part_number ? [it.oem_part_number, it.aftermarket_part_number].filter(Boolean).join(' / ') : null,
+                        it.cost_cents !== null ? fmt.money(it.cost_cents) : null].filter(Boolean).join(' · ')}
+                    </li>
+                  )
+                })}
                 {l.extra_cost_cents !== null && l.extra_cost_cents > 0 && (
                   <li>{[l.extra_cost_label, fmt.money(l.extra_cost_cents)].filter(Boolean).join(' · ')}</li>
                 )}
@@ -213,6 +217,44 @@ function Record({ record, pdfUrl }: { record: PublicVehicleRecord; pdfUrl: strin
                 </p>
               </li>
             ))}
+          </ul>
+        </section>
+      )}
+
+      {record.tyre_sets && record.tyre_sets.length > 0 && (
+        <section aria-labelledby="share-tyre-sets">
+          <h2 id="share-tyre-sets" className="mb-2 text-base font-semibold text-zinc-100 print:text-black">{t('tyreSets')}</h2>
+          <ul className="space-y-2">
+            {record.tyre_sets.map((ts, i) => {
+              const details = tyreSetDetails(ts, v.has_odometer, unit, fmt, t)
+              const tread = tyreTreadLine(ts.latest_tread, fmt, t)
+              return (
+                <li key={i} className="break-inside-avoid border-b border-zinc-800 pb-2 print:border-gray-400">
+                  <div className="font-medium text-zinc-100 print:text-black">{tyreSetTitle(ts, t)}</div>
+                  {details && <p className="tabular-nums text-zinc-400 print:text-black">{details}</p>}
+                  {tread && <p className="tabular-nums text-zinc-400 print:text-black">{tread}</p>}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
+      {record.tyre_swaps && record.tyre_swaps.length > 0 && (
+        <section aria-labelledby="share-tyre-swaps">
+          <h2 id="share-tyre-swaps" className="mb-2 text-base font-semibold text-zinc-100 print:text-black">{t('tyreSwaps')}</h2>
+          <ul className="space-y-2">
+            {record.tyre_swaps.map((sw, i) => {
+              const setsLine = tyreSwapSetsLine(sw, t)
+              return (
+                <li key={i} className="break-inside-avoid border-b border-zinc-800 pb-2 print:border-gray-400">
+                  <div className="font-medium tabular-nums text-zinc-100 print:text-black">
+                    {[fmt.date(sw.swapped_on), entryReading(fmt, unit, sw.odometer_km, sw.odometer_km !== null, sw.hours ? [sw.hours] : [])].filter(Boolean).join(' · ')}
+                  </div>
+                  {setsLine && <p className="text-zinc-400 print:text-black">{setsLine}</p>}
+                </li>
+              )
+            })}
           </ul>
         </section>
       )}

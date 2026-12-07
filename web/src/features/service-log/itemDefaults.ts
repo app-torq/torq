@@ -3,7 +3,12 @@
 
 import { metricField, type MetricField } from '../../lib/format'
 import { QUANTITY, type QuantityUnit } from '../../lib/units'
-import type { CostType, NumberFormat, ServiceItemParts } from '../../lib/types'
+import type { CostType, NumberFormat, ServiceCategory, ServiceItemAxle, ServiceItemParts } from '../../lib/types'
+
+/** Whether items in this category track front/rear axle position. */
+export function isAxleCategory(cat: ServiceCategory | undefined): boolean {
+  return cat?.builtin_key === 'tyres' || cat?.builtin_key === 'brake_pads_rotors'
+}
 
 /** One item of the service form as typed. */
 export interface ItemDraft {
@@ -19,6 +24,7 @@ export interface ItemDraft {
   aftermarketPart: string
   cost: string
   costType: CostType | ''
+  axle: ServiceItemAxle | ''
   /** The stored item this one edits, so the server keeps what the user doesn't see. */
   id?: number
   /** What the service plan filled in when the category was chosen, for undo. */

@@ -394,6 +394,7 @@ type ServiceLogItem struct {
 	CostCents             sql.NullInt64
 	CostType              string
 	SortOrder             int64
+	Axle                  sql.NullString
 }
 
 type ServicePlanItem struct {
@@ -426,6 +427,62 @@ type Session struct {
 	Ip         string
 	DeviceName string
 	IdentityID sql.NullInt64
+}
+
+type TyreSet struct {
+	ID                int64
+	VehicleID         int64
+	Name              string
+	Season            string
+	Brand             string
+	Model             string
+	SizeFront         string
+	SizeRear          string
+	DotFront          string
+	DotRear           string
+	WheelDetails      string
+	StorageLocation   string
+	PurchaseDate      sql.NullString
+	PurchaseCostCents sql.NullInt64
+	Retired           int64
+	Notes             string
+	CreatedBy         sql.NullInt64
+	CreatedAt         string
+	UpdatedAt         string
+}
+
+type TyreSwap struct {
+	ID             int64
+	VehicleID      int64
+	MountedSetID   sql.NullInt64
+	UnmountedSetID sql.NullInt64
+	SwappedOn      string
+	OdometerKm     sql.NullInt64
+	HourMeterID    sql.NullInt64
+	HoursTenths    sql.NullInt64
+	Notes          string
+	CreatedBy      sql.NullInt64
+	CreatedAt      string
+	UpdatedAt      string
+}
+
+type TyreTreadMeasurement struct {
+	ID           int64
+	TyreSetID    int64
+	MeasuredOn   string
+	OdometerKm   sql.NullInt64
+	HourMeterID  sql.NullInt64
+	HoursTenths  sql.NullInt64
+	FrontLeftMm  sql.NullFloat64
+	FrontRightMm sql.NullFloat64
+	RearLeftMm   sql.NullFloat64
+	RearRightMm  sql.NullFloat64
+	FrontMm      sql.NullFloat64
+	RearMm       sql.NullFloat64
+	Notes        string
+	CreatedBy    sql.NullInt64
+	CreatedAt    string
+	UpdatedAt    string
 }
 
 type User struct {
@@ -556,6 +613,7 @@ type VehicleShare struct {
 	CreatedAt           string
 	LastOpenedAt        sql.NullString
 	IncludeAccessories  int64
+	IncludeTyres        int64
 }
 
 type VehicleSpec struct {

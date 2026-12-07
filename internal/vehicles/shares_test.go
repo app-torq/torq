@@ -47,13 +47,13 @@ func TestShareLifecycle(t *testing.T) {
 		t.Fatalf("no link yet: %v", err)
 	}
 
-	sh, created, err := s.EnableShare(ctx, v.ID, ShareOptions{IncludeVIN: true}, 0)
-	if err != nil || !created || sh.IncludeVin != 1 || sh.IncludeCosts != 0 {
+	sh, created, err := s.EnableShare(ctx, v.ID, ShareOptions{IncludeVIN: true, IncludeTyres: true}, 0)
+	if err != nil || !created || sh.IncludeVin != 1 || sh.IncludeCosts != 0 || sh.IncludeTyres != 1 {
 		t.Fatalf("enable %+v %v %v", sh, created, err)
 	}
 	// Changing options keeps the token.
 	again, created, err := s.EnableShare(ctx, v.ID, ShareOptions{IncludeCosts: true}, 0)
-	if err != nil || created || again.Token != sh.Token || again.IncludeCosts != 1 || again.IncludeVin != 0 {
+	if err != nil || created || again.Token != sh.Token || again.IncludeCosts != 1 || again.IncludeVin != 0 || again.IncludeTyres != 0 {
 		t.Fatalf("options %+v %v %v", again, created, err)
 	}
 	if got, err := s.ResolveShare(ctx, sh.Token); err != nil || got.VehicleID != v.ID {

@@ -179,8 +179,8 @@ func (q *Queries) GetServiceLog(ctx context.Context, id int64) (ServiceLog, erro
 
 const insertServiceLogItem = `-- name: InsertServiceLogItem :exec
 INSERT INTO service_log_items (service_log_id, category_id, brand, specification, quantity_ml, quantity_unit,
-                               oem_part_number, aftermarket_part_number, cost_cents, cost_type, sort_order)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               oem_part_number, aftermarket_part_number, cost_cents, cost_type, sort_order, axle)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertServiceLogItemParams struct {
@@ -195,6 +195,7 @@ type InsertServiceLogItemParams struct {
 	CostCents             sql.NullInt64
 	CostType              string
 	SortOrder             int64
+	Axle                  sql.NullString
 }
 
 func (q *Queries) InsertServiceLogItem(ctx context.Context, arg InsertServiceLogItemParams) error {
@@ -210,6 +211,7 @@ func (q *Queries) InsertServiceLogItem(ctx context.Context, arg InsertServiceLog
 		arg.CostCents,
 		arg.CostType,
 		arg.SortOrder,
+		arg.Axle,
 	)
 	return err
 }
@@ -229,7 +231,7 @@ func (q *Queries) LinkReadingToServiceLog(ctx context.Context, arg LinkReadingTo
 }
 
 const listServiceLogItems = `-- name: ListServiceLogItems :many
-SELECT id, service_log_id, category_id, brand, specification, quantity_ml, quantity_unit, oem_part_number, aftermarket_part_number, cost_cents, cost_type, sort_order FROM service_log_items WHERE service_log_id = ? ORDER BY sort_order, id
+SELECT id, service_log_id, category_id, brand, specification, quantity_ml, quantity_unit, oem_part_number, aftermarket_part_number, cost_cents, cost_type, sort_order, axle FROM service_log_items WHERE service_log_id = ? ORDER BY sort_order, id
 `
 
 func (q *Queries) ListServiceLogItems(ctx context.Context, serviceLogID int64) ([]ServiceLogItem, error) {
@@ -254,6 +256,7 @@ func (q *Queries) ListServiceLogItems(ctx context.Context, serviceLogID int64) (
 			&i.CostCents,
 			&i.CostType,
 			&i.SortOrder,
+			&i.Axle,
 		); err != nil {
 			return nil, err
 		}
@@ -269,7 +272,7 @@ func (q *Queries) ListServiceLogItems(ctx context.Context, serviceLogID int64) (
 }
 
 const listServiceLogItemsForLogs = `-- name: ListServiceLogItemsForLogs :many
-SELECT id, service_log_id, category_id, brand, specification, quantity_ml, quantity_unit, oem_part_number, aftermarket_part_number, cost_cents, cost_type, sort_order FROM service_log_items WHERE service_log_id IN (/*SLICE:ids*/?) ORDER BY service_log_id, sort_order, id
+SELECT id, service_log_id, category_id, brand, specification, quantity_ml, quantity_unit, oem_part_number, aftermarket_part_number, cost_cents, cost_type, sort_order, axle FROM service_log_items WHERE service_log_id IN (/*SLICE:ids*/?) ORDER BY service_log_id, sort_order, id
 `
 
 func (q *Queries) ListServiceLogItemsForLogs(ctx context.Context, ids []int64) ([]ServiceLogItem, error) {
@@ -304,6 +307,7 @@ func (q *Queries) ListServiceLogItemsForLogs(ctx context.Context, ids []int64) (
 			&i.CostCents,
 			&i.CostType,
 			&i.SortOrder,
+			&i.Axle,
 		); err != nil {
 			return nil, err
 		}
@@ -320,7 +324,7 @@ func (q *Queries) ListServiceLogItemsForLogs(ctx context.Context, ids []int64) (
 
 const listServiceLogItemsForVehicle = `-- name: ListServiceLogItemsForVehicle :many
 SELECT i.id, i.service_log_id, i.category_id, i.brand, i.specification, i.quantity_ml, i.quantity_unit,
-       i.oem_part_number, i.aftermarket_part_number, sl.service_date, sl.odometer_km, sl.odometer_recorded
+       i.oem_part_number, i.aftermarket_part_number, i.axle, sl.service_date, sl.odometer_km, sl.odometer_recorded
 FROM service_log_items i
 JOIN service_logs sl ON sl.id = i.service_log_id
 WHERE sl.vehicle_id = ?1 AND sl.id <> ?2
@@ -342,6 +346,7 @@ type ListServiceLogItemsForVehicleRow struct {
 	QuantityUnit          sql.NullString
 	OemPartNumber         string
 	AftermarketPartNumber string
+	Axle                  sql.NullString
 	ServiceDate           string
 	OdometerKm            int64
 	OdometerRecorded      int64
@@ -366,6 +371,7 @@ func (q *Queries) ListServiceLogItemsForVehicle(ctx context.Context, arg ListSer
 			&i.QuantityUnit,
 			&i.OemPartNumber,
 			&i.AftermarketPartNumber,
+			&i.Axle,
 			&i.ServiceDate,
 			&i.OdometerKm,
 			&i.OdometerRecorded,

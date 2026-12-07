@@ -22,6 +22,16 @@ const (
 	CostFluids = "fluids"
 )
 
+// Axle positions for tyre and brake service items (#117).
+const (
+	AxleBoth  = "both"
+	AxleFront = "front"
+	AxleRear  = "rear"
+)
+
+// Axles are the allowed values for an item's axle field.
+var Axles = []string{AxleBoth, AxleFront, AxleRear}
+
 // WarningInconsistentOdometer is returned when the km does not fit the
 // vehicle's other service entries.
 const WarningInconsistentOdometer = "odometer.inconsistent_with_history"
@@ -52,6 +62,7 @@ type ItemInput struct {
 	AftermarketPartNumber string
 	CostCents             *int64
 	CostType              string // optional; defaults from the category
+	Axle                  string // optional; one of Axles
 }
 
 // Input is a complete service session.
@@ -130,14 +141,21 @@ func (s *Service) validateFields(ctx context.Context, q *store.Queries, in *Inpu
 	if len(in.Items) == 0 {
 		return apperr.Unprocessable("service_log.items_required", nil)
 	}
-	seen := map[int64]bool{}
+	seen := map[int64][]string{}
 	for i := range in.Items {
 		it := &in.Items[i]
 		prefix := "items." + strconv.Itoa(i) + "."
-		if seen[it.CategoryID] {
-			return apperr.Unprocessable("service_log.duplicate_category", map[string]any{"index": i})
+		it.Axle = strings.TrimSpace(it.Axle)
+		if it.Axle != "" && !slices.Contains(Axles, it.Axle) {
+			v.Add(prefix+"axle", "validation.invalid_choice")
+		} else {
+			if prev := seen[it.CategoryID]; len(prev) > 0 {
+				if !allowAxlePair(prev, it.Axle) {
+					return apperr.Unprocessable("service_log.duplicate_category", map[string]any{"index": i})
+				}
+			}
+			seen[it.CategoryID] = append(seen[it.CategoryID], it.Axle)
 		}
-		seen[it.CategoryID] = true
 		cat, err := q.GetCategory(ctx, it.CategoryID)
 		if errors.Is(err, sql.ErrNoRows) {
 			v.Add(prefix+"category_id", "validation.invalid_choice")
@@ -171,6 +189,13 @@ func (s *Service) validateFields(ctx context.Context, q *store.Queries, in *Inpu
 	return v.Err()
 }
 
+func allowAxlePair(prev []string, next string) bool {
+	if len(prev) != 1 {
+		return false
+	}
+	return (prev[0] == AxleFront && next == AxleRear) || (prev[0] == AxleRear && next == AxleFront)
+}
+
 // recordMeterReadings replaces the entry's hour meter readings.
 func (s *Service) recordMeterReadings(ctx context.Context, tx *sql.Tx, l store.ServiceLog, readings []vehicles.HoursReading) error {
 	if err := store.New(tx).DeleteServiceLogMeterReadings(ctx, sql.NullInt64{Int64: l.ID, Valid: true}); err != nil {
@@ -192,10 +217,14 @@ func (s *Service) writeItems(ctx context.Context, q *store.Queries, logID int64,
 			qty = sql.NullInt64{Int64: *it.QuantityMl, Valid: true}
 			unit = sql.NullString{String: it.QuantityUnit, Valid: true}
 		}
+		var axle sql.NullString
+		if it.Axle != "" {
+			axle = sql.NullString{String: it.Axle, Valid: true}
+		}
 		if err := q.InsertServiceLogItem(ctx, store.InsertServiceLogItemParams{
 			ServiceLogID: logID, CategoryID: it.CategoryID, Brand: it.Brand, Specification: it.Specification,
 			QuantityMl: qty, QuantityUnit: unit, OemPartNumber: it.OEMPartNumber, AftermarketPartNumber: it.AftermarketPartNumber,
-			CostCents: nullInt(it.CostCents), CostType: it.CostType, SortOrder: int64(i + 1),
+			CostCents: nullInt(it.CostCents), CostType: it.CostType, SortOrder: int64(i + 1), Axle: axle,
 		}); err != nil {
 			return err
 		}

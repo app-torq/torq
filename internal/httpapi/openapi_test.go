@@ -306,6 +306,16 @@ func TestHistoryMatchesContract(t *testing.T) {
 	c.call(http.MethodPost, "/repairs/"+itoa(rep.Repair.ID)+"/status", map[string]any{
 		"status": "completed", "completed_on": "2026-10-03", "completion_odometer_km": 215500,
 	}, http.StatusOK, nil)
+	var ts tyreSetResp
+	c.call(http.MethodPost, "/vehicles/"+itoa(v.Vehicle.ID)+"/tyre-sets", map[string]any{
+		"name": "Summer 18", "season": "summer", "purchase_date": "2026-03-01", "purchase_cost_cents": 100000, "notes": "Mounted",
+	}, http.StatusCreated, &ts)
+	c.call(http.MethodPost, "/tyre-sets/"+itoa(ts.TyreSet.ID)+"/tread", map[string]any{
+		"measured_on": "2026-10-03", "front_left_mm": 6.5,
+	}, http.StatusCreated, nil)
+	c.call(http.MethodPost, "/vehicles/"+itoa(v.Vehicle.ID)+"/tyre-swaps", map[string]any{
+		"mounted_set_id": ts.TyreSet.ID, "swapped_on": "2026-04-01", "odometer_km": 210000, "notes": "Spring swap",
+	}, http.StatusCreated, nil)
 
 	cd := contract(t)
 	o, _ := cd.find(http.MethodGet, "/vehicles/{id}/history")

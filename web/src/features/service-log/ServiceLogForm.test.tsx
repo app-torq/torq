@@ -67,3 +67,146 @@ describe('ServiceLogForm plan fill', () => {
     expect(screen.queryByText('Filled in from the service plan')).toBeNull()
   })
 })
+
+describe('ServiceLogForm axle (#117)', () => {
+  const categories = [
+    category(1, 'engine_oil'),
+    category(10, 'brake_pads_rotors'),
+    category(20, 'tyres'),
+  ]
+
+  function setupMocks() {
+    vi.spyOn(api, 'get').mockImplementation((path: string) => {
+      if (path === '/vehicles') return Promise.resolve({ items: [vehicle], total: 1 })
+      if (path === '/service-categories') return Promise.resolve({ items: categories, total: categories.length })
+      if (path === '/vehicles/7/service-item-defaults') return Promise.resolve({ items: [] })
+      return Promise.reject(new Error(`unexpected ${path}`))
+    })
+    return vi.spyOn(api, 'post').mockResolvedValue({ service_log: { id: 99 } })
+  }
+
+  function renderForm() {
+    return renderWithApp(
+      <MemoryRouter initialEntries={['/service/new?vehicle=7']}>
+        <Routes>
+          <Route path="/service/new" element={<ServiceLogFormPage />} />
+          <Route path="/service/:id" element={<div>saved</div>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('defaults axle to Front & rear for Tires and submits axle: both', async () => {
+    const user = userEvent.setup()
+    const postSpy = setupMocks()
+    renderForm()
+
+    const picker = await screen.findByRole('combobox', { name: 'Category' })
+    await screen.findByRole('option', { name: 'Tires' })
+    await user.type(screen.getByRole('textbox', { name: /Odometer/ }), '21500')
+    await user.selectOptions(picker, 'Tires')
+
+    const axle = screen.getByRole('combobox', { name: 'Axle' })
+    expect(axle).toHaveValue('both')
+    expect(screen.getByRole('button', { name: 'Split front / rear' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('saved')
+
+    expect(postSpy).toHaveBeenCalledWith('/service-logs', expect.objectContaining({
+      items: [expect.objectContaining({ category_id: 20, axle: 'both' })],
+    }))
+  })
+
+  it('submits axle: front when switched to Front on Brake Pads/Rotors', async () => {
+    const user = userEvent.setup()
+    const postSpy = setupMocks()
+    renderForm()
+
+    const picker = await screen.findByRole('combobox', { name: 'Category' })
+    await screen.findByRole('option', { name: 'Brake Pads/Rotors' })
+    await user.type(screen.getByRole('textbox', { name: /Odometer/ }), '21500')
+    await user.selectOptions(picker, 'Brake Pads/Rotors')
+
+    const axle = screen.getByRole('combobox', { name: 'Axle' })
+    expect(axle).toHaveValue('both')
+    await user.selectOptions(axle, 'front')
+    expect(axle).toHaveValue('front')
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('saved')
+
+    expect(postSpy).toHaveBeenCalledWith('/service-logs', expect.objectContaining({
+      items: [expect.objectContaining({ category_id: 10, axle: 'front' })],
+    }))
+  })
+
+  it('splits into Front and Rear items and submits distinct values for each', async () => {
+    const user = userEvent.setup()
+    const postSpy = setupMocks()
+    renderForm()
+
+    const picker = await screen.findByRole('combobox', { name: 'Category' })
+    await screen.findByRole('option', { name: 'Tires' })
+    await user.type(screen.getByRole('textbox', { name: /Odometer/ }), '21500')
+    await user.selectOptions(picker, 'Tires')
+
+    await user.click(screen.getByRole('button', { name: 'Split front / rear' }))
+
+    const axleSelects = screen.getAllByRole('combobox', { name: 'Axle' })
+    expect(axleSelects).toHaveLength(2)
+    expect(axleSelects[0]).toHaveValue('front')
+    expect(axleSelects[1]).toHaveValue('rear')
+    expect(screen.queryByRole('button', { name: 'Split front / rear' })).toBeNull()
+
+    const pair = (els: HTMLElement[]): [HTMLElement, HTMLElement] => {
+      expect(els).toHaveLength(2)
+      const [first, second] = els
+      if (!first || !second) throw new Error('expected two elements')
+      return [first, second]
+    }
+    const [frontBrand, rearBrand] = pair(screen.getAllByRole('textbox', { name: /^Brand/ }))
+    const [frontSpec, rearSpec] = pair(screen.getAllByRole('textbox', { name: /^Specification used/ }))
+    const [frontCost, rearCost] = pair(screen.getAllByRole('textbox', { name: /^Cost/ }))
+
+    await user.type(frontBrand, 'Michelin')
+    await user.type(frontSpec, '120/70 ZR17')
+    await user.type(frontCost, '140')
+
+    await user.type(rearBrand, 'Pirelli')
+    await user.type(rearSpec, '180/55 ZR17')
+    await user.type(rearCost, '185')
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('saved')
+
+    expect(postSpy).toHaveBeenCalledWith('/service-logs', expect.objectContaining({
+      items: [
+        expect.objectContaining({ category_id: 20, axle: 'front', brand: 'Michelin', specification: '120/70 ZR17', cost_cents: 14000 }),
+        expect.objectContaining({ category_id: 20, axle: 'rear', brand: 'Pirelli', specification: '180/55 ZR17', cost_cents: 18500 }),
+      ],
+    }))
+  })
+
+  it('hides the Axle selector and submits axle: null for non-axle categories', async () => {
+    const user = userEvent.setup()
+    const postSpy = setupMocks()
+    renderForm()
+
+    const picker = await screen.findByRole('combobox', { name: 'Category' })
+    await screen.findByRole('option', { name: 'Engine Oil & Filter' })
+    await user.type(screen.getByRole('textbox', { name: /Odometer/ }), '21500')
+    await user.selectOptions(picker, 'Tires')
+    expect(screen.getByRole('combobox', { name: 'Axle' })).toBeInTheDocument()
+
+    await user.selectOptions(picker, '1')
+    expect(screen.queryByRole('combobox', { name: 'Axle' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('saved')
+
+    expect(postSpy).toHaveBeenCalledWith('/service-logs', expect.objectContaining({
+      items: [expect.objectContaining({ category_id: 1, axle: null })],
+    }))
+  })
+})

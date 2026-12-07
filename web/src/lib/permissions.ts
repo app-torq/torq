@@ -5,6 +5,7 @@ import type { Permission, User, Vehicle } from './types'
 export const vehiclePermissions: Permission[] = [
   'vehicles.edit', 'vehicles.delete', 'specs.edit', 'service_logs.write', 'service_logs.delete',
   'reminders.write', 'repairs.write', 'repairs.delete', 'accessories.write', 'accessories.delete',
+  'tyres.write', 'tyres.delete',
   'shares.manage', 'vehicle_access.share', 'history.export',
 ]
 
@@ -13,7 +14,7 @@ export const garagePermissions: Permission[] = ['vehicles.create', 'categories.m
 
 /** What a role sees; areas first, then fields. */
 export const viewPermissions: Permission[] = [
-  'service_logs.view', 'repairs.view', 'accessories.view', 'reminders.view', 'reports.view',
+  'service_logs.view', 'repairs.view', 'accessories.view', 'tyres.view', 'reminders.view', 'reports.view',
   'costs.view', 'notes.view', 'attachments.view', 'vehicle_ids.view',
 ]
 
@@ -26,6 +27,8 @@ export const needsView: Partial<Record<Permission, Permission>> = {
   'reminders.write': 'reminders.view',
   'accessories.write': 'accessories.view',
   'accessories.delete': 'accessories.view',
+  'tyres.write': 'tyres.view',
+  'tyres.delete': 'tyres.view',
 }
 
 /** Whether the user holds a permission; administrators hold every one. */

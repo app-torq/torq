@@ -11,6 +11,9 @@ import { RequirePermission } from './RequireAdmin'
 import { AccessoriesTab } from '../features/accessories/AccessoriesTab'
 import { AccessoryDetailPage } from '../features/accessories/AccessoryDetailPage'
 import { AccessoryFormPage } from '../features/accessories/AccessoryFormPage'
+import { TyresTab } from '../features/tyres/TyresTab'
+import { TyreSetDetailPage } from '../features/tyres/TyreSetDetailPage'
+import { TyreSetFormPage } from '../features/tyres/TyreSetFormPage'
 
 function VehicleServiceTab() {
   return <ServiceLogListPage vehicleId={useVehicleContext().id} />
@@ -36,5 +39,9 @@ export const vehicleChildRoutes: RouteObject[] = [
   { path: 'accessories/new', element: <RequirePermission permission="accessories.view"><AccessoryFormPage /></RequirePermission> },
   { path: 'accessories/:accessoryId', element: <RequirePermission permission="accessories.view"><AccessoryDetailPage /></RequirePermission> },
   { path: 'accessories/:accessoryId/edit', element: <RequirePermission permission="accessories.view"><AccessoryFormPage /></RequirePermission> },
+  { path: 'tyres', element: <RequirePermission permission="tyres.view"><TyresTab /></RequirePermission> },
+  { path: 'tyres/new', element: <RequirePermission permission="tyres.view"><TyreSetFormPage /></RequirePermission> },
+  { path: 'tyres/:setId', element: <RequirePermission permission="tyres.view"><TyreSetDetailPage /></RequirePermission> },
+  { path: 'tyres/:setId/edit', element: <RequirePermission permission="tyres.view"><TyreSetFormPage /></RequirePermission> },
   { path: 'history', element: <RequirePermission permission="reports.view"><TimelinePage /></RequirePermission> },
 ]

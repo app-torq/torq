@@ -26,6 +26,7 @@ type shareJSON struct {
 	IncludeLicensePlate bool    `json:"include_license_plate"`
 	IncludeVIN          bool    `json:"include_vin"`
 	IncludeAccessories  bool    `json:"include_accessories"`
+	IncludeTyres        bool    `json:"include_tyres"`
 	CreatedAt           string  `json:"created_at"`
 	LastOpenedAt        *string `json:"last_opened_at"`
 }
@@ -33,7 +34,8 @@ type shareJSON struct {
 func toShareJSON(sh store.VehicleShare) shareJSON {
 	return shareJSON{
 		Token: sh.Token, Path: "/s/" + sh.Token, IncludeCosts: sh.IncludeCosts == 1,
-		IncludeLicensePlate: sh.IncludeLicensePlate == 1, IncludeVIN: sh.IncludeVin == 1, IncludeAccessories: sh.IncludeAccessories == 1,
+		IncludeLicensePlate: sh.IncludeLicensePlate == 1, IncludeVIN: sh.IncludeVin == 1,
+		IncludeAccessories: sh.IncludeAccessories == 1, IncludeTyres: sh.IncludeTyres == 1,
 		CreatedAt: sh.CreatedAt, LastOpenedAt: strPtr(sh.LastOpenedAt),
 	}
 }
@@ -42,13 +44,14 @@ func toShareJSON(sh store.VehicleShare) shareJSON {
 // the link's token is as good as the data, so only they may get it.
 func (v visibility) seesShare(opts vehicles.ShareOptions) bool {
 	return v.serviceLogs && v.reminders && (!opts.IncludeCosts || v.costs) &&
-		(!opts.IncludeVIN && !opts.IncludeLicensePlate || v.vehicleIDs) && (!opts.IncludeAccessories || v.accessories)
+		(!opts.IncludeVIN && !opts.IncludeLicensePlate || v.vehicleIDs) &&
+		(!opts.IncludeAccessories || v.accessories) && (!opts.IncludeTyres || v.tyres)
 }
 
 func shareOptions(sh store.VehicleShare) vehicles.ShareOptions {
 	return vehicles.ShareOptions{
 		IncludeCosts: sh.IncludeCosts == 1, IncludeLicensePlate: sh.IncludeLicensePlate == 1, IncludeVIN: sh.IncludeVin == 1,
-		IncludeAccessories: sh.IncludeAccessories == 1,
+		IncludeAccessories: sh.IncludeAccessories == 1, IncludeTyres: sh.IncludeTyres == 1,
 	}
 }
 
@@ -86,14 +89,15 @@ func (s *Server) putShare(w http.ResponseWriter, r *http.Request) error {
 		IncludeLicensePlate *bool `json:"include_license_plate"`
 		IncludeVIN          *bool `json:"include_vin"`
 		IncludeAccessories  *bool `json:"include_accessories"`
+		IncludeTyres        *bool `json:"include_tyres"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	// Only who sees costs, VIN and plate, or accessories may publish them (#49).
+	// Only who sees costs, VIN and plate, accessories, or tyres may publish them (#49, #104).
 	v := visibilityOf(r.Context())
 	if (in.IncludeCosts != nil && !v.costs) || ((in.IncludeVIN != nil || in.IncludeLicensePlate != nil) && !v.vehicleIDs) ||
-		(in.IncludeAccessories != nil && !v.accessories) {
+		(in.IncludeAccessories != nil && !v.accessories) || (in.IncludeTyres != nil && !v.tyres) {
 		return apperr.Forbidden("auth.forbidden")
 	}
 	// Omitted options keep their current value (off for a new link).
@@ -106,7 +110,7 @@ func (s *Server) putShare(w http.ResponseWriter, r *http.Request) error {
 		out *bool
 	}{
 		{in.IncludeCosts, &opts.IncludeCosts}, {in.IncludeLicensePlate, &opts.IncludeLicensePlate}, {in.IncludeVIN, &opts.IncludeVIN},
-		{in.IncludeAccessories, &opts.IncludeAccessories},
+		{in.IncludeAccessories, &opts.IncludeAccessories}, {in.IncludeTyres, &opts.IncludeTyres},
 	} {
 		if o.in != nil {
 			*o.out = *o.in
@@ -230,6 +234,7 @@ type publicItemJSON struct {
 	OEMPartNumber         string  `json:"oem_part_number"`
 	AftermarketPartNumber string  `json:"aftermarket_part_number"`
 	CostCents             *int64  `json:"cost_cents"`
+	Axle                  *string `json:"axle"`
 }
 
 type publicServiceJSON struct {
@@ -273,6 +278,51 @@ type publicAccessoryJSON struct {
 	RemovedHours      *publicReadingJSON `json:"removed_hours"`
 }
 
+// publicTyreTreadJSON is the latest tread measurement shown on a public link;
+// never includes notes (#104).
+type publicTyreTreadJSON struct {
+	MeasuredOn   string   `json:"measured_on"`
+	MinDepthMM   *float64 `json:"min_depth_mm"`
+	FrontLeftMM  *float64 `json:"front_left_mm"`
+	FrontRightMM *float64 `json:"front_right_mm"`
+	RearLeftMM   *float64 `json:"rear_left_mm"`
+	RearRightMM  *float64 `json:"rear_right_mm"`
+	FrontMM      *float64 `json:"front_mm"`
+	RearMM       *float64 `json:"rear_mm"`
+}
+
+// publicTyreSetJSON is what a public link shows of a tyre set when the owner
+// included tyres: never purchase_cost_cents or notes (#104).
+type publicTyreSetJSON struct {
+	ID              int64                `json:"id"`
+	Name            string               `json:"name"`
+	Season          string               `json:"season"`
+	Brand           string               `json:"brand"`
+	Model           string               `json:"model"`
+	SizeFront       string               `json:"size_front"`
+	SizeRear        string               `json:"size_rear"`
+	DotFront        string               `json:"dot_front"`
+	DotRear         string               `json:"dot_rear"`
+	WheelDetails    string               `json:"wheel_details"`
+	StorageLocation string               `json:"storage_location"`
+	PurchaseDate    *string              `json:"purchase_date"`
+	Retired         bool                 `json:"retired"`
+	Mounted         bool                 `json:"mounted"`
+	DistanceKm      *int64               `json:"distance_km"`
+	LatestTread     *publicTyreTreadJSON `json:"latest_tread"`
+}
+
+// publicTyreSwapJSON is what a public link shows of a tyre swap: never notes (#104).
+type publicTyreSwapJSON struct {
+	MountedSetID     *int64             `json:"mounted_set_id"`
+	MountedSetName   string             `json:"mounted_set_name"`
+	UnmountedSetID   *int64             `json:"unmounted_set_id"`
+	UnmountedSetName string             `json:"unmounted_set_name"`
+	SwappedOn        string             `json:"swapped_on"`
+	OdometerKm       *int64             `json:"odometer_km"`
+	Hours            *publicReadingJSON `json:"hours"`
+}
+
 type publicEntryJSON struct {
 	Label string `json:"label"`
 	Value string `json:"value"`
@@ -291,10 +341,13 @@ type publicRecordJSON struct {
 	Reminders   []publicReminderJSON `json:"reminders"`
 	// Accessories is empty unless the owner included them.
 	Accessories []publicAccessoryJSON `json:"accessories"`
-	Specs       map[string]any        `json:"specs"`
-	SpecEntries []publicEntryJSON     `json:"spec_entries"`
-	Formats     formatsJSON           `json:"formats"`
-	Branding    publicBrandingJSON    `json:"branding"`
+	// TyreSets and TyreSwaps are empty unless the owner included them.
+	TyreSets    []publicTyreSetJSON  `json:"tyre_sets"`
+	TyreSwaps   []publicTyreSwapJSON `json:"tyre_swaps"`
+	Specs       map[string]any       `json:"specs"`
+	SpecEntries []publicEntryJSON    `json:"spec_entries"`
+	Formats     formatsJSON          `json:"formats"`
+	Branding    publicBrandingJSON   `json:"branding"`
 }
 
 // shareLang picks the language of category names from Accept-Language.
@@ -356,7 +409,7 @@ func (s *Server) getSharedRecord(w http.ResponseWriter, r *http.Request) error {
 func publicHistory(h reports.History, sh store.VehicleShare) reports.History {
 	out := reports.History{Schema: h.Schema, Instance: h.Instance, Vehicle: h.Vehicle, Specs: h.Specs,
 		Entries: h.Entries, Services: []reports.HistoryService{}, Repairs: []reports.HistoryRepair{},
-		Accessories: []reports.HistoryAccessory{}}
+		Accessories: []reports.HistoryAccessory{}, TyreSets: []reports.HistoryTyreSet{}, TyreSwaps: []reports.HistoryTyreSwap{}}
 	if sh.IncludeVin != 1 {
 		out.Vehicle.VIN = nil
 	}
@@ -373,7 +426,7 @@ func publicHistory(h reports.History, sh store.VehicleShare) reports.History {
 		for _, it := range sv.Items {
 			pi := reports.HistoryServiceItem{Category: it.Category, Brand: it.Brand, Specification: it.Specification,
 				QuantityMl: it.QuantityMl, QuantityUnit: it.QuantityUnit, OEMPartNumber: it.OEMPartNumber,
-				AftermarketPartNumber: it.AftermarketPartNumber}
+				AftermarketPartNumber: it.AftermarketPartNumber, Axle: it.Axle}
 			if costs {
 				pi.CostCents, pi.CostType = it.CostCents, it.CostType
 			}
@@ -390,6 +443,23 @@ func publicHistory(h reports.History, sh store.VehicleShare) reports.History {
 				Attachments: []reports.HistoryAttachment{}})
 		}
 	}
+	if sh.IncludeTyres == 1 {
+		for _, ts := range h.TyreSets {
+			out.TyreSets = append(out.TyreSets, reports.HistoryTyreSet{
+				ID: ts.ID, Name: ts.Name, Season: ts.Season, Brand: ts.Brand, Model: ts.Model,
+				SizeFront: ts.SizeFront, SizeRear: ts.SizeRear, DotFront: ts.DotFront, DotRear: ts.DotRear,
+				WheelDetails: ts.WheelDetails, StorageLocation: ts.StorageLocation, PurchaseDate: ts.PurchaseDate,
+				Retired: ts.Retired, Mounted: ts.Mounted, DistanceKm: ts.DistanceKm, LatestTread: ts.LatestTread,
+			})
+		}
+		for _, sw := range h.TyreSwaps {
+			out.TyreSwaps = append(out.TyreSwaps, reports.HistoryTyreSwap{
+				ID: sw.ID, MountedSetID: sw.MountedSetID, MountedSetName: sw.MountedSetName,
+				UnmountedSetID: sw.UnmountedSetID, UnmountedSetName: sw.UnmountedSetName,
+				SwappedOn: sw.SwappedOn, OdometerKm: sw.OdometerKm, Hours: sw.Hours,
+			})
+		}
+	}
 	return out
 }
 
@@ -402,7 +472,9 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 	}
 	defaults := auth.DefaultsFromStore(settings)
 	loc := i18n.Locale{Lang: shareLang(r), DateFormat: defaults.DateFormat, NumberFormat: defaults.NumberFormat}
-	h, err := s.reports.History(ctx, sh.VehicleID, reports.ExportOptions{IncludeCosts: sh.IncludeCosts == 1, IncludeNotes: false, Locale: loc})
+	h, err := s.reports.History(ctx, sh.VehicleID, reports.ExportOptions{
+		IncludeCosts: sh.IncludeCosts == 1, IncludeNotes: false, OmitTyres: sh.IncludeTyres != 1, Locale: loc,
+	})
 	if err != nil {
 		return publicRecordJSON{}, err
 	}
@@ -417,6 +489,7 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 			HourMeters: []publicHourMeterJSON{},
 		},
 		ServiceLogs: []publicServiceJSON{}, Reminders: []publicReminderJSON{}, Accessories: []publicAccessoryJSON{},
+		TyreSets: []publicTyreSetJSON{}, TyreSwaps: []publicTyreSwapJSON{},
 		Specs: h.Specs, SpecEntries: []publicEntryJSON{},
 		Formats: toFormatsJSON(defaults),
 	}
@@ -443,6 +516,7 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 			out.Items = append(out.Items, publicItemJSON{
 				Category: it.Category, Brand: it.Brand, Specification: it.Specification, QuantityMl: it.QuantityMl,
 				QuantityUnit: it.QuantityUnit, OEMPartNumber: it.OEMPartNumber, AftermarketPartNumber: it.AftermarketPartNumber,
+				Axle: it.Axle,
 			})
 		}
 		// The history export leaves costs out unless asked; only copy them then.
@@ -468,6 +542,37 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 				out.RemovedHours = &publicReadingJSON{HourMeterID: a.RemovedHours[0].HourMeterID, Hours: a.RemovedHours[0].Hours}
 			}
 			rec.Accessories = append(rec.Accessories, out)
+		}
+	}
+	if sh.IncludeTyres == 1 {
+		for _, ts := range h.TyreSets {
+			out := publicTyreSetJSON{
+				ID: ts.ID, Name: ts.Name, Season: ts.Season, Brand: ts.Brand, Model: ts.Model,
+				SizeFront: ts.SizeFront, SizeRear: ts.SizeRear, DotFront: ts.DotFront, DotRear: ts.DotRear,
+				WheelDetails: ts.WheelDetails, StorageLocation: ts.StorageLocation, PurchaseDate: ts.PurchaseDate,
+				Retired: ts.Retired, Mounted: ts.Mounted, DistanceKm: ts.DistanceKm,
+			}
+			if ts.LatestTread != nil {
+				m := ts.LatestTread
+				out.LatestTread = &publicTyreTreadJSON{
+					MeasuredOn: m.MeasuredOn, MinDepthMM: m.MinDepthMM,
+					FrontLeftMM: m.FrontLeftMM, FrontRightMM: m.FrontRightMM,
+					RearLeftMM: m.RearLeftMM, RearRightMM: m.RearRightMM,
+					FrontMM: m.FrontMM, RearMM: m.RearMM,
+				}
+			}
+			rec.TyreSets = append(rec.TyreSets, out)
+		}
+		for _, sw := range h.TyreSwaps {
+			out := publicTyreSwapJSON{
+				MountedSetID: sw.MountedSetID, MountedSetName: sw.MountedSetName,
+				UnmountedSetID: sw.UnmountedSetID, UnmountedSetName: sw.UnmountedSetName,
+				SwappedOn: sw.SwappedOn, OdometerKm: sw.OdometerKm,
+			}
+			if len(sw.Hours) > 0 {
+				out.Hours = &publicReadingJSON{HourMeterID: sw.Hours[0].HourMeterID, Hours: sw.Hours[0].Hours}
+			}
+			rec.TyreSwaps = append(rec.TyreSwaps, out)
 		}
 	}
 	for _, e := range h.Entries {

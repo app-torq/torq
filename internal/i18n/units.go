@@ -53,10 +53,11 @@ var (
 	}
 	// lengthUnits are small lengths stored in mm, per kind: "fine" for valve
 	// clearance and spark plug gap (shown with all decimals), "sag" for
-	// suspension sag.
+	// suspension sag, and "tread" for tyre tread depth.
 	lengthUnits = map[string]map[string]unitSpec{
-		"fine": {"mm": {1, 2, "mm"}, "in": {25.4, 3, "in"}},
-		"sag":  {"mm": {1, 1, "mm"}, "in": {25.4, 2, "in"}},
+		"fine":  {"mm": {1, 2, "mm"}, "in": {25.4, 3, "in"}},
+		"sag":   {"mm": {1, 1, "mm"}, "in": {25.4, 2, "in"}},
+		"tread": {"mm": {1, 1, "mm"}, "in": {25.4, 2, "in"}},
 	}
 )
 
@@ -160,7 +161,7 @@ func (l Locale) PressureRange(lo float64, hi *float64) string {
 
 // LengthRange formats a small length stored in mm, or a range, in the
 // reader's length unit, e.g. "0.10–0.15 mm" or "0.004–0.006 in"; kind is
-// "fine" (clearances, gaps: fixed decimals) or "sag".
+// "fine" (clearances, gaps: fixed decimals), "sag", or "tread".
 func (l Locale) LengthRange(lo float64, hi *float64, kind string) string {
 	s := spec(lengthUnits[kind], l.Units.Length, "mm")
 	minFrac := 0

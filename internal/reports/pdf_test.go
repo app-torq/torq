@@ -41,6 +41,13 @@ func sampleHistory() History {
 			PartsTotal: p(int64(2490)), Attachments: []HistoryAttachment{}}},
 		Accessories: []HistoryAccessory{{Name: "Tow bar", Manufacturer: "Westfalia", Model: "305", InstalledOn: "2025-04-01",
 			InstalledOdometerKm: p(int64(180000)), TotalCents: p(int64(89000)), WarrantyUntil: p("2027-04-01"), Attachments: []HistoryAttachment{}}},
+		TyreSets: []HistoryTyreSet{{Name: "Summer 18", Season: "summer", Brand: "Michelin", Model: "Pilot Sport 5",
+			SizeFront: "225/40 R18", DotFront: "1225", WheelDetails: "Style 791M", StorageLocation: "Garage rack",
+			PurchaseDate: p("2026-03-10"), PurchaseCostCents: p(int64(120000)), Mounted: true, DistanceKm: p(int64(4500)),
+			LatestTread: &HistoryTyreTread{MeasuredOn: "2026-10-01", FrontLeftMM: p(6.5), FrontRightMM: p(6.4)},
+			Notes:       "Balanced at shop"}},
+		TyreSwaps: []HistoryTyreSwap{{MountedSetName: "Summer 18", UnmountedSetName: "Winter 17", SwappedOn: "2026-04-01",
+			OdometerKm: p(int64(210500)), Notes: "Torqued to 140 Nm"}},
 	}
 }
 
@@ -62,6 +69,10 @@ func TestLayoutShowsHistory(t *testing.T) {
 		"2026-06-12 · 208,000 km · Glow plug 3 replaced", "P0673", "Rough start below 0 °C", "Glow plug 12 Nm",
 		"1 × Glow plug 12238591328 — €24.90", "Removed intake manifold cover",
 		"Tow bar · Westfalia 305", "Fitted 2025-04-01 · 180,000 km · Warranty until 2027-04-01", "€890.00",
+		"Tyre and wheel sets", "Summer 18 · Michelin Pilot Sport 5 · Summer · Mounted",
+		"Size: 225/40 R18", "DOT 1225", "Storage: Garage rack", "Distance: 4,500 km",
+		"Tread depth (2026-10-01): FL 6.5 mm · FR 6.4 mm", "€1,200.00", "Balanced at shop",
+		"Tyre swaps", "2026-04-01 · 210,500 km", "Mounted: Summer 18 · Unmounted: Winter 17", "Torqued to 140 Nm",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q", want)
@@ -78,11 +89,13 @@ func TestLayoutRespectsVisibility(t *testing.T) {
 	h.Services[0].Attachments = []HistoryAttachment{}
 	h.Repairs[0].PartsTotal, h.Repairs[0].Parts[0].UnitCostCents, h.Repairs[0].Procedure = nil, nil, ""
 	h.Accessories = []HistoryAccessory{}
+	h.TyreSets = nil
+	h.TyreSwaps = nil
 	in := input(h)
 	in.ShowVIN, in.ShowPlate, in.ShowRepairs = false, false, false
 	text := Layout(in).Text()
 	for _, gone := range []string{"€", "Drain plug", "invoice-2026-10.pdf", "WBA8K310X0K123456", "M-TQ 320", "VIN", "License plate",
-		"Completed repairs", "Glow plug", "P0673", "Tow bar", "Accessories"} {
+		"Completed repairs", "Glow plug", "P0673", "Tow bar", "Accessories", "Tyre and wheel sets", "Summer 18", "Tyre swaps"} {
 		if strings.Contains(text, gone) {
 			t.Errorf("shows %q", gone)
 		}
@@ -377,6 +390,46 @@ func TestLayoutAndRenderWorkLog(t *testing.T) {
 	for _, gone := range []string{"Removed intake", "Soaked seized", "Installed new plug", "2026-06-10 (1 h 30 min):", "2026-06-11:", "2026-06-12 (1 h):"} {
 		if strings.Contains(hiddenText, gone) {
 			t.Errorf("hidden-notes PDF shows %q:\n%s", gone, hiddenText)
+		}
+	}
+}
+
+func TestLayoutServiceItemAxle(t *testing.T) {
+	h := sampleHistory()
+	h.Services = []HistoryService{{
+		Date: "2026-10-10", OdometerKm: 215500, OdometerRecorded: true,
+		Items: []HistoryServiceItem{
+			{Category: "Tires", Brand: "Michelin", Specification: "225/40 R18", Axle: p("front")},
+			{Category: "Tires", Brand: "Michelin", Specification: "255/35 R18", Axle: p("rear")},
+			{Category: "Brake Pads/Rotors", Brand: "ATE", Axle: p("both")},
+			{Category: "Engine Oil & Filter", Brand: "Castrol"},
+		},
+	}}
+	enText := Layout(input(h)).Text()
+	for _, want := range []string{
+		"Tires (Front) · Michelin · 225/40 R18",
+		"Tires (Rear) · Michelin · 255/35 R18",
+		"Brake Pads/Rotors (Front & rear) · ATE",
+		"Engine Oil & Filter · Castrol",
+	} {
+		if !strings.Contains(enText, want) {
+			t.Errorf("EN layout missing %q in:\n%s", want, enText)
+		}
+	}
+
+	h.Services[0].Items[0].Category = "Reifen"
+	h.Services[0].Items[1].Category = "Reifen"
+	h.Services[0].Items[2].Category = "Bremsbeläge/-scheiben"
+	deIn := input(h)
+	deIn.Locale = i18n.Locale{Lang: "de", DateFormat: "DD.MM.YYYY", NumberFormat: "comma", CurrencyCode: "EUR"}
+	deText := Layout(deIn).Text()
+	for _, want := range []string{
+		"Reifen (Vorne) · Michelin · 225/40 R18",
+		"Reifen (Hinten) · Michelin · 255/35 R18",
+		"Bremsbeläge/-scheiben (Vorne & hinten) · ATE",
+	} {
+		if !strings.Contains(deText, want) {
+			t.Errorf("DE layout missing %q in:\n%s", want, deText)
 		}
 	}
 }

@@ -27,6 +27,7 @@ type ExportOptions struct {
 	OmitServices, OmitRepairs, OmitAttachments, OmitVehicleIDs bool
 	OmitAccessories                                            bool
 	OmitServicePlan                                            bool
+	OmitTyres                                                  bool
 	Locale                                                     i18n.Locale // localizes built-in category names
 }
 
@@ -43,6 +44,9 @@ type History struct {
 	Accessories []HistoryAccessory `json:"accessories"`
 	// ServicePlan is the intervals from the owner's manual (#28).
 	ServicePlan []HistoryPlanItem `json:"service_plan"`
+	// TyreSets and TyreSwaps belong to the vehicle (#104).
+	TyreSets  []HistoryTyreSet  `json:"tyre_sets,omitempty"`
+	TyreSwaps []HistoryTyreSwap `json:"tyre_swaps,omitempty"`
 }
 
 // HistoryPlanItem is one item of the vehicle's service plan. CategoryKey is
@@ -134,6 +138,7 @@ type HistoryServiceItem struct {
 	AftermarketPartNumber string  `json:"aftermarket_part_number"`
 	CostCents             *int64  `json:"cost_cents,omitempty"`
 	CostType              string  `json:"cost_type"`
+	Axle                  *string `json:"axle"`
 }
 
 type HistoryService struct {
@@ -220,6 +225,53 @@ type HistoryAccessory struct {
 	Attachments       []HistoryAttachment `json:"attachments"`
 }
 
+// HistoryTyreTread is the latest tread depth measurement on an exported tyre set (#104).
+type HistoryTyreTread struct {
+	MeasuredOn   string   `json:"measured_on"`
+	MinDepthMM   *float64 `json:"min_depth_mm"`
+	FrontLeftMM  *float64 `json:"front_left_mm"`
+	FrontRightMM *float64 `json:"front_right_mm"`
+	RearLeftMM   *float64 `json:"rear_left_mm"`
+	RearRightMM  *float64 `json:"rear_right_mm"`
+	FrontMM      *float64 `json:"front_mm"`
+	RearMM       *float64 `json:"rear_mm"`
+}
+
+// HistoryTyreSet is a tyre and wheel set belonging to the vehicle (#104).
+type HistoryTyreSet struct {
+	ID                int64             `json:"id"`
+	Name              string            `json:"name"`
+	Season            string            `json:"season"`
+	Brand             string            `json:"brand"`
+	Model             string            `json:"model"`
+	SizeFront         string            `json:"size_front"`
+	SizeRear          string            `json:"size_rear"`
+	DotFront          string            `json:"dot_front"`
+	DotRear           string            `json:"dot_rear"`
+	WheelDetails      string            `json:"wheel_details"`
+	StorageLocation   string            `json:"storage_location"`
+	PurchaseDate      *string           `json:"purchase_date"`
+	PurchaseCostCents *int64            `json:"purchase_cost_cents,omitempty"`
+	Retired           bool              `json:"retired"`
+	Mounted           bool              `json:"mounted"`
+	DistanceKm        *int64            `json:"distance_km"`
+	LatestTread       *HistoryTyreTread `json:"latest_tread"`
+	Notes             string            `json:"notes,omitempty"`
+}
+
+// HistoryTyreSwap is a seasonal mount, swap, or unmount event (#104).
+type HistoryTyreSwap struct {
+	ID               int64            `json:"id"`
+	MountedSetID     *int64           `json:"mounted_set_id"`
+	MountedSetName   string           `json:"mounted_set_name"`
+	UnmountedSetID   *int64           `json:"unmounted_set_id"`
+	UnmountedSetName string           `json:"unmounted_set_name"`
+	SwappedOn        string           `json:"swapped_on"`
+	OdometerKm       *int64           `json:"odometer_km"`
+	Hours            []HistoryReading `json:"meter_readings"`
+	Notes            string           `json:"notes,omitempty"`
+}
+
 func ptrI(n sql.NullInt64) *int64 {
 	if !n.Valid {
 		return nil
@@ -241,6 +293,14 @@ func ptrF(n sql.NullFloat64) any {
 		return nil
 	}
 	return n.Float64
+}
+
+func ptrFloat(n sql.NullFloat64) *float64 {
+	if !n.Valid {
+		return nil
+	}
+	v := n.Float64
+	return &v
 }
 
 func attachmentsOf(rows []store.Attachment) []HistoryAttachment {
@@ -355,7 +415,7 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 			cat := cats[it.CategoryID]
 			item := HistoryServiceItem{CategoryKey: cat.key, Category: cat.name, Brand: it.Brand, Specification: it.Specification,
 				QuantityMl: ptrI(it.QuantityMl), QuantityUnit: ptrS(it.QuantityUnit), OEMPartNumber: it.OemPartNumber,
-				AftermarketPartNumber: it.AftermarketPartNumber, CostType: it.CostType}
+				AftermarketPartNumber: it.AftermarketPartNumber, CostType: it.CostType, Axle: ptrS(it.Axle)}
 			if opt.IncludeCosts {
 				item.CostCents = ptrI(it.CostCents)
 			}
@@ -423,6 +483,11 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 			return History{}, err
 		}
 	}
+	if !opt.OmitTyres && s.Tyres != nil {
+		if err := s.addTyres(ctx, vehicleID, opt, &h); err != nil {
+			return History{}, err
+		}
+	}
 	if opt.OmitVehicleIDs {
 		h.Vehicle.VIN, h.Vehicle.LicensePlate = nil, nil
 	}
@@ -469,6 +534,76 @@ func (s *Service) addAccessories(ctx context.Context, q *store.Queries, vehicleI
 			ha.RefundCents = ptrI(a.RefundCents)
 		}
 		h.Accessories = append(h.Accessories, ha)
+	}
+	return nil
+}
+
+func (s *Service) addTyres(ctx context.Context, vehicleID int64, opt ExportOptions, h *History) error {
+	sets, err := s.Tyres.ListSets(ctx, vehicleID)
+	if err != nil {
+		return err
+	}
+	for _, ts := range sets {
+		ht := HistoryTyreSet{
+			ID:              ts.ID,
+			Name:            ts.Name,
+			Season:          ts.Season,
+			Brand:           ts.Brand,
+			Model:           ts.Model,
+			SizeFront:       ts.SizeFront,
+			SizeRear:        ts.SizeRear,
+			DotFront:        ts.DotFront,
+			DotRear:         ts.DotRear,
+			WheelDetails:    ts.WheelDetails,
+			StorageLocation: ts.StorageLocation,
+			PurchaseDate:    ptrS(ts.PurchaseDate),
+			Retired:         ts.Retired == 1,
+			Mounted:         ts.Mounted,
+			DistanceKm:      ts.DistanceKm,
+		}
+		if opt.IncludeCosts {
+			ht.PurchaseCostCents = ptrI(ts.PurchaseCostCents)
+		}
+		if opt.IncludeNotes {
+			ht.Notes = ts.Notes
+		}
+		if ts.LatestTread != nil {
+			m := ts.LatestTread
+			ht.LatestTread = &HistoryTyreTread{
+				MeasuredOn:   m.MeasuredOn,
+				MinDepthMM:   m.MinDepthMM(),
+				FrontLeftMM:  ptrFloat(m.FrontLeftMm),
+				FrontRightMM: ptrFloat(m.FrontRightMm),
+				RearLeftMM:   ptrFloat(m.RearLeftMm),
+				RearRightMM:  ptrFloat(m.RearRightMm),
+				FrontMM:      ptrFloat(m.FrontMm),
+				RearMM:       ptrFloat(m.RearMm),
+			}
+		}
+		h.TyreSets = append(h.TyreSets, ht)
+	}
+	swaps, err := s.Tyres.ListSwaps(ctx, vehicleID)
+	if err != nil {
+		return err
+	}
+	for _, sw := range swaps {
+		hs := HistoryTyreSwap{
+			ID:               sw.ID,
+			MountedSetID:     ptrI(sw.MountedSetID),
+			MountedSetName:   sw.MountedSetName,
+			UnmountedSetID:   ptrI(sw.UnmountedSetID),
+			UnmountedSetName: sw.UnmountedSetName,
+			SwappedOn:        sw.SwappedOn,
+			OdometerKm:       ptrI(sw.OdometerKm),
+			Hours:            []HistoryReading{},
+		}
+		if sw.HourMeterID.Valid && sw.HoursTenths.Valid {
+			hs.Hours = readingsOf([]vehicles.HoursReading{{MeterID: sw.HourMeterID.Int64, HoursTenths: sw.HoursTenths.Int64}})
+		}
+		if opt.IncludeNotes {
+			hs.Notes = sw.Notes
+		}
+		h.TyreSwaps = append(h.TyreSwaps, hs)
 	}
 	return nil
 }
@@ -638,7 +773,11 @@ func WriteCSV(w io.Writer, h History) error {
 		km := kmCol(s.OdometerKm, s.OdometerRecorded)
 		for _, it := range s.Items {
 			q, unit := qty(it.QuantityMl, it.QuantityUnit)
-			if err := write([]string{"service", s.Date, km, "", it.Category, it.Brand, it.Specification,
+			cat := it.Category
+			if it.Axle != nil && *it.Axle != "" {
+				cat += " (" + *it.Axle + ")"
+			}
+			if err := write([]string{"service", s.Date, km, "", cat, it.Brand, it.Specification,
 				q, unit, it.OEMPartNumber, it.AftermarketPartNumber, money(it.CostCents), it.CostType, "", s.Notes}, s.MeterReadings); err != nil {
 				return err
 			}
@@ -690,6 +829,47 @@ func WriteCSV(w io.Writer, h History) error {
 				"", "", a.PartNumber, "", money(refund), "parts", "removed", ""}, a.RemovedHours); err != nil {
 				return err
 			}
+		}
+	}
+	for _, ts := range h.TyreSets {
+		status := "stored"
+		if ts.Mounted {
+			status = "mounted"
+		} else if ts.Retired {
+			status = "retired"
+		}
+		var specParts []string
+		if ts.Season != "" {
+			specParts = append(specParts, ts.Season)
+		}
+		if ts.SizeFront != "" || ts.SizeRear != "" {
+			if ts.SizeRear != "" && ts.SizeRear != ts.SizeFront {
+				specParts = append(specParts, ts.SizeFront+" / "+ts.SizeRear)
+			} else if ts.SizeFront != "" {
+				specParts = append(specParts, ts.SizeFront)
+			} else {
+				specParts = append(specParts, ts.SizeRear)
+			}
+		}
+		if err := write([]string{"tyre_set", strOr(ts.PurchaseDate), "", ts.Name, ts.Model, ts.Brand, strings.Join(specParts, " · "),
+			"", "", "", "", money(ts.PurchaseCostCents), "parts", status, ts.Notes}, nil); err != nil {
+			return err
+		}
+	}
+	for _, sw := range h.TyreSwaps {
+		title := sw.MountedSetName
+		unmounted := ""
+		status := "mounted"
+		if title == "" {
+			title = sw.UnmountedSetName
+			status = "unmounted"
+		} else if sw.UnmountedSetName != "" {
+			unmounted = sw.UnmountedSetName
+			status = "swapped"
+		}
+		if err := write([]string{"tyre_swap", sw.SwappedOn, intOr(sw.OdometerKm), title, unmounted, "", "",
+			"", "", "", "", "", "", status, sw.Notes}, sw.Hours); err != nil {
+			return err
 		}
 	}
 	cw.Flush()

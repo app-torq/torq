@@ -16,6 +16,7 @@ import { BRAND } from '../../lib/brand'
 import { useSession } from '../../app/session'
 import { entryReading } from '../vehicles/readings'
 import { motorcycleSpecLines, partsSpecLines, suspensionSpecLines } from '../vehicles/specLines'
+import { tyreSetDetails, tyreSetTitle, tyreSwapSetsLine, tyreTreadLine } from './tyreLines'
 import { intervalText } from '../reminders/dueText'
 import { useCan } from '../../lib/permissions'
 
@@ -27,7 +28,7 @@ import { useCan } from '../../lib/permissions'
 export function HistoryPrintPage() {
   const { id } = useParams()
   const vehicleId = Number(id)
-  const { t } = useTranslation(['reports', 'vehicles', 'specs', 'service', 'repairs', 'accessories', 'reminders'])
+  const { t } = useTranslation(['reports', 'vehicles', 'specs', 'service', 'repairs', 'accessories', 'tyres', 'reminders'])
   const fmt = useFormat()
   const errorText = useErrorText()
   const [costs, setCosts] = useState(true)
@@ -185,12 +186,15 @@ export function HistoryPrintPage() {
                     {l.total_cents !== undefined && <span className="tabular-nums">{fmt.money(l.total_cents)}</span>}
                   </div>
                   <ul className="ml-4 list-disc">
-                    {l.items.map((it, i) => (
-                      <li key={i}>
-                        {[it.category, it.brand, it.specification, it.quantity_ml !== null && it.quantity_unit ? fmt.quantity(it.quantity_ml, it.quantity_unit) : null, it.oem_part_number, it.aftermarket_part_number].filter(Boolean).join(' · ')}
-                        {it.cost_cents !== undefined && it.cost_cents !== null && <span className="tabular-nums"> — {fmt.money(it.cost_cents)}</span>}
-                      </li>
-                    ))}
+                    {l.items.map((it, i) => {
+                      const cat = it.axle ? `${it.category} (${t(`service:axle.${it.axle}`)})` : it.category
+                      return (
+                        <li key={i}>
+                          {[cat, it.brand, it.specification, it.quantity_ml !== null && it.quantity_unit ? fmt.quantity(it.quantity_ml, it.quantity_unit) : null, it.oem_part_number, it.aftermarket_part_number].filter(Boolean).join(' · ')}
+                          {it.cost_cents !== undefined && it.cost_cents !== null && <span className="tabular-nums"> — {fmt.money(it.cost_cents)}</span>}
+                        </li>
+                      )
+                    })}
                   </ul>
                   {l.notes && <p className="mt-1 whitespace-pre-wrap text-zinc-400 print:text-black">{l.notes}</p>}
                 </div>
@@ -276,6 +280,45 @@ export function HistoryPrintPage() {
                   {a.notes && <p className="mt-1 whitespace-pre-wrap text-zinc-400 print:text-black">{a.notes}</p>}
                 </div>
               ))}
+            </div>
+          </section>}
+
+          {h.tyre_sets && h.tyre_sets.length > 0 && <section>
+            <h2 className="mb-2 text-base font-semibold">{t('history.tyreSets')}</h2>
+            <div className="space-y-3">
+              {h.tyre_sets.map((ts) => {
+                const details = tyreSetDetails(ts, h.vehicle.has_odometer, h.vehicle.odometer_unit, fmt, t)
+                const tread = tyreTreadLine(ts.latest_tread, fmt, t)
+                return (
+                  <div key={ts.id} className="break-inside-avoid border-b border-zinc-800 pb-2 print:border-gray-400">
+                    <div className="flex justify-between gap-3 font-medium">
+                      <span>{tyreSetTitle(ts, t)}</span>
+                      {ts.purchase_cost_cents != null && <span className="tabular-nums">{fmt.money(ts.purchase_cost_cents)}</span>}
+                    </div>
+                    {details && <p>{details}</p>}
+                    {tread && <p>{tread}</p>}
+                    {ts.notes && <p className="mt-1 whitespace-pre-wrap text-zinc-400 print:text-black">{ts.notes}</p>}
+                  </div>
+                )
+              })}
+            </div>
+          </section>}
+
+          {h.tyre_swaps && h.tyre_swaps.length > 0 && <section>
+            <h2 className="mb-2 text-base font-semibold">{t('history.tyreSwaps')}</h2>
+            <div className="space-y-3">
+              {h.tyre_swaps.map((sw) => {
+                const setsLine = tyreSwapSetsLine(sw, t)
+                return (
+                  <div key={sw.id} className="break-inside-avoid border-b border-zinc-800 pb-2 print:border-gray-400">
+                    <div className="font-medium">
+                      {[fmt.date(sw.swapped_on), entryReading(fmt, h.vehicle.odometer_unit, sw.odometer_km, sw.odometer_km !== null, sw.meter_readings)].filter(Boolean).join(' · ')}
+                    </div>
+                    {setsLine && <p>{setsLine}</p>}
+                    {sw.notes && <p className="mt-1 whitespace-pre-wrap text-zinc-400 print:text-black">{sw.notes}</p>}
+                  </div>
+                )
+              })}
             </div>
           </section>}
         </article>

@@ -11,7 +11,7 @@ import (
 // never depends on the app: values that can be null become null, numbers
 // that can't become 0, texts "" and lists empty.
 type visibility struct {
-	costs, notes, attachments, vehicleIDs, reminders, repairs, serviceLogs, reports, accessories bool
+	costs, notes, attachments, vehicleIDs, reminders, repairs, serviceLogs, reports, accessories, tyres bool
 }
 
 // visibilityOf reads the role from the request context. Without a signed-in
@@ -19,7 +19,7 @@ type visibility struct {
 func visibilityOf(ctx context.Context) visibility {
 	u, ok := auth.UserFrom(ctx)
 	if !ok {
-		return visibility{true, true, true, true, true, true, true, true, true}
+		return visibility{true, true, true, true, true, true, true, true, true, true}
 	}
 	return visibilityFor(u.Access)
 }
@@ -30,7 +30,7 @@ func visibilityFor(a auth.Access) visibility {
 		costs: a.Can(auth.PermCostsView), notes: a.Can(auth.PermNotesView), attachments: a.Can(auth.PermAttachmentsView),
 		vehicleIDs: a.Can(auth.PermVehicleIDsView), reminders: a.Can(auth.PermRemindersView), repairs: a.Can(auth.PermRepairsView),
 		serviceLogs: a.Can(auth.PermServiceLogsView), reports: a.Can(auth.PermReportsView),
-		accessories: a.Can(auth.PermAccessoriesView),
+		accessories: a.Can(auth.PermAccessoriesView), tyres: a.Can(auth.PermTyresView),
 	}
 }
 
@@ -58,6 +58,30 @@ func (v visibility) accessory(j *accessoryJSON) {
 	}
 	if !v.attachments && j.Attachments != nil {
 		j.Attachments = []attachmentJSON{}
+	}
+}
+
+func (v visibility) tyreSet(j *tyreSetJSON) {
+	if !v.costs {
+		j.PurchaseCostCents = nil
+	}
+	if !v.notes {
+		j.Notes = ""
+	}
+	if j.LatestTread != nil {
+		v.tyreTread(j.LatestTread)
+	}
+}
+
+func (v visibility) tyreSwap(j *tyreSwapJSON) {
+	if !v.notes {
+		j.Notes = ""
+	}
+}
+
+func (v visibility) tyreTread(j *tyreTreadJSON) {
+	if !v.notes {
+		j.Notes = ""
 	}
 }
 

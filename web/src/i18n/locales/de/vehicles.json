@@ -53,6 +53,7 @@
     "reminders": "Erinnerungen",
     "repairs": "Reparaturen",
     "accessories": "Zubehör",
+    "tyres": "Reifen",
     "history": "Historie"
   },
   "actions": {
@@ -213,7 +214,8 @@
       "include_costs": "Kosten",
       "include_license_plate": "Kennzeichen",
       "include_vin": "FIN",
-      "include_accessories": "Zubehör"
+      "include_accessories": "Zubehör",
+      "include_tyres": "Reifensätze"
     },
     "lastOpened": "Zuletzt geöffnet {{date}}",
     "neverOpened": "Noch nicht geöffnet",

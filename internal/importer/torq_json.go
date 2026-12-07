@@ -313,6 +313,7 @@ func (s *Service) CommitTorqJSON(ctx context.Context, doc reports.History, opt T
 
 type resolvedServiceItem struct {
 	categoryID            int64
+	axle                  string
 	brand                 string
 	specification         string
 	quantityMl            *int64
@@ -360,13 +361,24 @@ func (s *Service) insertTorqServiceLog(
 		return err
 	}
 
+	type catAxleKey struct {
+		catID int64
+		axle  string
+	}
 	var merged []resolvedServiceItem
-	indexByCat := make(map[int64]int, len(sl.Items))
+	indexByCat := make(map[catAxleKey]int, len(sl.Items))
 	for _, it := range sl.Items {
 		isFluid := it.CostType == servicelog.CostFluids || it.QuantityMl != nil
 		cat, _, err := resolver.resolveOrCreate(ctx, q, it.CategoryKey, it.Category, isFluid)
 		if err != nil {
 			return err
+		}
+		axle := ""
+		if it.Axle != nil {
+			a := strings.TrimSpace(*it.Axle)
+			if a == servicelog.AxleBoth || a == servicelog.AxleFront || a == servicelog.AxleRear {
+				axle = a
+			}
 		}
 		costType := strings.TrimSpace(it.CostType)
 		if costType == "" {
@@ -389,7 +401,8 @@ func (s *Service) insertTorqServiceLog(
 		oem := strings.TrimSpace(it.OEMPartNumber)
 		am := strings.TrimSpace(it.AftermarketPartNumber)
 
-		if idx, exists := indexByCat[cat.ID]; exists {
+		key := catAxleKey{catID: cat.ID, axle: axle}
+		if idx, exists := indexByCat[key]; exists {
 			existing := &merged[idx]
 			if spec != "" {
 				if existing.specification == "" {
@@ -424,9 +437,10 @@ func (s *Service) insertTorqServiceLog(
 			v := *it.CostCents
 			costCopy = &v
 		}
-		indexByCat[cat.ID] = len(merged)
+		indexByCat[key] = len(merged)
 		merged = append(merged, resolvedServiceItem{
 			categoryID:            cat.ID,
+			axle:                  axle,
 			brand:                 brand,
 			specification:         spec,
 			quantityMl:            it.QuantityMl,
@@ -456,6 +470,7 @@ func (s *Service) insertTorqServiceLog(
 			CostCents:             nullInt(it.costCents),
 			CostType:              it.costType,
 			SortOrder:             int64(i + 1),
+			Axle:                  sql.NullString{String: it.axle, Valid: it.axle != ""},
 		}); err != nil {
 			return err
 		}
