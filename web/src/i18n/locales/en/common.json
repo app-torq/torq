@@ -150,5 +150,6 @@
     "dmy": "DD.MM.YYYY",
     "mdy": "MM/DD/YYYY",
     "ymd": "YYYY-MM-DD"
-  }
+  },
+  "markdownHint": "Markdown: **bold**, *italic*, ~~strikethrough~~, lists, `code`"
 }

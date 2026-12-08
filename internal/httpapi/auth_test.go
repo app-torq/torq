@@ -366,6 +366,17 @@ func TestTokenExpirySlides(t *testing.T) {
 	app.errorCode(http.MethodGet, "/auth/me", nil, http.StatusUnauthorized)
 }
 
+func TestInstanceMarkdown(t *testing.T) {
+	cfg := newEnv(t).cfg
+	cfg.Markdown = true
+	e := newEnvWithConfig(t, cfg)
+	var info map[string]any
+	e.client().call(http.MethodGet, "/instance", nil, http.StatusOK, &info)
+	if info["markdown"] != true {
+		t.Errorf("markdown = %v, want true", info["markdown"])
+	}
+}
+
 func TestInstance(t *testing.T) {
 	e := newEnv(t)
 	var info map[string]any
@@ -378,6 +389,7 @@ func TestInstance(t *testing.T) {
 		"password_reset":  false,
 		"invitations":     false,
 		"local_sign_in":   true,
+		"markdown":        false,
 	}
 	for k, v := range want {
 		if info[k] != v {

@@ -39,6 +39,9 @@ type Config struct {
 	// CatalogOnlineUpdates lets admins refresh the vehicle catalog from its
 	// upstream sources (Constitution VII); lookups always stay offline.
 	CatalogOnlineUpdates bool
+	// Markdown tells clients to render notes and long text fields as basic
+	// Markdown (#147); the API always stores and returns the raw text.
+	Markdown bool
 	// GeminiAPIKey and TavilyAPIKey enable the optional spec-sheet auto-fill
 	// (Tavily web search, Gemini extraction); the feature is off unless both
 	// are set.
@@ -185,6 +188,13 @@ func Load(getenv func(string) string) (Config, error) {
 		cfg.CatalogOnlineUpdates = v == "true"
 	default:
 		return Config{}, fmt.Errorf("TORQ_CATALOG_ONLINE_UPDATES must be true or false, got %q", v)
+	}
+
+	switch v := strings.ToLower(get("TORQ_MARKDOWN", "false")); v {
+	case "true", "false":
+		cfg.Markdown = v == "true"
+	default:
+		return Config{}, fmt.Errorf("TORQ_MARKDOWN must be true or false, got %q", v)
 	}
 
 	switch v := strings.ToLower(get("TORQ_DEMO_MODE", "false")); v {

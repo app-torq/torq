@@ -103,6 +103,20 @@ func TestLoadDemoModeDisablesUploads(t *testing.T) {
 	}
 }
 
+func TestLoadMarkdown(t *testing.T) {
+	cfg, err := Load(env(nil))
+	if err != nil || cfg.Markdown {
+		t.Fatalf("off by default: %v %v", cfg.Markdown, err)
+	}
+	cfg, err = Load(env(map[string]string{"TORQ_MARKDOWN": "TRUE"}))
+	if err != nil || !cfg.Markdown {
+		t.Fatalf("got %v %v", cfg.Markdown, err)
+	}
+	if _, err := Load(env(map[string]string{"TORQ_MARKDOWN": "yes"})); err == nil {
+		t.Fatal("want error for invalid value")
+	}
+}
+
 func TestLoadSMTP(t *testing.T) {
 	cfg, err := Load(env(nil))
 	if err != nil || cfg.SMTP != nil {

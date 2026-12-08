@@ -16,6 +16,7 @@ import { SelectField, TextAreaField } from '../../components/Field'
 import { NumberField } from '../../components/NumberField'
 import { ErrorBanner } from '../../components/ui'
 import { categoryLabel, useCategories } from '../service-log/hooks'
+import { useMarkdownHint } from '../../components/RichText'
 
 /** How many of the vehicle's service entries the link picker offers (the list endpoint's maximum). */
 const SERVICE_LOG_LIMIT = 200
@@ -38,6 +39,7 @@ export function SwapDialog(props: SwapDialogProps) {
 
 function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initialMountedSetId, initialUnmountedSetId }: SwapDialogProps) {
   const { t } = useTranslation('tyres')
+  const markdownHint = useMarkdownHint()
   const { user } = useSession()
   const nf = user.number_format
   const qc = useQueryClient()
@@ -235,6 +237,7 @@ function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initial
             onChange={setNotes}
             placeholder={t('swaps.notesPlaceholder')}
             error={fe.notes}
+            hint={markdownHint}
             rows={3}
             optional
           />

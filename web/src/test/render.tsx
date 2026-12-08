@@ -14,7 +14,7 @@ export const testSession: Session = {
     volume_unit: 'l', torque_unit: 'nm', pressure_unit: 'bar', displacement_unit: 'cc', length_unit: 'mm', priority_display: 'both', card_tag_limit: 3, disabled: false, oidc: null, has_password: true,
   },
   instance: {
-    api_version: 1, max_upload_mb: 25, version: 'test', demo_mode: false, token_auth: true, spec_autofill: false, public_links: true, passkeys: false, legal: null, email_available: false, password_reset: false, invitations: false, oidc: null, local_sign_in: true,
+    api_version: 1, max_upload_mb: 25, version: 'test', demo_mode: false, token_auth: true, spec_autofill: false, public_links: true, passkeys: false, legal: null, email_available: false, password_reset: false, invitations: false, oidc: null, local_sign_in: true, markdown: false,
     branding: { name: '', logo_url: null, contact: { address: '', phone: '', email: '', website: '' } },
   },
 }

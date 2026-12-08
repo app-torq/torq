@@ -210,6 +210,8 @@ export interface InstanceInfo {
   oidc: { label: string | null } | null
   /** False when only administrators may sign in with a password or passkey (API level 20). */
   local_sign_in: boolean
+  /** Notes and long text fields render basic Markdown (TORQ_MARKDOWN, #147); they are stored raw either way. */
+  markdown: boolean
 }
 
 /** One extra footer link, label as entered. */

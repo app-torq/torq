@@ -728,7 +728,15 @@ corrected or deleted.
 - **History export:** `tyre_sets` carry `wheels_cost_cents` and `total_cents` (only with costs, `total_cents` only when
   either cost is set) and `attachments`. Public share links still show neither costs nor files of tyre sets.
 
-## Errors
+### Markdown in text fields (API level 31)
+
+- **`instance.markdown` (#147):** `true` when the operator set `TORQ_MARKDOWN=true`. Clients then render notes and
+  long descriptions as basic Markdown: bold (`**`), italic (`*` or `_`), strikethrough (`~~`), numbered (`1.`) and
+  bulleted (`-`, `*`) lists, inline code and fenced code blocks. Raw HTML, links and images are not rendered.
+- Nothing changes on the server: text is validated, stored and returned exactly as typed, with the flag on or off.
+- Rendered fields: `notes` of service entries, accessories, tyre sets, tyre swaps and tread measurements; `symptom`,
+  `root_cause` and `procedure_notes` of repair projects; `note` of work log entries. Short fields (titles, names,
+  captions) stay plain text.
 
 Errors are JSON with a dotted code and never prose, so each client translates them:
 

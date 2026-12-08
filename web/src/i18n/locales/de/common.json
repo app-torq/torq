@@ -150,5 +150,6 @@
     "dmy": "TT.MM.JJJJ",
     "mdy": "MM/TT/JJJJ",
     "ymd": "JJJJ-MM-TT"
-  }
+  },
+  "markdownHint": "Markdown: **fett**, *kursiv*, ~~durchgestrichen~~, Listen, `Code`"
 }

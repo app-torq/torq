@@ -217,6 +217,9 @@ type instanceInfo struct {
 	// LocalSignIn is false when only administrators may sign in with a
 	// password or passkey.
 	LocalSignIn bool `json:"local_sign_in"`
+	// Markdown tells clients to render notes and long text fields as basic
+	// Markdown (TORQ_MARKDOWN, #147); the API always returns the raw text.
+	Markdown bool `json:"markdown"`
 }
 
 // instanceInfo includes the contact details only for signed-in users.
@@ -237,6 +240,7 @@ func (s *Server) instanceInfo(ctx context.Context, signedIn bool) (instanceInfo,
 		PasswordReset: s.notify.PasswordResetAvailableFrom(c),
 		Invitations:   !s.Config.DemoMode && s.notify.InvitationsAvailableFrom(c),
 		OIDC:          s.oidcInfo(), LocalSignIn: !s.Config.LocalSignInAdminsOnly,
+		Markdown: s.Config.Markdown,
 	}, nil
 }
 

@@ -9227,6 +9227,7 @@ components:
         - branding
         - demo_mode
         - email_available
+        - markdown
         - max_upload_mb
         - public_links
         - passkeys
@@ -9256,6 +9257,9 @@ components:
           oneOf:
             - $ref: "#/components/schemas/LegalLinks"
             - type: "null"
+        markdown:
+          type: boolean
+          description: "Clients render notes and long text fields as basic Markdown (TORQ_MARKDOWN): bold (**), italic (* or _), strikethrough (~~), numbered (1.) and bulleted (- or *) lists, inline code and fenced code blocks; no raw HTML, links or images. Text fields are always stored and returned as typed. API level 31."
         email_available:
           type: boolean
           description: "Users can get notification mail: an administrator set up a mail server and switched email on. API level 16."

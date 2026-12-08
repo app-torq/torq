@@ -32,6 +32,7 @@ import { WorkLogSection } from './WorkLogSection'
 import { BackLink } from '../../components/BackLink'
 import { canOn, useCan } from '../../lib/permissions'
 import { entryReading } from '../vehicles/readings'
+import { RichText, useMarkdownHint } from '../../components/RichText'
 
 export function RepairDetailPage() {
   const { id } = useParams()
@@ -170,7 +171,7 @@ export function RepairDetailPage() {
       </div>
 
       {seesNotes && <Card title={t('sections.procedure')}>
-        {r.procedure_notes ? <p className="whitespace-pre-wrap text-sm text-zinc-200">{r.procedure_notes}</p> : <p className="text-sm text-zinc-400">{none}</p>}
+        {r.procedure_notes ? <RichText text={r.procedure_notes} className="text-sm text-zinc-200" /> : <p className="text-sm text-zinc-400">{none}</p>}
       </Card>}
 
       <WorkLogSection repair={r} canEdit={canEdit} />
@@ -206,7 +207,7 @@ function Section({ label, text }: { label: string; text: string }) {
   return (
     <div>
       <div className="text-xs uppercase tracking-wide text-zinc-400">{label}</div>
-      <p className="mt-1 whitespace-pre-wrap text-zinc-200">{text || <span className="text-zinc-400">{t('state.none')}</span>}</p>
+      {text ? <RichText text={text} className="mt-1 text-zinc-200" /> : <p className="mt-1 text-zinc-400">{t('state.none')}</p>}
     </div>
   )
 }
@@ -216,6 +217,7 @@ let torqueKey = 1
 
 function EditRepairDialog({ repair, unit, onClose }: { repair: Repair; unit: DistanceUnit; onClose: () => void }) {
   const { t } = useTranslation('repairs')
+  const markdownHint = useMarkdownHint()
   const seesNotes = useCan('notes.view')
   const { user } = useSession()
   const nf = user.number_format
@@ -315,10 +317,10 @@ function EditRepairDialog({ repair, unit, onClose }: { repair: Repair; unit: Dis
             </>
           )}
         </div>
-        <TextAreaField label={t('fields.symptom')} value={symptom} onChange={setSymptom} error={fe.symptom} rows={3} optional />
+        <TextAreaField label={t('fields.symptom')} value={symptom} onChange={setSymptom} error={fe.symptom} hint={markdownHint} rows={3} optional />
         <FaultCodeInput value={codes} onChange={setCodes} />
-        <TextAreaField label={t('fields.rootCause')} value={rootCause} onChange={setRootCause} error={fe.root_cause} rows={2} optional />
-        {seesNotes && <TextAreaField label={t('fields.procedure')} value={procedure} onChange={setProcedure} error={fe.procedure_notes} rows={8} optional />}
+        <TextAreaField label={t('fields.rootCause')} value={rootCause} onChange={setRootCause} error={fe.root_cause} hint={markdownHint} rows={2} optional />
+        {seesNotes && <TextAreaField label={t('fields.procedure')} value={procedure} onChange={setProcedure} error={fe.procedure_notes} hint={markdownHint} rows={8} optional />}
         <TextAreaField label={t('fields.specialTools')} value={tools} onChange={setTools} hint={t('fields.specialToolsHint')} error={fe.special_tools} rows={3} optional />
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-zinc-300">{t('fields.torqueSpecs')}</legend>
