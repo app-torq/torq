@@ -1,24 +1,30 @@
 # Deploying torq to a VPS
 
-Pushes to `main` run CI checks only (lint, tests, container and e2e suite) and update a draft **Release PR**
-via `release-please`. Merging the Release PR tags the release, builds and attests the multi-arch image, and
-stages `ghcr.io/<owner>/torq:<version>` (and `:sha-<commit>`) behind the protected `release` environment.
-Publishing the GitHub Release promotes `:<version>` to `:latest` and rolls it out on your server:
+Pushes to `main` run CI checks only (lint, tests, container and e2e suite) and open or update a **Release PR**
+via `release-please`. Merging the Release PR creates a **draft** GitHub Release; after approval in the
+protected `release` environment, `stage-release` builds and attests the multi-arch image from the merged commit
+and stages `ghcr.io/<owner>/torq:<version>` (and `:sha-<commit>`). Publishing the GitHub Release creates the
+release tag (unless you pushed a signed one), promotes `:<version>` to `:latest` and rolls it out on your server:
 
 ```
 git push (main) ─▶ CI: lint, tests, container + e2e checks
                     └▶ release-please: opens/updates Release PR
 
-merge Release PR ─▶ stage-release (env: release): multi-arch image :<version> + :sha-<commit>,
-                    build provenance attestation, draft GitHub Release + openapi.yaml
+merge Release PR ─▶ release-please: draft GitHub Release vX.Y.Z (no tag yet)
+                    └▶ stage-release (env: release, needs approval): multi-arch image :<version> + :sha-<commit>
+                       from the merged commit, build provenance attestation, openapi.yaml on the draft
 
-publish release ─▶ promote-latest: tags :<version> as :latest
+(optional) push a signed tag vX.Y.Z on the merged commit
+
+publish release ─▶ GitHub creates the tag vX.Y.Z if it doesn't exist yet
+                 ─▶ promote-latest: tags :<version> as :latest
                     └▶ deploy (env: production): SSH to the VPS → docker compose pull && up -d → wait until healthy
 
 browser ─▶ https://torq.<your-domain> ─▶ Cloudflare ─▶ tunnel (cloudflared on the VPS) ─▶ torq
 ```
 
-Images report their version from the release tag (for example `v1.29.0`). Release candidate tags
+Images report their version from the release tag (for example `v1.29.0`); the image tags themselves have no
+`v` (`:1.29.0`). Release candidate tags
 (`v1.29.0-rc.1`) publish and attest `:<version>` and `:preview` for testing, but never `:latest`, and
 nothing is deployed.
 
@@ -114,17 +120,38 @@ Check the `ssh-keyscan` fingerprint against the one in your provider's console (
 
 Staging and deployment use two GitHub environments:
 
-- **release**: gates `stage-release` when a Release PR is merged (configure required reviewers or branch
-  protection under **Settings → Environments → release**).
+- **release**: gates `stage-release` when a Release PR is merged. Add required reviewers under
+  **Settings → Environments → release**; without them the job runs right away. Limit it to the `main` branch.
 - **production**: gates `deploy` when a release is published (GitHub creates it on the first run; add required
   reviewers under **Settings → Environments → production** if you want to approve each rollout).
 
 The VPS pulls the image with the workflow's short-lived token and logs out afterwards, so the image can
 stay private and no registry credential is stored on the server.
 
-## 6. First deployment
+## 6. Releasing
 
-Merge a Release PR and publish the resulting GitHub Release. When the **deploy** job is green, open
+1. Merge the Release PR (`chore(main): release X.Y.Z`). release-please creates a draft GitHub Release.
+2. Approve the `release` environment in GitHub Actions and wait for `stage-release` to push `:<version>`.
+3. Optional, for a signed tag: tag the merged Release PR commit and push it before publishing, so GitHub
+   uses your tag instead of creating an unsigned one:
+
+   ```sh
+   git fetch origin && git tag -s vX.Y.Z -m vX.Y.Z origin/main && git push origin vX.Y.Z
+   ```
+
+   Pushing a release tag (without `-rc.`) starts no workflow. Check that `origin/main` is still the Release
+   PR commit, or tag that commit's hash.
+4. Edit the draft's notes and publish it. `release.yml` promotes `:<version>` to `:latest`, attaches
+   `openapi.yaml` and deploys.
+
+Squash merges take the pull request title as the commit subject, so the Conventional Commit prefix in the
+title (`feat:`, `fix:`) is what release-please sees. A merged commit without a prefix doesn't count towards
+a release; add a `BEGIN_COMMIT_OVERRIDE` … `END_COMMIT_OVERRIDE` block with the right message to the merged
+pull request's description and rerun the release-please workflow.
+
+## 7. First deployment
+
+Merge a Release PR and publish the resulting GitHub Release, as above. When the **deploy** job is green, open
 `https://torq.<your-domain>` and create the first administrator account. Do this right away: until an
 admin exists, anyone who reaches the URL can create it.
 

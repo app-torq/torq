@@ -58,7 +58,7 @@ This creates the user `demo` / `password123` (as long as the instance has no use
 
 ## Conventions
 
-- Pull request titles merged to `main` use [Conventional Commit](https://www.conventionalcommits.org/) prefixes (`feat:`, `fix:`, `chore:`, `docs:`, etc.) so release automation can compute the next version and changelog.
+- Pull request titles merged to `main` use [Conventional Commit](https://www.conventionalcommits.org/) prefixes (`feat:`, `fix:`, `chore:`, `docs:`, etc.) so release automation can compute the next version and changelog. Pull requests are squash-merged with the title as the commit subject.
 - Every user-facing string goes through i18n, in English and German. `make check` fails on missing keys.
 - Schema changes need a new migration; migrations never change after release.
 - Values are stored and sent in metric units. Convert only where a value is shown or typed: `web/src/lib/units.ts` and `format.ts` in the web app (a vehicle's distances use its `odometer_unit`), `i18n.Locale.Distance` for webhook text. See [Units and formats](https://docs.torq-app.tech/docs/garage/units-and-formats).
