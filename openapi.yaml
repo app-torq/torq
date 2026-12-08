@@ -11272,6 +11272,8 @@ components:
         - category_applies
         - reminder
         - parts
+        - last_done
+        - next_due
       properties:
         id:
           type: integer
@@ -11308,6 +11310,85 @@ components:
             - $ref: "#/components/schemas/ServiceItemParts"
             - type: "null"
           description: "The parts the item uses, filled into new service entry items; null when the item has no parts. API level 25."
+        last_done:
+          oneOf:
+            - $ref: "#/components/schemas/ServicePlanLastDone"
+            - type: "null"
+          description: "The latest service entry of the vehicle with an item in this category; null when the work was never logged. API level 30."
+        next_due:
+          oneOf:
+            - $ref: "#/components/schemas/ServicePlanNextDue"
+            - type: "null"
+          description: "When the item is due next, counted from last_done with the item's intervals; null when last_done is null or none of the intervals can be counted from it (e.g. only a distance interval and the entry recorded no odometer). API level 30."
+    ServicePlanLastDone:
+      type: object
+      description: "API level 30."
+      required:
+        - service_log_id
+        - date
+        - odometer_km
+        - hours
+      properties:
+        service_log_id:
+          type: integer
+        date:
+          type: string
+          description: "The entry's service date (YYYY-MM-DD)."
+        odometer_km:
+          type:
+            - integer
+            - "null"
+          description: "The entry's odometer reading; null when the vehicle has no odometer or the entry recorded none."
+        hours:
+          type:
+            - number
+            - "null"
+          description: "The entry's reading of the vehicle's first hour meter; null when the vehicle has no hour meter or the entry has no reading for it."
+    ServicePlanNextDue:
+      type: object
+      description: "Due points are null for intervals that are not set or can't be counted from last_done. Remaining values are negative when overdue. API level 30."
+      required:
+        - odometer_km
+        - date
+        - hours
+        - remaining_km
+        - remaining_days
+        - remaining_hours
+        - state
+      properties:
+        odometer_km:
+          type:
+            - integer
+            - "null"
+          description: "Odometer reading the item is due at."
+        date:
+          type:
+            - string
+            - "null"
+          description: "Date the item is due (YYYY-MM-DD)."
+        hours:
+          type:
+            - number
+            - "null"
+          description: "Reading of the vehicle's first hour meter the item is due at."
+        remaining_km:
+          type:
+            - integer
+            - "null"
+          description: "Distance left from the vehicle's current odometer."
+        remaining_days:
+          type:
+            - integer
+            - "null"
+          description: "Days left from today."
+        remaining_hours:
+          type:
+            - number
+            - "null"
+          description: "Hours left from the meter's current reading."
+        state:
+          type: string
+          description: "upcoming, due_soon or overdue, with the leads new reminders get (1,000 km and 30 days, less for shorter intervals; a tenth of the hours interval). The list may grow."
     ServicePlanReminder:
       type: object
       required:

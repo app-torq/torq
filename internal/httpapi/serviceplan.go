@@ -33,6 +33,27 @@ type planItemJSON struct {
 	Reminder          *planReminderJSON `json:"reminder"`
 	// Added in API level 25 (#102): null when the item has no parts.
 	Parts *serviceItemPartsJSON `json:"parts"`
+	// Added in API level 30 (#131): null when the work was never logged,
+	// or (next_due) when no interval can be counted from it.
+	LastDone *planLastDoneJSON `json:"last_done"`
+	NextDue  *planNextDueJSON  `json:"next_due"`
+}
+
+type planLastDoneJSON struct {
+	ServiceLogID int64    `json:"service_log_id"`
+	Date         string   `json:"date"`
+	OdometerKm   *int64   `json:"odometer_km"`
+	Hours        *float64 `json:"hours"`
+}
+
+type planNextDueJSON struct {
+	OdometerKm     *int64   `json:"odometer_km"`
+	Date           *string  `json:"date"`
+	Hours          *float64 `json:"hours"`
+	RemainingKm    *int64   `json:"remaining_km"`
+	RemainingDays  *int64   `json:"remaining_days"`
+	RemainingHours *float64 `json:"remaining_hours"`
+	State          string   `json:"state"`
 }
 
 // planPartsInput is a plan item's parts in a request; every field is
@@ -61,6 +82,15 @@ func toPlanJSON(items []reminders.PlanItem) map[string]any {
 		if parts := servicelog.PlanParts(it.ServicePlanItem); !parts.Empty() {
 			pj := toServiceItemPartsJSON(parts)
 			j.Parts = &pj
+		}
+		if l := it.LastDone; l != nil {
+			j.LastDone = &planLastDoneJSON{ServiceLogID: l.ServiceLogID, Date: l.Date, OdometerKm: l.OdometerKm, Hours: hoursOf(l.HoursTenths)}
+		}
+		if n := it.NextDue; n != nil {
+			j.NextDue = &planNextDueJSON{
+				OdometerKm: n.OdometerKm, Date: n.Date, Hours: hoursOf(n.HoursTenths),
+				RemainingKm: n.RemainingKm, RemainingDays: n.RemainingDays, RemainingHours: hoursOf(n.RemainingHoursTenths), State: n.State,
+			}
 		}
 		out = append(out, j)
 	}

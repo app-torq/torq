@@ -11,6 +11,7 @@ import (
 
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/clock"
+	"github.com/app-torq/torq/internal/reminders/engine"
 	"github.com/app-torq/torq/internal/servicelog"
 	"github.com/app-torq/torq/internal/store"
 	"github.com/app-torq/torq/internal/vehicles"
@@ -49,6 +50,38 @@ type PlanItem struct {
 	// another vehicle type; the item stays usable.
 	CategoryApplies bool
 	Reminder        *PlanReminder
+	// LastDone is the latest service entry with the item's category; nil
+	// when the work was never logged.
+	LastDone *PlanLastDone
+	// NextDue counts the item's intervals from LastDone; nil when LastDone
+	// is nil or none of the intervals can be counted from it.
+	NextDue *PlanNextDue
+}
+
+// PlanLastDone is the latest service entry of the vehicle with an item in a
+// plan item's category.
+type PlanLastDone struct {
+	ServiceLogID int64
+	Date         string
+	// OdometerKm is nil when the vehicle has no odometer or the entry
+	// recorded none.
+	OdometerKm *int64
+	// HoursTenths is the entry's reading of the vehicle's first hour meter,
+	// nil without a meter or reading.
+	HoursTenths *int64
+}
+
+// PlanNextDue is when a plan item is due next, counted from its last
+// service with the leads new reminders get. Nil fields are not tracked;
+// remaining values are negative when overdue.
+type PlanNextDue struct {
+	OdometerKm           *int64
+	Date                 *string
+	HoursTenths          *int64
+	RemainingKm          *int64
+	RemainingDays        *int64
+	RemainingHoursTenths *int64
+	State                string
 }
 
 // Reasons a plan item gets no reminder in CreateFromPlan.
@@ -115,6 +148,18 @@ func (s *Service) Plan(ctx context.Context, vehicleID int64) ([]PlanItem, error)
 	if err != nil {
 		return nil, err
 	}
+	meters, err := q.ListHourMetersForVehicles(ctx, []int64{vehicleID})
+	if err != nil {
+		return nil, err
+	}
+	today, err := engine.ParseDate(s.Clock.Today())
+	if err != nil {
+		return nil, err
+	}
+	var meter *store.HourMeter
+	if len(meters) > 0 {
+		meter = &meters[0]
+	}
 	byCat := categoryReminders(rems)
 	out := make([]PlanItem, 0, len(rows))
 	for _, row := range rows {
@@ -123,6 +168,14 @@ func (s *Service) Plan(ctx context.Context, vehicleID int64) ([]PlanItem, error)
 			return nil, err
 		}
 		item := PlanItem{ServicePlanItem: row, CategoryApplies: categoryApplies(c, veh.VehicleType)}
+		if item.LastDone, err = planLastDone(ctx, q, veh, meter, row.ServiceCategoryID); err != nil {
+			return nil, err
+		}
+		if item.LastDone != nil {
+			if item.NextDue, err = planNextDue(row, *item.LastDone, veh.CurrentOdometerKm, meter, today); err != nil {
+				return nil, err
+			}
+		}
 		if r, ok := byCat[row.ServiceCategoryID]; ok {
 			item.Reminder = &PlanReminder{
 				ID: r.ID, IntervalKm: ptrInt(r.IntervalKm), IntervalMonths: ptrInt(r.IntervalMonths),
@@ -132,6 +185,71 @@ func (s *Service) Plan(ctx context.Context, vehicleID int64) ([]PlanItem, error)
 		out = append(out, item)
 	}
 	return out, nil
+}
+
+// planLastDone is the latest service entry of the vehicle with the category,
+// or nil when there is none.
+func planLastDone(ctx context.Context, q *store.Queries, veh store.Vehicle, meter *store.HourMeter, categoryID int64) (*PlanLastDone, error) {
+	params := store.LatestServiceForCategoryParams{VehicleID: veh.ID, CategoryID: categoryID}
+	if meter != nil {
+		params.HourMeterID = sql.NullInt64{Int64: meter.ID, Valid: true}
+	}
+	row, err := q.LatestServiceForCategory(ctx, params)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	last := &PlanLastDone{ServiceLogID: row.ID, Date: row.ServiceDate, HoursTenths: ptrInt(row.HoursTenths)}
+	if veh.HasOdometer == 1 && row.OdometerRecorded == 1 {
+		km := row.OdometerKm
+		last.OdometerKm = &km
+	}
+	return last, nil
+}
+
+// planNextDue counts the item's intervals from its last service and
+// evaluates them with the default leads of new reminders. It is nil when no
+// interval can be counted from last.
+func planNextDue(it store.ServicePlanItem, last PlanLastDone, curKm int64, meter *store.HourMeter, today engine.Date) (*PlanNextDue, error) {
+	date, err := engine.ParseDate(last.Date)
+	if err != nil {
+		return nil, err
+	}
+	iv := engine.Interval{Months: ptrInt(it.IntervalMonths)}
+	base := engine.Baseline{Date: date}
+	var lead engine.Lead
+	if it.IntervalKm.Valid && last.OdometerKm != nil {
+		iv.Km, base.Km = &it.IntervalKm.Int64, *last.OdometerKm
+		l := defaultLeadKmFor(it.IntervalKm.Int64)
+		lead.Km = &l
+	}
+	var curHours int64
+	if it.IntervalHours.Valid && last.HoursTenths != nil && meter != nil {
+		h := it.IntervalHours.Int64 * 10
+		iv.HoursTenths, base.HoursTenths, curHours = &h, *last.HoursTenths, meter.CurrentHoursTenths
+		l := defaultLeadHours(it.IntervalHours.Int64) * 10
+		lead.HoursTenths = &l
+	}
+	if iv.HasTime() {
+		l := defaultLeadDaysFor(iv)
+		lead.Days = &l
+	}
+	if iv.Km == nil && iv.HoursTenths == nil && !iv.HasTime() {
+		return nil, nil
+	}
+	due := engine.NextDue(base, iv)
+	st := engine.EvaluateWithHours(due, lead, curKm, curHours, today)
+	next := &PlanNextDue{
+		OdometerKm: due.Km, HoursTenths: due.HoursTenths, State: st.State,
+		RemainingKm: st.RemainingKm, RemainingDays: st.RemainingDays, RemainingHoursTenths: st.RemainingHoursTenths,
+	}
+	if due.Date != nil {
+		d := due.Date.String()
+		next.Date = &d
+	}
+	return next, nil
 }
 
 func sameInt(a *int64, b sql.NullInt64) bool {

@@ -842,6 +842,29 @@ export interface ServicePlanItem {
   reminder: PlanReminder | null
   /** Parts filled into new service entries of this category; null when none. */
   parts: ServiceItemParts | null
+  /** The latest service entry with this category; null when never done (API level 30). */
+  last_done: ServicePlanLastDone | null
+  /** Next due point counted from last_done; null when it can't be counted (API level 30). */
+  next_due: ServicePlanNextDue | null
+}
+
+export interface ServicePlanLastDone {
+  service_log_id: number
+  date: string
+  odometer_km: number | null
+  /** Reading of the vehicle's first hour meter. */
+  hours: number | null
+}
+
+/** Remaining values are negative when overdue; the state list can grow. */
+export interface ServicePlanNextDue {
+  odometer_km: number | null
+  date: string | null
+  hours: number | null
+  remaining_km: number | null
+  remaining_days: number | null
+  remaining_hours: number | null
+  state: ReminderState | (string & {})
 }
 
 export interface ServicePlan {

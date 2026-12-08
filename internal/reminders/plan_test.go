@@ -365,3 +365,133 @@ func TestCreateFromPlanDimensions(t *testing.T) {
 func servicelogAirFilter(categoryID, vehicleID int64) servicelog.Input {
 	return servicelog.Input{VehicleID: vehicleID, ServiceDate: "2026-09-01", OdometerKm: 9500, Items: []servicelog.ItemInput{{CategoryID: categoryID}}}
 }
+
+func (f *fixture) logCategory(t *testing.T, vehicleID, categoryID int64, in servicelog.Input) servicelog.Log {
+	t.Helper()
+	in.VehicleID = vehicleID
+	in.Items = []servicelog.ItemInput{{CategoryID: categoryID}}
+	l, _, err := f.svc.Create(f.ctx, in, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+func planByCategory(t *testing.T, items []PlanItem) map[int64]PlanItem {
+	t.Helper()
+	out := map[int64]PlanItem{}
+	for _, it := range items {
+		out[it.ServiceCategoryID] = it
+	}
+	return out
+}
+
+func eqInt(p *int64, want int64) bool { return p != nil && *p == want }
+
+func TestPlanLastDoneAndNextDue(t *testing.T) {
+	f := newFixture(t, 20000) // today is 2026-10-30
+	cats := f.categories(t)
+	oil, air, brake, cabin := cats["engine_oil"], cats["air_filter"], cats["brake_fluid"], cats["cabin_filter"]
+	if _, err := f.rem.PutPlan(f.ctx, f.vehicleID, []PlanItemInput{
+		{ServiceCategoryID: oil, IntervalKm: i64(15000), IntervalMonths: i64(12)},
+		{ServiceCategoryID: air, IntervalKm: i64(5000)},
+		{ServiceCategoryID: brake, IntervalMonths: i64(24)},
+		{ServiceCategoryID: cabin, IntervalKm: i64(15000), IntervalMonths: i64(12)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.logCategory(t, f.vehicleID, oil, servicelog.Input{ServiceDate: "2026-03-01", OdometerKm: 10000})
+	latest := f.logCategory(t, f.vehicleID, oil, servicelog.Input{ServiceDate: "2026-05-01", OdometerKm: 12000})
+	f.logCategory(t, f.vehicleID, oil, servicelog.Input{ServiceDate: "2026-01-01", OdometerKm: 9000})
+	f.logCategory(t, f.vehicleID, air, servicelog.Input{ServiceDate: "2026-04-01", OdometerKm: 12000})
+	f.logCategory(t, f.vehicleID, brake, servicelog.Input{ServiceDate: "2024-11-15", OdometerKm: 5000})
+
+	items, err := f.rem.Plan(f.ctx, f.vehicleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := planByCategory(t, items)
+
+	// The latest entry counts, not the last one logged.
+	o := plan[oil]
+	if o.LastDone == nil || o.LastDone.ServiceLogID != latest.ID || o.LastDone.Date != "2026-05-01" || !eqInt(o.LastDone.OdometerKm, 12000) || o.LastDone.HoursTenths != nil {
+		t.Fatalf("oil last done %+v", o.LastDone)
+	}
+	n := o.NextDue
+	if n == nil || !eqInt(n.OdometerKm, 27000) || n.Date == nil || *n.Date != "2027-05-01" || n.HoursTenths != nil ||
+		!eqInt(n.RemainingKm, 7000) || !eqInt(n.RemainingDays, 183) || n.RemainingHoursTenths != nil || n.State != "upcoming" {
+		t.Fatalf("oil next due %+v", n)
+	}
+
+	// Overdue by distance: due at 17,000 km, the vehicle is at 20,000.
+	if n := plan[air].NextDue; n == nil || !eqInt(n.OdometerKm, 17000) || !eqInt(n.RemainingKm, -3000) || n.Date != nil || n.RemainingDays != nil || n.State != "overdue" {
+		t.Fatalf("air next due %+v", n)
+	}
+
+	// Due soon by time: due 2026-11-15, within the 30-day lead.
+	b := plan[brake]
+	if b.LastDone == nil || !eqInt(b.LastDone.OdometerKm, 5000) {
+		t.Fatalf("brake last done %+v", b.LastDone)
+	}
+	if n := b.NextDue; n == nil || n.OdometerKm != nil || n.Date == nil || *n.Date != "2026-11-15" || !eqInt(n.RemainingDays, 16) || n.State != "due_soon" {
+		t.Fatalf("brake next due %+v", n)
+	}
+
+	// Never done.
+	if c := plan[cabin]; c.LastDone != nil || c.NextDue != nil {
+		t.Fatalf("cabin %+v %+v", c.LastDone, c.NextDue)
+	}
+}
+
+func TestPlanNextDueHours(t *testing.T) {
+	f := newFixture(t, 10000)
+	cats := f.categories(t)
+	oil, air := cats["engine_oil"], cats["air_filter"]
+	tractor, err := f.veh.Create(f.ctx, vehicles.Profile{Make: "Deutz", Model: "D 6206", NoOdometer: true, InitialMeter: &vehicles.MeterInput{Name: "Engine", HoursTenths: 1000}}, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	meters, err := f.veh.Meters(f.ctx, []int64{tractor.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	meter := meters[tractor.ID][0]
+	if _, err := f.rem.PutPlan(f.ctx, tractor.ID, []PlanItemInput{{ServiceCategoryID: oil, IntervalHours: i64(250)}}); err != nil {
+		t.Fatal(err)
+	}
+	f.logCategory(t, tractor.ID, oil, servicelog.Input{ServiceDate: "2026-09-01", NoOdometerKm: true,
+		MeterReadings: []vehicles.HoursReading{{MeterID: meter.ID, HoursTenths: 1200}}})
+	if _, err := f.veh.QuickUpdateHours(f.ctx, meter.ID, vehicles.HoursUpdate{HoursTenths: 3300, ConfirmLargeJump: true}); err != nil {
+		t.Fatal(err)
+	}
+	items, err := f.rem.Plan(f.ctx, tractor.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	it := items[0]
+	if it.LastDone == nil || it.LastDone.OdometerKm != nil || !eqInt(it.LastDone.HoursTenths, 1200) {
+		t.Fatalf("tractor last done %+v", it.LastDone)
+	}
+	// Due at 120 h + 250 h = 370 h; the meter is at 330 h, outside the 25 h lead.
+	if n := it.NextDue; n == nil || n.OdometerKm != nil || n.Date != nil || !eqInt(n.HoursTenths, 3700) ||
+		!eqInt(n.RemainingHoursTenths, 400) || n.RemainingKm != nil || n.RemainingDays != nil || n.State != "upcoming" {
+		t.Fatalf("tractor next due %+v", n)
+	}
+
+	// A car with an hour meter: an entry without a reading leaves an
+	// hours-only item without a due point.
+	if _, err := f.veh.CreateMeter(f.ctx, f.vehicleID, vehicles.MeterInput{Name: "PTO", HoursTenths: 500}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.rem.PutPlan(f.ctx, f.vehicleID, []PlanItemInput{{ServiceCategoryID: air, IntervalHours: i64(100)}}); err != nil {
+		t.Fatal(err)
+	}
+	f.logCategory(t, f.vehicleID, air, servicelog.Input{ServiceDate: "2026-09-01", OdometerKm: 9000})
+	items, err = f.rem.Plan(f.ctx, f.vehicleID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if it := items[0]; it.LastDone == nil || it.LastDone.HoursTenths != nil || !eqInt(it.LastDone.OdometerKm, 9000) || it.NextDue != nil {
+		t.Fatalf("car %+v %+v", it.LastDone, it.NextDue)
+	}
+}
