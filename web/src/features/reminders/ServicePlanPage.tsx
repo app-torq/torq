@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowLeft, ArrowUp, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ClipboardList, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { api } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { useFormat } from '../../lib/useFormat'
@@ -16,11 +16,13 @@ import { FieldPair, SelectField, TextField } from '../../components/Field'
 import { NumberField } from '../../components/NumberField'
 import { Badge, Card, ErrorBanner, Loading, Notice, PageHeader } from '../../components/ui'
 import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
+import { useSpecs } from '../vehicles/SpecSheet'
 import { appliesTo, categoryLabel, useCategories } from '../service-log/hooks'
 import { useCreateRemindersFromPlan, usePutServicePlan, useServicePlan } from './hooks'
 import { intervalText } from './dueText'
 import { PlanAutofillDialog, suggestionRows, type SuggestionRow } from './PlanAutofillDialog'
 import { applyPlanBody, emptyRow, mergeSuggestions, planBody, planDiffers, rowOf, type PlanRow } from './servicePlan'
+import { canFill, fillFromSpecs, specValues, type SpecValues } from './specFill'
 
 /**
  * The vehicle's service plan (#28): the owner's manual intervals per service
@@ -43,6 +45,8 @@ export function ServicePlanPage() {
   const categories = useCategories(true)
   const save = usePutServicePlan(v.id)
   const create = useCreateRemindersFromPlan(v.id)
+  // A failed spec query only hides the spec sheet fill.
+  const specs = useSpecs(v.id)
 
   // Unsaved edits; without them the form shows the saved plan.
   const [edits, setEdits] = useState<PlanRow[] | null>(null)
@@ -82,6 +86,17 @@ export function ServicePlanPage() {
   const inRows = new Set(rows.map((r) => r.categoryId))
   const addable = (categories.data?.items ?? []).filter((c) => !c.archived && appliesTo(c, v.vehicle_type) && !inRows.has(String(c.id)))
   const fe = { ...fieldErrors(save.error), ...local }
+  // The spec sheet values per row, null without a match (#130).
+  const sheet = (r: PlanRow): SpecValues | null =>
+    canEdit && specs.data ? specValues(catById.get(Number(r.categoryId))?.builtin_key ?? null, specs.data.specs, v.fuel_type) : null
+  const sheetRows = rows.map(sheet)
+  const anySheet = sheetRows.some((x) => x !== null)
+  const anyFill = rows.some((r, i) => { const x = sheetRows[i]; return x ? canFill(r, x) : false })
+  const sheetText = (r: PlanRow, x: SpecValues) => {
+    const quantity = x.quantityMl === null ? '' : fmt.quantity(x.quantityMl, r.unit)
+    return [x.specification, x.perLeg && quantity !== '' ? t('plan.specSheet.perLeg', { quantity }) : quantity, x.oemPart]
+      .filter((s) => s !== '').join(' · ')
+  }
 
   const change = (next: PlanRow[]) => {
     setEdits(next)
@@ -89,6 +104,12 @@ export function ServicePlanPage() {
     create.reset()
   }
   const edit = (i: number, patch: Partial<PlanRow>) => { change(rows.map((r, j) => (j === i ? { ...r, ...patch } : r))) }
+  const fillRows = (only?: number) => {
+    change(rows.map((r, j) => {
+      const x = sheetRows[j]
+      return x && (only === undefined || only === j) ? fillFromSpecs(r, x, nf) : r
+    }))
+  }
   const move = (i: number, delta: number) => {
     const next = [...rows]
     const a = next[i]
@@ -150,6 +171,7 @@ export function ServicePlanPage() {
             const item = saved.get(Number(r.categoryId))
             const name = categoryLabel(c, t)
             const err = (field: string) => fe[`items.${String(i)}.${field}`]
+            const fromSheet = sheetRows[i] ?? null
             return (
               <li key={r.key} className="space-y-3 py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -188,6 +210,15 @@ export function ServicePlanPage() {
                     <div>
                       <h3 className="text-sm font-medium text-zinc-200">{t('plan.parts.title')}</h3>
                       <p className="text-xs text-zinc-400">{t('plan.parts.hint')}</p>
+                      {fromSheet && (
+                        <div className="mt-2 flex flex-wrap items-center gap-3">
+                          <p className="text-xs text-zinc-300">{t('plan.specSheet.values', { values: sheetText(r, fromSheet) })}</p>
+                          <Button size="sm" disabled={!canFill(r, fromSheet)} onClick={() => { fillRows(i) }}>
+                            <ClipboardList aria-hidden size={14} />
+                            {t('plan.specSheet.fill')}
+                          </Button>
+                        </div>
+                      )}
                     </div>
                     <div className="form-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                       <TextField label={t('service:fields.brand')} maxLength={120} optional
@@ -231,6 +262,12 @@ export function ServicePlanPage() {
             <Plus size={15} />
             {t('plan.add')}
           </Button>
+          {anySheet && (
+            <Button disabled={!anyFill} onClick={() => { fillRows() }}>
+              <ClipboardList aria-hidden size={15} />
+              {t('plan.specSheet.fillAll')}
+            </Button>
+          )}
           <span className="flex-1" />
           <Button variant="primary" onClick={submit} disabled={save.isPending || !dirty}>
             {t('plan.save')}

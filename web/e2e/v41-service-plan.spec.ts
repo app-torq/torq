@@ -110,3 +110,41 @@ test('V41: service plan, reminders from it, parts and small lengths in inches', 
     expect(back.ok()).toBeTruthy()
   }
 })
+
+// Parts from the spec sheet (issue #130): filled on request, only into empty fields.
+test('V41: plan parts filled from the spec sheet', async ({ page }) => {
+  await login(page)
+  const { vehicle: car } = await apiPost<{ vehicle: { id: number } }>(page.request, '/vehicles', {
+    make: 'Volkswagen', model: 'Golf', fuel_type: 'petrol', current_odometer_km: 90000,
+  })
+  const put = await page.request.put(`/api/v1/vehicles/${String(car.id)}/specs`, {
+    data: {
+      engine_oil_viscosity: '5W-30', engine_oil_spec: 'VW 504 00', engine_oil_capacity_ml: 4700,
+      parts: { oil_filter_part_number: '06L115562B' },
+    },
+    headers,
+  })
+  expect(put.ok()).toBeTruthy()
+
+  await page.goto(`/vehicles/${String(car.id)}/reminders/plan`)
+  await expect(page.getByRole('heading', { name: 'Service plan' })).toBeVisible()
+  await addItem(page, 'Engine Oil & Filter', { months: '12' })
+  const row = page.locator('li').filter({ hasText: 'Engine Oil & Filter' }).last()
+  await expect(row.getByText(/^Spec sheet: 5W-30 VW 504 00 · 4\.7 L · 06L115562B$/)).toBeVisible()
+  await row.getByRole('textbox', { name: /^Brand/ }).fill('Castrol')
+  await row.getByRole('button', { name: 'From spec sheet' }).click()
+  await expect(row.getByRole('textbox', { name: /^Brand/ })).toHaveValue('Castrol')
+  await expect(row.getByRole('textbox', { name: /^Specification/ })).toHaveValue('5W-30 VW 504 00')
+  await expect(row.getByRole('textbox', { name: /^Quantity/ })).toHaveValue('4.7')
+  await expect(row.getByRole('textbox', { name: /^OEM part/ })).toHaveValue('06L115562B')
+  await expect(row.getByRole('button', { name: 'From spec sheet' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Fill all from spec sheet' })).toBeDisabled()
+
+  await page.getByRole('button', { name: 'Save plan' }).click()
+  await expect(page.getByRole('button', { name: 'Save plan' })).toBeDisabled()
+  await page.reload()
+  const saved = page.locator('li').filter({ hasText: 'Engine Oil & Filter' }).last()
+  await expect(saved.getByRole('textbox', { name: /^Specification/ })).toHaveValue('5W-30 VW 504 00')
+  await expect(saved.getByRole('textbox', { name: /^Quantity/ })).toHaveValue('4.7')
+  await expect(saved.getByRole('textbox', { name: /^OEM part/ })).toHaveValue('06L115562B')
+})
