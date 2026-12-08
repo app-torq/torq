@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/url"
@@ -31,8 +32,10 @@ type ceremony struct {
 }
 
 // NewPasskeys returns nil when baseURL is empty: passkeys are bound to the
-// server's address, so they need TORQ_BASE_URL.
-func NewPasskeys(baseURL, displayName string, clk clock.Clock) (*Passkeys, error) {
+// server's address, so they need TORQ_BASE_URL. apps are the signing
+// certificate fingerprints of the Android app builds whose passkey responses
+// are accepted besides the web app's.
+func NewPasskeys(baseURL, displayName string, apps [][32]byte, clk clock.Clock) (*Passkeys, error) {
 	if baseURL == "" {
 		return nil, nil
 	}
@@ -40,11 +43,24 @@ func NewPasskeys(baseURL, displayName string, clk clock.Clock) (*Passkeys, error
 	if err != nil {
 		return nil, err
 	}
-	wa, err := webauthn.New(&webauthn.Config{RPID: u.Hostname(), RPDisplayName: displayName, RPOrigins: []string{baseURL}})
+	var opaque []string
+	for _, fp := range apps {
+		opaque = append(opaque, AndroidOrigin(fp))
+	}
+	wa, err := webauthn.New(&webauthn.Config{
+		RPID: u.Hostname(), RPDisplayName: displayName,
+		RPOrigins: []string{baseURL}, RPOpaqueOrigins: opaque,
+	})
 	if err != nil {
 		return nil, err
 	}
 	return &Passkeys{wa: wa, ceremonies: NewStore[*ceremony](clk.Now)}, nil
+}
+
+// AndroidOrigin is the origin an Android app signed with the certificate
+// whose SHA-256 fingerprint is fp reports in its passkey responses.
+func AndroidOrigin(fp [32]byte) string {
+	return "android:apk-key-hash:" + base64.RawURLEncoding.EncodeToString(fp[:])
 }
 
 // waUser adapts a torq user to the library.

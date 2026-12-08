@@ -2,6 +2,7 @@
 package config
 
 import (
+	"encoding/hex"
 	"fmt"
 	"maps"
 	"net/netip"
@@ -59,6 +60,17 @@ type Config struct {
 	// LocalSignInAdminsOnly is set when only administrators may sign in with
 	// a password or passkey (TORQ_LOCAL_SIGNIN=false, needs OIDC).
 	LocalSignInAdminsOnly bool
+	// AndroidAPKFingerprints are the SHA-256 signing certificate fingerprints
+	// of the Android app builds that may use this server's passkeys: the
+	// release build's first, then TORQ_ANDROID_APK_FINGERPRINTS.
+	AndroidAPKFingerprints [][32]byte
+}
+
+// releaseAPKFingerprint is the SHA-256 fingerprint of the signing certificate
+// (V3 signer) of the torq-mobile APK published on GitHub releases.
+var releaseAPKFingerprint = [32]byte{
+	0x8C, 0x9C, 0xA6, 0xBE, 0x37, 0xA3, 0xCD, 0x1D, 0xD6, 0x56, 0xF7, 0xAD, 0x79, 0x29, 0xCB, 0x60,
+	0xD1, 0xB1, 0xA2, 0x95, 0x53, 0xED, 0x69, 0xAD, 0x46, 0x07, 0x94, 0xB8, 0xD6, 0x51, 0xD5, 0xC4,
 }
 
 // MaxUploadBytes returns the per-file upload limit in bytes.
@@ -121,6 +133,21 @@ func Load(getenv func(string) string) (Config, error) {
 				return Config{}, fmt.Errorf("TORQ_TRUSTED_PROXIES: invalid CIDR %q: %w", part, err)
 			}
 			cfg.TrustedProxies = append(cfg.TrustedProxies, p.Masked())
+		}
+	}
+
+	cfg.AndroidAPKFingerprints = [][32]byte{releaseAPKFingerprint}
+	for _, part := range strings.Split(get("TORQ_ANDROID_APK_FINGERPRINTS", ""), ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		b, err := hex.DecodeString(strings.ReplaceAll(part, ":", ""))
+		if err != nil || len(b) != 32 {
+			return Config{}, fmt.Errorf("TORQ_ANDROID_APK_FINGERPRINTS: %q is not a SHA-256 certificate fingerprint", part)
+		}
+		if fp := [32]byte(b); !slices.Contains(cfg.AndroidAPKFingerprints, fp) {
+			cfg.AndroidAPKFingerprints = append(cfg.AndroidAPKFingerprints, fp)
 		}
 	}
 
