@@ -145,6 +145,7 @@
   "pdf.plan.every": "every {interval}",
   "pdf.plan.months_one": "{count} month",
   "pdf.plan.months_other": "{count} months",
+  "pdf.service.extraCost": "Other costs",
   "pdf.specs.tyreSizes": "Tire sizes (front / rear)",
   "pdf.specs.sparkPlugs": "Spark plugs",
   "pdf.specs.gap": "gap {value}",

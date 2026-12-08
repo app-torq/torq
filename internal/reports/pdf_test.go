@@ -433,3 +433,69 @@ func TestLayoutServiceItemAxle(t *testing.T) {
 		}
 	}
 }
+
+// TestLayoutServiceExtraCost covers #140: a service entry's other costs
+// are listed under its items.
+func TestLayoutServiceExtraCost(t *testing.T) {
+	h := sampleHistory()
+	h.Services[0].ExtraCostCents, h.Services[0].ExtraCostLabel = p(int64(8000)), " Tyre fitting "
+	if text := Layout(input(h)).Text(); !strings.Contains(text, "Tyre fitting — €80.00") {
+		t.Errorf("labelled extra cost missing in\n%s", text)
+	}
+	h.Services[0].ExtraCostLabel = ""
+	if text := Layout(input(h)).Text(); !strings.Contains(text, "Other costs — €80.00") {
+		t.Errorf("unlabelled extra cost missing in\n%s", text)
+	}
+	in := input(h)
+	in.Locale.Lang = "de"
+	if text := Layout(in).Text(); !strings.Contains(text, "Sonstige Kosten — €80.00") {
+		t.Errorf("German extra cost missing in\n%s", text)
+	}
+	for _, c := range []*int64{nil, p(int64(0))} {
+		h.Services[0].ExtraCostCents = c
+		if text := Layout(input(h)).Text(); strings.Contains(text, "Other costs") {
+			t.Errorf("extra cost %v shown", c)
+		}
+	}
+}
+
+// TestLayoutLabeledBlocks covers #132: spec and plan lines carry their
+// label separately so it can be drawn bold.
+func TestLayoutLabeledBlocks(t *testing.T) {
+	h := sampleHistory()
+	h.ServicePlan = []HistoryPlanItem{
+		{CategoryName: "Brake Fluid", IntervalMonths: p(int64(24)), Note: "DOT 4"},
+		{CategoryName: "Coolant", Note: "check level"},
+		{CategoryName: "Wipers"},
+	}
+	has := func(rows [][2]string, want [2]string) bool {
+		for _, r := range rows {
+			if r == want {
+				return true
+			}
+		}
+		return false
+	}
+	var labeled [][][2]string
+	for _, b := range Layout(input(h)).Blocks {
+		if b.Kind == BlockLabeled {
+			labeled = append(labeled, b.Rows)
+		}
+	}
+	if len(labeled) != 2 {
+		t.Fatalf("got %d labeled blocks, want 2", len(labeled))
+	}
+	for _, want := range [][2]string{{"Wheel lug torque", "140 Nm"}, {"Spark plugs", "none (diesel)"}} {
+		if !has(labeled[0], want) {
+			t.Errorf("spec row %q missing in %q", want, labeled[0])
+		}
+	}
+	for _, want := range [][2]string{{"Brake Fluid", "every 24 months — DOT 4"}, {"Coolant", "check level"}, {"Wipers", ""}} {
+		if !has(labeled[1], want) {
+			t.Errorf("plan row %q missing in %q", want, labeled[1])
+		}
+	}
+	if text := Layout(input(h)).Text(); !strings.Contains(text, "\nWipers\n") {
+		t.Errorf("label-only row:\n%s", text)
+	}
+}
