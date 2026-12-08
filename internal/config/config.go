@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/mail"
@@ -60,6 +61,11 @@ type Config struct {
 	// LocalSignInAdminsOnly is set when only administrators may sign in with
 	// a password or passkey (TORQ_LOCAL_SIGNIN=false, needs OIDC).
 	LocalSignInAdminsOnly bool
+	// BackupInterval is how often the server writes a backup archive to
+	// <DataDir>/backups; 0 turns scheduled backups off.
+	BackupInterval time.Duration
+	// BackupKeep is how many archives in <DataDir>/backups are kept.
+	BackupKeep int
 	// AndroidAPKFingerprints are the SHA-256 signing certificate fingerprints
 	// of the Android app builds that may use this server's passkeys: the
 	// release build's first, then TORQ_ANDROID_APK_FINGERPRINTS.
@@ -156,6 +162,19 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("TORQ_MAX_UPLOAD_MB must be a positive integer")
 	}
 	cfg.MaxUploadMB = mb
+
+	if raw := get("TORQ_BACKUP_INTERVAL", "0"); raw != "0" {
+		d, err := time.ParseDuration(raw)
+		if err != nil || (d != 0 && d < time.Hour) {
+			return Config{}, fmt.Errorf("TORQ_BACKUP_INTERVAL must be a duration of at least 1h (e.g. 24h) or 0, got %q", raw)
+		}
+		cfg.BackupInterval = d
+	}
+	keep, err := strconv.Atoi(get("TORQ_BACKUP_KEEP", "7"))
+	if err != nil || keep <= 0 {
+		return Config{}, fmt.Errorf("TORQ_BACKUP_KEEP must be a positive integer")
+	}
+	cfg.BackupKeep = keep
 
 	cfg.GeminiAPIKey = get("GEMINI_API_KEY", "")
 	cfg.GeminiModel = get("GEMINI_MODEL", "")

@@ -184,9 +184,10 @@ Schema migrations only move forward. Before each upgrade, torq copies the databa
 ### Backups
 
 - Hetzner **Backups** keep 7 daily disk snapshots. Restoring the server restores torq.
-- For an extra copy, download the data volume now and then:
-  `ssh deploy@<server-ip> "docker run --rm -v torq_torq-data:/data:ro alpine tar czf - -C /data ." > torq-backup.tgz`
-  (stop torq first, `docker compose stop torq`, for a guaranteed consistent database copy).
+- For an extra copy, download a backup archive now and then. torq writes it while it runs, with a
+  consistent database snapshot, the uploads and `secret.key`:
+  `ssh deploy@<server-ip> "cd /opt/torq && docker compose exec -T torq /torq backup -o -" > torq-backup.tar.gz`
+- To restore, stop torq, extract the archive into the emptied data volume and start torq again.
 
 ### Verifying image provenance
 
