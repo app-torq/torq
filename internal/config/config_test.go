@@ -4,6 +4,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func env(m map[string]string) func(string) string {
@@ -36,16 +37,21 @@ func TestLoadSecureAuto(t *testing.T) {
 
 func TestLoadErrors(t *testing.T) {
 	cases := map[string]map[string]string{
-		"invalid cidr":    {"TORQ_TRUSTED_PROXIES": "10.0.0.0/8, nope"},
-		"relative base":   {"TORQ_BASE_URL": "/torq"},
-		"ftp base":        {"TORQ_BASE_URL": "ftp://x"},
-		"upload zero":     {"TORQ_MAX_UPLOAD_MB": "0"},
-		"upload negative": {"TORQ_MAX_UPLOAD_MB": "-3"},
-		"upload non-int":  {"TORQ_MAX_UPLOAD_MB": "lots"},
-		"bad cookie":      {"TORQ_COOKIE_SECURE": "maybe"},
-		"bad log format":  {"TORQ_LOG_FORMAT": "xml"},
-		"bad log level":   {"TORQ_LOG_LEVEL": "loud"},
-		"bad demo mode":   {"TORQ_DEMO_MODE": "yes"},
+		"invalid cidr":     {"TORQ_TRUSTED_PROXIES": "10.0.0.0/8, nope"},
+		"relative base":    {"TORQ_BASE_URL": "/torq"},
+		"ftp base":         {"TORQ_BASE_URL": "ftp://x"},
+		"upload zero":      {"TORQ_MAX_UPLOAD_MB": "0"},
+		"upload negative":  {"TORQ_MAX_UPLOAD_MB": "-3"},
+		"upload non-int":   {"TORQ_MAX_UPLOAD_MB": "lots"},
+		"bad cookie":       {"TORQ_COOKIE_SECURE": "maybe"},
+		"bad log format":   {"TORQ_LOG_FORMAT": "xml"},
+		"bad log level":    {"TORQ_LOG_LEVEL": "loud"},
+		"bad demo mode":    {"TORQ_DEMO_MODE": "yes"},
+		"backup interval":  {"TORQ_BACKUP_INTERVAL": "daily"},
+		"backup too often": {"TORQ_BACKUP_INTERVAL": "30m"},
+		"backup negative":  {"TORQ_BACKUP_INTERVAL": "-24h"},
+		"backup keep zero": {"TORQ_BACKUP_KEEP": "0"},
+		"backup keep text": {"TORQ_BACKUP_KEEP": "all"},
 	}
 	for name, m := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -53,6 +59,25 @@ func TestLoadErrors(t *testing.T) {
 				t.Fatal("expected error")
 			}
 		})
+	}
+}
+
+func TestLoadBackup(t *testing.T) {
+	cfg, err := Load(env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.BackupInterval != 0 || cfg.BackupKeep != 7 {
+		t.Fatalf("defaults: interval %v, keep %d", cfg.BackupInterval, cfg.BackupKeep)
+	}
+	for raw, want := range map[string]time.Duration{"0": 0, "0s": 0, "1h": time.Hour, "24h": 24 * time.Hour, "168h": 168 * time.Hour} {
+		cfg, err := Load(env(map[string]string{"TORQ_BACKUP_INTERVAL": raw, "TORQ_BACKUP_KEEP": "14"}))
+		if err != nil {
+			t.Fatalf("%s: %v", raw, err)
+		}
+		if cfg.BackupInterval != want || cfg.BackupKeep != 14 {
+			t.Fatalf("%s: interval %v, keep %d", raw, cfg.BackupInterval, cfg.BackupKeep)
+		}
 	}
 }
 

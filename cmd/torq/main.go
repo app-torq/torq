@@ -43,6 +43,12 @@ func main() {
 				os.Exit(1)
 			}
 			return
+		case "backup":
+			if err := runBackup(os.Args[2:], os.Getenv, os.Stdout); err != nil {
+				fmt.Fprintln(os.Stderr, "torq backup:", err)
+				os.Exit(1)
+			}
+			return
 		}
 	}
 	if err := run(); err != nil {
@@ -92,8 +98,9 @@ func run() error {
 	})
 	handler := server.Handler()
 
+	const tick = 15 * time.Minute
 	sched := &scheduler.Scheduler{
-		Interval: 15 * time.Minute,
+		Interval: tick,
 		Log:      log,
 		Tasks: []scheduler.Task{
 			{Name: "evaluate-reminders", Run: server.Reminders().EvaluateAll},
@@ -118,6 +125,11 @@ func run() error {
 				return err
 			}},
 		},
+	}
+	if cfg.BackupInterval > 0 {
+		sched.Tasks = append(sched.Tasks, scheduler.Task{Name: "backup", Run: backupTask(cfg, tick, func(path string, size int64) {
+			log.Info("backup written", "path", path, "size", size)
+		})})
 	}
 	go sched.Run(ctx)
 	go server.Notify().Run(ctx)

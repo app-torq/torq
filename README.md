@@ -90,6 +90,7 @@ All settings are optional environment variables. The most common ones:
 | `TORQ_TRUSTED_PROXIES` | *(empty)* | CIDRs of your reverse proxy, so login throttling sees real client IPs and `X-Forwarded-Proto` is trusted |
 | `TORQ_ANDROID_APK_FINGERPRINTS` | *(empty)* | SHA-256 signing certificates of other builds of the Android app (F-Droid, self-built) whose passkeys torq accepts, comma-separated. They add to the GitHub release build, which always works |
 | `TORQ_MAX_UPLOAD_MB` | `25` | Per-file upload limit (JPEG, PNG, WebP, HEIC, PDF) |
+| `TORQ_BACKUP_INTERVAL`, `TORQ_BACKUP_KEEP` | *(empty)*, `7` | Write a backup archive to `/data/backups` this often (e.g. `24h`, at least `1h`) and keep the newest 7 there |
 | `TAVILY_API_KEY`, `GEMINI_API_KEY` | *(empty)* | Both together enable the optional spec-sheet auto-fill |
 | `TORQ_OIDC_ISSUER`, `TORQ_OIDC_CLIENT_ID`, `TORQ_OIDC_CLIENT_SECRET` (or `TORQ_OIDC_CLIENT_SECRET_FILE`) | *(empty)* | Single sign-on with an OpenID Connect provider; needs `TORQ_BASE_URL`. Register `<TORQ_BASE_URL>/api/v1/auth/oidc/callback` as the redirect URI. More options (button label, account creation, role mapping, access for mapped groups only, `TORQ_LOCAL_SIGNIN`) are in the documentation |
 | `TORQ_SMTP_HOST`, `TORQ_SMTP_PORT`, `TORQ_SMTP_SECURITY`, `TORQ_SMTP_USERNAME`, `TORQ_SMTP_PASSWORD` (or `TORQ_SMTP_PASSWORD_FILE`), `TORQ_SMTP_FROM`, `TORQ_SMTP_FROM_NAME` | *(empty)* | Set the mail server for notification emails instead of **Settings → Email server** (security `starttls` by default, or `tls`/`none`) |
@@ -103,10 +104,17 @@ Apps and scripts use the same REST API as the web app. A mobile app is in develo
 
 ## Data and backups
 
-Everything lives in the data directory (`/data` in the container): the SQLite database, uploaded photos and PDFs, `secret.key` (it encrypts the authenticator-app secrets for two-factor sign-in) and automatic copies taken before each schema upgrade. Back up the whole directory: without `secret.key`, authenticator codes stop working and users sign in with a recovery code.
+Everything lives in the data directory (`/data` in the container): the SQLite database, uploaded photos and PDFs, `secret.key` (it encrypts the authenticator-app secrets for two-factor sign-in), automatic copies taken before each schema upgrade and backup archives. Back up the whole directory: without `secret.key`, authenticator codes stop working and users sign in with a recovery code.
 
 > [!WARNING]
-> Back up `/data` regularly. Copying it while torq is running can catch the database mid-write: stop the container first, or use the [online backup command](https://docs.torq-app.tech/docs/operations/data-and-backups#creating-backups) from the documentation.
+> Back up `/data` regularly. Copying it while torq is running can catch the database mid-write: stop the container first, or let torq write the backup while it runs.
+
+```sh
+docker exec torq /torq backup                              # archive in /data/backups
+docker exec torq /torq backup -o - > torq-backup.tar.gz    # archive on the host
+```
+
+The archive holds the database, the uploads and `secret.key`. Archives in `/data/backups` (also the scheduled ones, see `TORQ_BACKUP_INTERVAL`) sit on the same volume: copy them elsewhere. To restore, stop torq, extract the archive into an empty data directory and start torq.
 
 Schema migrations only move forward and run automatically at startup. More in [Data and backups](https://docs.torq-app.tech/docs/operations/data-and-backups).
 
