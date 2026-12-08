@@ -39,6 +39,8 @@ const (
 	BlockList
 	BlockEntry
 	BlockMuted
+	// BlockLabeled is a list of (label, value) rows; the label is drawn bold.
+	BlockLabeled
 )
 
 // Entry is one service entry, repair or accessory.
@@ -78,6 +80,10 @@ func (d Document) Text() string {
 	for _, b := range d.Blocks {
 		parts = append(parts, b.Text)
 		for _, r := range b.Rows {
+			if b.Kind == BlockLabeled {
+				parts = append(parts, labeledLine(r))
+				continue
+			}
 			parts = append(parts, r[0], r[1])
 		}
 		parts = append(parts, b.Items...)
@@ -91,6 +97,22 @@ func (d Document) Text() string {
 		parts = append(parts, e.WorkLog...)
 	}
 	return strings.Join(parts, "\n")
+}
+
+// labeledLine is a BlockLabeled row as one line of text.
+func labeledLine(r [2]string) string {
+	if r[1] == "" {
+		return r[0]
+	}
+	return r[0] + ": " + r[1]
+}
+
+// splitLabel splits a "Label: value" line at its first ": ".
+func splitLabel(line string) [2]string {
+	if label, value, ok := strings.Cut(line, ": "); ok {
+		return [2]string{label, value}
+	}
+	return [2]string{line, ""}
 }
 
 func join(parts ...string) string {
@@ -260,19 +282,23 @@ func Layout(in PDFInput) Document {
 		specs = append(specs, motorcycleLines(s, l, t)...)
 		specs = append(specs, suspensionLines(s, l, t)...)
 	}
-	for _, e := range h.Entries {
-		specs = append(specs, e.Label+": "+e.Value)
+	specRows := make([][2]string, 0, len(specs)+len(h.Entries))
+	for _, line := range specs {
+		specRows = append(specRows, splitLabel(line))
 	}
-	if len(specs) == 0 {
+	for _, e := range h.Entries {
+		specRows = append(specRows, [2]string{e.Label, e.Value})
+	}
+	if len(specRows) == 0 {
 		add(Block{Kind: BlockMuted, Text: none})
 	} else {
-		add(Block{Kind: BlockList, Items: specs})
+		add(Block{Kind: BlockLabeled, Rows: specRows})
 	}
 
 	// Service plan (#28), when the reader sees one.
 	if len(h.ServicePlan) > 0 {
 		add(Block{Kind: BlockHeading, Text: t("pdf.history.servicePlan")})
-		lines := make([]string, 0, len(h.ServicePlan))
+		plan := make([][2]string, 0, len(h.ServicePlan))
 		for _, it := range h.ServicePlan {
 			var iv []string
 			if it.IntervalKm != nil && v.HasOdometer {
@@ -288,16 +314,19 @@ func Layout(in PDFInput) Document {
 			if it.IntervalHours != nil {
 				iv = append(iv, l.HoursValue(float64(*it.IntervalHours)))
 			}
-			line := it.CategoryName
+			value := ""
 			if len(iv) > 0 {
-				line += ": " + t("pdf.plan.every", "interval", strings.Join(iv, " / "))
+				value = t("pdf.plan.every", "interval", strings.Join(iv, " / "))
 			}
 			if it.Note != "" {
-				line += " — " + it.Note
+				if value != "" {
+					value += " — "
+				}
+				value += it.Note
 			}
-			lines = append(lines, line)
+			plan = append(plan, [2]string{it.CategoryName, value})
 		}
-		add(Block{Kind: BlockList, Items: lines})
+		add(Block{Kind: BlockLabeled, Rows: plan})
 	}
 
 	// Service logbook.
@@ -323,6 +352,11 @@ func Layout(in PDFInput) Document {
 					line += " — " + l.Money(*it.CostCents)
 				}
 				e.Bullets = append(e.Bullets, line)
+			}
+			// Nil when costs are left out of the export.
+			if sv.ExtraCostCents != nil && *sv.ExtraCostCents > 0 {
+				label := cmp.Or(strings.TrimSpace(sv.ExtraCostLabel), t("pdf.service.extraCost"))
+				e.Bullets = append(e.Bullets, label+" — "+l.Money(*sv.ExtraCostCents))
 			}
 			add(Block{Kind: BlockEntry, Entry: e})
 		}
@@ -687,6 +721,14 @@ func RenderPDF(in PDFInput) ([]byte, error) {
 		case BlockList:
 			for _, it := range b.Items {
 				f.Paragraph([]pdf.Run{{Text: it, Style: stBody}}, 0)
+			}
+		case BlockLabeled:
+			for _, row := range b.Rows {
+				runs := []pdf.Run{{Text: row[0], Style: stStrong}}
+				if row[1] != "" {
+					runs = []pdf.Run{{Text: row[0] + ": ", Style: stStrong}, {Text: row[1], Style: stBody}}
+				}
+				f.Paragraph(runs, 0)
 			}
 		case BlockMuted:
 			f.Paragraph([]pdf.Run{{Text: b.Text, Style: stMuted}}, 0)

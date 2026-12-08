@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { renderWithApp, testSession } from '../../test/render'
 import type { Session } from '../../app/session'
@@ -98,10 +98,35 @@ describe('HistoryPrintPage service plan and parts (#28)', () => {
     }))
     renderPage()
     expect(await screen.findByRole('heading', { name: 'Service plan' })).toBeInTheDocument()
-    expect(screen.getByText(/Engine Oil & Filter: Every 10,000 km or 12 months, whichever comes first — with filter/)).toBeInTheDocument()
-    expect(screen.getByText('Tire sizes: 120/70 ZR17 / 180/55 ZR17')).toBeInTheDocument()
-    expect(screen.getByText('Spark plugs: NGK LMAR8A-9 · 2 plugs')).toBeInTheDocument()
-    expect(screen.getByText('Sag: 35 mm / —')).toBeInTheDocument()
+    const table = screen.getByRole('table')
+    expect(within(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Service', 'Interval', 'Note'])
+    const rows = within(table).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))
+    expect(rows).toEqual([['Engine Oil & Filter', '10,000 km / 12 months', 'with filter']])
+    expect(screen.queryByText(/whichever comes first/)).toBeNull()
+    const spec = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent
+    expect(spec('Tire sizes')).toBe('120/70 ZR17 / 180/55 ZR17')
+    expect(spec('Spark plugs')).toBe('NGK LMAR8A-9 · 2 plugs')
+    expect(spec('Sag')).toBe('35 mm / —')
+  })
+
+  it('leaves out the note column and shows a dash for a plan item without interval', async () => {
+    respond(() => ({
+      ...history,
+      specs: { engine_oil_viscosity: '0W-30', engine_oil_spec: 'BMW LL-04', wheel_lug_torque_nm: 140 },
+      spec_entries: [{ label: 'Coolant', value: 'G48: blue' }],
+      service_plan: [
+        { category_key: 'engine_oil', category_name: 'Engine Oil & Filter', interval_km: null, interval_months: 24, interval_hours: null, note: '' },
+        { category_key: '', category_name: 'Wiper blades', interval_km: null, interval_months: null, interval_hours: null, note: '' },
+      ],
+    }))
+    renderPage()
+    const table = await screen.findByRole('table')
+    expect(within(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Service', 'Interval'])
+    const rows = within(table).getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell').map((c) => c.textContent))
+    expect(rows).toEqual([['Engine Oil & Filter', '24 months'], ['Wiper blades', '—']])
+    const spec = (label: string) => screen.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent
+    expect(spec('Engine oil')).toBe('0W-30 · BMW LL-04')
+    expect(spec('Coolant')).toBe('G48: blue')
   })
 
   it('renders repair work log entries and total time when present', async () => {
@@ -204,5 +229,33 @@ describe('HistoryPrintPage service plan and parts (#28)', () => {
     expect(screen.getByText('2026-04-10 · 205,000 km')).toBeInTheDocument()
     expect(screen.getByText('Mounted: Summer 18" · Unmounted: Winter 17"')).toBeInTheDocument()
     expect(screen.getByText('Torqued to 120 Nm')).toBeInTheDocument()
+  })
+})
+
+describe('HistoryPrintPage additional costs (#140)', () => {
+  const log = {
+    id: 11, service_date: '2026-05-02', odometer_km: 210000, odometer_recorded: true, meter_readings: [], notes: '', total_cents: 13000,
+    items: [{ category: 'Engine Oil & Filter', brand: 'Liqui Moly', specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: '', axle: null, cost_type: 'parts', cost_cents: 5000 }],
+  }
+
+  it('lists the additional costs with their label', async () => {
+    respond(() => ({ ...history, service_logs: [{ ...log, extra_cost_cents: 8000, extra_cost_label: 'Disposal fee' }] }))
+    renderPage()
+    const line = await screen.findByText(/^Disposal fee/)
+    expect(line.tagName).toBe('LI')
+    expect(line).toHaveTextContent('Disposal fee — €80.00')
+  })
+
+  it('falls back to "Other costs" and shows the line without items', async () => {
+    respond(() => ({ ...history, service_logs: [{ ...log, items: [], extra_cost_cents: 8000, extra_cost_label: '  ' }] }))
+    renderPage()
+    expect(await screen.findByText(/^Other costs/)).toHaveTextContent('Other costs — €80.00')
+  })
+
+  it('shows no line without additional costs', async () => {
+    respond(() => ({ ...history, service_logs: [log, { ...log, id: 12, extra_cost_cents: 0, extra_cost_label: 'Nothing' }] }))
+    renderPage()
+    expect(await screen.findAllByText(/Liqui Moly/)).toHaveLength(2)
+    expect(screen.queryByText(/Other costs|Nothing/)).toBeNull()
   })
 })

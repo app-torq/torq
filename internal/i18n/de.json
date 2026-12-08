@@ -145,6 +145,7 @@
   "pdf.plan.every": "alle {interval}",
   "pdf.plan.months_one": "{count} Monat",
   "pdf.plan.months_other": "{count} Monate",
+  "pdf.service.extraCost": "Sonstige Kosten",
   "pdf.specs.tyreSizes": "Reifengrößen (vorn / hinten)",
   "pdf.specs.sparkPlugs": "Zündkerzen",
   "pdf.specs.gap": "Elektrodenabstand {value}",

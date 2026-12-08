@@ -17,7 +17,6 @@ import { useSession } from '../../app/session'
 import { entryReading } from '../vehicles/readings'
 import { motorcycleSpecLines, partsSpecLines, suspensionSpecLines } from '../vehicles/specLines'
 import { tyreSetDetails, tyreSetTitle, tyreSwapSetsLine, tyreTreadLine } from './tyreLines'
-import { intervalText } from '../reminders/dueText'
 import { useCan } from '../../lib/permissions'
 
 /**
@@ -56,6 +55,26 @@ export function HistoryPrintPage() {
   const contact = branding.contact
   const contactLines = contact ? [contact.address, contact.phone, contact.email, contact.website].filter(Boolean) : []
   const motorcycle = h?.vehicle.vehicle_type === 'motorcycle'
+  // One label/value row per spec, in the order the PDF lists them (#132).
+  const specRows: [string, string][] = h ? [
+    ...(h.specs.engine_oil_viscosity || h.specs.engine_oil_spec
+      ? [[t('specs:groups.engineOil'), [h.specs.engine_oil_viscosity, h.specs.engine_oil_spec, typeof h.specs.engine_oil_capacity_ml === 'number' ? fmt.volume(h.specs.engine_oil_capacity_ml) : null].filter(Boolean).join(' · ')] as [string, string]]
+      : []),
+    ...(!motorcycle && typeof h.specs.wheel_lug_torque_nm === 'number' ? [[t('specs:fields.lugTorque'), fmt.torque(h.specs.wheel_lug_torque_nm)] as [string, string]] : []),
+    ...partsSpecLines(h.specs, h.vehicle.fuel_type, fmt, t).map(splitSpecLine),
+    ...(motorcycle ? [...motorcycleSpecLines(h.specs, fmt, t), ...suspensionSpecLines(h.specs, fmt, t)].map(splitSpecLine) : []),
+    ...h.spec_entries.map((e): [string, string] => [e.label, e.value]),
+  ] : []
+  const planHasNotes = (h?.service_plan ?? []).some((it) => it.note)
+  // The short interval of the PDF: "10,000 km / 12 months"; intervals in days aren't shown.
+  const planInterval = (it: NonNullable<VehicleHistory['service_plan']>[number]) => {
+    if (!h) return none
+    const parts: string[] = []
+    if (h.vehicle.has_odometer && it.interval_km !== null) parts.push(fmt.distance(it.interval_km, h.vehicle.odometer_unit))
+    if (it.interval_hours !== null) parts.push(fmt.hours(it.interval_hours))
+    if (it.interval_months !== null) parts.push(t('reminders:due.intervalMonths', { count: it.interval_months }))
+    return parts.length > 0 ? parts.join(' / ') : none
+  }
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 print:max-w-none print:bg-white print:p-0 print:text-black">
@@ -151,28 +170,38 @@ export function HistoryPrintPage() {
 
           <section>
             <h2 className="mb-2 text-base font-semibold">{t('history.specs')}</h2>
-            <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-              {h.specs.engine_oil_viscosity || h.specs.engine_oil_spec ? (
-                <li>{t('specs:groups.engineOil')}: {[h.specs.engine_oil_viscosity, h.specs.engine_oil_spec, typeof h.specs.engine_oil_capacity_ml === 'number' ? fmt.volume(h.specs.engine_oil_capacity_ml) : null].filter(Boolean).join(' · ')}</li>
-              ) : null}
-              {!motorcycle && typeof h.specs.wheel_lug_torque_nm === 'number' && <li>{t('specs:fields.lugTorque')}: {fmt.torque(h.specs.wheel_lug_torque_nm)}</li>}
-              {partsSpecLines(h.specs, h.vehicle.fuel_type, fmt, t).map((line) => <li key={line}>{line}</li>)}
-              {motorcycle && [...motorcycleSpecLines(h.specs, fmt, t), ...suspensionSpecLines(h.specs, fmt, t)].map((line) => <li key={line}>{line}</li>)}
-              {h.spec_entries.map((e) => <li key={e.label}>{e.label}: {e.value}</li>)}
-            </ul>
+            <dl className="divide-y divide-zinc-800 print:divide-gray-300">
+              {specRows.map(([label, value], i) => (
+                <div key={`${String(i)}-${label}`} className="break-inside-avoid py-1 sm:flex sm:gap-4">
+                  <dt className="font-medium sm:w-56 sm:shrink-0">{label}</dt>
+                  <dd className="min-w-0">{value}</dd>
+                </div>
+              ))}
+            </dl>
           </section>
 
           {h.service_plan && h.service_plan.length > 0 && <section>
             <h2 className="mb-2 text-base font-semibold">{t('history.servicePlan')}</h2>
-            <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-              {h.service_plan.map((it) => (
-                <li key={it.category_key || it.category_name}>
-                  {it.category_key ? t(`service:categories.${it.category_key}`) : it.category_name}:{' '}
-                  {intervalText({ ...it, interval_km: h.vehicle.has_odometer ? it.interval_km : null, interval_days: null }, t, fmt, h.vehicle.odometer_unit)}
-                  {it.note && ` — ${it.note}`}
-                </li>
-              ))}
-            </ul>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-zinc-800 text-xs text-zinc-400 print:border-gray-300 print:text-black">
+                    <th scope="col" className="py-1 pr-4 align-top font-normal">{t('history.planService')}</th>
+                    <th scope="col" className="py-1 pr-4 align-top font-normal">{t('history.planInterval')}</th>
+                    {planHasNotes && <th scope="col" className="py-1 align-top font-normal">{t('history.planNote')}</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800 print:divide-gray-300">
+                  {h.service_plan.map((it) => (
+                    <tr key={it.category_key || it.category_name} className="break-inside-avoid">
+                      <td className="py-1 pr-4 align-top font-medium">{it.category_key ? t(`service:categories.${it.category_key}`) : it.category_name}</td>
+                      <td className="py-1 pr-4 align-top tabular-nums">{planInterval(it)}</td>
+                      {planHasNotes && <td className="py-1 align-top">{it.note}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>}
 
           {seesServices && <section>
@@ -195,6 +224,12 @@ export function HistoryPrintPage() {
                         </li>
                       )
                     })}
+                    {l.extra_cost_cents !== undefined && l.extra_cost_cents > 0 && (
+                      <li>
+                        {l.extra_cost_label?.trim() || t('service:fields.extraCost')}
+                        <span className="tabular-nums"> — {fmt.money(l.extra_cost_cents)}</span>
+                      </li>
+                    )}
                   </ul>
                   {l.notes && <p className="mt-1 whitespace-pre-wrap text-zinc-400 print:text-black">{l.notes}</p>}
                 </div>
@@ -325,4 +360,10 @@ export function HistoryPrintPage() {
       )}
     </div>
   )
+}
+
+/** Splits a "Label: value" spec line at its first ": "; a line without one is a label only. */
+function splitSpecLine(line: string): [string, string] {
+  const i = line.indexOf(': ')
+  return i < 0 ? [line, ''] : [line.slice(0, i), line.slice(i + 2)]
 }
