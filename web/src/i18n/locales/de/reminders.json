@@ -115,6 +115,12 @@
       "title": "Teile",
       "hint": "Wird in neue Serviceeinträge dieser Kategorie übernommen."
     },
+    "specSheet": {
+      "values": "Datenblatt: {{values}}",
+      "fill": "Aus dem Datenblatt",
+      "fillAll": "Alle aus dem Datenblatt füllen",
+      "perLeg": "{{quantity}} pro Gabelholm"
+    },
     "notForType": "Nicht für diese Fahrzeugart",
     "archived": "Archivierte Kategorie",
     "remove": "{{name}} entfernen",

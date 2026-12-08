@@ -115,6 +115,12 @@
       "title": "Parts",
       "hint": "Filled into new service entries for this category."
     },
+    "specSheet": {
+      "values": "Spec sheet: {{values}}",
+      "fill": "From spec sheet",
+      "fillAll": "Fill all from spec sheet",
+      "perLeg": "{{quantity}} per fork leg"
+    },
     "notForType": "Not for this vehicle type",
     "archived": "Archived category",
     "remove": "Remove {{name}}",
