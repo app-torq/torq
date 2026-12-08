@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.32.0](https://github.com/app-torq/torq/compare/v1.31.0...v1.32.0) (2026-12-08)
+
+
+### Features
+
+* opt-in Markdown in notes and long text fields ([#147](https://github.com/app-torq/torq/issues/147)) ([#151](https://github.com/app-torq/torq/issues/151)) ([a87e5dd](https://github.com/app-torq/torq/commit/a87e5dd08864a6ee6f764920840093ed58dedab1))
+* tyre set files, separate tyre and wheel costs, swaps linked to service entries ([#146](https://github.com/app-torq/torq/issues/146)) ([#149](https://github.com/app-torq/torq/issues/149)) ([9ead274](https://github.com/app-torq/torq/commit/9ead2741e1d7db53720f7d38be1c658694d6d38a))
+
 ## [1.31.0](https://github.com/app-torq/torq/compare/v1.30.0...v1.31.0) (2026-12-08)
 
 
