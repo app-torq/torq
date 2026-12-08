@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.31.0](https://github.com/app-torq/torq/compare/v1.30.0...v1.31.0) (2026-12-08)
+
+
+### Features
+
+* built-in backup command and scheduled backups ([#106](https://github.com/app-torq/torq/issues/106)) ([#142](https://github.com/app-torq/torq/issues/142)) ([ce1ee4c](https://github.com/app-torq/torq/commit/ce1ee4cda681776549f5e1730302676df53e0ede))
+* fill service plan parts from the spec sheet ([#130](https://github.com/app-torq/torq/issues/130)) ([#139](https://github.com/app-torq/torq/issues/139)) ([a46c270](https://github.com/app-torq/torq/commit/a46c270cbf1cf8a1d789d793d889fa5aff14207a))
+* pair the mobile app by QR code ([#137](https://github.com/app-torq/torq/issues/137)) ([785a429](https://github.com/app-torq/torq/commit/785a429d40afa757356cdbf83c31c62ed2b22ea7))
+* passkeys in the Android app ([#135](https://github.com/app-torq/torq/issues/135)) ([b0effc3](https://github.com/app-torq/torq/commit/b0effc347dd0852497f02d38f6c0cfae29050d6f))
+* service plan at a glance with last done and what's left ([#138](https://github.com/app-torq/torq/issues/138)) ([3b5c421](https://github.com/app-torq/torq/commit/3b5c4219c470467b14867f7062239a6af870c05e))
+
+
+### Bug Fixes
+
+* readable spec and plan lists and additional costs in the history export ([#132](https://github.com/app-torq/torq/issues/132), [#140](https://github.com/app-torq/torq/issues/140)) ([cda2810](https://github.com/app-torq/torq/commit/cda28106d4d7612963bcf3111e122a69162e9fe9))
+* readable spec and plan lists and additional costs in the history export ([#132](https://github.com/app-torq/torq/issues/132), [#140](https://github.com/app-torq/torq/issues/140)) ([#141](https://github.com/app-torq/torq/issues/141)) ([cda2810](https://github.com/app-torq/torq/commit/cda28106d4d7612963bcf3111e122a69162e9fe9))
+
 ## [1.30.0](https://github.com/app-torq/torq/compare/v1.29.0...v1.30.0) (2026-12-08)
 
 
