@@ -286,12 +286,20 @@ func TestMFADemoLocked(t *testing.T) {
 // passkeyEnv is a server with TORQ_BASE_URL, where passkeys work.
 func passkeyEnv(t *testing.T) *env {
 	t.Helper()
+	return passkeyEnvWith(t, "")
+}
+
+// passkeyEnvWith is passkeyEnv with TORQ_ANDROID_APK_FINGERPRINTS set to apps.
+func passkeyEnvWith(t *testing.T, apps string) *env {
+	t.Helper()
 	cfg, err := config.Load(func(k string) string {
 		switch k {
 		case "TORQ_DATA_DIR":
 			return t.TempDir()
 		case "TORQ_BASE_URL":
 			return "https://torq.example.org"
+		case "TORQ_ANDROID_APK_FINGERPRINTS":
+			return apps
 		}
 		return ""
 	})
@@ -388,6 +396,86 @@ func TestPasskeys(t *testing.T) {
 		t.Fatalf("after removing the only factor %+v", st)
 	}
 	e.login("marek", testPassword)
+}
+
+// releaseAppOrigin is the origin the torq Android release build reports.
+const releaseAppOrigin = "android:apk-key-hash:jJymvjejzR3WVveteSnLYNGxopVT7WmtRgeUuNZR1cQ"
+
+// passkeySignIn signs in with k without username or password and returns
+// the response status.
+func passkeySignIn(t *testing.T, e *env, k *softKey) int {
+	t.Helper()
+	var opts struct {
+		Session string         `json:"session"`
+		Options map[string]any `json:"options"`
+	}
+	c := e.client()
+	c.call(http.MethodPost, "/auth/passkey/options", nil, http.StatusOK, &opts)
+	return c.do(http.MethodPost, "/auth/passkey", map[string]any{"session": opts.Session, "credential": k.get(opts.Options)}).Code
+}
+
+// TestPasskeysFromAndroidApp: the Android app reports its signing
+// certificate as origin instead of the server address (#129).
+func TestPasskeysFromAndroidApp(t *testing.T) {
+	e := passkeyEnv(t)
+	adm := e.admin()
+	key := newSoftKey(t, releaseAppOrigin, "torq.example.org")
+	addPasskey(t, adm, key)
+	if code := passkeySignIn(t, e, key); code != http.StatusOK {
+		t.Fatalf("app sign-in: %d", code)
+	}
+
+	// As second factor after the password.
+	key.verify = false
+	id, _ := challenge(t, e, "marek", nil)
+	var opts struct {
+		Options map[string]any `json:"options"`
+	}
+	c := e.client()
+	c.call(http.MethodPost, "/auth/mfa/passkey-options", map[string]any{"challenge": id}, http.StatusOK, &opts)
+	c.call(http.MethodPost, "/auth/mfa", map[string]any{"challenge": id, "passkey": key.get(opts.Options)}, http.StatusOK, nil)
+	c.call(http.MethodGet, "/vehicles", nil, http.StatusOK, nil)
+
+	// The web origin keeps working for the same credential.
+	key.verify = true
+	web := *key
+	web.origin = "https://torq.example.org"
+	if code := passkeySignIn(t, e, &web); code != http.StatusOK {
+		t.Fatalf("web sign-in: %d", code)
+	}
+
+	// An app signed with another certificate is refused.
+	other := *key
+	other.origin = mfa.AndroidOrigin([32]byte{1, 2, 3})
+	var out mfaError
+	var opts2 struct {
+		Session string         `json:"session"`
+		Options map[string]any `json:"options"`
+	}
+	c = e.client()
+	c.call(http.MethodPost, "/auth/passkey/options", nil, http.StatusOK, &opts2)
+	c.call(http.MethodPost, "/auth/passkey", map[string]any{"session": opts2.Session, "credential": other.get(opts2.Options)}, http.StatusUnauthorized, &out)
+	if out.Error.Code != "passkey.invalid" {
+		t.Fatalf("other app: %q", out.Error.Code)
+	}
+}
+
+// TestPasskeysFromExtraAndroidBuild: builds listed in
+// TORQ_ANDROID_APK_FINGERPRINTS are accepted besides the release build.
+func TestPasskeysFromExtraAndroidBuild(t *testing.T) {
+	fp := [32]byte{0: 0xAB, 1: 0xCD, 31: 0x01}
+	e := passkeyEnvWith(t, "abcd000000000000000000000000000000000000000000000000000000000001")
+	adm := e.admin()
+	key := newSoftKey(t, mfa.AndroidOrigin(fp), "torq.example.org")
+	addPasskey(t, adm, key)
+	if code := passkeySignIn(t, e, key); code != http.StatusOK {
+		t.Fatalf("extra build sign-in: %d", code)
+	}
+	release := *key
+	release.origin = releaseAppOrigin
+	if code := passkeySignIn(t, e, &release); code != http.StatusOK {
+		t.Fatalf("release build sign-in: %d", code)
+	}
 }
 
 func TestPasskeysNeedBaseURL(t *testing.T) {

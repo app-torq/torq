@@ -109,7 +109,7 @@ func onVehicle(p auth.Permission) access { return access{level: levelMember, per
 // info.version in openapi.yaml. Within /api/v1 changes are additive only, and
 // every release that adds operations, fields or capabilities raises it by one
 // so clients can detect features (research M7).
-const APIVersion = 29
+const APIVersion = 30
 
 // Server holds the handler dependencies, domain services and the route table.
 type Server struct {
@@ -194,7 +194,7 @@ func NewServer(d Deps) *Server {
 			panic(err)
 		}
 	}
-	passkeys, err := mfa.NewPasskeys(d.Config.BaseURL, "torq", d.Clock)
+	passkeys, err := mfa.NewPasskeys(d.Config.BaseURL, "torq", d.Config.AndroidAPKFingerprints, d.Clock)
 	if err != nil {
 		d.Log.Error("passkeys unavailable", "err", err)
 	}
@@ -255,6 +255,7 @@ func NewServer(d Deps) *Server {
 	}}
 
 	s.mux.HandleFunc("GET /healthz", s.healthz)
+	s.mux.HandleFunc("GET /.well-known/assetlinks.json", assetLinks(d.Config.AndroidAPKFingerprints))
 	s.mux.Handle("/api/v1/", s.wrap(public, func(http.ResponseWriter, *http.Request) error { return errNotFound }))
 	s.routes()
 	s.mux.Handle("/", spaHandler(d.Dist))
