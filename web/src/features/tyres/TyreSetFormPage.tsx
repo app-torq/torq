@@ -17,6 +17,7 @@ import { NumberField } from '../../components/NumberField'
 import { Card, ErrorBanner, Loading, PageHeader } from '../../components/ui'
 import { PendingAttachments, usePendingAttachments } from '../../components/PendingAttachments'
 import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
+import { useMarkdownHint } from '../../components/RichText'
 
 const SEASONS: readonly TyreSeason[] = ['summer', 'winter', 'all_season', 'other']
 
@@ -37,6 +38,7 @@ export function TyreSetFormPage() {
 
 export function TyreSetForm({ vehicle, tyreSet }: { vehicle: Vehicle; tyreSet?: TyreSet }) {
   const { t } = useTranslation(['tyres', 'errors', 'common'])
+  const markdownHint = useMarkdownHint()
   const { user } = useSession()
   const nf = user.number_format
   const seesCosts = useCan('costs.view')
@@ -312,6 +314,7 @@ export function TyreSetForm({ vehicle, tyreSet }: { vehicle: Vehicle; tyreSet?: 
                 value={notes}
                 onChange={setNotes}
                 error={fe.notes}
+                hint={markdownHint}
                 className="sm:col-span-2"
                 optional
               />

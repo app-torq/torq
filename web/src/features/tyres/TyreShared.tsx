@@ -14,6 +14,7 @@ import { ConfirmDialog } from '../../components/Dialog'
 import { Badge } from '../../components/ui'
 import { tyreSwapSetsLine } from '../reports/tyreLines'
 import { parseDotAge, treadStatus, tyreReading } from './dot'
+import { RichText } from '../../components/RichText'
 
 export function SeasonBadge({ season }: { season: TyreSeason }) {
   const { t } = useTranslation('tyres')
@@ -127,7 +128,7 @@ export function SwapHistoryList({ vehicle, swaps, canWrite, canDelete, onEdit, l
                     {t('swaps.serviceLogLink')}
                   </Link>
                 )}
-                {seesNotes && sw.notes && <p className="whitespace-pre-wrap text-xs text-zinc-400">{sw.notes}</p>}
+                {seesNotes && sw.notes && <RichText text={sw.notes} className="text-xs text-zinc-400" />}
               </div>
               {(canWrite || canDelete) && (
                 <div className="flex items-center gap-1">

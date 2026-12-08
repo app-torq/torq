@@ -22,6 +22,7 @@ import { invalidateOdometerDependents, useOdometerUnit, useVehicles } from '../v
 import { appliesTo, categoryLabel, useCategories, useServiceItemDefaults } from './hooks'
 import { fillEmpty, filledAnything, hasFill, isAxleCategory, undoFill, type ItemDraft } from './itemDefaults'
 import { SpecHint } from './SpecHint'
+import { useMarkdownHint } from '../../components/RichText'
 
 let nextKey = 1
 function emptyItem(unit: QuantityUnit): ItemDraft {
@@ -47,6 +48,7 @@ export function ServiceLogFormPage() {
 
 function ServiceLogForm({ log }: { log?: ServiceLog }) {
   const { t } = useTranslation('service')
+  const markdownHint = useMarkdownHint()
   const { user } = useSession()
   const nf = user.number_format
   const seesCosts = useCan('costs.view')
@@ -365,7 +367,7 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
             <NumberField label={t('fields.extraCost')} value={extraCost} onChange={setExtraCost} error={fe.extra_cost_cents} optional />
             <TextField label={t('fields.extraCostLabel')} value={extraLabel} onChange={setExtraLabel} hint={t('fields.extraCostHint')} error={fe.extra_cost_label} optional />
             </>}
-            {seesNotes && <TextAreaField label={t('fields.notes')} value={notes} onChange={setNotes} error={fe.notes} className="sm:col-span-2" optional />}
+            {seesNotes && <TextAreaField label={t('fields.notes')} value={notes} onChange={setNotes} error={fe.notes} hint={markdownHint} className="sm:col-span-2" optional />}
           </div>
         </Card>}
 

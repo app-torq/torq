@@ -114,6 +114,20 @@ describe('WorkLogSection', () => {
     expect(screen.getByRole('button', { name: 'Add entry' })).toBeInTheDocument()
   })
 
+  it('renders entry notes as Markdown only when the instance turns it on', () => {
+    const repair: Repair = { ...baseRepair, work_log: [makeEntry({ note: 'Torqued **all** bolts' })] }
+    const { unmount } = renderWithApp(<WorkLogSection repair={repair} canEdit />)
+    expect(screen.getByText('Torqued **all** bolts')).toBeInTheDocument()
+    expect(screen.queryByText('Markdown: **bold**, *italic*, ~~strikethrough~~, lists, `code`')).toBeNull()
+    unmount()
+
+    const on: Session = { ...testSession, instance: { ...testSession.instance, markdown: true } }
+    renderWithApp(<WorkLogSection repair={repair} canEdit />, on)
+    expect(screen.getByText('all').tagName).toBe('STRONG')
+    expect(screen.queryByText(/\*\*all\*\*/)).toBeNull()
+    expect(screen.getByText('Markdown: **bold**, *italic*, ~~strikethrough~~, lists, `code`')).toBeInTheDocument()
+  })
+
   it('displays entries chronologically with durations, total time, notes, and only matching entry photos', () => {
     const entry1 = makeEntry({
       id: 1,

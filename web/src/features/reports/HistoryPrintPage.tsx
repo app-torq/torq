@@ -18,6 +18,7 @@ import { entryReading } from '../vehicles/readings'
 import { motorcycleSpecLines, partsSpecLines, suspensionSpecLines } from '../vehicles/specLines'
 import { tyreSetDetails, tyreSetTitle, tyreSwapSetsLine, tyreTreadLine } from './tyreLines'
 import { useCan } from '../../lib/permissions'
+import { RichText } from '../../components/RichText'
 
 /**
  * Printable Vehicle History Report (FR-047). Rendered outside the app layout.
@@ -231,7 +232,7 @@ export function HistoryPrintPage() {
                       </li>
                     )}
                   </ul>
-                  {l.notes && <p className="mt-1 whitespace-pre-wrap text-zinc-400 print:text-black">{l.notes}</p>}
+                  {l.notes && <RichText text={l.notes} className="mt-1 text-zinc-400 print:text-black" />}
                 </div>
               ))}
             </div>
@@ -248,8 +249,8 @@ export function HistoryPrintPage() {
                     {r.parts_total_cents !== undefined && <span className="tabular-nums">{fmt.money(r.parts_total_cents)}</span>}
                   </div>
                   {r.fault_codes.length > 0 && <p className="font-mono text-xs">{r.fault_codes.join(', ')}</p>}
-                  {r.symptom && <p><span className="text-zinc-400 print:text-black">{t('repairs:fields.symptom')}:</span> {r.symptom}</p>}
-                  {r.root_cause && <p><span className="text-zinc-400 print:text-black">{t('repairs:fields.rootCause')}:</span> {r.root_cause}</p>}
+                  {r.symptom && <div><span className="text-zinc-400 print:text-black">{t('repairs:fields.symptom')}:</span> <RichText text={r.symptom} inline /></div>}
+                  {r.root_cause && <div><span className="text-zinc-400 print:text-black">{t('repairs:fields.rootCause')}:</span> <RichText text={r.root_cause} inline /></div>}
                   {r.torque_specs.length > 0 && <p>{r.torque_specs.map((ts) => `${ts.label} ${fmt.torque(ts.value_nm)}${ts.note ? ` (${ts.note})` : ''}`).join('; ')}</p>}
                   {r.parts.length > 0 && (
                     <ul className="ml-4 list-disc">
@@ -261,7 +262,7 @@ export function HistoryPrintPage() {
                       ))}
                     </ul>
                   )}
-                  {r.procedure_notes && <p className="mt-1 whitespace-pre-wrap text-zinc-400 print:text-black">{r.procedure_notes}</p>}
+                  {r.procedure_notes && <RichText text={r.procedure_notes} className="mt-1 text-zinc-400 print:text-black" />}
                   {r.total_minutes > 0 && (
                     <p><span className="text-zinc-400 print:text-black">{t('repairs:workLog.totalTime')}{':'}</span> <span className="tabular-nums">{fmt.duration(r.total_minutes)}</span></p>
                   )}
@@ -273,7 +274,7 @@ export function HistoryPrintPage() {
                           <li key={i}>
                             <span className="tabular-nums">{fmt.date(w.logged_on)}</span>
                             {w.duration_minutes != null && <span className="tabular-nums">{' ('}{fmt.duration(w.duration_minutes)}{')'}</span>}
-                            {w.note && <span className="whitespace-pre-wrap">{' — '}{w.note}</span>}
+                            {w.note && <>{' — '}<RichText text={w.note} inline /></>}
                           </li>
                         ))}
                       </ul>
@@ -312,7 +313,7 @@ export function HistoryPrintPage() {
                       })}
                     </p>
                   )}
-                  {a.notes && <p className="mt-1 whitespace-pre-wrap text-zinc-400 print:text-black">{a.notes}</p>}
+                  {a.notes && <RichText text={a.notes} className="mt-1 text-zinc-400 print:text-black" />}
                 </div>
               ))}
             </div>
@@ -334,7 +335,7 @@ export function HistoryPrintPage() {
                     </div>
                     {details && <p>{details}</p>}
                     {tread && <p>{tread}</p>}
-                    {ts.notes && <p className="mt-1 whitespace-pre-wrap text-zinc-400 print:text-black">{ts.notes}</p>}
+                    {ts.notes && <RichText text={ts.notes} className="mt-1 text-zinc-400 print:text-black" />}
                   </div>
                 )
               })}
@@ -352,7 +353,7 @@ export function HistoryPrintPage() {
                       {[fmt.date(sw.swapped_on), entryReading(fmt, h.vehicle.odometer_unit, sw.odometer_km, sw.odometer_km !== null, sw.meter_readings)].filter(Boolean).join(' · ')}
                     </div>
                     {setsLine && <p>{setsLine}</p>}
-                    {sw.notes && <p className="mt-1 whitespace-pre-wrap text-zinc-400 print:text-black">{sw.notes}</p>}
+                    {sw.notes && <RichText text={sw.notes} className="mt-1 text-zinc-400 print:text-black" />}
                   </div>
                 )
               })}

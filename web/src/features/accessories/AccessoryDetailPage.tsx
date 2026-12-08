@@ -18,6 +18,7 @@ import { FailedUploads, type FailedUpload } from '../../components/PendingAttach
 import { BackLink } from '../../components/BackLink'
 import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
 import { accessoryReading, accessoryRemovalReading } from './reading'
+import { RichText } from '../../components/RichText'
 
 export function AccessoryDetailPage() {
   const { accessoryId } = useParams()
@@ -112,7 +113,7 @@ export function AccessoryDetailPage() {
               : []),
           ]}
         />
-        {a.notes && <p className="mt-4 whitespace-pre-wrap border-t border-zinc-800 pt-4 text-sm text-zinc-300">{a.notes}</p>}
+        {a.notes && <RichText text={a.notes} className="mt-4 border-t border-zinc-800 pt-4 text-sm text-zinc-300" />}
       </Card>
       <FailedUploads failed={failedUploads} />
       {seesAttachments && (

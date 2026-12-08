@@ -15,9 +15,11 @@ import { FaultCodeInput } from './FaultCodeInput'
 import { TagInput } from './TagInput'
 import { PrioritySelect, priorityBody } from './PrioritySelect'
 import { invalidateRepairs } from './hooks'
+import { useMarkdownHint } from '../../components/RichText'
 
 export function NewRepairDialog({ vehicleId, onClose }: { vehicleId?: number | undefined; onClose: () => void }) {
   const { t } = useTranslation('repairs')
+  const markdownHint = useMarkdownHint()
   const navigate = useNavigate()
   const qc = useQueryClient()
   const errorText = useErrorText()
@@ -63,7 +65,7 @@ export function NewRepairDialog({ vehicleId, onClose }: { vehicleId?: number | u
         <TextField label={t('fields.title')} value={title} onChange={setTitle} error={fe.title} maxLength={120} autoFocus />
         <PrioritySelect value={priority} onChange={setPriority} error={fe.priority_id} />
         <TagInput value={tags} onChange={setTags} error={fe.tags} />
-        <TextAreaField label={t('fields.symptom')} value={symptom} onChange={setSymptom} error={fe.symptom} rows={3} optional />
+        <TextAreaField label={t('fields.symptom')} value={symptom} onChange={setSymptom} error={fe.symptom} hint={markdownHint} rows={3} optional />
         <FaultCodeInput value={codes} onChange={setCodes} />
       </div>
     </Dialog>

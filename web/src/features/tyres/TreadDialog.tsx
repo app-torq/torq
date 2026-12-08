@@ -15,6 +15,7 @@ import { Dialog } from '../../components/Dialog'
 import { TextAreaField } from '../../components/Field'
 import { NumberField } from '../../components/NumberField'
 import { ErrorBanner } from '../../components/ui'
+import { useMarkdownHint } from '../../components/RichText'
 
 export interface TreadDialogProps {
   open: boolean
@@ -32,6 +33,7 @@ export function TreadDialog(props: TreadDialogProps) {
 
 function TreadDialogInner({ open, onClose, vehicle, set, measurement }: TreadDialogProps) {
   const { t } = useTranslation('tyres')
+  const markdownHint = useMarkdownHint()
   const { user } = useSession()
   const nf = user.number_format
   const lengthUnit = user.length_unit
@@ -186,6 +188,7 @@ function TreadDialogInner({ open, onClose, vehicle, set, measurement }: TreadDia
             value={notes}
             onChange={setNotes}
             error={fe.notes}
+            hint={markdownHint}
             rows={3}
             optional
           />

@@ -16,6 +16,7 @@ import { NumberField } from '../../components/NumberField'
 import { Card, ErrorBanner, Loading, PageHeader } from '../../components/ui'
 import { PendingAttachments, usePendingAttachments } from '../../components/PendingAttachments'
 import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
+import { useMarkdownHint } from '../../components/RichText'
 
 export function AccessoryFormPage() {
   const { accessoryId } = useParams()
@@ -37,6 +38,7 @@ export type AccessoryBody = Record<string, unknown>
 
 export function AccessoryForm({ vehicle, accessory }: { vehicle: Vehicle; accessory?: Accessory }) {
   const { t } = useTranslation('accessories')
+  const markdownHint = useMarkdownHint()
   const { user } = useSession()
   const nf = user.number_format
   const seesCosts = useCan('costs.view')
@@ -177,7 +179,7 @@ export function AccessoryForm({ vehicle, accessory }: { vehicle: Vehicle; access
                 <NumberField label={t('fields.partCost')} value={partCost} onChange={setPartCost} error={fe.part_cost_cents} optional />
                 <NumberField label={t('fields.installationCost')} value={installationCost} onChange={setInstallationCost} error={fe.installation_cost_cents} optional />
               </>}
-              {seesNotes && <TextAreaField label={t('fields.notes')} value={notes} onChange={setNotes} error={fe.notes} className="sm:col-span-2" optional />}
+              {seesNotes && <TextAreaField label={t('fields.notes')} value={notes} onChange={setNotes} error={fe.notes} hint={markdownHint} className="sm:col-span-2" optional />}
             </div>
           </Card>
         )}

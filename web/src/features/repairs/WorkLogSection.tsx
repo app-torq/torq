@@ -18,6 +18,7 @@ import { DropZone, FileDrop } from '../../components/FileDrop'
 import { FailedUploads, usePendingAttachments, type FailedUpload } from '../../components/PendingAttachments'
 import { Badge, Card, ErrorBanner } from '../../components/ui'
 import { invalidateRepairs } from './hooks'
+import { RichText, useMarkdownHint } from '../../components/RichText'
 
 /** Returns today's local date as YYYY-MM-DD. */
 export function todayISO(): string {
@@ -48,6 +49,7 @@ export function parseDurationInputs(hoursStr: string, minutesStr: string): { min
 /** Chronological work log diary for a repair project (#100). */
 export function WorkLogSection({ repair, canEdit }: { repair: Repair; canEdit: boolean }) {
   const { t } = useTranslation('repairs')
+  const markdownHint = useMarkdownHint()
   const seesNotes = useCan('notes.view')
   const seesAttachments = useCan('attachments.view')
   const fmt = useFormat()
@@ -187,7 +189,7 @@ export function WorkLogSection({ repair, canEdit }: { repair: Repair; canEdit: b
                   )}
                 </div>
                 {seesNotes ? (
-                  <p className="whitespace-pre-wrap text-sm text-zinc-200">{entry.note}</p>
+                  <RichText text={entry.note} className="text-sm text-zinc-200" />
                 ) : (
                   <p className="text-xs italic text-zinc-500">{t('workLog.noteHidden')}</p>
                 )}
@@ -238,6 +240,7 @@ export function WorkLogSection({ repair, canEdit }: { repair: Repair; canEdit: b
             value={note}
             onChange={setNote}
             error={addFe.note}
+            hint={markdownHint}
             rows={3}
           />
           {pending.enabled && (
@@ -393,6 +396,7 @@ function EditWorkLogDialog({
   onClose: () => void
 }) {
   const { t } = useTranslation('repairs')
+  const markdownHint = useMarkdownHint()
   const qc = useQueryClient()
   const errorText = useErrorText()
 
@@ -462,6 +466,7 @@ function EditWorkLogDialog({
             value={note}
             onChange={setNote}
             error={fe.note}
+            hint={markdownHint}
             rows={4}
           />
         )}

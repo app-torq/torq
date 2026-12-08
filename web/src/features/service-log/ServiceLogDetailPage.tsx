@@ -18,6 +18,7 @@ import { ServiceLogAttachments } from './ServiceLogAttachments'
 import { FailedUploads, type FailedUpload } from '../../components/PendingAttachments'
 import { BackLink } from '../../components/BackLink'
 import { entryReading } from '../vehicles/readings'
+import { RichText } from '../../components/RichText'
 
 export function ServiceLogDetailPage() {
   const { id } = useParams()
@@ -89,7 +90,7 @@ export function ServiceLogDetailPage() {
             ...(seesCosts && l.extra_cost_cents > 0 ? [{ label: l.extra_cost_label || t('fields.extraCost'), value: <span className="tabular-nums">{fmt.money(l.extra_cost_cents)}</span> }] : []),
           ]}
         />
-        {l.notes && <p className="mt-4 whitespace-pre-wrap border-t border-zinc-800 pt-4 text-sm text-zinc-300">{l.notes}</p>}
+        {l.notes && <RichText text={l.notes} className="mt-4 border-t border-zinc-800 pt-4 text-sm text-zinc-300" />}
       </Card>
       <Card title={t('items.title')}>
         <Table>

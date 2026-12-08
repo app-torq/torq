@@ -21,6 +21,7 @@ import { tyreReading } from './dot'
 import { SwapDialog } from './SwapDialog'
 import { TreadDialog } from './TreadDialog'
 import { DotAgeDisplay, SeasonBadge, SetStatusBadge, SwapHistoryList, TreadStatusBadge } from './TyreShared'
+import { RichText } from '../../components/RichText'
 
 type SwapModalState = {
   swap?: TyreSwap
@@ -205,7 +206,7 @@ export function TyreSetDetailPage() {
       <Card>
         <DefinitionList items={detailItems} />
         {seesNotes && set.notes && (
-          <p className="mt-4 whitespace-pre-wrap border-t border-zinc-800 pt-4 text-sm text-zinc-300">{set.notes}</p>
+          <RichText text={set.notes} className="mt-4 border-t border-zinc-800 pt-4 text-sm text-zinc-300" />
         )}
       </Card>
 
@@ -289,7 +290,7 @@ export function TyreSetDetailPage() {
                           <TreadStatusBadge minDepthMM={m.min_depth_mm} season={set.season} />
                         </span>
                       </td>
-                      {seesNotes && <td className="max-w-xs whitespace-pre-wrap text-zinc-300">{m.notes || none}</td>}
+                      {seesNotes && <td className="max-w-xs text-zinc-300">{m.notes ? <RichText text={m.notes} /> : none}</td>}
                       {(canWrite || canDelete) && (
                         <td>
                           <div className="flex items-center justify-end gap-1">
