@@ -3,21 +3,20 @@
 Pushes to `main` run CI checks only (lint, tests, container and e2e suite) and open or update a **Release PR**
 via `release-please`. Merging the Release PR creates a **draft** GitHub Release; after approval in the
 protected `release` environment, `stage-release` builds and attests the multi-arch image from the merged commit
-and stages `ghcr.io/<owner>/torq:<version>` (and `:sha-<commit>`). Publishing the GitHub Release creates the
-release tag (unless you pushed a signed one), promotes `:<version>` to `:latest` and rolls it out on your server:
+and stages `ghcr.io/<owner>/torq:<version>` (and `:sha-<commit>`). You push the signed release tag; publishing
+the GitHub Release promotes `:<version>` to `:latest` and rolls it out on your server:
 
 ```
 git push (main) ─▶ CI: lint, tests, container + e2e checks
                     └▶ release-please: opens/updates Release PR
 
-merge Release PR ─▶ release-please: draft GitHub Release vX.Y.Z (no tag yet)
+merge Release PR ─▶ release-please: draft GitHub Release vX.Y.Z (no tag yet, no new Release PR in this run)
                     └▶ stage-release (env: release, needs approval): multi-arch image :<version> + :sha-<commit>
                        from the merged commit, build provenance attestation, openapi.yaml on the draft
 
-(optional) push a signed tag vX.Y.Z on the merged commit
+push signed tag vX.Y.Z on the merged commit (right after the merge)
 
-publish release ─▶ GitHub creates the tag vX.Y.Z if it doesn't exist yet
-                 ─▶ promote-latest: tags :<version> as :latest
+publish release ─▶ promote-latest: tags :<version> as :latest
                     └▶ deploy (env: production): SSH to the VPS → docker compose pull && up -d → wait until healthy
 
 browser ─▶ https://torq.<your-domain> ─▶ Cloudflare ─▶ tunnel (cloudflared on the VPS) ─▶ torq
@@ -130,17 +129,20 @@ stay private and no registry credential is stored on the server.
 
 ## 6. Releasing
 
-1. Merge the Release PR (`chore(main): release X.Y.Z`). release-please creates a draft GitHub Release.
-2. Approve the `release` environment in GitHub Actions and wait for `stage-release` to push `:<version>`.
-3. Optional, for a signed tag: tag the merged Release PR commit and push it before publishing, so GitHub
-   uses your tag instead of creating an unsigned one:
+1. Merge the Release PR (`chore(main): release X.Y.Z`). release-please creates a draft GitHub Release. In
+   that run it skips the Release PR step, because the new release has no tag yet.
+2. Right away, sign and push the release tag on the merged Release PR commit:
 
    ```sh
    git fetch origin && git tag -s vX.Y.Z -m vX.Y.Z origin/main && git push origin vX.Y.Z
    ```
 
-   Pushing a release tag (without `-rc.`) starts no workflow. Check that `origin/main` is still the Release
-   PR commit, or tag that commit's hash.
+   Check that `origin/main` is still the Release PR commit, or tag that commit's hash. Pushing a release tag
+   (without `-rc.`) starts no workflow. release-please finds the latest release by its tag: until the tag
+   exists, a push to `main` (a Dependabot merge, say) would build the next Release PR from the previous
+   release and repeat the changes that were just released. If that happens, close that PR; the next push
+   to `main` opens a correct one. Without your tag, publishing would make GitHub create an unsigned one.
+3. Approve the `release` environment in GitHub Actions and wait for `stage-release` to push `:<version>`.
 4. Edit the draft's notes and publish it. `release.yml` promotes `:<version>` to `:latest`, attaches
    `openapi.yaml` and deploys.
 
