@@ -84,7 +84,10 @@ export function AccessoryForm({ vehicle, accessory }: { vehicle: Vehicle; access
       qc.setQueryData(queryKeys.accessory(res.accessory.id), res.accessory)
       // Uploaded files aren't in the saved record yet; its page fetches it again.
       if (takesFiles && pending.files.length > 0) await qc.invalidateQueries({ queryKey: queryKeys.accessory(res.accessory.id) })
-      await qc.invalidateQueries({ queryKey: queryKeys.accessories(vehicle.id) })
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.accessories(vehicle.id) }),
+        qc.invalidateQueries({ queryKey: ['accessories', 'all'] }),
+      ])
       void navigate(`/vehicles/${vehicle.id}/accessories/${res.accessory.id}`, { replace: accessory !== undefined, state: { failedUploads: res.failedUploads } })
     },
   })

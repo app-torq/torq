@@ -657,6 +657,12 @@ corrected or deleted.
   - Every token is bounded by its scopes, its vehicle selection (`all_vehicles` or explicit `vehicle_ids`), optional
     `expires_at`, and the owning user's current role permissions, vehicle visibility, enabled state, and MFA setup state.
 
+### Accessories across the garage (API level 29)
+
+- `GET /api/v1/accessories` (`member`, area `accessories.view`) lists the accessories of every vehicle the caller can
+  see, newest installation first, in the same shape as `GET /vehicles/{id}/accessories`: `{items, total_cents}`.
+  Optional `vehicle_id` narrows it to one vehicle; a vehicle the caller can't see gives an empty list. No pagination.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

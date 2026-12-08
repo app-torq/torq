@@ -26,6 +26,14 @@ DELETE FROM accessories WHERE id = ?;
 -- name: ListAccessoriesForVehicle :many
 SELECT * FROM accessories WHERE vehicle_id = ? ORDER BY installed_on DESC, id DESC;
 
+-- name: ListAccessories :many
+-- Accessories across the garage (#120): vehicle_id 0 = all vehicles, scope
+-- NULL = every vehicle, otherwise a JSON array of the visible vehicle IDs.
+SELECT a.* FROM accessories a
+WHERE (CAST(sqlc.arg(vehicle_id) AS INTEGER) = 0 OR a.vehicle_id = sqlc.arg(vehicle_id))
+  AND (CAST(sqlc.narg(scope) AS TEXT) IS NULL OR a.vehicle_id IN (SELECT value FROM json_each(CAST(sqlc.narg(scope) AS TEXT))))
+ORDER BY a.installed_on DESC, a.id DESC;
+
 -- name: AccessoryCosts :many
 -- Part and installation costs per vehicle, dated by purchase or, without one,
 -- installation (vehicle_id 0 = all vehicles).

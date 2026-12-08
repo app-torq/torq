@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import type { ReactNode } from 'react'
@@ -7,6 +7,7 @@ import type { Accessory, Permission, Vehicle } from '../../lib/types'
 import { renderWithApp, testSession } from '../../test/render'
 import { AccessoriesTab } from './AccessoriesTab'
 import { AccessoryForm } from './AccessoryFormPage'
+import { AccessoryListPage } from './AccessoryListPage'
 
 function vehicle(permissions: Permission[]): Vehicle {
   return {
@@ -114,5 +115,77 @@ describe('AccessoryForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     const put = fetchSpy.mock.calls.find(([, init]) => init?.method === 'PUT')
     expect(JSON.parse(put?.[1]?.body as string)).not.toHaveProperty('refund_cents')
+  })
+})
+
+describe('AccessoryListPage', () => {
+  const defender = vehicle(['accessories.write'])
+  const golf: Vehicle = { ...vehicle([]), id: 9, make: 'VW', model: 'Golf', odometer_unit: 'mi' }
+
+  function mockApi(items: Accessory[], totalCents = 0) {
+    return vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : ''
+      if (url.startsWith('/api/v1/vehicles')) return Promise.resolve(json({ items: [defender, golf], total: 2 }))
+      return Promise.resolve(json({ items, total_cents: totalCents }))
+    })
+  }
+
+  function renderPage(session = testSession, path = '/accessories') {
+    return renderWithApp(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/accessories" element={<AccessoryListPage />} />
+        </Routes>
+      </MemoryRouter>,
+      session,
+    )
+  }
+
+  it('lists the accessories of all vehicles with their vehicle, grouped by fitted and removed', async () => {
+    mockApi([
+      accessory({}),
+      accessory({ id: 2, vehicle_id: 9, name: 'Roof rack', manufacturer: '', installed_odometer_km: null, removed_on: '2026-10-01' }),
+    ], 145000)
+    renderPage()
+    expect(await screen.findByTestId('accessories-total')).toHaveTextContent('1,450.00')
+    const fitted = screen.getByRole('region', { name: 'Fitted' })
+    expect(await within(fitted).findByText('Land Rover Defender')).toBeInTheDocument()
+    expect(within(fitted).getByRole('link', { name: /Tow bar/ })).toHaveAttribute('href', '/vehicles/4/accessories/1')
+    const removed = screen.getByRole('region', { name: 'Removed' })
+    expect(within(removed).getByText('VW Golf')).toBeInTheDocument()
+    expect(within(removed).getByRole('link', { name: /Roof rack/ })).toHaveAttribute('href', '/vehicles/9/accessories/2')
+    // Only the Defender allows adding, so the button goes straight to its form.
+    expect(screen.getByRole('link', { name: /Add accessory/ })).toHaveAttribute('href', '/vehicles/4/accessories/new')
+  })
+
+  it('sends the vehicle filter as vehicle_id', async () => {
+    const fetchSpy = mockApi([accessory({})])
+    renderPage()
+    await screen.findByText('Tow bar')
+    await screen.findByRole('option', { name: 'VW Golf' })
+    await userEvent.selectOptions(screen.getByLabelText('Vehicle'), '9')
+    await waitFor(() => {
+      expect(fetchSpy.mock.calls.some(([url]) => url === '/api/v1/accessories?vehicle_id=9')).toBe(true)
+    })
+  })
+
+  it('hides the total without costs.view', async () => {
+    mockApi([accessory({ part_cost_cents: null, installation_cost_cents: null, total_cents: 0 })])
+    const session = { ...testSession, user: { ...testSession.user, role: 'member' as const, permissions: ['accessories.view' as Permission] } }
+    renderPage(session)
+    expect(await screen.findByText('Tow bar')).toBeInTheDocument()
+    expect(screen.queryByTestId('accessories-total')).toBeNull()
+  })
+
+  it('asks which vehicle when several allow adding', async () => {
+    const polo: Vehicle = { ...vehicle(['accessories.write']), id: 11, make: 'VW', model: 'Polo' }
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : ''
+      if (url.startsWith('/api/v1/vehicles')) return Promise.resolve(json({ items: [defender, polo], total: 2 }))
+      return Promise.resolve(json({ items: [], total_cents: 0 }))
+    })
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: /Add accessory/ }))
+    expect(screen.getByRole('link', { name: 'VW Polo' })).toHaveAttribute('href', '/vehicles/11/accessories/new')
   })
 })

@@ -188,6 +188,45 @@ func TestAccessoriesFollowTheRole(t *testing.T) {
 	}
 }
 
+// TestAllAccessories: the garage-wide list (#120) covers every visible
+// vehicle, narrows to one with vehicle_id and follows the role.
+func TestAllAccessories(t *testing.T) {
+	e, adm, _, viewOnly, _, a, b := accessUsers(t)
+
+	var l accessoryList
+	adm.call(http.MethodGet, "/accessories", nil, http.StatusOK, &l)
+	if len(l.Items) != 2 || l.TotalCents != 90000 {
+		t.Fatalf("all accessories %+v", l)
+	}
+	adm.call(http.MethodGet, "/accessories?vehicle_id="+itoa(b.vehicle), nil, http.StatusOK, &l)
+	if len(l.Items) != 1 || l.Items[0].ID != b.accessory || l.TotalCents != 45000 {
+		t.Fatalf("vehicle B only %+v", l)
+	}
+	adm.call(http.MethodGet, "/accessories?vehicle_id=x", nil, http.StatusBadRequest, nil)
+
+	// A user restricted to vehicle A sees only its accessory; asking for B
+	// gives an empty list.
+	viewOnly.call(http.MethodGet, "/accessories", nil, http.StatusOK, &l)
+	if len(l.Items) != 1 || l.Items[0].ID != a.accessory {
+		t.Fatalf("restricted list %+v", l)
+	}
+	viewOnly.call(http.MethodGet, "/accessories?vehicle_id="+itoa(b.vehicle), nil, http.StatusOK, &l)
+	if len(l.Items) != 0 || l.TotalCents != 0 {
+		t.Fatalf("hidden vehicle listed %+v", l)
+	}
+
+	blind := roleUser(t, e, adm, "Blind", without(auth.PermCostsView, auth.PermNotesView))
+	blind.call(http.MethodGet, "/accessories", nil, http.StatusOK, &l)
+	if len(l.Items) != 2 || l.TotalCents != 0 || l.Items[0].PartCostCents != nil || l.Items[0].TotalCents != 0 || l.Items[0].Notes != "" {
+		t.Fatalf("hidden values shown %+v", l)
+	}
+
+	none := roleUser(t, e, adm, "NoAccessories", without(auth.PermAccessoriesView, auth.PermAccessoriesWrite, auth.PermAccessoriesDelete))
+	if code := none.errorCode(http.MethodGet, "/accessories", nil, http.StatusForbidden); code != "auth.forbidden" {
+		t.Fatalf("list without accessories.view: %s", code)
+	}
+}
+
 // TestAccessoriesInReportsAndExports: the cost report, the history export
 // and the public link include accessories as described in #56.
 func TestAccessoriesInReportsAndExports(t *testing.T) {

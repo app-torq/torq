@@ -38,10 +38,19 @@ test('V32: accessories', async ({ page, browser }) => {
   await expect(page.getByText('invoice.pdf').first()).toBeVisible()
 
   // The tab: fitted and removed, total of both, expired warranty marked.
-  await page.getByRole('link', { name: 'Accessories' }).click()
+  await page.getByRole('main').getByRole('link', { name: 'Accessories' }).click()
   await expect(page.getByTestId('accessories-total')).toContainText('1,450.00')
   await expect(page.getByRole('region', { name: 'Fitted' }).getByText('Anhängerkupplung')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Removed' }).getByText('Warranty ended 2026-01-01')).toBeVisible()
+
+  // #120: the garage-wide list in the main navigation names the vehicle and leads to the accessory.
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Accessories' }).click()
+  await expect(page).toHaveURL(/\/accessories$/)
+  await page.getByRole('main').getByLabel('Vehicle').selectOption(vid)
+  const towBar = page.getByRole('region', { name: 'Fitted' }).getByRole('link', { name: /Anhängerkupplung/ })
+  await expect(towBar).toContainText('Land Rover Defender 32')
+  await towBar.click()
+  await expect(page.getByRole('heading', { name: 'Anhängerkupplung' })).toBeVisible()
 
   // Cost report: the accessories' share for 2026 (the wheels were bought in 2025).
   const costs = (await (await page.request.get(`/api/v1/reports/costs?vehicle_id=${vid}&from=2026-01-01&to=2026-12-31`)).json()) as { by_source: Record<string, number> }

@@ -297,6 +297,7 @@ var accessRoutes = []accessRoute{
 	{pattern: "POST /vehicles/{id}/accessories", path: id("/vehicles/", vehicleOf, "/accessories"), body: func(garageFixture) any {
 		return map[string]any{"name": "Roof rack", "installed_on": "2026-09-02"}
 	}},
+	{pattern: "GET /accessories", path: fixed("/accessories"), list: true},
 	{pattern: "GET /accessories/{id}", path: id("/accessories/", accOf, "")},
 	{pattern: "PUT /accessories/{id}", path: id("/accessories/", accOf, ""), body: func(garageFixture) any {
 		return map[string]any{"name": "Tow bar", "installed_on": "2026-09-01"}

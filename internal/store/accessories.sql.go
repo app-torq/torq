@@ -241,6 +241,68 @@ func (q *Queries) GetAccessory(ctx context.Context, id int64) (Accessory, error)
 	return i, err
 }
 
+const listAccessories = `-- name: ListAccessories :many
+SELECT a.id, a.vehicle_id, a.name, a.manufacturer, a.model, a.part_number, a.supplier, a.purchased_on, a.installed_on, a.removed_on, a.warranty_until, a.installed_odometer_km, a.installed_hour_meter_id, a.installed_hours_tenths, a.part_cost_cents, a.installation_cost_cents, a.notes, a.created_by, a.created_at, a.updated_at, a.refund_cents, a.removed_odometer_km, a.removed_hour_meter_id, a.removed_hours_tenths FROM accessories a
+WHERE (CAST(?1 AS INTEGER) = 0 OR a.vehicle_id = ?1)
+  AND (CAST(?2 AS TEXT) IS NULL OR a.vehicle_id IN (SELECT value FROM json_each(CAST(?2 AS TEXT))))
+ORDER BY a.installed_on DESC, a.id DESC
+`
+
+type ListAccessoriesParams struct {
+	VehicleID int64
+	Scope     sql.NullString
+}
+
+// Accessories across the garage (#120): vehicle_id 0 = all vehicles, scope
+// NULL = every vehicle, otherwise a JSON array of the visible vehicle IDs.
+func (q *Queries) ListAccessories(ctx context.Context, arg ListAccessoriesParams) ([]Accessory, error) {
+	rows, err := q.db.QueryContext(ctx, listAccessories, arg.VehicleID, arg.Scope)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Accessory{}
+	for rows.Next() {
+		var i Accessory
+		if err := rows.Scan(
+			&i.ID,
+			&i.VehicleID,
+			&i.Name,
+			&i.Manufacturer,
+			&i.Model,
+			&i.PartNumber,
+			&i.Supplier,
+			&i.PurchasedOn,
+			&i.InstalledOn,
+			&i.RemovedOn,
+			&i.WarrantyUntil,
+			&i.InstalledOdometerKm,
+			&i.InstalledHourMeterID,
+			&i.InstalledHoursTenths,
+			&i.PartCostCents,
+			&i.InstallationCostCents,
+			&i.Notes,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RefundCents,
+			&i.RemovedOdometerKm,
+			&i.RemovedHourMeterID,
+			&i.RemovedHoursTenths,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAccessoriesForVehicle = `-- name: ListAccessoriesForVehicle :many
 SELECT id, vehicle_id, name, manufacturer, model, part_number, supplier, purchased_on, installed_on, removed_on, warranty_until, installed_odometer_km, installed_hour_meter_id, installed_hours_tenths, part_cost_cents, installation_cost_cents, notes, created_by, created_at, updated_at, refund_cents, removed_odometer_km, removed_hour_meter_id, removed_hours_tenths FROM accessories WHERE vehicle_id = ? ORDER BY installed_on DESC, id DESC
 `

@@ -181,6 +181,7 @@ func (s *Server) routes() {
 	// Accessories (#56)
 	s.route("GET /vehicles/{id}/accessories", onVehicle("").seeing(auth.PermAccessoriesView), s.listAccessories)
 	s.route("POST /vehicles/{id}/accessories", onVehicle(auth.PermAccessoriesWrite).seeing(auth.PermAccessoriesView), s.createAccessory)
+	s.route("GET /accessories", member.seeing(auth.PermAccessoriesView), s.listAllAccessories)
 	s.route("GET /accessories/{id}", onVehicle("").seeing(auth.PermAccessoriesView), s.getAccessory)
 	s.route("PUT /accessories/{id}", onVehicle(auth.PermAccessoriesWrite).seeing(auth.PermAccessoriesView), s.replaceAccessory)
 	s.route("DELETE /accessories/{id}", onVehicle(auth.PermAccessoriesDelete).seeing(auth.PermAccessoriesView), s.deleteAccessory)

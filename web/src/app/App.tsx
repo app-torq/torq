@@ -31,6 +31,7 @@ import { PrioritiesPage } from '../features/settings/PrioritiesPage'
 import { TagsPage } from '../features/settings/TagsPage'
 import { RepairBoardPage } from '../features/repairs/RepairBoardPage'
 import { RepairDetailPage } from '../features/repairs/RepairDetailPage'
+import { AccessoryListPage } from '../features/accessories/AccessoryListPage'
 import { ReportsPage } from '../features/reports/ReportsPage'
 import { HistoryPrintPage } from '../features/reports/HistoryPrintPage'
 import { VehicleQrPrintPage } from '../features/vehicles/VehicleQrPrintPage'
@@ -72,6 +73,7 @@ const router = createBrowserRouter([
       { path: 'reminders', element: <RequirePermission permission="reminders.view"><ReminderListPage /></RequirePermission> },
       { path: 'repairs', element: <RequirePermission permission="repairs.view"><RepairBoardPage /></RequirePermission> },
       { path: 'repairs/:id', element: <RequirePermission permission="repairs.view"><RepairDetailPage /></RequirePermission> },
+      { path: 'accessories', element: <RequirePermission permission="accessories.view"><AccessoryListPage /></RequirePermission> },
       { path: 'reports', element: <RequirePermission permission="reports.view"><RequirePermission permission="costs.view"><ReportsPage /></RequirePermission></RequirePermission> },
       { path: 'search', element: <SearchPage /> },
       {
