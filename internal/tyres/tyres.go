@@ -38,22 +38,29 @@ type Service struct {
 	DB       *db.DB
 	Clock    clock.Clock
 	Vehicles *vehicles.Service
+	// CollectFiles returns attachment storage keys of a tyre set before deletion.
+	CollectFiles func(ctx context.Context, tx *sql.Tx, setID int64) ([]string, error)
+	// RemoveFiles deletes collected files after commit.
+	RemoveFiles func(keys []string)
 }
 
 // SetInput is the complete editable payload for creating or replacing a tyre set.
 type SetInput struct {
-	Name              string
-	Season            string
-	Brand             string
-	Model             string
-	SizeFront         string
-	SizeRear          string
-	DotFront          string
-	DotRear           string
-	WheelDetails      string
-	StorageLocation   string
-	PurchaseDate      *string
+	Name            string
+	Season          string
+	Brand           string
+	Model           string
+	SizeFront       string
+	SizeRear        string
+	DotFront        string
+	DotRear         string
+	WheelDetails    string
+	StorageLocation string
+	PurchaseDate    *string
+	// PurchaseCostCents is the cost of the tyres, WheelsCostCents that of the
+	// wheels (rims), each optional.
 	PurchaseCostCents *int64
+	WheelsCostCents   *int64
 	Retired           bool
 	Notes             string
 }
@@ -68,6 +75,11 @@ type Set struct {
 	TreadCount  int
 }
 
+// TotalCents sums the tyres and wheels costs (0 when neither is set).
+func (s Set) TotalCents() int64 {
+	return s.PurchaseCostCents.Int64 + s.WheelsCostCents.Int64
+}
+
 // SwapInput is the payload for recording or updating a tyre mount/swap/unmount.
 type SwapInput struct {
 	MountedSetID   *int64
@@ -76,7 +88,10 @@ type SwapInput struct {
 	OdometerKm     *int64
 	HourMeterID    *int64
 	Hours          *float64
-	Notes          string
+	// ServiceLogID optionally links the swap to the service log entry it was
+	// done in; the entry must belong to the same vehicle.
+	ServiceLogID *int64
+	Notes        string
 }
 
 // Swap is a stored swap event with optional set names and hour helper.
@@ -278,6 +293,7 @@ func (s *Service) validateSet(in *SetInput, currentlyMounted bool) error {
 
 	s.optionalDate(&v, &in.PurchaseDate, "purchase_date")
 	v.Check(in.PurchaseCostCents != nil && *in.PurchaseCostCents < 0, "purchase_cost_cents", "validation.non_negative")
+	v.Check(in.WheelsCostCents != nil && *in.WheelsCostCents < 0, "wheels_cost_cents", "validation.non_negative")
 	v.Check(in.Retired && currentlyMounted, "retired", "tyres.cannot_retire_mounted")
 	return v.Err()
 }
@@ -401,6 +417,7 @@ func (s *Service) CreateSet(ctx context.Context, vehicleID int64, in SetInput, c
 			StorageLocation:   in.StorageLocation,
 			PurchaseDate:      nullStr(in.PurchaseDate),
 			PurchaseCostCents: nullInt(in.PurchaseCostCents),
+			WheelsCostCents:   nullInt(in.WheelsCostCents),
 			Retired:           boolInt(in.Retired),
 			Notes:             in.Notes,
 			CreatedBy:         sql.NullInt64{Int64: createdBy, Valid: createdBy > 0},
@@ -469,6 +486,7 @@ func (s *Service) ReplaceSet(ctx context.Context, id int64, in SetInput) (Set, e
 			StorageLocation:   in.StorageLocation,
 			PurchaseDate:      nullStr(in.PurchaseDate),
 			PurchaseCostCents: nullInt(in.PurchaseCostCents),
+			WheelsCostCents:   nullInt(in.WheelsCostCents),
 			Retired:           boolInt(in.Retired),
 			Notes:             in.Notes,
 			UpdatedAt:         clock.Timestamp(s.Clock.Now()),
@@ -483,20 +501,31 @@ func (s *Service) ReplaceSet(ctx context.Context, id int64, in SetInput) (Set, e
 	return out, err
 }
 
-// DeleteSet deletes a tyre set (cascading tread measurements) and cleans up
-// any swaps left with neither a mounted nor an unmounted set.
+// DeleteSet deletes a tyre set (cascading tread measurements and
+// attachments), cleans up any swaps left with neither a mounted nor an
+// unmounted set, and removes the set's files after commit.
 func (s *Service) DeleteSet(ctx context.Context, id int64) error {
-	return s.DB.WithTx(ctx, func(tx *sql.Tx) error {
+	var files []string
+	err := s.DB.WithTx(ctx, func(tx *sql.Tx) error {
 		q := store.New(tx)
 		cur, err := getSet(ctx, q, id)
 		if err != nil {
 			return err
+		}
+		if s.CollectFiles != nil {
+			if files, err = s.CollectFiles(ctx, tx, id); err != nil {
+				return err
+			}
 		}
 		if err := q.DeleteTyreSet(ctx, id); err != nil {
 			return err
 		}
 		return q.DeleteOrphanTyreSwapsForVehicle(ctx, cur.VehicleID)
 	})
+	if err == nil && s.RemoveFiles != nil && len(files) > 0 {
+		s.RemoveFiles(files)
+	}
+	return err
 }
 
 // ListSets returns all tyre sets for a vehicle, enriched with mounted state,
@@ -585,6 +614,15 @@ func (s *Service) validateSwap(ctx context.Context, q *store.Queries, veh store.
 		}
 	}
 
+	if in.ServiceLogID != nil {
+		entry, gerr := q.GetServiceLog(ctx, *in.ServiceLogID)
+		if errors.Is(gerr, sql.ErrNoRows) || (gerr == nil && entry.VehicleID != veh.ID) {
+			v.Add("service_log_id", "validation.invalid_choice")
+		} else if gerr != nil {
+			return sql.NullInt64{}, sql.NullInt64{}, "", "", gerr
+		}
+	}
+
 	if veh.HasOdometer != 1 {
 		in.OdometerKm = nil
 	}
@@ -640,6 +678,7 @@ func (s *Service) CreateSwap(ctx context.Context, vehicleID int64, in SwapInput,
 			OdometerKm:     nullInt(in.OdometerKm),
 			HourMeterID:    meterCol,
 			HoursTenths:    tenthsCol,
+			ServiceLogID:   nullInt(in.ServiceLogID),
 			Notes:          in.Notes,
 			CreatedBy:      sql.NullInt64{Int64: createdBy, Valid: createdBy > 0},
 			CreatedAt:      now,
@@ -710,6 +749,7 @@ func (s *Service) ReplaceSwap(ctx context.Context, id int64, in SwapInput) (Swap
 			OdometerKm:     nullInt(in.OdometerKm),
 			HourMeterID:    meterCol,
 			HoursTenths:    tenthsCol,
+			ServiceLogID:   nullInt(in.ServiceLogID),
 			Notes:          in.Notes,
 			UpdatedAt:      clock.Timestamp(s.Clock.Now()),
 			ID:             id,

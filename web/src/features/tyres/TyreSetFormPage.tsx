@@ -15,6 +15,7 @@ import { DateField } from '../../components/DateField'
 import { Checkbox, SelectField, TextAreaField, TextField } from '../../components/Field'
 import { NumberField } from '../../components/NumberField'
 import { Card, ErrorBanner, Loading, PageHeader } from '../../components/ui'
+import { PendingAttachments, usePendingAttachments } from '../../components/PendingAttachments'
 import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
 
 const SEASONS: readonly TyreSeason[] = ['summer', 'winter', 'all_season', 'other']
@@ -62,19 +63,28 @@ export function TyreSetForm({ vehicle, tyreSet }: { vehicle: Vehicle; tyreSet?: 
   const [storageLocation, setStorageLocation] = useState(tyreSet?.storage_location ?? '')
   const [purchaseDate, setPurchaseDate] = useState(tyreSet?.purchase_date ?? '')
   const [purchaseCost, setPurchaseCost] = useState(() => money(tyreSet?.purchase_cost_cents))
+  const [wheelsCost, setWheelsCost] = useState(() => money(tyreSet?.wheels_cost_cents))
   const [retired, setRetired] = useState(tyreSet?.retired ?? false)
   const [notes, setNotes] = useState(tyreSet?.notes ?? '')
   const [local, setLocal] = useState<Record<string, string>>({})
+  // A new set takes files right away; they are uploaded once it is saved.
+  const pending = usePendingAttachments()
+  const takesFiles = tyreSet === undefined && pending.enabled
 
   const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) =>
-      tyreSet
-        ? api.put<{ tyre_set: TyreSet }>(`/tyre-sets/${tyreSet.id}`, body)
-        : api.post<{ tyre_set: TyreSet }>(`/vehicles/${vehicle.id}/tyre-sets`, body),
+    mutationFn: async (body: Record<string, unknown>) => {
+      const res = tyreSet
+        ? await api.put<{ tyre_set: TyreSet }>(`/tyre-sets/${tyreSet.id}`, body)
+        : await api.post<{ tyre_set: TyreSet }>(`/vehicles/${vehicle.id}/tyre-sets`, body)
+      const failedUploads = takesFiles ? await pending.upload(`/tyre-sets/${res.tyre_set.id}/attachments`) : []
+      return { ...res, failedUploads }
+    },
     onSuccess: async (res) => {
       qc.setQueryData(queryKeys.tyreSet(res.tyre_set.id), res.tyre_set)
+      // Uploaded files aren't in the saved set yet; its page fetches it again.
+      if (takesFiles && pending.files.length > 0) await qc.invalidateQueries({ queryKey: queryKeys.tyreSet(res.tyre_set.id) })
       await qc.invalidateQueries({ queryKey: queryKeys.tyreSets(vehicle.id) })
-      void navigate(`/vehicles/${vehicle.id}/tyres/${res.tyre_set.id}`, { replace: tyreSet !== undefined })
+      void navigate(`/vehicles/${vehicle.id}/tyres/${res.tyre_set.id}`, { replace: tyreSet !== undefined, state: { failedUploads: res.failedUploads } })
     },
   })
 
@@ -85,12 +95,14 @@ export function TyreSetForm({ vehicle, tyreSet }: { vehicle: Vehicle; tyreSet?: 
     e.preventDefault()
     const errs: Record<string, string> = {}
 
-    let costCents: number | null = null
-    if (seesCosts && purchaseCost.trim() !== '') {
-      const parsed = parseMoneyToCents(purchaseCost, nf)
-      if (parsed === null) errs.purchase_cost_cents = 'validation.number'
-      else costCents = parsed
+    const cents = (raw: string, field: string) => {
+      if (!seesCosts || raw.trim() === '') return null
+      const parsed = parseMoneyToCents(raw, nf)
+      if (parsed === null) errs[field] = 'validation.number'
+      return parsed
     }
+    const costCents = cents(purchaseCost, 'purchase_cost_cents')
+    const wheelsCents = cents(wheelsCost, 'wheels_cost_cents')
 
     setLocal(errs)
     if (Object.keys(errs).length > 0) return
@@ -108,7 +120,7 @@ export function TyreSetForm({ vehicle, tyreSet }: { vehicle: Vehicle; tyreSet?: 
       storage_location: storageLocation,
       purchase_date: purchaseDate || null,
       retired: tyreSet?.mounted ? false : retired,
-      ...(seesCosts ? { purchase_cost_cents: costCents } : {}),
+      ...(seesCosts ? { purchase_cost_cents: costCents, wheels_cost_cents: wheelsCents } : {}),
       ...(seesNotes ? { notes } : {}),
     }
     save.mutate(body)
@@ -262,15 +274,23 @@ export function TyreSetForm({ vehicle, tyreSet }: { vehicle: Vehicle; tyreSet?: 
               error={fe.purchase_date}
               optional
             />
-            {seesCosts && (
+            {seesCosts && <>
               <NumberField
-                label={t('tyres:fields.purchaseCost')}
+                label={t('tyres:fields.tyresCost')}
                 value={purchaseCost}
                 onChange={setPurchaseCost}
                 error={fe.purchase_cost_cents}
                 optional
               />
-            )}
+              <NumberField
+                label={t('tyres:fields.wheelsCost')}
+                value={wheelsCost}
+                onChange={setWheelsCost}
+                error={fe.wheels_cost_cents}
+                optional
+              />
+              <p className="text-xs text-zinc-400 sm:col-span-2">{t('tyres:costsHint')}</p>
+            </>}
             <div className="sm:col-span-2 space-y-1">
               <Checkbox
                 label={t('tyres:fields.retired')}
@@ -298,6 +318,8 @@ export function TyreSetForm({ vehicle, tyreSet }: { vehicle: Vehicle; tyreSet?: 
             )}
           </div>
         </Card>
+
+        {takesFiles && <PendingAttachments pending={pending} title={t('tyres:attachments')} hint={t('tyres:attachmentsHint')} />}
 
         <div className="flex gap-2">
           <Button type="submit" variant="primary" disabled={save.isPending}>

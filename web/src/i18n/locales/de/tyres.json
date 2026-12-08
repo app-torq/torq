@@ -5,7 +5,10 @@
   "edit": "Reifensatz bearbeiten",
   "empty": "Noch keine Reifensätze. Lege deine Sommer-, Winter- oder Ganzjahressätze an, um Wechsel, Laufleistung und Profiltiefe festzuhalten.",
   "deleteTitle": "„{{name}}“ löschen?",
-  "deleteBody": "Der Reifensatz und seine Profiltiefenmessungen werden gelöscht. Frühere Reifenwechsel behalten den Namen des Satzes.",
+  "deleteBody": "Der Reifensatz wird mit seinen Profiltiefenmessungen und Dateien gelöscht. Frühere Reifenwechsel behalten den Namen des Satzes.",
+  "attachments": "Rechnungen und Fotos",
+  "attachmentsHint": "Rechnungen für Reifen und Felgen gehören hierher. Montage und Wuchten trägst du als Serviceeintrag ein und verknüpfst ihn mit dem Reifenwechsel.",
+  "costsHint": "Montage und Wuchten gehören in einen Serviceeintrag, nicht in die Kosten des Satzes.",
   "seasons": {
     "summer": "Sommer",
     "winter": "Winter",
@@ -43,7 +46,9 @@
     "storageLocation": "Lagerort",
     "storageLocationPlaceholder": "z. B. Garagenregal, Reifeneinlagerung",
     "purchaseDate": "Kaufdatum",
-    "purchaseCost": "Kaufpreis",
+    "tyresCost": "Reifenkosten",
+    "wheelsCost": "Felgenkosten",
+    "totalCost": "Gesamt",
     "retired": "Ausgemustert",
     "retiredHint": "Sätze markieren, die abgefahren, verkauft oder nicht mehr genutzt werden.",
     "status": "Status",
@@ -110,6 +115,10 @@
     "odometer": "Kilometerstand",
     "hours": "{{name}}",
     "notes": "Notizen",
-    "notesPlaceholder": "z. B. Von vorn nach hinten getauscht, Radschrauben geprüft, RDKS zurückgesetzt"
+    "notesPlaceholder": "z. B. Von vorn nach hinten getauscht, Radschrauben geprüft, RDKS zurückgesetzt",
+    "serviceLog": "Serviceeintrag",
+    "serviceLogHint": "Montagekosten und Rechnung stehen im Serviceeintrag.",
+    "serviceLogLinked": "Verknüpfter Serviceeintrag",
+    "serviceLogLink": "Serviceeintrag"
   }
 }

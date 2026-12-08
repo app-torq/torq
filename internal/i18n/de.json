@@ -181,6 +181,8 @@
   "pdf.tyres.storage": "Lagerort: {location}",
   "pdf.tyres.purchased": "Gekauft {date}",
   "pdf.tyres.distance": "Laufleistung: {distance}",
+  "pdf.tyres.tyresCost": "Reifen {amount}",
+  "pdf.tyres.wheelsCost": "Felgen {amount}",
   "pdf.tyres.tread": "Profiltiefe ({date}): {values}",
   "pdf.tyres.treadFL": "VL {value}",
   "pdf.tyres.treadFR": "VR {value}",

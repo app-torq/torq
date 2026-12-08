@@ -1,9 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { apiPost, login } from './helpers'
 
+const pdf = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n')
+
 // #104: tyre and wheel sets per vehicle: add summer and winter sets, see the
 // DOT age caution, swap sets to track distance driven and swap history, log
 // low winter tread depth, and see the swap events in vehicle history.
+// #146: tyres and wheels cost, an invoice on the set, and a swap linked to
+// the service entry that holds the fitting cost.
 test('V46: tyre and wheel sets', async ({ page }) => {
   await login(page)
   const { vehicle } = await apiPost<{ vehicle: { id: number } }>(page.request, '/vehicles', {
@@ -25,10 +29,16 @@ test('V46: tyre and wheel sets', async ({ page }) => {
   await page.getByLabel(/^Size\b/).fill('225/45 R17')
   await page.getByLabel('DOT code').fill('2022')
   await page.getByLabel('Storage location').fill('Garage rack')
-  await page.getByLabel('Purchase cost').fill('640')
+  await page.getByLabel(/Tyres cost/).fill('640')
+  await page.getByLabel(/Wheels \/ rims cost/).fill('480')
   await page.getByRole('button', { name: 'Save' }).click()
 
   await expect(page.getByRole('heading', { name: 'Summer Alloys' })).toBeVisible()
+  await expect(page.getByText('640.00').first()).toBeVisible()
+  await expect(page.getByText('480.00').first()).toBeVisible()
+  await expect(page.getByText('1,120.00').first()).toBeVisible()
+  await page.locator('input[type="file"]').setInputFiles({ name: 'tyre-invoice.pdf', mimeType: 'application/pdf', buffer: pdf })
+  await expect(page.getByText('tyre-invoice.pdf').first()).toBeVisible()
   await page.getByRole('link', { name: 'Tyres', exact: true }).click()
 
   const active = page.getByRole('region', { name: 'Active' })
@@ -71,9 +81,16 @@ test('V46: tyre and wheel sets', async ({ page }) => {
   await expect(dialog).toBeHidden()
   await expect(summerCard).toContainText('Mounted')
 
+  // The fitting is a service entry of its own; the swap links to it (#146).
+  const { service_log: fitting } = await apiPost<{ service_log: { id: number } }>(page.request, '/service-logs', {
+    vehicle_id: vehicle.id, service_date: new Date().toISOString().slice(0, 10), odometer_km: 58000, items: [{ category_id: 1, cost_cents: 6000 }],
+  })
+  // The entry was written behind the app's back, so drop its cached (empty) service entry list.
+  await page.reload()
   await winterCard.getByRole('button', { name: 'Mount set' }).click()
   await expect(dialog).toBeVisible()
   await dialog.getByLabel(/Odometer/).fill('58000')
+  await dialog.getByLabel('Service entry').selectOption(String(fitting.id))
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
 
@@ -87,6 +104,7 @@ test('V46: tyre and wheel sets', async ({ page }) => {
   const secondSwap = swapHistory.getByRole('listitem').filter({ hasText: '58,000 km' })
   await expect(secondSwap).toContainText('Mounted: Winter Steels')
   await expect(secondSwap).toContainText('Unmounted: Summer Alloys')
+  await expect(secondSwap.getByRole('link', { name: 'Service entry' })).toHaveAttribute('href', `/service/${String(fitting.id)}`)
 
   // Log a tread depth measurement on Winter Steels and verify low-tread indicator (< 4.0 mm).
   await winterCard.getByRole('button', { name: 'Log measurement' }).click()

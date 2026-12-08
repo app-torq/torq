@@ -122,6 +122,11 @@ export function SwapHistoryList({ vehicle, swaps, canWrite, canDelete, onEdit, l
                   )}
                 </div>
                 {reading && <div className="text-xs tabular-nums text-zinc-400">{reading}</div>}
+                {sw.service_log_id !== null && (
+                  <Link to={`/service/${sw.service_log_id}`} className="focus-ring inline-block rounded text-xs text-sky-300 hover:underline">
+                    {t('swaps.serviceLogLink')}
+                  </Link>
+                )}
                 {seesNotes && sw.notes && <p className="whitespace-pre-wrap text-xs text-zinc-400">{sw.notes}</p>}
               </div>
               {(canWrite || canDelete) && (

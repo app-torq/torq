@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -192,5 +193,51 @@ func TestSaveWithWorkLogEntry(t *testing.T) {
 	}
 	if unlinked.WorkLogEntryID.Valid {
 		t.Fatalf("unlinked WorkLogEntryID = %+v, want NULL", unlinked.WorkLogEntryID)
+	}
+}
+
+// Tyre sets hold files (#146): they belong to the set's vehicle, are listed
+// and collected per set and with the vehicle, and take no ZIP archives.
+func TestSaveOnTyreSet(t *testing.T) {
+	s, _ := newStore(t, 1<<20)
+	ctx := context.Background()
+	w := store.New(s.DB.Writer)
+	set, err := w.CreateTyreSet(ctx, store.CreateTyreSetParams{VehicleID: 1, Name: "Winter", Season: "winter", CreatedAt: "x", UpdatedAt: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.Save(ctx, bytes.NewReader(pdfBytes), "invoice.pdf", Owner{TyreSetID: set.ID}, PurposeFile, "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !a.TyreSetID.Valid || a.TyreSetID.Int64 != set.ID {
+		t.Fatalf("TyreSetID = %+v, want %d", a.TyreSetID, set.ID)
+	}
+	if _, err := s.Save(ctx, bytes.NewReader(zipBytes), "a.zip", Owner{TyreSetID: set.ID}, PurposeFile, "", 0); err == nil {
+		t.Fatal("zip accepted on a tyre set")
+	}
+	owner, err := store.New(s.DB.Reader).GetAttachmentVehicle(ctx, a.ID)
+	if err != nil || owner.OwnerVehicleID != 1 || owner.TyreSetID.Int64 != set.ID {
+		t.Fatalf("owner %+v %v", owner, err)
+	}
+	if list, err := store.New(s.DB.Reader).ListAttachmentsForTyreSet(ctx, sql.NullInt64{Int64: set.ID, Valid: true}); err != nil || len(list) != 1 {
+		t.Fatalf("list %d %v", len(list), err)
+	}
+	err = s.DB.WithTx(ctx, func(tx *sql.Tx) error {
+		bySet, err := s.KeysForTyreSet(ctx, tx, set.ID)
+		if err != nil {
+			return err
+		}
+		byVehicle, err := s.KeysForVehicle(ctx, tx, 1)
+		if err != nil {
+			return err
+		}
+		if len(bySet) != 1 || bySet[0] != a.StorageKey || !slices.Contains(byVehicle, a.StorageKey) {
+			t.Errorf("keys by set %v, by vehicle %v", bySet, byVehicle)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

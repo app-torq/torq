@@ -71,7 +71,8 @@ type Costs struct {
 	AccessoriesCents int64
 	// AccessoryRefundsCents is what was received back, already subtracted.
 	AccessoryRefundsCents int64
-	// TyresCents is the purchase cost of tyre and wheel sets (#104).
+	// TyresCents is the purchase cost of tyre and wheel sets (#104): tyres plus
+	// wheels (#146).
 	TyresCents  int64
 	PartsCents  int64
 	FluidsCents int64

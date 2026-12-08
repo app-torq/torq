@@ -5,7 +5,10 @@
   "edit": "Edit tyre set",
   "empty": "No tyre sets yet. Add your summer, winter or all-season sets to track swaps, mileage and tread depth.",
   "deleteTitle": "Delete “{{name}}”?",
-  "deleteBody": "This deletes the tyre set and its tread depth measurements. Past swap events keep the set name.",
+  "deleteBody": "This deletes the tyre set with its tread depth measurements and files. Past swap events keep the set name.",
+  "attachments": "Invoices and photos",
+  "attachmentsHint": "Invoices for tyres and wheels go here. Record fitting and balancing as a service entry and link it to the swap.",
+  "costsHint": "Fitting and balancing belong in a service entry, not in the set's cost.",
   "seasons": {
     "summer": "Summer",
     "winter": "Winter",
@@ -43,7 +46,9 @@
     "storageLocation": "Storage location",
     "storageLocationPlaceholder": "e.g. Garage rack, tyre hotel",
     "purchaseDate": "Purchase date",
-    "purchaseCost": "Purchase cost",
+    "tyresCost": "Tyres cost",
+    "wheelsCost": "Wheels / rims cost",
+    "totalCost": "Total",
     "retired": "Retired",
     "retiredHint": "Mark sets that are worn out, sold or no longer used.",
     "status": "Status",
@@ -110,6 +115,10 @@
     "odometer": "Odometer",
     "hours": "{{name}}",
     "notes": "Notes",
-    "notesPlaceholder": "e.g. Front-to-rear rotation, lug torque checked, TPMS reset"
+    "notesPlaceholder": "e.g. Front-to-rear rotation, lug torque checked, TPMS reset",
+    "serviceLog": "Service entry",
+    "serviceLogHint": "Fitting cost and invoice live in the service entry.",
+    "serviceLogLinked": "Linked service entry",
+    "serviceLogLink": "Service entry"
   }
 }
