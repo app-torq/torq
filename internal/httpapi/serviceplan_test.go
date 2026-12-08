@@ -297,3 +297,46 @@ func TestServicePlanParts(t *testing.T) {
 		t.Fatalf("errors %+v", bad.Error)
 	}
 }
+
+func TestServicePlanLastDone(t *testing.T) {
+	e := newEnv(t) // today is 2026-10-30
+	c := e.admin()
+	cats := categoryIDs(t, c)
+	var out vehicleResp
+	c.call(http.MethodPost, "/vehicles", map[string]any{
+		"vehicle_type": "car", "make": "Mercedes-Benz", "model": "C 220 CDI", "current_odometer_km": 20000,
+	}, http.StatusCreated, &out)
+	car := out.Vehicle
+	path := "/vehicles/" + itoa(car.ID) + "/service-plan"
+	c.call(http.MethodPut, path, map[string]any{"items": []map[string]any{
+		{"service_category_id": cats["engine_oil"], "interval_km": 15000, "interval_months": 12},
+		{"service_category_id": cats["brake_fluid"], "interval_months": 24},
+	}}, http.StatusOK, nil)
+	var log serviceLogResp
+	c.call(http.MethodPost, "/service-logs", map[string]any{
+		"vehicle_id": car.ID, "service_date": "2026-05-01", "odometer_km": 12000,
+		"items": []map[string]any{{"category_id": cats["engine_oil"]}},
+	}, http.StatusCreated, &log)
+
+	var plan struct {
+		Plan struct {
+			Items []map[string]any `json:"items"`
+		} `json:"plan"`
+	}
+	c.call(http.MethodGet, path, nil, http.StatusOK, &plan)
+	oil, brake := plan.Plan.Items[0], plan.Plan.Items[1]
+	last, _ := oil["last_done"].(map[string]any)
+	if last == nil || last["service_log_id"] != float64(log.ServiceLog.ID) || last["date"] != "2026-05-01" || last["odometer_km"] != float64(12000) || last["hours"] != nil {
+		t.Fatalf("oil last_done %+v", oil["last_done"])
+	}
+	next, _ := oil["next_due"].(map[string]any)
+	if next == nil || next["odometer_km"] != float64(27000) || next["date"] != "2027-05-01" || next["hours"] != nil ||
+		next["remaining_km"] != float64(7000) || next["remaining_days"] != float64(183) || next["remaining_hours"] != nil || next["state"] != "upcoming" {
+		t.Fatalf("oil next_due %+v", oil["next_due"])
+	}
+	for _, k := range []string{"last_done", "next_due"} {
+		if v, ok := brake[k]; !ok || v != nil {
+			t.Fatalf("brake %s = %v (present %v)", k, v, ok)
+		}
+	}
+}

@@ -190,7 +190,7 @@ func (q *Queries) GetReminder(ctx context.Context, id int64) (Reminder, error) {
 }
 
 const latestServiceForCategory = `-- name: LatestServiceForCategory :one
-SELECT s.service_date, s.odometer_km, s.odometer_recorded, hr.hours_tenths
+SELECT s.id, s.service_date, s.odometer_km, s.odometer_recorded, hr.hours_tenths
 FROM service_log_items i
 JOIN service_logs s ON s.id = i.service_log_id
 LEFT JOIN hour_meter_readings hr ON hr.service_log_id = s.id AND hr.hour_meter_id = ?1
@@ -206,6 +206,7 @@ type LatestServiceForCategoryParams struct {
 }
 
 type LatestServiceForCategoryRow struct {
+	ID               int64
 	ServiceDate      string
 	OdometerKm       int64
 	OdometerRecorded int64
@@ -217,6 +218,7 @@ func (q *Queries) LatestServiceForCategory(ctx context.Context, arg LatestServic
 	row := q.db.QueryRowContext(ctx, latestServiceForCategory, arg.HourMeterID, arg.VehicleID, arg.CategoryID)
 	var i LatestServiceForCategoryRow
 	err := row.Scan(
+		&i.ID,
 		&i.ServiceDate,
 		&i.OdometerKm,
 		&i.OdometerRecorded,

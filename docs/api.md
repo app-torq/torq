@@ -694,6 +694,20 @@ corrected or deleted.
   - An unknown, used, replaced or expired code, or one whose user is disabled, answers `400 auth.device_link_invalid`.
     Failures count against the per-IP throttle shared with password sign-in, which answers `429 auth.throttled`.
 
+### Service plan at a glance (API level 30)
+
+- **Last done and what's left per plan item (#131):** every item of `GET`/`PUT /vehicles/{id}/service-plan` has two
+  new fields, both always present and `null` when they don't apply:
+  - `last_done`: the latest service entry of the vehicle with an item in the plan item's category (latest by
+    `service_date`, then `odometer_km`, then ID): `{service_log_id, date, odometer_km, hours}`. `odometer_km` is
+    `null` when the vehicle has no odometer or the entry recorded none; `hours` is the entry's reading of the
+    vehicle's first hour meter, or `null`. `null` as a whole when the work was never logged.
+  - `next_due`: the plan item's intervals counted from `last_done`: `{odometer_km, date, hours, remaining_km,
+    remaining_days, remaining_hours, state}`. Remaining values are negative when overdue. `state` is `upcoming`,
+    `due_soon` or `overdue`, with the warning margins a new reminder gets (1,000 km, 30 days, a tenth of the hours
+    interval, each kept below the interval). The vehicle's reminder for the category doesn't change it. `null`
+    without `last_done` or when none of the intervals can be counted from it.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

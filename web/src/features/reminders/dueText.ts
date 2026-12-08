@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { Formatter } from '../../lib/format'
-import type { DistanceUnit, Reminder } from '../../lib/types'
+import type { DistanceUnit, Reminder, ServicePlanLastDone } from '../../lib/types'
 
 /** "every 10,000 km or 12 months, whichever comes first" */
 export function intervalText(
@@ -54,3 +54,15 @@ export function dueText(r: Pick<Reminder, 'next_due_km' | 'next_due_hours' | 'ne
 }
 
 export const stateTone = { upcoming: 'zinc', due_soon: 'amber', overdue: 'red' } as const
+
+/** When a plan item was last done, e.g. "Last done 2025-03-12 at 48,200 km · 1,234 h" or "Never done". */
+export function lastDoneText(last: Pick<ServicePlanLastDone, 'date' | 'odometer_km' | 'hours'> | null, t: TFunction, fmt: Formatter, unit: DistanceUnit): string {
+  if (last === null) return t('reminders:plan.overview.neverDone')
+  const readings: string[] = []
+  if (last.odometer_km !== null) readings.push(fmt.distance(last.odometer_km, unit))
+  if (last.hours !== null) readings.push(fmt.hours(last.hours))
+  const date = fmt.date(last.date)
+  return readings.length === 0
+    ? t('reminders:plan.overview.lastDone', { date })
+    : t('reminders:plan.overview.lastDoneAt', { date, reading: readings.join(' · ') })
+}

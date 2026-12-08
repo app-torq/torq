@@ -49,6 +49,15 @@ type Input struct {
 // defaultLeadHours warns a tenth of the interval ahead (250 h → 25 h).
 func defaultLeadHours(interval int64) int64 { return interval / 10 }
 
+// defaultLeadKmFor is the distance lead a new reminder gets, kept below the interval.
+func defaultLeadKmFor(interval int64) int64 { return min(int64(defaultLeadKm), interval-1) }
+
+// defaultLeadDaysFor is the time lead a new reminder gets, kept below the
+// interval's shortest length.
+func defaultLeadDaysFor(iv engine.Interval) int64 {
+	return min(int64(defaultLeadDays), iv.LengthDaysLowerBound()-1)
+}
+
 func boolInt64(b *bool) int64 {
 	if b != nil && *b {
 		return 1
@@ -212,12 +221,12 @@ func (s *Service) create(ctx context.Context, tx *sql.Tx, in Input, createdBy in
 			in.StartOdometerKm = &km
 		}
 		if in.LeadKm == nil && in.IntervalKm != nil {
-			lead := min(int64(defaultLeadKm), *in.IntervalKm-1)
+			lead := defaultLeadKmFor(*in.IntervalKm)
 			in.LeadKm = &lead
 		}
 		iv := engine.Interval{Months: in.IntervalMonths, Days: in.IntervalDays}
 		if in.LeadDays == nil && iv.HasTime() {
-			lead := min(int64(defaultLeadDays), iv.LengthDaysLowerBound()-1)
+			lead := defaultLeadDaysFor(iv)
 			in.LeadDays = &lead
 		}
 		var v apperr.Validation

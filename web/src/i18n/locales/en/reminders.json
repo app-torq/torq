@@ -93,6 +93,13 @@
       "open": "Open plan",
       "edit": "Edit plan"
     },
+    "overview": {
+      "show": "Show plan",
+      "hide": "Hide plan",
+      "lastDone": "Last done {{date}}",
+      "lastDoneAt": "Last done {{date}} at {{reading}}",
+      "neverDone": "Never done"
+    },
     "empty": "No items yet. Add the categories from your manual's service schedule.",
     "add": "Add category",
     "addCategory": "Category to add",

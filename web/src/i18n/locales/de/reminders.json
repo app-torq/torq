@@ -93,6 +93,13 @@
       "open": "Plan öffnen",
       "edit": "Plan bearbeiten"
     },
+    "overview": {
+      "show": "Plan anzeigen",
+      "hide": "Plan ausblenden",
+      "lastDone": "Zuletzt am {{date}}",
+      "lastDoneAt": "Zuletzt am {{date}} bei {{reading}}",
+      "neverDone": "Noch nie gemacht"
+    },
     "empty": "Noch keine Punkte. Füge die Kategorien aus dem Wartungsplan deines Handbuchs hinzu.",
     "add": "Kategorie hinzufügen",
     "addCategory": "Kategorie zum Hinzufügen",

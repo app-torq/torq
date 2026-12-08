@@ -50,7 +50,7 @@ SELECT DISTINCT vehicle_id FROM reminders ORDER BY vehicle_id;
 
 -- name: LatestServiceForCategory :one
 -- hours_tenths is the entry's reading for hour_meter_id, if any.
-SELECT s.service_date, s.odometer_km, s.odometer_recorded, hr.hours_tenths
+SELECT s.id, s.service_date, s.odometer_km, s.odometer_recorded, hr.hours_tenths
 FROM service_log_items i
 JOIN service_logs s ON s.id = i.service_log_id
 LEFT JOIN hour_meter_readings hr ON hr.service_log_id = s.id AND hr.hour_meter_id = sqlc.narg(hour_meter_id)
