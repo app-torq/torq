@@ -717,6 +717,31 @@ paths:
           description: "Done; no body."
         default:
           $ref: "#/components/responses/Error"
+  /auth/device-link/claim:
+    post:
+      operationId: claimDeviceLink
+      summary: Sign the app in with a pairing code
+      description: "API level 30. Claims a code from POST /me/device-link (usually scanned as the torq://pair QR code) and signs in as its user, like POST /auth/login with token true: the response always carries a bearer token. Codes are valid 2 minutes and once. No second factor is asked: the session that created the code passed it, and the new session keeps its sign-in method (sign_in_method oidc after a single sign-on session). Failures count against the same per-IP throttle as password sign-in."
+      x-torq-access: public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceLinkClaim"
+      x-torq-error-codes:
+        - auth.device_link_invalid
+        - auth.throttled
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+        default:
+          $ref: "#/components/responses/Error"
   /auth/oidc/start:
     post:
       operationId: startOIDC
@@ -1268,6 +1293,26 @@ paths:
       responses:
         "204":
           description: "Done; no body."
+        default:
+          $ref: "#/components/responses/Error"
+  /me/device-link:
+    post:
+      operationId: mintDeviceLink
+      summary: Create a code that pairs the mobile app
+      description: "API level 30. Returns a single-use code valid for 2 minutes and the torq://pair URL to show as a QR code; the app claims it with POST /auth/device-link/claim. Creating a code makes your previous one invalid; ending the session that created it (sign-out or revocation) does too. No request body."
+      x-torq-access: member
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      x-torq-error-codes:
+        - demo.accounts_locked
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceLink"
         default:
           $ref: "#/components/responses/Error"
   "/me/sessions/{id}":
@@ -7983,6 +8028,39 @@ components:
             - "null"
           format: date-time
           description: Optional RFC3339 expiration timestamp in the future.
+      additionalProperties: false
+    DeviceLink:
+      type: object
+      description: A pairing code for the mobile app (API level 30).
+      required:
+        - code
+        - expires_at
+        - server
+        - url
+      properties:
+        code:
+          type: string
+          description: Single-use code for POST /auth/device-link/claim.
+        expires_at:
+          type: string
+          description: When the code stops working, 2 minutes after it was created.
+        server:
+          type: string
+          description: "The server address the app should use: TORQ_BASE_URL, or else the address of this request."
+        url:
+          type: string
+          description: "The QR code content: torq://pair?server=<server, URL-encoded>&code=<code>."
+    DeviceLinkClaim:
+      type: object
+      description: Request to sign in with a pairing code (API level 30).
+      required:
+        - code
+      properties:
+        code:
+          type: string
+        device_name:
+          type: string
+          description: Name shown in the Devices list, e.g. the phone's name. Cut to 64 characters.
       additionalProperties: false
     DuplicateHit:
       type: object

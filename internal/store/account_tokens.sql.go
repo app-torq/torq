@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 )
 
 const deleteAccountToken = `-- name: DeleteAccountToken :exec
@@ -54,7 +55,7 @@ func (q *Queries) DeleteUserAccountTokens(ctx context.Context, arg DeleteUserAcc
 }
 
 const getAccountToken = `-- name: GetAccountToken :one
-SELECT id, user_id, purpose, token_hash, address, created_at, expires_at FROM account_tokens WHERE purpose = ? AND token_hash = ? AND expires_at > ?
+SELECT id, user_id, purpose, token_hash, address, created_at, expires_at, session_id FROM account_tokens WHERE purpose = ? AND token_hash = ? AND expires_at > ?
 `
 
 type GetAccountTokenParams struct {
@@ -74,13 +75,14 @@ func (q *Queries) GetAccountToken(ctx context.Context, arg GetAccountTokenParams
 		&i.Address,
 		&i.CreatedAt,
 		&i.ExpiresAt,
+		&i.SessionID,
 	)
 	return i, err
 }
 
 const insertAccountToken = `-- name: InsertAccountToken :exec
-INSERT INTO account_tokens (user_id, purpose, token_hash, address, created_at, expires_at)
-VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO account_tokens (user_id, purpose, token_hash, address, created_at, expires_at, session_id)
+VALUES (?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertAccountTokenParams struct {
@@ -90,6 +92,7 @@ type InsertAccountTokenParams struct {
 	Address   string
 	CreatedAt string
 	ExpiresAt string
+	SessionID sql.NullInt64
 }
 
 func (q *Queries) InsertAccountToken(ctx context.Context, arg InsertAccountTokenParams) error {
@@ -100,6 +103,7 @@ func (q *Queries) InsertAccountToken(ctx context.Context, arg InsertAccountToken
 		arg.Address,
 		arg.CreatedAt,
 		arg.ExpiresAt,
+		arg.SessionID,
 	)
 	return err
 }

@@ -195,7 +195,18 @@
     "revokeOthersBody": "Every device except this one will be signed out.",
     "none": "No other devices are signed in.",
     "demo": "The device list is not available in the demo, because every visitor shares the demo account.",
-    "viaOidc": "via single sign-on"
+    "viaOidc": "via single sign-on",
+    "pair": {
+      "button": "Pair mobile app",
+      "title": "Pair mobile app",
+      "intro": "Open the torq app on your phone, choose “Scan QR code” on the Connect or Sign-in screen and point the camera at this code. The app is then signed in as you.",
+      "qrLabel": "QR code to sign in the torq app",
+      "timeLeft": "Valid for {{time}}",
+      "expired": "This code has expired. Get a new one to pair the app.",
+      "newCode": "New code",
+      "done": "Done",
+      "localAddress": "Your phone can't reach {{server}}: this address only works on this computer. Open torq by its network address (for example its IP address or host name) and pair again, or have your administrator set TORQ_BASE_URL."
+    }
   },
   "apiTokens": {
     "title": "API tokens",

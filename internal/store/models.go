@@ -43,6 +43,7 @@ type AccountToken struct {
 	Address   string
 	CreatedAt string
 	ExpiresAt string
+	SessionID sql.NullInt64
 }
 
 type ApiToken struct {

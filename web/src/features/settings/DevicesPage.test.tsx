@@ -9,6 +9,7 @@ describe('DevicesPage', () => {
     renderWithApp(<DevicesPage />, { ...testSession, instance: { ...testSession.instance, demo_mode: true } })
     expect(screen.getByRole('status')).toHaveTextContent('not available in the demo')
     expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pair mobile app' })).toBeNull()
     expect(fetchSpy).not.toHaveBeenCalled()
     fetchSpy.mockRestore()
   })

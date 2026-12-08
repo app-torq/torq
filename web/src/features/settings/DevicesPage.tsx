@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Smartphone } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, isApiError } from '../../lib/api'
@@ -11,6 +12,7 @@ import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/Dialog'
 import { Badge, ErrorBanner, Loading, Notice, PageHeader, Table } from '../../components/ui'
 import { deviceLabel } from './deviceLabel'
+import { PairDeviceDialog } from './PairDeviceDialog'
 
 /**
  * The signed-in user's sessions, browsers and apps alike, with sign-out per
@@ -29,6 +31,7 @@ export function DevicesPage() {
   })
   const [revoking, setRevoking] = useState<Session | null>(null)
   const [revokingOthers, setRevokingOthers] = useState(false)
+  const [pairing, setPairing] = useState(false)
 
   const signedOut = () => {
     // Same as the logout button: the auth gate shows the login page.
@@ -57,8 +60,14 @@ export function DevicesPage() {
       <PageHeader
         title={t('devices.title')}
         subtitle={t('devices.intro')}
-        actions={!locked && others > 0 && (
-          <Button onClick={() => { setRevokingOthers(true) }}>{t('devices.revokeOthers')}</Button>
+        actions={!locked && (
+          <>
+            {others > 0 && <Button onClick={() => { setRevokingOthers(true) }}>{t('devices.revokeOthers')}</Button>}
+            <Button variant="primary" onClick={() => { setPairing(true) }}>
+              <Smartphone size={16} />
+              {t('devices.pair.button')}
+            </Button>
+          </>
         )}
       />
       {locked && <Notice>{t('devices.demo')}</Notice>}
@@ -102,6 +111,7 @@ export function DevicesPage() {
         </>
       )}
 
+      {pairing && <PairDeviceDialog onClose={() => { setPairing(false) }} />}
       <ConfirmDialog
         open={revoking !== null}
         title={t('devices.revokeTitle')}

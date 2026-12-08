@@ -195,7 +195,18 @@
     "revokeOthersBody": "Alle Geräte außer diesem werden abgemeldet.",
     "none": "Keine anderen Geräte angemeldet.",
     "demo": "Die Geräteliste ist in der Demo nicht verfügbar, weil alle Besucher das Demo-Konto teilen.",
-    "viaOidc": "per Single Sign-on"
+    "viaOidc": "per Single Sign-on",
+    "pair": {
+      "button": "Mobile App koppeln",
+      "title": "Mobile App koppeln",
+      "intro": "Öffne die torq-App auf deinem Handy, wähle auf dem Verbinden- oder Anmelde-Bildschirm „QR-Code scannen“ und richte die Kamera auf diesen Code. Die App ist dann mit deinem Konto angemeldet.",
+      "qrLabel": "QR-Code zum Anmelden der torq-App",
+      "timeLeft": "Gültig für {{time}}",
+      "expired": "Dieser Code ist abgelaufen. Hol dir einen neuen, um die App zu koppeln.",
+      "newCode": "Neuer Code",
+      "done": "Fertig",
+      "localAddress": "Dein Handy kann {{server}} nicht erreichen: Diese Adresse funktioniert nur auf diesem Computer. Öffne torq über seine Netzwerkadresse (zum Beispiel IP-Adresse oder Hostname) und kopple erneut, oder lass deine Administration TORQ_BASE_URL setzen."
+    }
   },
   "apiTokens": {
     "title": "API-Tokens",
