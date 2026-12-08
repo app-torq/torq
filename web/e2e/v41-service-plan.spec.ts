@@ -73,6 +73,19 @@ test('V41: service plan, reminders from it, parts and small lengths in inches', 
   await expect(form.getByRole('textbox', { name: /^Every/ }).nth(1)).toHaveValue('36')
   await form.getByRole('button', { name: 'Cancel' }).click()
 
+  // The plan at a glance (#131): last done and what's left per item.
+  // A few days back, so no time zone makes it a future date.
+  const doneOn = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10)
+  await apiPost(page.request, '/service-logs', { vehicle_id: bike.id, service_date: doneOn, odometer_km: 12500, items: [{ category_id: cats.engine_oil }] })
+  await page.reload()
+  await page.getByRole('button', { name: 'Show plan' }).click()
+  const overview = page.getByRole('list', { name: 'Service plan' })
+  await expect(overview.getByRole('listitem').filter({ hasText: 'Fork Service' })).toContainText('Never done')
+  const oil = overview.getByRole('listitem').filter({ hasText: 'Engine Oil & Filter' })
+  await expect(oil).toContainText(/Last done .+ at 12,500\s?km/)
+  await expect(oil).toContainText(/10,000\s?km left/)
+  await expect(page.getByRole('button', { name: 'Hide plan' })).toHaveAttribute('aria-expanded', 'true')
+
   // A diesel car offers tyre sizes and the oil filter, no spark plugs and no suspension.
   const { vehicle: car } = await apiPost<{ vehicle: { id: number } }>(page.request, '/vehicles', {
     make: 'Mercedes-Benz', model: 'C 220 CDI', fuel_type: 'diesel', current_odometer_km: 214500,
