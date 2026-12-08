@@ -24,6 +24,7 @@
     "mfa_challenge_expired": "Die Anmeldung ist abgelaufen. Bitte melde dich erneut an.",
     "mfa_setup_required": "Richte zuerst die Zwei-Faktor-Anmeldung ein.",
     "link_invalid": "Dieser Link ist nicht mehr gültig. Links funktionieren einmal und laufen nach einer Weile ab.",
+    "device_link_invalid": "Dieser Kopplungscode ist nicht mehr gültig. Codes funktionieren einmal und laufen nach zwei Minuten ab. Zeig unter Einstellungen → Geräte einen neuen Code an.",
     "throttled_later": "Zu viele Versuche. Versuche es in ein paar Minuten erneut.",
     "oidc_not_configured": "Single Sign-on ist auf diesem Server nicht eingerichtet.",
     "oidc_unavailable": "Der Anmeldedienst ist gerade nicht erreichbar. Versuche es später erneut.",

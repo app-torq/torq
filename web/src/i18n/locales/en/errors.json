@@ -24,6 +24,7 @@
     "mfa_challenge_expired": "The sign-in timed out. Please sign in again.",
     "mfa_setup_required": "Set up two-factor sign-in first.",
     "link_invalid": "This link is no longer valid. Links work once and expire after a while.",
+    "device_link_invalid": "This pairing code is no longer valid. Codes work once and expire after two minutes. Show a new code under Settings → Devices.",
     "throttled_later": "Too many attempts. Try again in a few minutes.",
     "oidc_not_configured": "Single sign-on is not set up on this server.",
     "oidc_unavailable": "The sign-in provider can't be reached right now. Try again later.",

@@ -1,6 +1,6 @@
 -- name: InsertAccountToken :exec
-INSERT INTO account_tokens (user_id, purpose, token_hash, address, created_at, expires_at)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO account_tokens (user_id, purpose, token_hash, address, created_at, expires_at, session_id)
+VALUES (?, ?, ?, ?, ?, ?, ?);
 
 -- name: DeleteUserAccountTokens :exec
 DELETE FROM account_tokens WHERE user_id = ? AND purpose = ?;

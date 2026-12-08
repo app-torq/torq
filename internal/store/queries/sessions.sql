@@ -9,6 +9,9 @@ FROM sessions
 JOIN users ON users.id = sessions.user_id
 WHERE sessions.token_hash = ? AND users.disabled_at IS NULL AND users.invited_at IS NULL;
 
+-- name: GetLiveSession :one
+SELECT * FROM sessions WHERE id = ? AND expires_at > ?;
+
 -- name: TouchSession :exec
 UPDATE sessions SET last_seen_at = ?, expires_at = ?, ip = ? WHERE id = ?;
 

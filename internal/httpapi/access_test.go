@@ -194,7 +194,7 @@ var accessRoutes = []accessRoute{
 	{pattern: "GET /setup/status"}, {pattern: "POST /setup"}, {pattern: "POST /auth/login"},
 	{pattern: "POST /auth/logout"}, {pattern: "GET /auth/me"}, {pattern: "POST /auth/password"},
 	{pattern: "PATCH /me/preferences"}, {pattern: "GET /me/sessions"}, {pattern: "DELETE /me/sessions/{id}"},
-	{pattern: "DELETE /me/sessions"},
+	{pattern: "DELETE /me/sessions"}, {pattern: "POST /me/device-link"}, {pattern: "POST /auth/device-link/claim"},
 	{pattern: "GET /me/api-tokens"}, {pattern: "POST /me/api-tokens"}, {pattern: "DELETE /me/api-tokens/{id}"},
 	{pattern: "GET /me/email"}, {pattern: "PUT /me/email"}, {pattern: "POST /me/email/test"}, {pattern: "POST /me/email/confirmation"},
 	{pattern: "POST /auth/password-reset"}, {pattern: "POST /auth/password-reset/complete"}, {pattern: "POST /auth/email/confirm"},

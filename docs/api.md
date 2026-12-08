@@ -663,6 +663,24 @@ corrected or deleted.
   see, newest installation first, in the same shape as `GET /vehicles/{id}/accessories`: `{items, total_cents}`.
   Optional `vehicle_id` narrows it to one vehicle; a vehicle the caller can't see gives an empty list. No pagination.
 
+### QR pairing (API level 30)
+
+- **Pair the mobile app by scanning a QR code (#128):**
+  - `POST /me/device-link` (`member`, no body, demo-locked with `403 demo.accounts_locked`) answers `201` with
+    `{code, expires_at, server, url}`. `url` is the QR code content:
+    `torq://pair?server=<server, URL-encoded>&code=<code>`.
+  - `server` is `TORQ_BASE_URL` when it is set, otherwise the scheme and host of the request that created the code
+    (`https` when the request came over HTTPS, directly or through a trusted proxy).
+  - A code is valid for 2 minutes and works once. Creating a new code makes the previous one invalid, and so does
+    ending the session that created it (sign-out or revocation). Only the SHA-256 digest is stored.
+  - `POST /auth/device-link/claim` (`public`) with `{code, device_name?}` signs in as the code's user and answers `200`
+    with the same `MeResponse` as `POST /auth/login` with `"token": true`: the bearer token is always returned, never
+    the session cookie. The new session shows up under `/me/sessions` with `device_name`.
+  - No second factor is asked: the session that created the code already passed it. The new session keeps that
+    session's sign-in method: a code created in a single sign-on session pairs a session with `sign_in_method: oidc`.
+  - An unknown, used, replaced or expired code, or one whose user is disabled, answers `400 auth.device_link_invalid`.
+    Failures count against the per-IP throttle shared with password sign-in, which answers `429 auth.throttled`.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

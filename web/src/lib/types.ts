@@ -378,6 +378,16 @@ export interface Session {
   sign_in_method: 'local' | 'oidc'
 }
 
+/** POST /me/device-link: a pairing code for the mobile app (API level 30). */
+export interface DeviceLink {
+  code: string
+  expires_at: string
+  /** The server address the app connects to. */
+  server: string
+  /** The QR code payload: torq://pair?server=…&code=…. */
+  url: string
+}
+
 export type APITokenScope = 'readings:write' | 'reminders:read' | 'vehicles:read'
 
 /** A user's scoped automation token without its secret (#105). */
