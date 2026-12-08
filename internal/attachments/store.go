@@ -52,6 +52,7 @@ type Owner struct {
 	RepairLogID    int64
 	SpecEntryID    int64
 	AccessoryID    int64
+	TyreSetID      int64
 	WorkLogEntryID int64 // optional, only with RepairLogID
 }
 
@@ -196,8 +197,8 @@ func (s *Store) Save(ctx context.Context, r io.Reader, originalName string, owne
 			StorageKey: key, OriginalName: SanitizeName(originalName), MimeType: mt, SizeBytes: written,
 			Purpose: purpose, VehicleID: nullID(owner.VehicleID), ServiceLogID: nullID(owner.ServiceLogID),
 			RepairLogID: nullID(owner.RepairLogID), SpecEntryID: nullID(owner.SpecEntryID), AccessoryID: nullID(owner.AccessoryID),
-			WorkLogEntryID: nullID(owner.WorkLogEntryID),
-			Caption:        strings.TrimSpace(caption), UploadedBy: nullID(uploadedBy), CreatedAt: clock.Timestamp(now),
+			TyreSetID: nullID(owner.TyreSetID), WorkLogEntryID: nullID(owner.WorkLogEntryID),
+			Caption: strings.TrimSpace(caption), UploadedBy: nullID(uploadedBy), CreatedAt: clock.Timestamp(now),
 		})
 		return err
 	})
@@ -295,6 +296,10 @@ func (s *Store) KeysForRepair(ctx context.Context, tx *sql.Tx, id int64) ([]stri
 
 func (s *Store) KeysForAccessory(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
 	return store.New(tx).StorageKeysForAccessory(ctx, nullID(id))
+}
+
+func (s *Store) KeysForTyreSet(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
+	return store.New(tx).StorageKeysForTyreSet(ctx, nullID(id))
 }
 
 func (s *Store) KeysForSpecEntry(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {

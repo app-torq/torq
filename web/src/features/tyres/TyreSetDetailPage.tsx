@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Pencil, Trash2 } from 'lucide-react'
@@ -13,6 +13,9 @@ import { BackLink } from '../../components/BackLink'
 import { Button, IconButton } from '../../components/Button'
 import { ConfirmDialog } from '../../components/Dialog'
 import { Card, DefinitionList, ErrorBanner, Loading, PageHeader, Table } from '../../components/ui'
+import { AttachmentGallery } from '../../components/AttachmentGallery'
+import { FileDrop } from '../../components/FileDrop'
+import { FailedUploads, type FailedUpload } from '../../components/PendingAttachments'
 import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
 import { tyreReading } from './dot'
 import { SwapDialog } from './SwapDialog'
@@ -41,6 +44,8 @@ export function TyreSetDetailPage() {
 
   const seesCosts = useCan('costs.view')
   const seesNotes = useCan('notes.view')
+  const seesAttachments = useCan('attachments.view')
+  const failedUploads = (useLocation().state as { failedUploads?: FailedUpload[] } | null)?.failedUploads ?? []
   const canWrite = canOn(vehicle, 'tyres.write')
   const canDelete = canOn(vehicle, 'tyres.delete')
 
@@ -109,6 +114,7 @@ export function TyreSetDetailPage() {
   const latest = measurements[0] ?? set.latest_tread
   const setSwaps = (swapsQuery.data ?? []).filter((sw) => sw.mounted_set_id === id || sw.unmounted_set_id === id)
 
+  const money = (c: number | null) => (c === null ? none : <span className="tabular-nums">{fmt.money(c)}</span>)
   const formatDepth = (mm: number | null) => (mm === null ? none : fmt.lengthRange(mm, null, 'tread'))
 
   const detailItems = [
@@ -135,9 +141,16 @@ export function TyreSetDetailPage() {
       : []),
     { label: t('fields.purchaseDate'), value: set.purchase_date ? fmt.date(set.purchase_date) : none },
     ...(seesCosts
-      ? [{ label: t('fields.purchaseCost'), value: <span className="tabular-nums">{set.purchase_cost_cents !== null ? fmt.money(set.purchase_cost_cents) : none}</span> }]
+      ? [
+          { label: t('fields.tyresCost'), value: money(set.purchase_cost_cents) },
+          { label: t('fields.wheelsCost'), value: money(set.wheels_cost_cents) },
+          { label: t('fields.totalCost'), value: <span className="tabular-nums">{fmt.money(set.total_cents)}</span> },
+        ]
       : []),
   ]
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: queryKeys.tyreSet(id) })
+  }
 
   const latestBoxes = latest
     ? (isMoto
@@ -195,6 +208,8 @@ export function TyreSetDetailPage() {
           <p className="mt-4 whitespace-pre-wrap border-t border-zinc-800 pt-4 text-sm text-zinc-300">{set.notes}</p>
         )}
       </Card>
+
+      <FailedUploads failed={failedUploads} />
 
       <Card
         title={t('tread.title')}
@@ -315,6 +330,16 @@ export function TyreSetDetailPage() {
           />
         )}
       </Card>
+
+      {seesAttachments && (
+        <Card title={t('attachments')}>
+          <div className="space-y-4">
+            <p className="text-sm text-zinc-400">{t('attachmentsHint')}</p>
+            <AttachmentGallery items={set.attachments ?? []} onChanged={refresh} readOnly={!canWrite} />
+            {canWrite && <FileDrop path={`/tyre-sets/${set.id}/attachments`} onUploaded={refresh} />}
+          </div>
+        </Card>
+      )}
 
       {swapModal && (
         <SwapDialog

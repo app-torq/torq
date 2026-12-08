@@ -450,6 +450,7 @@ func publicHistory(h reports.History, sh store.VehicleShare) reports.History {
 				SizeFront: ts.SizeFront, SizeRear: ts.SizeRear, DotFront: ts.DotFront, DotRear: ts.DotRear,
 				WheelDetails: ts.WheelDetails, StorageLocation: ts.StorageLocation, PurchaseDate: ts.PurchaseDate,
 				Retired: ts.Retired, Mounted: ts.Mounted, DistanceKm: ts.DistanceKm, LatestTread: ts.LatestTread,
+				Attachments: []reports.HistoryAttachment{},
 			})
 		}
 		for _, sw := range h.TyreSwaps {

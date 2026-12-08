@@ -2,9 +2,9 @@
 
 -- name: CreateTyreSet :one
 INSERT INTO tyre_sets (vehicle_id, name, season, brand, model, size_front, size_rear, dot_front, dot_rear,
-                       wheel_details, storage_location, purchase_date, purchase_cost_cents, retired, notes,
-                       created_by, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       wheel_details, storage_location, purchase_date, purchase_cost_cents, wheels_cost_cents, retired,
+                       notes, created_by, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetTyreSet :one
@@ -13,8 +13,8 @@ SELECT * FROM tyre_sets WHERE id = ?;
 -- name: UpdateTyreSet :one
 UPDATE tyre_sets
 SET name = ?, season = ?, brand = ?, model = ?, size_front = ?, size_rear = ?, dot_front = ?, dot_rear = ?,
-    wheel_details = ?, storage_location = ?, purchase_date = ?, purchase_cost_cents = ?, retired = ?, notes = ?,
-    updated_at = ?
+    wheel_details = ?, storage_location = ?, purchase_date = ?, purchase_cost_cents = ?, wheels_cost_cents = ?,
+    retired = ?, notes = ?, updated_at = ?
 WHERE id = ?
 RETURNING *;
 
@@ -25,18 +25,18 @@ DELETE FROM tyre_sets WHERE id = ?;
 SELECT * FROM tyre_sets WHERE vehicle_id = ? ORDER BY retired ASC, id DESC;
 
 -- name: TyreSetCosts :many
--- Purchase costs per vehicle (vehicle_id 0 = all vehicles). Sets without a
--- purchase date are included only in open-ended (all-time) ranges.
+-- Tyres and wheels costs per vehicle (vehicle_id 0 = all vehicles). Sets
+-- without a purchase date are included only in open-ended (all-time) ranges.
 WITH params AS (
     SELECT CAST(sqlc.arg(vehicle_id) AS INTEGER) AS vid,
            CAST(sqlc.arg(from_date) AS TEXT)     AS from_d,
            CAST(sqlc.arg(to_date) AS TEXT)       AS to_d
 )
 SELECT t.vehicle_id,
-       CAST(COALESCE(SUM(t.purchase_cost_cents), 0) AS INTEGER) AS purchase_cents
+       CAST(COALESCE(SUM(COALESCE(t.purchase_cost_cents, 0) + COALESCE(t.wheels_cost_cents, 0)), 0) AS INTEGER) AS purchase_cents
 FROM tyre_sets t, params p
 WHERE (p.vid = 0 OR t.vehicle_id = p.vid)
-  AND t.purchase_cost_cents IS NOT NULL
+  AND (t.purchase_cost_cents IS NOT NULL OR t.wheels_cost_cents IS NOT NULL)
   AND (
     (t.purchase_date IS NOT NULL
       AND (p.from_d = '' OR t.purchase_date >= p.from_d)
@@ -49,8 +49,8 @@ GROUP BY t.vehicle_id;
 
 -- name: CreateTyreSwap :one
 INSERT INTO tyre_swaps (vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km,
-                        hour_meter_id, hours_tenths, notes, created_by, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        hour_meter_id, hours_tenths, service_log_id, notes, created_by, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetTyreSwap :one
@@ -59,7 +59,7 @@ SELECT * FROM tyre_swaps WHERE id = ?;
 -- name: UpdateTyreSwap :one
 UPDATE tyre_swaps
 SET mounted_set_id = ?, unmounted_set_id = ?, swapped_on = ?, odometer_km = ?,
-    hour_meter_id = ?, hours_tenths = ?, notes = ?, updated_at = ?
+    hour_meter_id = ?, hours_tenths = ?, service_log_id = ?, notes = ?, updated_at = ?
 WHERE id = ?
 RETURNING *;
 

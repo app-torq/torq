@@ -318,6 +318,7 @@ var accessRoutes = []accessRoute{
 	{pattern: "PUT /tyre-swaps/{id}", path: id("/tyre-swaps/", tyreSwapOf, ""), body: func(f garageFixture) any {
 		return map[string]any{"mounted_set_id": f.tyreSet, "swapped_on": "2026-09-01"}
 	}},
+	{pattern: "POST /tyre-sets/{id}/attachments", path: id("/tyre-sets/", tyreSetOf, "/attachments")},
 	{pattern: "GET /tyre-sets/{id}/tread", path: id("/tyre-sets/", tyreSetOf, "/tread")},
 	{pattern: "POST /tyre-sets/{id}/tread", path: id("/tyre-sets/", tyreSetOf, "/tread"), body: func(garageFixture) any {
 		return map[string]any{"measured_on": "2026-10-02", "front_left_mm": 6.0}

@@ -511,6 +511,14 @@ func Layout(in PDFInput) Document {
 			if len(details) > 0 {
 				lines = append(lines, join(details...))
 			}
+			// The amount is the total; split it when the wheels have a cost of their own (#146).
+			if ts.WheelsCostCents != nil {
+				var costs []string
+				if ts.PurchaseCostCents != nil {
+					costs = append(costs, t("pdf.tyres.tyresCost", "amount", money(ts.PurchaseCostCents)))
+				}
+				lines = append(lines, join(append(costs, t("pdf.tyres.wheelsCost", "amount", money(ts.WheelsCostCents)))...))
+			}
 			if ts.LatestTread != nil {
 				m := ts.LatestTread
 				var treads []string
@@ -533,7 +541,8 @@ func Layout(in PDFInput) Document {
 					lines = append(lines, t("pdf.tyres.tread", "date", l.Date(m.MeasuredOn), "values", join(treads...)))
 				}
 			}
-			add(Block{Kind: BlockEntry, Entry: Entry{Title: title, Amount: money(ts.PurchaseCostCents), Lines: lines, Notes: ts.Notes}})
+			add(Block{Kind: BlockEntry, Entry: Entry{Title: title, Amount: money(ts.TotalCents), Lines: lines, Notes: ts.Notes,
+				Attachments: attachments(ts.Attachments)}})
 		}
 	}
 

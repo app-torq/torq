@@ -695,3 +695,170 @@ func TestTyresInReportsHistoryAndShares(t *testing.T) {
 		}
 	}
 }
+
+// TestTyreSetFilesCostsAndServiceLink covers #146: the wheels cost next to the
+// tyres cost, files on a tyre set, and a swap pointing at a service entry.
+func TestTyreSetFilesCostsAndServiceLink(t *testing.T) {
+	e, adm, _, _, _, a, b := accessUsers(t)
+	setURL := "/tyre-sets/" + itoa(a.tyreSet)
+	setsURL := "/vehicles/" + itoa(a.vehicle) + "/tyre-sets"
+
+	// Wheels cost round trip; total is tyres plus wheels, 0 without either.
+	var got tyreSetResp
+	adm.call(http.MethodPut, setURL, map[string]any{
+		"name": "Alpha summer", "season": "summer", "purchase_cost_cents": 40000, "wheels_cost_cents": 60000, "notes": "Alpha notes",
+	}, http.StatusOK, &got)
+	if got.TyreSet.WheelsCostCents == nil || *got.TyreSet.WheelsCostCents != 60000 || got.TyreSet.TotalCents != 100000 {
+		t.Fatalf("wheels cost %+v", got.TyreSet)
+	}
+	var bare tyreSetResp
+	adm.call(http.MethodPost, setsURL, map[string]any{"name": "Spare", "season": "winter", "wheels_cost_cents": 25000}, http.StatusCreated, &bare)
+	if bare.TyreSet.PurchaseCostCents != nil || bare.TyreSet.TotalCents != 25000 {
+		t.Fatalf("wheels only %+v", bare.TyreSet)
+	}
+	adm.call(http.MethodPut, "/tyre-sets/"+itoa(bare.TyreSet.ID), map[string]any{"name": "Spare", "season": "winter"}, http.StatusOK, &bare)
+	if bare.TyreSet.WheelsCostCents != nil || bare.TyreSet.TotalCents != 0 {
+		t.Fatalf("PUT without wheels cost %+v", bare.TyreSet)
+	}
+	if code := adm.errorCode(http.MethodPost, setsURL, map[string]any{"name": "Neg", "season": "summer", "wheels_cost_cents": -1}, http.StatusUnprocessableEntity); code != "validation.failed" {
+		t.Fatalf("negative wheels cost %q", code)
+	}
+
+	// Without costs.view the costs are hidden and a PUT keeps them.
+	noCosts := roleUser(t, e, adm, "NoCosts", without(auth.PermCostsView))
+	noCosts.call(http.MethodPut, setURL, map[string]any{"name": "Alpha summer", "season": "summer", "wheels_cost_cents": 1}, http.StatusOK, &got)
+	if got.TyreSet.WheelsCostCents != nil || got.TyreSet.TotalCents != 0 || got.TyreSet.PurchaseCostCents != nil {
+		t.Fatalf("costs shown without costs.view %+v", got.TyreSet)
+	}
+	var list tyreSetListResp
+	noCosts.call(http.MethodGet, setsURL, nil, http.StatusOK, &list)
+	for _, s := range list.Items {
+		if s.WheelsCostCents != nil || s.TotalCents != 0 {
+			t.Fatalf("list costs shown without costs.view %+v", s)
+		}
+	}
+	adm.call(http.MethodGet, setURL, nil, http.StatusOK, &got)
+	if got.TyreSet.WheelsCostCents == nil || *got.TyreSet.WheelsCostCents != 60000 || got.TyreSet.TotalCents != 100000 {
+		t.Fatalf("PUT without costs.view changed costs %+v", got.TyreSet)
+	}
+
+	// The cost report counts tyres and wheels.
+	var rep struct {
+		BySource map[string]int64 `json:"by_source"`
+	}
+	adm.call(http.MethodGet, "/reports/costs?vehicle_id="+itoa(a.vehicle), nil, http.StatusOK, &rep)
+	if rep.BySource["tyres_cents"] != 100000 {
+		t.Fatalf("tyres_cents %+v", rep.BySource)
+	}
+
+	// Files: upload, listed on the set (not in lists), served, removed with the set.
+	rec := adm.upload(setURL+"/attachments", "invoice.pdf", testPDF, "Tyre invoice")
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("upload %d %s", rec.Code, rec.Body)
+	}
+	var up struct {
+		Attachment attachmentJSON `json:"attachment"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &up); err != nil {
+		t.Fatal(err)
+	}
+	adm.call(http.MethodGet, setURL, nil, http.StatusOK, &got)
+	if len(got.TyreSet.Attachments) != 1 || got.TyreSet.Attachments[0].Caption != "Tyre invoice" {
+		t.Fatalf("attachments %+v", got.TyreSet.Attachments)
+	}
+	adm.call(http.MethodGet, setsURL, nil, http.StatusOK, &list)
+	for _, s := range list.Items {
+		if s.Attachments != nil {
+			t.Fatalf("list carries attachments %+v", s)
+		}
+	}
+	file := up.Attachment.URL[len("/api/v1"):]
+	if rec := adm.do(http.MethodGet, file, nil); rec.Code != http.StatusOK {
+		t.Fatalf("serve %d", rec.Code)
+	}
+	hist := adm.do(http.MethodGet, "/vehicles/"+itoa(a.vehicle)+"/history?format=json&download=0", nil).Body.String()
+	if !strings.Contains(hist, "Tyre invoice") || !strings.Contains(hist, `"wheels_cost_cents": 60000`) || !strings.Contains(hist, `"total_cents": 100000`) {
+		t.Fatalf("history JSON without tyre set file or costs: %s", hist)
+	}
+
+	// Uploading needs tyres.write; seeing the file needs tyres.view and attachments.view.
+	readOnly := roleUser(t, e, adm, "TyreReader", without(auth.PermTyresWrite, auth.PermTyresDelete))
+	if code := readOnly.errorCode(http.MethodDelete, file, nil, http.StatusForbidden); code != "auth.forbidden" {
+		t.Fatalf("delete file without tyres.write %q", code)
+	}
+	if rec := readOnly.upload(setURL+"/attachments", "x.pdf", testPDF, ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("upload without tyres.write: %d", rec.Code)
+	}
+	readOnly.call(http.MethodGet, file, nil, http.StatusOK, nil)
+	noTyres := roleUser(t, e, adm, "NoTyres", without(auth.PermTyresView, auth.PermTyresWrite, auth.PermTyresDelete))
+	if rec := noTyres.do(http.MethodGet, file, nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("file without tyres.view: %d", rec.Code)
+	}
+	blind := roleUser(t, e, adm, "Blind", without(auth.PermAttachmentsView))
+	var hidden tyreSetResp
+	blind.call(http.MethodGet, setURL, nil, http.StatusOK, &hidden)
+	if len(hidden.TyreSet.Attachments) != 0 {
+		t.Fatalf("attachments shown without attachments.view %+v", hidden.TyreSet.Attachments)
+	}
+	if rec := blind.do(http.MethodGet, file, nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("file without attachments.view: %d", rec.Code)
+	}
+	if rec := blind.upload(setURL+"/attachments", "x.pdf", testPDF, ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("upload without attachments.view: %d", rec.Code)
+	}
+	// Another vehicle's set is not found for a user who can't see it.
+	adm.call(http.MethodPost, "/tyre-sets/999999/attachments", nil, http.StatusNotFound, nil)
+
+	// Swap linked to a service entry of the same vehicle.
+	swapsURL := "/vehicles/" + itoa(a.vehicle) + "/tyre-swaps"
+	var sw tyreSwapResp
+	adm.call(http.MethodPost, swapsURL, map[string]any{
+		"unmounted_set_id": a.tyreSet, "swapped_on": "2026-10-02", "service_log_id": a.log,
+	}, http.StatusCreated, &sw)
+	if sw.TyreSwap.ServiceLogID == nil || *sw.TyreSwap.ServiceLogID != a.log {
+		t.Fatalf("swap link %+v", sw.TyreSwap)
+	}
+	var bad struct {
+		Error struct {
+			Fields map[string]string `json:"fields"`
+		} `json:"error"`
+	}
+	adm.call(http.MethodPost, swapsURL, map[string]any{
+		"unmounted_set_id": a.tyreSet, "swapped_on": "2026-10-02", "service_log_id": b.log,
+	}, http.StatusUnprocessableEntity, &bad)
+	if bad.Error.Fields["service_log_id"] != "validation.invalid_choice" {
+		t.Fatalf("other vehicle's entry %v", bad.Error.Fields)
+	}
+
+	// Without servicelogs.view the link is hidden and a PUT keeps it.
+	noLogs := roleUser(t, e, adm, "NoLogs", without(auth.PermServiceLogsView, auth.PermServiceLogsWrite, auth.PermServiceLogsDelete))
+	swapURL := "/tyre-swaps/" + itoa(sw.TyreSwap.ID)
+	noLogs.call(http.MethodPut, swapURL, map[string]any{"unmounted_set_id": a.tyreSet, "swapped_on": "2026-10-03"}, http.StatusOK, &sw)
+	if sw.TyreSwap.ServiceLogID != nil {
+		t.Fatalf("link shown without servicelogs.view %+v", sw.TyreSwap)
+	}
+	var swaps tyreSwapListResp
+	adm.call(http.MethodGet, swapsURL, nil, http.StatusOK, &swaps)
+	var linked *tyreSwapJSON
+	for i := range swaps.Items {
+		if swaps.Items[i].ID == sw.TyreSwap.ID {
+			linked = &swaps.Items[i]
+		}
+	}
+	if linked == nil || linked.ServiceLogID == nil || *linked.ServiceLogID != a.log || linked.SwappedOn != "2026-10-03" {
+		t.Fatalf("PUT without servicelogs.view changed the link %+v", linked)
+	}
+
+	// Deleting the service entry clears the link.
+	adm.call(http.MethodDelete, "/service-logs/"+itoa(a.log), nil, http.StatusOK, nil)
+	adm.call(http.MethodGet, swapsURL, nil, http.StatusOK, &swaps)
+	for _, s := range swaps.Items {
+		if s.ID == sw.TyreSwap.ID && s.ServiceLogID != nil {
+			t.Fatalf("link kept after the entry was deleted %+v", s)
+		}
+	}
+
+	// Deleting the set removes its file.
+	adm.call(http.MethodDelete, setURL, nil, http.StatusNoContent, nil)
+	adm.call(http.MethodGet, file, nil, http.StatusNotFound, nil)
+}

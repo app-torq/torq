@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "30"
+  version: "31"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -5293,7 +5293,7 @@ paths:
     get:
       operationId: getAttachment
       summary: Download an attachment
-      description: "Needs attachments.view (except for the vehicle photo) and the view permission of the record the file belongs to: service_logs.view, repairs.view or accessories.view. Otherwise 403 auth.forbidden. JPEG, PNG, WebP and PDF are served inline; HEIC/HEIF and ZIP archives always as a download (Content-Disposition: attachment)."
+      description: "Needs attachments.view (except for the vehicle photo) and the view permission of the record the file belongs to: service_logs.view, repairs.view, accessories.view or (since API level 31) tyres.view. Otherwise 403 auth.forbidden. JPEG, PNG, WebP and PDF are served inline; HEIC/HEIF and ZIP archives always as a download (Content-Disposition: attachment)."
       x-torq-access: member
       security:
         - cookieAuth: []
@@ -5585,6 +5585,50 @@ paths:
                     $ref: "#/components/schemas/Attachment"
         default:
           $ref: "#/components/responses/Error"
+  "/tyre-sets/{id}/attachments":
+    post:
+      operationId: uploadTyreSetAttachment
+      summary: Attach a photo or PDF to a tyre and wheel set
+      description: "API level 31. Needs attachments.view as well. The file is listed in the set's attachments and deleted with the set."
+      x-torq-access: member
+      x-torq-see: tyres.view
+      x-torq-permission: tyres.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                caption:
+                  type: string
+                file:
+                  type: string
+                  description: "JPEG, PNG, WebP, HEIC or PDF; at most max_upload_mb."
+                  contentMediaType: application/octet-stream
+      x-torq-error-codes:
+        - demo.uploads_locked
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - attachment
+                properties:
+                  attachment:
+                    $ref: "#/components/schemas/Attachment"
+        default:
+          $ref: "#/components/responses/Error"
   "/vehicles/{id}/tyre-sets":
     get:
       operationId: listTyreSets
@@ -5667,7 +5711,7 @@ paths:
     put:
       operationId: replaceTyreSet
       summary: Replace a tyre and wheel set
-      description: "Purchase cost and notes that the caller's role doesn't see keep their stored values."
+      description: "Tyres and wheels costs and notes that the caller's role doesn't see keep their stored values."
       x-torq-access: member
       x-torq-see: tyres.view
       x-torq-permission: tyres.write
@@ -5756,6 +5800,7 @@ paths:
               $ref: "#/components/schemas/TyreSwapInput"
       x-torq-error-codes:
         - validation.failed
+        - validation.invalid_choice
       responses:
         "201":
           description: Success.
@@ -5774,7 +5819,7 @@ paths:
     put:
       operationId: replaceTyreSwap
       summary: Replace a tyre swap entry
-      description: "Notes that the caller's role doesn't see keep their stored values."
+      description: "Notes and the service entry link that the caller's role doesn't see keep their stored values."
       x-torq-access: member
       x-torq-see: tyres.view
       x-torq-permission: tyres.write
@@ -5791,6 +5836,7 @@ paths:
               $ref: "#/components/schemas/TyreSwapInput"
       x-torq-error-codes:
         - validation.failed
+        - validation.invalid_choice
       responses:
         "200":
           description: Success.
@@ -7082,7 +7128,15 @@ components:
           type:
             - integer
             - "null"
-          description: "Minor currency units; null without costs.view."
+          description: "Cost of the tyres in minor currency units; null without costs.view."
+        wheels_cost_cents:
+          type:
+            - integer
+            - "null"
+          description: "API level 31. Cost of the wheels (rims) in minor currency units; null without costs.view."
+        total_cents:
+          type: integer
+          description: "API level 31. Tyres plus wheels cost; 0 when neither is set or without costs.view."
         retired:
           type: boolean
         notes:
@@ -7101,6 +7155,11 @@ components:
             - type: "null"
         tread_count:
           type: integer
+        attachments:
+          type: array
+          description: "API level 31. Photos and PDFs of the set, only on single-set responses (get, create, replace) and only when there are any; empty without attachments.view."
+          items:
+            $ref: "#/components/schemas/Attachment"
         created_at:
           type: string
           format: date-time
@@ -7153,7 +7212,12 @@ components:
           type:
             - integer
             - "null"
-          description: "0 or more; kept as stored on PUT without costs.view."
+          description: "Cost of the tyres; 0 or more; kept as stored on PUT without costs.view."
+        wheels_cost_cents:
+          type:
+            - integer
+            - "null"
+          description: "API level 31. Cost of the wheels (rims); 0 or more (validation.non_negative); omitted or null clears it on PUT; kept as stored on PUT without costs.view."
         retired:
           type: boolean
           description: Cannot be true while the set is currently mounted.
@@ -7220,6 +7284,11 @@ components:
           type:
             - number
             - "null"
+        service_log_id:
+          type:
+            - integer
+            - "null"
+          description: "API level 31. The service entry this swap was done in (same vehicle); null when there is none, the entry was deleted, or for callers without service_logs.view."
         notes:
           type: string
         created_at:
@@ -7259,6 +7328,11 @@ components:
             - number
             - "null"
           description: "0–999999.9; rounded to a tenth of an hour."
+        service_log_id:
+          type:
+            - integer
+            - "null"
+          description: "API level 31. The service entry this swap was done in; it must belong to the same vehicle (validation.invalid_choice). Omitted or null clears it on PUT. Ignored on create and kept as stored on PUT without service_logs.view."
         notes:
           type: string
           description: "Up to 10000 characters; kept as stored on PUT without notes.view."
@@ -8331,6 +8405,7 @@ components:
         - mounted
         - distance_km
         - latest_tread
+        - attachments
       properties:
         id:
           type: integer
@@ -8363,7 +8438,15 @@ components:
           type:
             - integer
             - "null"
-          description: Only when costs are included.
+          description: Cost of the tyres. Only when costs are included.
+        wheels_cost_cents:
+          type:
+            - integer
+            - "null"
+          description: API level 31. Cost of the wheels (rims). Only when costs are included.
+        total_cents:
+          type: integer
+          description: API level 31. Tyres plus wheels cost. Only when costs are included and at least one of them is set.
         retired:
           type: boolean
         mounted:
@@ -8379,6 +8462,11 @@ components:
         notes:
           type: string
           description: Only when notes are included.
+        attachments:
+          type: array
+          description: API level 31. The set's photos and PDFs; empty when attachments are left out.
+          items:
+            $ref: "#/components/schemas/HistoryAttachment"
     HistoryTyreSwap:
       type: object
       required:

@@ -622,3 +622,75 @@ func TestTyresInReportsAndExports(t *testing.T) {
 		t.Fatalf("cost report without Tyres source = %+v", noTyresCost.Costs)
 	}
 }
+
+// Tyre sets carry a wheels cost and attachments (#146): the cost report
+// counts tyres plus wheels, the history exports both costs, their total and
+// the set's files.
+func TestTyreSetWheelsCostAndAttachments(t *testing.T) {
+	f := setup(t)
+	full, err := f.tyr.CreateSet(f.ctx, f.vid, tyres.SetInput{
+		Name: "Winter 17", Season: tyres.SeasonWinter, PurchaseDate: ptr("2026-03-10"),
+		PurchaseCostCents: i64(60000), WheelsCostCents: i64(40000),
+	}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.tyr.CreateSet(f.ctx, f.vid, tyres.SetInput{
+		Name: "Rims only", Season: tyres.SeasonOther, PurchaseDate: ptr("2026-05-01"), WheelsCostCents: i64(25000),
+	}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.tyr.CreateSet(f.ctx, f.vid, tyres.SetInput{Name: "No costs", Season: tyres.SeasonSummer}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.New(f.r.DB.Writer).CreateAttachment(f.ctx, store.CreateAttachmentParams{
+		StorageKey: "2026/03/abc", OriginalName: "invoice.pdf", MimeType: "application/pdf", SizeBytes: 10, Purpose: "file",
+		TyreSetID: sql.NullInt64{Int64: full.ID, Valid: true}, CreatedAt: "x",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rep, err := f.r.CostReport(f.ctx, f.vid, "2026-01-01", "2026-12-31", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.TyresCents != 125000 || rep.TotalCents != 125000 || rep.PartsCents != 125000 {
+		t.Fatalf("cost report = %+v", rep.Costs)
+	}
+
+	h, err := f.r.History(f.ctx, f.vid, ExportOptions{IncludeCosts: true, Locale: i18n.Default})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]HistoryTyreSet{}
+	for _, ts := range h.TyreSets {
+		byName[ts.Name] = ts
+	}
+	w := byName["Winter 17"]
+	if w.PurchaseCostCents == nil || *w.PurchaseCostCents != 60000 || w.WheelsCostCents == nil || *w.WheelsCostCents != 40000 ||
+		w.TotalCents == nil || *w.TotalCents != 100000 || len(w.Attachments) != 1 || w.Attachments[0].OriginalName != "invoice.pdf" {
+		t.Fatalf("winter set = %+v", w)
+	}
+	if r := byName["Rims only"]; r.PurchaseCostCents != nil || r.TotalCents == nil || *r.TotalCents != 25000 || r.Attachments == nil {
+		t.Fatalf("rims set = %+v", r)
+	}
+	if n := byName["No costs"]; n.TotalCents != nil || n.WheelsCostCents != nil {
+		t.Fatalf("set without costs = %+v", n)
+	}
+	var buf bytes.Buffer
+	if err := WriteCSV(&buf, h); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "tyre_set,2026-03-10,,Winter 17,,,winter,,,,,1000.00,parts,stored,") {
+		t.Fatalf("CSV tyre_set row without the total:\n%s", buf.String())
+	}
+
+	hClean, err := f.r.History(f.ctx, f.vid, ExportOptions{OmitAttachments: true, Locale: i18n.Default})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(hClean)
+	if strings.Contains(string(raw), "40000") || strings.Contains(string(raw), "total_cents") || strings.Contains(string(raw), "invoice.pdf") {
+		t.Fatalf("history leaked costs or attachments: %s", raw)
+	}
+}

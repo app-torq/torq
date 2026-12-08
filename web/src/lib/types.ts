@@ -1223,13 +1223,20 @@ export interface TyreSet {
   wheel_details: string
   storage_location: string
   purchase_date: string | null
+  /** Cost of the tyres; null without costs.view. */
   purchase_cost_cents: number | null
+  /** Cost of the wheels (rims); null without costs.view (API level 31). */
+  wheels_cost_cents: number | null
+  /** Tyres plus wheels; 0 when neither is set or without costs.view (API level 31). */
+  total_cents: number
   retired: boolean
   notes: string
   mounted: boolean
   distance_km: number | null
   latest_tread: TyreTreadMeasurement | null
   tread_count: number
+  /** Only on single-set responses, and only when there are any (API level 31). */
+  attachments?: Attachment[]
   created_at: string
   updated_at: string
 }
@@ -1245,6 +1252,8 @@ export interface TyreSwap {
   odometer_km: number | null
   hour_meter_id: number | null
   hours: number | null
+  /** The service entry the swap was done in; null without service_logs.view (API level 31). */
+  service_log_id: number | null
   notes: string
   created_at: string
   updated_at: string
@@ -1275,11 +1284,17 @@ export interface HistoryTyreSet {
   storage_location: string
   purchase_date: string | null
   purchase_cost_cents?: number | null
+  /** API level 31; only when costs are included. */
+  wheels_cost_cents?: number | null
+  /** API level 31; only when costs are included and either cost is set. */
+  total_cents?: number
   retired: boolean
   mounted: boolean
   distance_km: number | null
   latest_tread: HistoryTyreTread | null
   notes?: string
+  /** API level 31; older servers leave it out. */
+  attachments?: { caption: string; mime_type: string; original_name: string; size_bytes: number }[]
 }
 
 export interface HistoryTyreSwap {

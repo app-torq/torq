@@ -43,7 +43,7 @@ func sampleHistory() History {
 			InstalledOdometerKm: p(int64(180000)), TotalCents: p(int64(89000)), WarrantyUntil: p("2027-04-01"), Attachments: []HistoryAttachment{}}},
 		TyreSets: []HistoryTyreSet{{Name: "Summer 18", Season: "summer", Brand: "Michelin", Model: "Pilot Sport 5",
 			SizeFront: "225/40 R18", DotFront: "1225", WheelDetails: "Style 791M", StorageLocation: "Garage rack",
-			PurchaseDate: p("2026-03-10"), PurchaseCostCents: p(int64(120000)), Mounted: true, DistanceKm: p(int64(4500)),
+			PurchaseDate: p("2026-03-10"), PurchaseCostCents: p(int64(120000)), TotalCents: p(int64(120000)), Mounted: true, DistanceKm: p(int64(4500)),
 			LatestTread: &HistoryTyreTread{MeasuredOn: "2026-10-01", FrontLeftMM: p(6.5), FrontRightMM: p(6.4)},
 			Notes:       "Balanced at shop"}},
 		TyreSwaps: []HistoryTyreSwap{{MountedSetName: "Summer 18", UnmountedSetName: "Winter 17", SwappedOn: "2026-04-01",
@@ -497,5 +497,23 @@ func TestLayoutLabeledBlocks(t *testing.T) {
 	}
 	if text := Layout(input(h)).Text(); !strings.Contains(text, "\nWipers\n") {
 		t.Errorf("label-only row:\n%s", text)
+	}
+}
+
+// TestLayoutTyreSetWheelsCost covers #146: the amount is the total of tyres
+// and wheels, split into both on a line of its own, and the set's files are listed.
+func TestLayoutTyreSetWheelsCost(t *testing.T) {
+	h := sampleHistory()
+	h.TyreSets[0].WheelsCostCents, h.TyreSets[0].TotalCents = p(int64(50000)), p(int64(170000))
+	h.TyreSets[0].Attachments = []HistoryAttachment{{OriginalName: "tyres-invoice.pdf"}}
+	text := Layout(input(h)).Text()
+	for _, want := range []string{"€1,700.00", "Tyres €1,200.00 · Wheels €500.00", "tyres-invoice.pdf"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in\n%s", want, text)
+		}
+	}
+	h.TyreSets[0].PurchaseCostCents, h.TyreSets[0].TotalCents = nil, p(int64(50000))
+	if text := Layout(input(h)).Text(); !strings.Contains(text, "Wheels €500.00") || strings.Contains(text, "Tyres €") {
+		t.Errorf("wheels-only cost line wrong in\n%s", text)
 	}
 }

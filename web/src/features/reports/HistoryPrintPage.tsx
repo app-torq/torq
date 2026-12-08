@@ -324,11 +324,13 @@ export function HistoryPrintPage() {
               {h.tyre_sets.map((ts) => {
                 const details = tyreSetDetails(ts, h.vehicle.has_odometer, h.vehicle.odometer_unit, fmt, t)
                 const tread = tyreTreadLine(ts.latest_tread, fmt, t)
+                // Tyres and wheels (API level 31); older exports only have the tyres.
+                const cost = ts.total_cents ?? ts.purchase_cost_cents
                 return (
                   <div key={ts.id} className="break-inside-avoid border-b border-zinc-800 pb-2 print:border-gray-400">
                     <div className="flex justify-between gap-3 font-medium">
                       <span>{tyreSetTitle(ts, t)}</span>
-                      {ts.purchase_cost_cents != null && <span className="tabular-nums">{fmt.money(ts.purchase_cost_cents)}</span>}
+                      {cost != null && <span className="tabular-nums">{fmt.money(cost)}</span>}
                     </div>
                     {details && <p>{details}</p>}
                     {tread && <p>{tread}</p>}

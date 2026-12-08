@@ -2,11 +2,13 @@ package tyres
 
 import (
 	"context"
+	"database/sql"
 	"math"
 	"strings"
 	"testing"
 
 	"github.com/app-torq/torq/internal/apperr"
+	"github.com/app-torq/torq/internal/store"
 	"github.com/app-torq/torq/internal/testutil"
 	"github.com/app-torq/torq/internal/vehicles"
 )
@@ -513,5 +515,122 @@ func TestTreadMeasurements(t *testing.T) {
 	byVeh, err := s.ListTreadForVehicle(ctx, vid)
 	if err != nil || len(byVeh) != 1 || byVeh[0].ID != t1.ID {
 		t.Fatalf("ListTreadForVehicle: %+v %v", byVeh, err)
+	}
+}
+
+// Tyre sets record a wheels cost next to the tyres cost (#146).
+func TestSetWheelsCost(t *testing.T) {
+	s, vid, ctx := setup(t)
+
+	set, err := s.CreateSet(ctx, vid, SetInput{Name: "Winter", Season: SeasonWinter, PurchaseCostCents: i64(60000), WheelsCostCents: i64(40000)}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if set.WheelsCostCents.Int64 != 40000 || set.TotalCents() != 100000 {
+		t.Fatalf("created: wheels %+v total %d", set.WheelsCostCents, set.TotalCents())
+	}
+	got, err := s.GetSet(ctx, set.ID)
+	if err != nil || got.WheelsCostCents.Int64 != 40000 || got.PurchaseCostCents.Int64 != 60000 {
+		t.Fatalf("GetSet: %+v %v", got, err)
+	}
+
+	set, err = s.ReplaceSet(ctx, set.ID, SetInput{Name: "Winter", Season: SeasonWinter, WheelsCostCents: i64(35000)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if set.PurchaseCostCents.Valid || set.WheelsCostCents.Int64 != 35000 || set.TotalCents() != 35000 {
+		t.Fatalf("replaced: %+v", set.TyreSet)
+	}
+	set, err = s.ReplaceSet(ctx, set.ID, SetInput{Name: "Winter", Season: SeasonWinter})
+	if err != nil || set.WheelsCostCents.Valid || set.TotalCents() != 0 {
+		t.Fatalf("cleared: %+v %v", set.TyreSet, err)
+	}
+
+	_, err = s.CreateSet(ctx, vid, SetInput{Name: "Bad", Season: SeasonWinter, WheelsCostCents: i64(-1)}, 0)
+	if f := fields(t, err); f["wheels_cost_cents"] != "validation.non_negative" {
+		t.Fatalf("fields %v", f)
+	}
+}
+
+// A swap may link a service log entry of the same vehicle (#146).
+func TestSwapServiceLogLink(t *testing.T) {
+	s, vid, ctx := setup(t)
+	w := store.New(s.DB.Writer)
+	entry, err := w.CreateServiceLog(ctx, store.CreateServiceLogParams{VehicleID: vid, ServiceDate: "2026-10-01", CreatedAt: "x", UpdatedAt: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := s.Vehicles.Create(ctx, vehicles.Profile{Make: "VW", Model: "Golf"}, 1000, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := w.CreateServiceLog(ctx, store.CreateServiceLogParams{VehicleID: other.ID, ServiceDate: "2026-10-01", CreatedAt: "x", UpdatedAt: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := s.CreateSet(ctx, vid, SetInput{Name: "Winter", Season: SeasonWinter}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, bad := range []int64{foreign.ID, 9999} {
+		_, err := s.CreateSwap(ctx, vid, SwapInput{MountedSetID: i64(set.ID), SwappedOn: "2026-10-01", ServiceLogID: i64(bad)}, 0)
+		if f := fields(t, err); f["service_log_id"] != "validation.invalid_choice" {
+			t.Fatalf("service log %d: fields %v", bad, f)
+		}
+	}
+
+	sw, err := s.CreateSwap(ctx, vid, SwapInput{MountedSetID: i64(set.ID), SwappedOn: "2026-10-01", ServiceLogID: i64(entry.ID)}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sw.ServiceLogID.Int64 != entry.ID {
+		t.Fatalf("created swap: %+v", sw.TyreSwap)
+	}
+	sw, err = s.ReplaceSwap(ctx, sw.ID, SwapInput{MountedSetID: i64(set.ID), SwappedOn: "2026-10-01"})
+	if err != nil || sw.ServiceLogID.Valid {
+		t.Fatalf("replaced swap: %+v %v", sw.TyreSwap, err)
+	}
+	if _, err := s.ReplaceSwap(ctx, sw.ID, SwapInput{MountedSetID: i64(set.ID), SwappedOn: "2026-10-01", ServiceLogID: i64(foreign.ID)}); fields(t, err)["service_log_id"] != "validation.invalid_choice" {
+		t.Fatalf("replace with foreign entry: %v", err)
+	}
+	if _, err := s.ReplaceSwap(ctx, sw.ID, SwapInput{MountedSetID: i64(set.ID), SwappedOn: "2026-10-01", ServiceLogID: i64(entry.ID)}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Deleting the service log entry keeps the swap and clears the link.
+	if err := w.DeleteServiceLog(ctx, entry.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetSwap(ctx, sw.ID)
+	if err != nil || got.ServiceLogID.Valid {
+		t.Fatalf("swap after entry delete: %+v %v", got.TyreSwap, err)
+	}
+}
+
+// Deleting a set collects its files inside the transaction and removes them
+// after commit, as accessories do.
+func TestDeleteSetRemovesFiles(t *testing.T) {
+	s, vid, ctx := setup(t)
+	set, err := s.CreateSet(ctx, vid, SetInput{Name: "Winter", Season: SeasonWinter}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var collected int64
+	var removed []string
+	s.CollectFiles = func(_ context.Context, _ *sql.Tx, id int64) ([]string, error) {
+		collected = id
+		return []string{"2026/10/abc"}, nil
+	}
+	s.RemoveFiles = func(keys []string) { removed = keys }
+	if err := s.DeleteSet(ctx, set.ID); err != nil {
+		t.Fatal(err)
+	}
+	if collected != set.ID || len(removed) != 1 || removed[0] != "2026/10/abc" {
+		t.Fatalf("collected %d removed %v", collected, removed)
+	}
+	removed = nil
+	if err := s.DeleteSet(ctx, set.ID); err == nil || removed != nil {
+		t.Fatalf("second delete: %v, removed %v", err, removed)
 	}
 }

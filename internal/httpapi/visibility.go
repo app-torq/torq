@@ -63,10 +63,13 @@ func (v visibility) accessory(j *accessoryJSON) {
 
 func (v visibility) tyreSet(j *tyreSetJSON) {
 	if !v.costs {
-		j.PurchaseCostCents = nil
+		j.PurchaseCostCents, j.WheelsCostCents, j.TotalCents = nil, nil, 0
 	}
 	if !v.notes {
 		j.Notes = ""
+	}
+	if !v.attachments && j.Attachments != nil {
+		j.Attachments = []attachmentJSON{}
 	}
 	if j.LatestTread != nil {
 		v.tyreTread(j.LatestTread)
@@ -74,6 +77,9 @@ func (v visibility) tyreSet(j *tyreSetJSON) {
 }
 
 func (v visibility) tyreSwap(j *tyreSwapJSON) {
+	if !v.serviceLogs {
+		j.ServiceLogID = nil
+	}
 	if !v.notes {
 		j.Notes = ""
 	}

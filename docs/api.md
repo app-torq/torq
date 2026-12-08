@@ -708,6 +708,26 @@ corrected or deleted.
     interval, each kept below the interval). The vehicle's reminder for the category doesn't change it. `null`
     without `last_done` or when none of the intervals can be counted from it.
 
+### Tyre set files, wheels cost and swap service entries (API level 31)
+
+- **Files on tyre sets (#146):** `POST /tyre-sets/{id}/attachments` (`member`, `tyres.write`, area `tyres.view`,
+  multipart like the other uploads, demo-locked with `403 demo.uploads_locked`) attaches a photo or PDF to a tyre
+  set. The caller also needs `attachments.view`. `GET`/`POST`/`PUT` of a single set return them in `attachments`
+  (omitted when there are none, empty without `attachments.view`); `GET /vehicles/{id}/tyre-sets` doesn't. The files
+  are served, captioned and deleted through `/attachments/{id}` like any other: changing or deleting one needs
+  `tyres.write`, seeing one `tyres.view` and `attachments.view`. Deleting the set deletes its files.
+- **Wheels cost:** tyre sets have an optional `wheels_cost_cents` for the wheels (rims), next to `purchase_cost_cents`,
+  which now means the cost of the tyres; existing values stay as entered. `total_cents` (always present) is the sum,
+  0 when neither is set. Both are hidden without `costs.view` (`null` and 0) and kept unchanged on `PUT`. On `PUT`
+  an omitted `wheels_cost_cents` clears it, like the other fields of the set. The cost report's
+  `by_source.tyres_cents` counts tyres and wheels.
+- **Swap service entries:** tyre swaps have an optional `service_log_id`, the service entry the swap was done in. It
+  must belong to the same vehicle, otherwise `422 validation.failed` with `service_log_id: validation.invalid_choice`.
+  The swap and the entry stay separate records; deleting the entry clears the link. Callers without
+  `service_logs.view` see `null`, can't set it on create, and keep the stored link on `PUT`.
+- **History export:** `tyre_sets` carry `wheels_cost_cents` and `total_cents` (only with costs, `total_cents` only when
+  either cost is set) and `attachments`. Public share links still show neither costs nor files of tyre sets.
+
 ## Errors
 
 Errors are JSON with a dotted code and never prose, so each client translates them:

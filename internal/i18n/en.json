@@ -181,6 +181,8 @@
   "pdf.tyres.storage": "Storage: {location}",
   "pdf.tyres.purchased": "Purchased {date}",
   "pdf.tyres.distance": "Distance: {distance}",
+  "pdf.tyres.tyresCost": "Tyres {amount}",
+  "pdf.tyres.wheelsCost": "Wheels {amount}",
   "pdf.tyres.tread": "Tread depth ({date}): {values}",
   "pdf.tyres.treadFL": "FL {value}",
   "pdf.tyres.treadFR": "FR {value}",

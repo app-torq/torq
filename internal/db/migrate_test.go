@@ -1470,7 +1470,8 @@ func TestZIPAttachmentsMigration(t *testing.T) {
 		SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'attachments' AND name NOT LIKE 'sqlite_%' ORDER BY name)`).Scan(&indexes); err != nil {
 		t.Fatal(err)
 	}
-	if want := "attachments_accessory,attachments_one_avatar,attachments_repair_log,attachments_service_log,attachments_spec_entry,idx_attachments_work_log_entry"; indexes != want {
+	// Migrate runs to the latest version: 00044 adds attachments_tyre_set.
+	if want := "attachments_accessory,attachments_one_avatar,attachments_repair_log,attachments_service_log,attachments_spec_entry,attachments_tyre_set,idx_attachments_work_log_entry"; indexes != want {
 		t.Fatalf("indexes %q, want %q", indexes, want)
 	}
 
@@ -1745,3 +1746,124 @@ func TestServiceItemAxleMigration(t *testing.T) {
 }
 
 func sqlInt(n int64) string { return strconv.FormatInt(n, 10) }
+
+// TestTyreSetFilesCostsMigration covers migration 00044 (#146): attachments
+// keeps every row and index and gains the tyre set owner, tyre sets get a
+// wheels cost, and a swap may point at a service log entry.
+func TestTyreSetFilesCostsMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 43); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) error {
+		_, err := d.Writer.ExecContext(ctx, q)
+		return err
+	}
+	for _, stmt := range []string{
+		`INSERT INTO users (id, username, display_name, role, created_at, updated_at) VALUES (5, 'mech', 'Mech', 'member', 'x', 'x')`,
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (1, 'BMW', 'E46', 100000, 'x', 'x')`,
+		`INSERT INTO repair_logs (id, vehicle_id, title, created_at, updated_at) VALUES (10, 1, 'Clutch', 'x', 'x')`,
+		`INSERT INTO repair_work_log (id, repair_log_id, logged_on, note, created_at, updated_at) VALUES (3, 10, '2026-10-01', 'Gearbox out', 'x', 'x')`,
+		`INSERT INTO service_logs (id, vehicle_id, service_date, odometer_km, created_at, updated_at) VALUES (7, 1, '2026-10-01', 100000, 'x', 'x')`,
+		`INSERT INTO tyre_sets (id, vehicle_id, name, season, purchase_cost_cents, created_at, updated_at) VALUES (1, 1, 'Winter', 'winter', 50000, 'x', 'x')`,
+		`INSERT INTO tyre_swaps (id, vehicle_id, mounted_set_id, swapped_on, created_at, updated_at) VALUES (1, 1, 1, '2026-10-01', 'x', 'x')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, purpose, repair_log_id, work_log_entry_id, caption, uploaded_by, created_at)
+			VALUES (20, 'k1', 'clutch.jpg', 'image/jpeg', 123, 'file', 10, 3, 'Clutch', 5, 'x')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, created_at)
+			VALUES (21, 'k2', 'car.png', 'image/png', 9, 'avatar', 1, 'x')`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	var caption string
+	var wl, by sql.NullInt64
+	if err := d.Reader.QueryRowContext(ctx, `SELECT caption, work_log_entry_id, uploaded_by FROM attachments WHERE id = 20 AND repair_log_id = 10`).Scan(&caption, &wl, &by); err != nil {
+		t.Fatal(err)
+	}
+	if caption != "Clutch" || wl.Int64 != 3 || by.Int64 != 5 {
+		t.Fatalf("attachment after rebuild: %q %v %v", caption, wl, by)
+	}
+	var indexes string
+	if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(name, ',') FROM (
+		SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'attachments' AND name NOT LIKE 'sqlite_%' ORDER BY name)`).Scan(&indexes); err != nil {
+		t.Fatal(err)
+	}
+	if want := "attachments_accessory,attachments_one_avatar,attachments_repair_log,attachments_service_log,attachments_spec_entry,attachments_tyre_set,idx_attachments_work_log_entry"; indexes != want {
+		t.Fatalf("indexes %q, want %q", indexes, want)
+	}
+
+	// Tyre set attachments; still exactly one owner.
+	if err := exec(`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, tyre_set_id, created_at)
+		VALUES (22, 'k3', 'invoice.pdf', 'application/pdf', 1, 1, 'x')`); err != nil {
+		t.Fatalf("tyre set attachment: %v", err)
+	}
+	for _, bad := range []string{
+		`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, tyre_set_id, repair_log_id, created_at) VALUES ('k4', 'a.pdf', 'application/pdf', 1, 1, 10, 'x')`,
+		`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, tyre_set_id, created_at) VALUES ('k5', 'a.pdf', 'application/pdf', 1, 99, 'x')`,
+		`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, created_at) VALUES ('k6', 'a.pdf', 'application/pdf', 1, 'x')`,
+		`UPDATE tyre_sets SET wheels_cost_cents = -1 WHERE id = 1`,
+		`UPDATE tyre_swaps SET service_log_id = 99 WHERE id = 1`,
+	} {
+		if exec(bad) == nil {
+			t.Errorf("accepted invalid change: %s", bad)
+		}
+	}
+
+	// Existing sets keep their tyres cost and get no wheels cost.
+	var tyresCost, wheelsCost sql.NullInt64
+	if err := d.Reader.QueryRowContext(ctx, `SELECT purchase_cost_cents, wheels_cost_cents FROM tyre_sets WHERE id = 1`).Scan(&tyresCost, &wheelsCost); err != nil {
+		t.Fatal(err)
+	}
+	if tyresCost.Int64 != 50000 || wheelsCost.Valid {
+		t.Fatalf("tyre set costs after migration: %v %v", tyresCost, wheelsCost)
+	}
+	if err := exec(`UPDATE tyre_sets SET wheels_cost_cents = 30000 WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+
+	// Deleting the service log entry clears the swap's link but keeps the swap.
+	if err := exec(`UPDATE tyre_swaps SET service_log_id = 7 WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec(`DELETE FROM service_logs WHERE id = 7`); err != nil {
+		t.Fatal(err)
+	}
+	var link sql.NullInt64
+	if err := d.Reader.QueryRowContext(ctx, `SELECT service_log_id FROM tyre_swaps WHERE id = 1`).Scan(&link); err != nil || link.Valid {
+		t.Fatalf("service_log_id after entry delete: %v %v", link, err)
+	}
+
+	// Deleting the set takes its attachments along; the vehicle takes the rest.
+	if err := exec(`DELETE FROM tyre_sets WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := d.Reader.QueryRowContext(ctx, `SELECT count(*) FROM attachments WHERE id = 22`).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("tyre set attachment survived its set: %d %v", left, err)
+	}
+	if err := exec(`DELETE FROM vehicles WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Reader.QueryRowContext(ctx, `SELECT count(*) FROM attachments`).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("attachments survived their vehicle: %d %v", left, err)
+	}
+}

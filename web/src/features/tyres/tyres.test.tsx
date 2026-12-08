@@ -3,11 +3,12 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import type { ReactNode } from 'react'
-import type { Permission, TyreSet, TyreSwap, TyreTreadMeasurement, Vehicle } from '../../lib/types'
+import type { Permission, ServiceLog, TyreSet, TyreSwap, TyreTreadMeasurement, Vehicle } from '../../lib/types'
 import { renderWithApp, testSession } from '../../test/render'
 import { parseDotAge, treadStatus } from './dot'
 import { SwapDialog } from './SwapDialog'
 import { TreadDialog } from './TreadDialog'
+import { TyreSetDetailPage } from './TyreSetDetailPage'
 import { TyreSetForm } from './TyreSetFormPage'
 import { TyresTab } from './TyresTab'
 
@@ -60,6 +61,8 @@ function makeSet(overrides: Partial<TyreSet> = {}): TyreSet {
     storage_location: 'Garage rack',
     purchase_date: '2024-04-01',
     purchase_cost_cents: 65000,
+    wheels_cost_cents: null,
+    total_cents: 65000,
     retired: false,
     notes: '',
     mounted: false,
@@ -84,6 +87,7 @@ function makeSwap(overrides: Partial<TyreSwap> = {}): TyreSwap {
     odometer_km: 82000,
     hour_meter_id: null,
     hours: null,
+    service_log_id: null,
     notes: 'Torqued to 120 Nm',
     created_at: 'x',
     updated_at: 'x',
@@ -389,6 +393,106 @@ describe('SwapDialog & TyreSetForm', () => {
 
     expect(screen.getByLabelText('Retired')).toBeDisabled()
     expect(screen.getByText('Unmount this tyre set before retiring it.')).toBeInTheDocument()
-    expect(screen.queryByLabelText(/Purchase cost/)).toBeNull()
+    expect(screen.queryByLabelText(/Tyres cost/)).toBeNull()
+    expect(screen.queryByLabelText(/Wheels \/ rims cost/)).toBeNull()
+  })
+
+  it('sends the tyres and the wheels cost', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ tyre_set: makeSet() }))
+    const v = makeVehicle(['tyres.write'])
+    inVehicle(v, <TyreSetForm vehicle={v} tyreSet={makeSet()} />)
+
+    expect(screen.getByLabelText<HTMLInputElement>(/Tyres cost/).value).toBe('650')
+    await userEvent.type(screen.getByLabelText(/Wheels \/ rims cost/), '480.50')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const put = fetchSpy.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(put?.[0]).toBe('/api/v1/tyre-sets/1')
+    expect(JSON.parse(put?.[1]?.body as string)).toMatchObject({ purchase_cost_cents: 65000, wheels_cost_cents: 48050 })
+  })
+
+  it('takes files for a new set', () => {
+    const v = makeVehicle(['tyres.write'])
+    inVehicle(v, <TyreSetForm vehicle={v} />)
+    expect(screen.getByText('Invoices and photos')).toBeInTheDocument()
+  })
+
+  it('links a swap to one of the vehicle\'s service entries', async () => {
+    const log: ServiceLog = {
+      id: 77, vehicle_id: 4, service_date: '2026-04-02', odometer_km: 82000, odometer_recorded: true, meter_readings: [], notes: '',
+      extra_cost_cents: 0, extra_cost_label: '', total_cents: 4000, created_at: 'x', updated_at: 'x',
+      items: [{ id: 1, category_id: 9, brand: '', specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: '', cost_cents: 4000, cost_type: 'parts' }],
+    }
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+      if (url.startsWith('/api/v1/service-logs')) return Promise.resolve(json({ items: [log], total: 1 }))
+      if (url.startsWith('/api/v1/service-categories')) return Promise.resolve(json({ items: [{ id: 9, builtin_key: null, custom_name: 'Tyre fitting', vehicle_type: null }] }))
+      if (init?.method === 'POST') return Promise.resolve(json({ tyre_swap: makeSwap({ service_log_id: 77 }) }, 201))
+      return Promise.resolve(json({}))
+    })
+    const v = makeVehicle(['tyres.write'])
+    inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={[makeSet({ id: 1 })]} initialMountedSetId={1} />)
+
+    const select = screen.getByLabelText('Service entry')
+    expect(screen.getByText('Fitting cost and invoice live in the service entry.')).toBeInTheDocument()
+    await screen.findByRole('option', { name: '2026-04-02 · Tyre fitting' })
+    await userEvent.selectOptions(select, '77')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const post = fetchSpy.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(post?.[0]).toBe('/api/v1/vehicles/4/tyre-swaps')
+    expect(JSON.parse(post?.[1]?.body as string)).toMatchObject({ mounted_set_id: 1, service_log_id: 77 })
+  })
+
+  it('hides the service entry without service_logs.view and leaves the link out', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ tyre_swap: makeSwap() }))
+    const session = {
+      ...testSession,
+      user: { ...testSession.user, role: 'member' as const, permissions: ['tyres.view' as Permission, 'tyres.write' as Permission] },
+    }
+    const v = makeVehicle(['tyres.write'])
+    inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={[makeSet({ id: 1 })]} swap={makeSwap()} />, session)
+
+    expect(screen.queryByLabelText('Service entry')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const put = fetchSpy.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(put?.[1]?.body as string)).not.toHaveProperty('service_log_id')
+    expect(fetchSpy.mock.calls.some(([url]) => typeof url === 'string' && url.startsWith('/api/v1/service-logs'))).toBe(false)
+  })
+})
+
+describe('TyreSetDetailPage', () => {
+  it('shows the tyres, wheels and total cost, the files and the swap\'s service entry', async () => {
+    const set = makeSet({
+      purchase_cost_cents: 65000, wheels_cost_cents: 48000, total_cents: 113000,
+      attachments: [{ id: 5, original_name: 'invoice.pdf', mime_type: 'application/pdf', size_bytes: 1200, caption: '', url: '/api/v1/attachments/5', created_at: 'x' }],
+    })
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+      if (url.endsWith('/tyre-sets/1')) return Promise.resolve(json({ tyre_set: set }))
+      if (url.endsWith('/tread')) return Promise.resolve(json({ items: [] }))
+      if (url.endsWith('/tyre-swaps')) return Promise.resolve(json({ items: [makeSwap({ service_log_id: 77 })] }))
+      if (url.endsWith('/tyre-sets')) return Promise.resolve(json({ items: [set] }))
+      return Promise.resolve(json({}))
+    })
+    const v = makeVehicle(['tyres.write'])
+    renderWithApp(
+      <MemoryRouter initialEntries={['/vehicles/4/tyres/1']}>
+        <Routes>
+          <Route element={<Outlet context={v} />}>
+            <Route path="/vehicles/:vehicleId/tyres/:setId" element={<TyreSetDetailPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Tyres cost')).toBeInTheDocument()
+    expect(screen.getByText('650.00', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('Wheels / rims cost')).toBeInTheDocument()
+    expect(screen.getByText('480.00', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('1,130.00', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('Invoices and photos')).toBeInTheDocument()
+    expect(screen.getAllByText('invoice.pdf').length).toBeGreaterThan(0)
+    expect(await screen.findByRole('link', { name: 'Service entry' })).toHaveAttribute('href', '/service/77')
   })
 })

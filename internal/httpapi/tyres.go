@@ -1,36 +1,43 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 
+	"github.com/app-torq/torq/internal/store"
 	"github.com/app-torq/torq/internal/tyres"
 )
 
 // Tyre and wheel sets, swap history, and tread depth measurements (#104).
 
 type tyreSetJSON struct {
-	ID                int64          `json:"id"`
-	VehicleID         int64          `json:"vehicle_id"`
-	Name              string         `json:"name"`
-	Season            string         `json:"season"`
-	Brand             string         `json:"brand"`
-	Model             string         `json:"model"`
-	SizeFront         string         `json:"size_front"`
-	SizeRear          string         `json:"size_rear"`
-	DotFront          string         `json:"dot_front"`
-	DotRear           string         `json:"dot_rear"`
-	WheelDetails      string         `json:"wheel_details"`
-	StorageLocation   string         `json:"storage_location"`
-	PurchaseDate      *string        `json:"purchase_date"`
-	PurchaseCostCents *int64         `json:"purchase_cost_cents"`
-	Retired           bool           `json:"retired"`
-	Notes             string         `json:"notes"`
-	Mounted           bool           `json:"mounted"`
-	DistanceKm        *int64         `json:"distance_km"`
-	LatestTread       *tyreTreadJSON `json:"latest_tread"`
-	TreadCount        int            `json:"tread_count"`
-	CreatedAt         string         `json:"created_at"`
-	UpdatedAt         string         `json:"updated_at"`
+	ID                int64   `json:"id"`
+	VehicleID         int64   `json:"vehicle_id"`
+	Name              string  `json:"name"`
+	Season            string  `json:"season"`
+	Brand             string  `json:"brand"`
+	Model             string  `json:"model"`
+	SizeFront         string  `json:"size_front"`
+	SizeRear          string  `json:"size_rear"`
+	DotFront          string  `json:"dot_front"`
+	DotRear           string  `json:"dot_rear"`
+	WheelDetails      string  `json:"wheel_details"`
+	StorageLocation   string  `json:"storage_location"`
+	PurchaseDate      *string `json:"purchase_date"`
+	PurchaseCostCents *int64  `json:"purchase_cost_cents"`
+	// Wheels cost and the sum with the tyres cost (#146).
+	WheelsCostCents *int64         `json:"wheels_cost_cents"`
+	TotalCents      int64          `json:"total_cents"`
+	Retired         bool           `json:"retired"`
+	Notes           string         `json:"notes"`
+	Mounted         bool           `json:"mounted"`
+	DistanceKm      *int64         `json:"distance_km"`
+	LatestTread     *tyreTreadJSON `json:"latest_tread"`
+	TreadCount      int            `json:"tread_count"`
+	// Attachments come only with single-set responses (#146).
+	Attachments []attachmentJSON `json:"attachments,omitempty"`
+	CreatedAt   string           `json:"created_at"`
+	UpdatedAt   string           `json:"updated_at"`
 }
 
 func toTyreSetJSON(s tyres.Set) tyreSetJSON {
@@ -49,6 +56,8 @@ func toTyreSetJSON(s tyres.Set) tyreSetJSON {
 		StorageLocation:   s.StorageLocation,
 		PurchaseDate:      strPtr(s.PurchaseDate),
 		PurchaseCostCents: intPtr(s.PurchaseCostCents),
+		WheelsCostCents:   intPtr(s.WheelsCostCents),
+		TotalCents:        s.TotalCents(),
 		Retired:           s.Retired == 1,
 		Notes:             s.Notes,
 		Mounted:           s.Mounted,
@@ -75,6 +84,7 @@ type tyreSwapJSON struct {
 	OdometerKm       *int64   `json:"odometer_km"`
 	HourMeterID      *int64   `json:"hour_meter_id"`
 	Hours            *float64 `json:"hours"`
+	ServiceLogID     *int64   `json:"service_log_id"`
 	Notes            string   `json:"notes"`
 	CreatedAt        string   `json:"created_at"`
 	UpdatedAt        string   `json:"updated_at"`
@@ -90,6 +100,7 @@ func toTyreSwapJSON(sw tyres.Swap) tyreSwapJSON {
 		UnmountedSetName: sw.UnmountedSetName,
 		SwappedOn:        sw.SwappedOn,
 		OdometerKm:       intPtr(sw.OdometerKm),
+		ServiceLogID:     intPtr(sw.ServiceLogID),
 		Notes:            sw.Notes,
 		CreatedAt:        sw.CreatedAt,
 		UpdatedAt:        sw.UpdatedAt,
@@ -157,6 +168,7 @@ type tyreSetRequest struct {
 	StorageLocation   string  `json:"storage_location"`
 	PurchaseDate      *string `json:"purchase_date"`
 	PurchaseCostCents *int64  `json:"purchase_cost_cents"`
+	WheelsCostCents   *int64  `json:"wheels_cost_cents"`
 	Retired           bool    `json:"retired"`
 	Notes             string  `json:"notes"`
 }
@@ -175,6 +187,7 @@ func (in tyreSetRequest) domain() tyres.SetInput {
 		StorageLocation:   in.StorageLocation,
 		PurchaseDate:      in.PurchaseDate,
 		PurchaseCostCents: in.PurchaseCostCents,
+		WheelsCostCents:   in.WheelsCostCents,
 		Retired:           in.Retired,
 		Notes:             in.Notes,
 	}
@@ -187,6 +200,7 @@ type tyreSwapRequest struct {
 	OdometerKm     *int64   `json:"odometer_km"`
 	HourMeterID    *int64   `json:"hour_meter_id"`
 	Hours          *float64 `json:"hours"`
+	ServiceLogID   *int64   `json:"service_log_id"`
 	Notes          string   `json:"notes"`
 }
 
@@ -198,6 +212,7 @@ func (in tyreSwapRequest) domain() tyres.SwapInput {
 		OdometerKm:     in.OdometerKm,
 		HourMeterID:    in.HourMeterID,
 		Hours:          in.Hours,
+		ServiceLogID:   in.ServiceLogID,
 		Notes:          in.Notes,
 	}
 }
@@ -234,9 +249,9 @@ func (in tyreTreadRequest) domain() tyres.TreadInput {
 
 func keepHiddenTyreSetFields(v visibility, d *tyres.SetInput, cur *tyres.Set) {
 	if !v.costs {
-		d.PurchaseCostCents = nil
+		d.PurchaseCostCents, d.WheelsCostCents = nil, nil
 		if cur != nil {
-			d.PurchaseCostCents = intPtr(cur.PurchaseCostCents)
+			d.PurchaseCostCents, d.WheelsCostCents = intPtr(cur.PurchaseCostCents), intPtr(cur.WheelsCostCents)
 		}
 	}
 	if !v.notes {
@@ -248,6 +263,13 @@ func keepHiddenTyreSetFields(v visibility, d *tyres.SetInput, cur *tyres.Set) {
 }
 
 func keepHiddenTyreSwapFields(v visibility, d *tyres.SwapInput, cur *tyres.Swap) {
+	// The service entry link is as hidden as the service log (#146).
+	if !v.serviceLogs {
+		d.ServiceLogID = nil
+		if cur != nil {
+			d.ServiceLogID = intPtr(cur.ServiceLogID)
+		}
+	}
 	if !v.notes {
 		d.Notes = ""
 		if cur != nil {
@@ -265,8 +287,20 @@ func keepHiddenTyreTreadFields(v visibility, d *tyres.TreadInput, cur *tyres.Tre
 	}
 }
 
-func writeTyreSet(w http.ResponseWriter, r *http.Request, status int, set tyres.Set) error {
+func (s *Server) tyreSetAttachments(ctx context.Context, id int64) ([]attachmentJSON, error) {
+	if !visibilityOf(ctx).attachments {
+		return []attachmentJSON{}, nil
+	}
+	return toAttachmentList(store.New(s.DB.Reader).ListAttachmentsForTyreSet(ctx, nid(id)))
+}
+
+// writeTyreSet answers with one tyre set and its attachments.
+func (s *Server) writeTyreSet(w http.ResponseWriter, r *http.Request, status int, set tyres.Set) error {
 	j := toTyreSetJSON(set)
+	var err error
+	if j.Attachments, err = s.tyreSetAttachments(r.Context(), set.ID); err != nil {
+		return err
+	}
 	visibilityOf(r.Context()).tyreSet(&j)
 	writeJSON(w, status, map[string]any{"tyre_set": j})
 	return nil
@@ -324,7 +358,7 @@ func (s *Server) createTyreSet(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return writeTyreSet(w, r, http.StatusCreated, set)
+	return s.writeTyreSet(w, r, http.StatusCreated, set)
 }
 
 func (s *Server) getTyreSet(w http.ResponseWriter, r *http.Request) error {
@@ -332,7 +366,7 @@ func (s *Server) getTyreSet(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return writeTyreSet(w, r, http.StatusOK, set)
+	return s.writeTyreSet(w, r, http.StatusOK, set)
 }
 
 func (s *Server) replaceTyreSet(w http.ResponseWriter, r *http.Request) error {
@@ -350,7 +384,7 @@ func (s *Server) replaceTyreSet(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return writeTyreSet(w, r, http.StatusOK, set)
+	return s.writeTyreSet(w, r, http.StatusOK, set)
 }
 
 func (s *Server) deleteTyreSet(w http.ResponseWriter, r *http.Request) error {

@@ -208,6 +208,7 @@ func (s *Server) routes() {
 	s.route("POST /repairs/{id}/attachments", onVehicle(auth.PermRepairsWrite).seeing(auth.PermRepairsView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{RepairLogID: id} })))
 	s.route("POST /spec-entries/{id}/attachments", onVehicle(auth.PermSpecsEdit).seeing(auth.PermAttachmentsView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{SpecEntryID: id} })))
 	s.route("POST /accessories/{id}/attachments", onVehicle(auth.PermAccessoriesWrite).seeing(auth.PermAccessoriesView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{AccessoryID: id} })))
+	s.route("POST /tyre-sets/{id}/attachments", onVehicle(auth.PermTyresWrite).seeing(auth.PermTyresView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{TyreSetID: id} })))
 	s.route("PUT /vehicles/{id}/avatar", onVehicle(auth.PermVehiclesEdit), s.demoLocked(uploadsLocked, s.putAvatar))
 	s.route("DELETE /vehicles/{id}/avatar", onVehicle(auth.PermVehiclesEdit), s.demoLocked(uploadsLocked, s.deleteAvatar))
 	s.route("GET /attachments/{id}", onVehicle(""), s.getAttachment)

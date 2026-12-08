@@ -81,6 +81,7 @@ type Attachment struct {
 	CreatedAt      string
 	AccessoryID    sql.NullInt64
 	WorkLogEntryID sql.NullInt64
+	TyreSetID      sql.NullInt64
 }
 
 type CatalogKba struct {
@@ -469,6 +470,7 @@ type TyreSet struct {
 	CreatedBy         sql.NullInt64
 	CreatedAt         string
 	UpdatedAt         string
+	WheelsCostCents   sql.NullInt64
 }
 
 type TyreSwap struct {
@@ -484,6 +486,7 @@ type TyreSwap struct {
 	CreatedBy      sql.NullInt64
 	CreatedAt      string
 	UpdatedAt      string
+	ServiceLogID   sql.NullInt64
 }
 
 type TyreTreadMeasurement struct {

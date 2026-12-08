@@ -6,7 +6,8 @@ import { queryKeys } from '../../lib/queryKeys'
 import { distanceField, hoursToInput, parseHours, readDistance } from '../../lib/format'
 import { fieldErrors, useErrorText } from '../../lib/errors'
 import { useCan } from '../../lib/permissions'
-import type { TyreSet, TyreSwap, Vehicle } from '../../lib/types'
+import { useFormat } from '../../lib/useFormat'
+import type { ListResponse, ServiceLog, TyreSet, TyreSwap, Vehicle } from '../../lib/types'
 import { useSession } from '../../app/session'
 import { Button } from '../../components/Button'
 import { DateField } from '../../components/DateField'
@@ -14,6 +15,10 @@ import { Dialog } from '../../components/Dialog'
 import { SelectField, TextAreaField } from '../../components/Field'
 import { NumberField } from '../../components/NumberField'
 import { ErrorBanner } from '../../components/ui'
+import { categoryLabel, useCategories } from '../service-log/hooks'
+
+/** How many of the vehicle's service entries the link picker offers (the list endpoint's maximum). */
+const SERVICE_LOG_LIMIT = 200
 
 export interface SwapDialogProps {
   open: boolean
@@ -38,6 +43,9 @@ function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initial
   const qc = useQueryClient()
   const errorText = useErrorText()
   const seesNotes = useCan('notes.view')
+  // The swap only points at the service entry that holds the fitting cost and invoice.
+  const seesServiceLogs = useCan('service_logs.view')
+  const fmt = useFormat()
   const formId = useId()
   const unit = vehicle.odometer_unit
   const meter = vehicle.hour_meters[0]
@@ -48,6 +56,13 @@ function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initial
     enabled: open && !propSets,
   })
   const sets = propSets ?? setsQuery.data ?? []
+  // The newest entries of the vehicle; the server lists them newest first.
+  const logsQuery = useQuery({
+    queryKey: queryKeys.serviceLogList({ vehicle_id: vehicle.id, limit: SERVICE_LOG_LIMIT }),
+    queryFn: () => api.get<ListResponse<ServiceLog>>('/service-logs', { vehicle_id: vehicle.id, limit: SERVICE_LOG_LIMIT }),
+    enabled: open && seesServiceLogs,
+  })
+  const categories = useCategories(true)
 
   const [mountedSetId, setMountedSetId] = useState(() =>
     swap ? (swap.mounted_set_id !== null ? String(swap.mounted_set_id) : '') : (initialMountedSetId != null ? String(initialMountedSetId) : ''),
@@ -62,6 +77,7 @@ function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initial
   const [odometer, setOdometer] = useState(initialOdometer.text)
   const [hours, setHours] = useState(() => hoursToInput(swap ? swap.hours : meter?.current_hours, nf))
   const [notes, setNotes] = useState(() => swap?.notes ?? '')
+  const [serviceLogId, setServiceLogId] = useState(() => (swap?.service_log_id != null ? String(swap.service_log_id) : ''))
   const [local, setLocal] = useState<Record<string, string>>({})
 
   const save = useMutation({
@@ -108,6 +124,8 @@ function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initial
       hour_meter_id: meter && h != null ? meter.id : null,
       hours: meter && h != null ? h : null,
       ...(seesNotes ? { notes } : {}),
+      // Without service_logs.view the field is left out, so the stored link stays.
+      ...(seesServiceLogs ? { service_log_id: serviceLogId === '' ? null : Number(serviceLogId) } : {}),
     }
     save.mutate(body)
   }
@@ -120,6 +138,20 @@ function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initial
     { value: '', label: t('swaps.noneOption') },
     ...sets.map((s) => ({ value: String(s.id), label: s.name })),
   ]
+
+  const catById = new Map((categories.data?.items ?? []).map((c) => [c.id, c]))
+  const logs = logsQuery.data?.items ?? []
+  const serviceLogOptions = [
+    { value: '', label: t('swaps.noneOption') },
+    ...logs.map((l) => {
+      const cats = [...new Set(l.items.map((it) => categoryLabel(catById.get(it.category_id), t)).filter(Boolean))].join(', ')
+      return { value: String(l.id), label: cats ? `${fmt.date(l.service_date)} · ${cats}` : fmt.date(l.service_date) }
+    }),
+  ]
+  // A linked entry older than the loaded ones still shows as chosen.
+  if (serviceLogId !== '' && !logs.some((l) => String(l.id) === serviceLogId)) {
+    serviceLogOptions.push({ value: serviceLogId, label: t('swaps.serviceLogLinked') })
+  }
 
   const title = swap
     ? t('swaps.edit')
@@ -184,6 +216,16 @@ function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initial
             onChange={setHours}
             error={fe.hours ?? fe.hour_meter_id}
             optional
+          />
+        )}
+        {seesServiceLogs && (
+          <SelectField
+            label={t('swaps.serviceLog')}
+            value={serviceLogId}
+            onChange={setServiceLogId}
+            options={serviceLogOptions}
+            hint={t('swaps.serviceLogHint')}
+            error={fe.service_log_id}
           />
         )}
         {seesNotes && (

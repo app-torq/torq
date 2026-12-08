@@ -239,24 +239,29 @@ type HistoryTyreTread struct {
 
 // HistoryTyreSet is a tyre and wheel set belonging to the vehicle (#104).
 type HistoryTyreSet struct {
-	ID                int64             `json:"id"`
-	Name              string            `json:"name"`
-	Season            string            `json:"season"`
-	Brand             string            `json:"brand"`
-	Model             string            `json:"model"`
-	SizeFront         string            `json:"size_front"`
-	SizeRear          string            `json:"size_rear"`
-	DotFront          string            `json:"dot_front"`
-	DotRear           string            `json:"dot_rear"`
-	WheelDetails      string            `json:"wheel_details"`
-	StorageLocation   string            `json:"storage_location"`
-	PurchaseDate      *string           `json:"purchase_date"`
-	PurchaseCostCents *int64            `json:"purchase_cost_cents,omitempty"`
-	Retired           bool              `json:"retired"`
-	Mounted           bool              `json:"mounted"`
-	DistanceKm        *int64            `json:"distance_km"`
-	LatestTread       *HistoryTyreTread `json:"latest_tread"`
-	Notes             string            `json:"notes,omitempty"`
+	ID              int64   `json:"id"`
+	Name            string  `json:"name"`
+	Season          string  `json:"season"`
+	Brand           string  `json:"brand"`
+	Model           string  `json:"model"`
+	SizeFront       string  `json:"size_front"`
+	SizeRear        string  `json:"size_rear"`
+	DotFront        string  `json:"dot_front"`
+	DotRear         string  `json:"dot_rear"`
+	WheelDetails    string  `json:"wheel_details"`
+	StorageLocation string  `json:"storage_location"`
+	PurchaseDate    *string `json:"purchase_date"`
+	// PurchaseCostCents is the tyres cost, WheelsCostCents the wheels (rims)
+	// cost, TotalCents their sum (#146); all only with costs.
+	PurchaseCostCents *int64              `json:"purchase_cost_cents,omitempty"`
+	WheelsCostCents   *int64              `json:"wheels_cost_cents,omitempty"`
+	TotalCents        *int64              `json:"total_cents,omitempty"`
+	Retired           bool                `json:"retired"`
+	Mounted           bool                `json:"mounted"`
+	DistanceKm        *int64              `json:"distance_km"`
+	LatestTread       *HistoryTyreTread   `json:"latest_tread"`
+	Notes             string              `json:"notes,omitempty"`
+	Attachments       []HistoryAttachment `json:"attachments"`
 }
 
 // HistoryTyreSwap is a seasonal mount, swap, or unmount event (#104).
@@ -484,7 +489,7 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 		}
 	}
 	if !opt.OmitTyres && s.Tyres != nil {
-		if err := s.addTyres(ctx, vehicleID, opt, &h); err != nil {
+		if err := s.addTyres(ctx, q, vehicleID, opt, &h); err != nil {
 			return History{}, err
 		}
 	}
@@ -500,6 +505,9 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 		}
 		for i := range h.Accessories {
 			h.Accessories[i].Attachments = []HistoryAttachment{}
+		}
+		for i := range h.TyreSets {
+			h.TyreSets[i].Attachments = []HistoryAttachment{}
 		}
 	}
 	return h, nil
@@ -538,12 +546,16 @@ func (s *Service) addAccessories(ctx context.Context, q *store.Queries, vehicleI
 	return nil
 }
 
-func (s *Service) addTyres(ctx context.Context, vehicleID int64, opt ExportOptions, h *History) error {
+func (s *Service) addTyres(ctx context.Context, q *store.Queries, vehicleID int64, opt ExportOptions, h *History) error {
 	sets, err := s.Tyres.ListSets(ctx, vehicleID)
 	if err != nil {
 		return err
 	}
 	for _, ts := range sets {
+		atts, err := q.ListAttachmentsForTyreSet(ctx, sql.NullInt64{Int64: ts.ID, Valid: true})
+		if err != nil {
+			return err
+		}
 		ht := HistoryTyreSet{
 			ID:              ts.ID,
 			Name:            ts.Name,
@@ -560,9 +572,14 @@ func (s *Service) addTyres(ctx context.Context, vehicleID int64, opt ExportOptio
 			Retired:         ts.Retired == 1,
 			Mounted:         ts.Mounted,
 			DistanceKm:      ts.DistanceKm,
+			Attachments:     attachmentsOf(atts),
 		}
 		if opt.IncludeCosts {
-			ht.PurchaseCostCents = ptrI(ts.PurchaseCostCents)
+			ht.PurchaseCostCents, ht.WheelsCostCents = ptrI(ts.PurchaseCostCents), ptrI(ts.WheelsCostCents)
+			if ts.PurchaseCostCents.Valid || ts.WheelsCostCents.Valid {
+				total := ts.TotalCents()
+				ht.TotalCents = &total
+			}
 		}
 		if opt.IncludeNotes {
 			ht.Notes = ts.Notes
@@ -852,7 +869,7 @@ func WriteCSV(w io.Writer, h History) error {
 			}
 		}
 		if err := write([]string{"tyre_set", strOr(ts.PurchaseDate), "", ts.Name, ts.Model, ts.Brand, strings.Join(specParts, " · "),
-			"", "", "", "", money(ts.PurchaseCostCents), "parts", status, ts.Notes}, nil); err != nil {
+			"", "", "", "", money(ts.TotalCents), "parts", status, ts.Notes}, nil); err != nil {
 			return err
 		}
 	}
