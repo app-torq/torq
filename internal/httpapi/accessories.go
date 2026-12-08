@@ -183,6 +183,28 @@ func (s *Server) listAccessories(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	s.writeAccessoryList(w, r, list)
+	return nil
+}
+
+// listAllAccessories lists the accessories of every vehicle the caller can
+// see (#120), optionally narrowed to one vehicle.
+func (s *Server) listAllAccessories(w http.ResponseWriter, r *http.Request) error {
+	vehicleID, err := queryInt(r, "vehicle_id")
+	if err != nil {
+		return err
+	}
+	list, err := s.accessories.ListAll(r.Context(), accessories.Filter{VehicleID: vehicleID, VehicleIDs: visibleVehicles(r)})
+	if err != nil {
+		return err
+	}
+	s.writeAccessoryList(w, r, list)
+	return nil
+}
+
+// writeAccessoryList answers with accessories and their total cost, both
+// trimmed to what the caller may see.
+func (s *Server) writeAccessoryList(w http.ResponseWriter, r *http.Request, list []accessories.Accessory) {
 	v := visibilityOf(r.Context())
 	items := make([]accessoryJSON, 0, len(list))
 	var total int64
@@ -196,7 +218,6 @@ func (s *Server) listAccessories(w http.ResponseWriter, r *http.Request) error {
 		total = 0
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total_cents": total})
-	return nil
 }
 
 func (s *Server) createAccessory(w http.ResponseWriter, r *http.Request) error {

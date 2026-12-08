@@ -42,7 +42,10 @@ export function AccessoryDetailPage() {
     mutationFn: () => api.del(`/accessories/${id}`),
     onSuccess: async () => {
       qc.removeQueries({ queryKey: queryKeys.accessory(id) })
-      await qc.invalidateQueries({ queryKey: queryKeys.accessories(vehicle.id) })
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.accessories(vehicle.id) }),
+        qc.invalidateQueries({ queryKey: ['accessories', 'all'] }),
+      ])
       void navigate(back)
     },
   })

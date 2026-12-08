@@ -46,5 +46,12 @@
     "title": "Ausbau"
   },
   "removedLine": "Ausgebaut {{date}}: {{details}}",
-  "refundBack": "zurückerhalten {{amount}}"
+  "refundBack": "zurückerhalten {{amount}}",
+  "quick": {
+    "newAccessory": "Neues Zubehör"
+  },
+  "garage": {
+    "vehicle": "Fahrzeug",
+    "allVehicles": "Alle Fahrzeuge"
+  }
 }

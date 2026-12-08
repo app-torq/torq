@@ -46,5 +46,12 @@
     "title": "Removal"
   },
   "removedLine": "Removed {{date}}: {{details}}",
-  "refundBack": "received back {{amount}}"
+  "refundBack": "received back {{amount}}",
+  "quick": {
+    "newAccessory": "New accessory"
+  },
+  "garage": {
+    "vehicle": "Vehicle",
+    "allVehicles": "All vehicles"
+  }
 }

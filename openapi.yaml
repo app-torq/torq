@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "28"
+  version: "29"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -5384,6 +5384,42 @@ paths:
                 properties:
                   accessory:
                     $ref: "#/components/schemas/Accessory"
+        default:
+          $ref: "#/components/responses/Error"
+  "/accessories":
+    get:
+      operationId: listAllAccessories
+      summary: List accessories across the garage
+      description: "Fitted and removed accessories of every vehicle the caller can see, newest installation first (API level 29). A vehicle_id the caller can't see gives an empty list. Attachments are only in the single-accessory responses."
+      x-torq-access: member
+      x-torq-see: accessories.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: vehicle_id
+          in: query
+          description: Only this vehicle.
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - total_cents
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Accessory"
+                  total_cents:
+                    type: integer
+                    description: Part and installation costs of every listed accessory, removed ones included; 0 without costs.view.
         default:
           $ref: "#/components/responses/Error"
   "/accessories/{id}":

@@ -14,7 +14,7 @@ import { useGarageSearch } from '../features/search/hooks'
 import { HighlightExcerpt, searchHitPath } from '../features/search/highlight'
 import { quickActions, type QuickActionDef } from './paletteActions'
 import { useSession } from './session'
-import { canOn, garagePermissions, useIsAdmin } from '../lib/permissions'
+import { canOn, garagePermissions, useIsAdmin, userCan } from '../lib/permissions'
 
 const SEARCH_KINDS: SearchKind[] = ['vehicle', 'service', 'project', 'accessory', 'spec']
 
@@ -32,11 +32,28 @@ export function useQuickActionsHotkey(open: () => void) {
   }, [open])
 }
 
-export function QuickActions({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** Which actions the user may run, and for which vehicles; shared by the palette and the "New" button. */
+export function useAllowedQuickActions() {
+  const allVehicles = useVehicles('false')
+  const isAdmin = useIsAdmin()
+  const user = useSession().user
+  const granted = user.permissions
+  // Per-vehicle actions are offered for the vehicles that allow them.
+  const allowedFor = (a: QuickActionDef) => (allVehicles.data?.items ?? []).filter((v) => canOn(v, a.permission))
+  const allowed = (a: QuickActionDef) =>
+    (a.sees === undefined || userCan(user, a.sees)) &&
+    (garagePermissions.includes(a.permission) ? isAdmin || (granted?.includes(a.permission) ?? false) : allowedFor(a).length > 0)
+  return { allVehicles, allowed, allowedFor }
+}
+
+/** "all" is the Ctrl/⌘+K palette with garage search; "new" lists only the actions that start a new record. */
+export type QuickActionsMode = 'all' | 'new'
+
+export function QuickActions({ open, onClose, mode = 'all' }: { open: boolean; onClose: () => void; mode?: QuickActionsMode }) {
   const { t } = useTranslation()
   return (
-    <Dialog open={open} onClose={onClose} title={t('actions.quickActions')} wide>
-      {open && <Palette onClose={onClose} />}
+    <Dialog open={open} onClose={onClose} title={mode === 'new' ? t('actions.new') : t('actions.quickActions')} wide>
+      {open && <Palette key={mode} onClose={onClose} mode={mode} />}
     </Dialog>
   )
 }
@@ -48,31 +65,28 @@ type PaletteItem =
   | { kind: 'hit'; key: string; hit: SearchHit; run: () => void }
   | { kind: 'showAll'; key: string; label: string; run: () => void }
 
-function Palette({ onClose }: { onClose: () => void }) {
+function Palette({ onClose, mode }: { onClose: () => void; mode: QuickActionsMode }) {
   const { t } = useTranslation(['common', 'search'])
   const fmt = useFormat()
   const navigate = useNavigate()
-  const allVehicles = useVehicles('false')
-  const isAdmin = useIsAdmin()
-  const granted = useSession().user.permissions
-  // Per-vehicle actions are offered for the vehicles that allow them.
-  const allowedFor = (a: QuickActionDef) => (allVehicles.data?.items ?? []).filter((v) => canOn(v, a.permission))
-  const allowed = (a: QuickActionDef) =>
-    garagePermissions.includes(a.permission) ? isAdmin || (granted?.includes(a.permission) ?? false) : allowedFor(a).length > 0
+  const { allVehicles, allowed, allowedFor } = useAllowedQuickActions()
   const [step, setStep] = useState<Step>({ kind: 'actions' })
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Focus after Dialog's useLayoutEffect calls showModal(); React's autoFocus runs while <dialog> is still closed.
+  // The "New" menu is mostly tapped: it shows the input only for picking a vehicle, so the on-screen keyboard stays down.
+  const showInput = mode === 'all' || step.kind === 'vehicle'
   useEffect(() => {
-    inputRef.current?.focus()
-  }, [])
+    if (showInput) inputRef.current?.focus()
+  }, [showInput])
 
   const trimmedQuery = query.trim()
   const debouncedQuery = useDebouncedValue(query, 200)
-  const search = useGarageSearch(debouncedQuery, { limit: 5, enabled: step.kind === 'actions' })
-  const showSearch = step.kind === 'actions' && trimmedQuery.length >= 2
+  const searching = mode === 'all' && step.kind === 'actions'
+  const search = useGarageSearch(debouncedQuery, { limit: 5, enabled: searching })
+  const showSearch = searching && trimmedQuery.length >= 2
   const hits = useMemo(() => (showSearch ? (search.data?.items ?? []) : []), [showSearch, search.data])
 
   function choose(action: QuickActionDef) {
@@ -106,7 +120,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     const q = trimmedQuery.toLowerCase()
     if (step.kind === 'actions') {
       return quickActions
-        .filter(allowed)
+        .filter((a) => (mode === 'new' ? a.creates === true : true) && allowed(a))
         .map((a) => ({ kind: 'action' as const, key: `action:${a.id}`, label: t(a.labelKey), icon: a.icon, run: () => { choose(a) } }))
         .filter((i) => i.label.toLowerCase().includes(q))
     }
@@ -117,7 +131,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     }
     return []
     // eslint-disable-next-line react-hooks/exhaustive-deps -- choose/pickVehicle are stable for this render
-  }, [step, trimmedQuery, allVehicles.data, t, fmt])
+  }, [step, trimmedQuery, allVehicles.data, t, fmt, mode])
 
   const groupedHits = useMemo(() => {
     if (!showSearch || hits.length === 0) return []
@@ -200,7 +214,7 @@ function Palette({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="space-y-2">
-      <input
+      {showInput && <input
         ref={inputRef}
         autoFocus
         className={inputClass}
@@ -209,7 +223,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         value={query}
         onChange={(e) => { setQuery(e.target.value); setActive(0) }}
         onKeyDown={onKeyDown}
-      />
+      />}
       <ul role="listbox" className="max-h-96 overflow-y-auto">
         {showEmptyActions && <li className="px-3 py-2 text-sm text-zinc-400">{t('quick.noResults')}</li>}
         {actionItems.map((it) => {

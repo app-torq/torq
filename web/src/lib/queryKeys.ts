@@ -29,6 +29,8 @@ export const queryKeys = {
   /** Under service-logs: saving an entry changes what was used last time. */
   serviceItemDefaults: (vehicleId: number | undefined, excludeId: number | undefined) => ['service-logs', 'defaults', vehicleId, excludeId] as const,
   accessories: (vehicleId: number) => ['accessories', 'vehicle', vehicleId] as const,
+  /** The garage-wide list, optionally filtered to one vehicle. */
+  accessoriesAll: (vehicleId?: number) => ['accessories', 'all', vehicleId ?? null] as const,
   accessory: (id: number) => ['accessories', 'detail', id] as const,
   tyreSets: (vehicleId: number) => ['vehicles', vehicleId, 'tyre-sets'] as const,
   tyreSet: (id: number) => ['tyre-sets', id] as const,

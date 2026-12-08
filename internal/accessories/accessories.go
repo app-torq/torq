@@ -272,3 +272,27 @@ func (s *Service) List(ctx context.Context, vehicleID int64) ([]Accessory, error
 	}
 	return out, nil
 }
+
+// Filter narrows the garage-wide list.
+type Filter struct {
+	// VehicleID limits the list to one vehicle; 0 means all.
+	VehicleID int64
+	// VehicleIDs limits the result to these vehicles; nil means all.
+	VehicleIDs []int64
+}
+
+// ListAll returns the accessories of every vehicle the filter allows, newest
+// installation first (#120).
+func (s *Service) ListAll(ctx context.Context, f Filter) ([]Accessory, error) {
+	rows, err := store.New(s.DB.Reader).ListAccessories(ctx, store.ListAccessoriesParams{
+		VehicleID: f.VehicleID, Scope: db.Scope(f.VehicleIDs),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Accessory, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Accessory{r})
+	}
+	return out, nil
+}

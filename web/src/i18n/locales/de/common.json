@@ -4,6 +4,7 @@
     "vehicles": "Fahrzeuge",
     "serviceLog": "Wartungsheft",
     "repairs": "Reparaturprojekte",
+    "accessories": "Zubehör",
     "reminders": "Erinnerungen",
     "reports": "Auswertungen",
     "settings": "Einstellungen",
@@ -46,7 +47,8 @@
     "loadMore": "Mehr laden",
     "logout": "Abmelden",
     "changePassword": "Passwort ändern",
-    "quickActions": "Schnellaktionen"
+    "quickActions": "Schnellaktionen",
+    "new": "Neu"
   },
   "units": {
     "h": "h",

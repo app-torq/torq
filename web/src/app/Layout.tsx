@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { LogOut, Menu, Search, X } from 'lucide-react'
+import { LogOut, Menu, Plus, Search, X } from 'lucide-react'
 import { api } from '../lib/api'
 import { QUICK_ACTIONS_HOTKEY } from '../lib/brand'
 import { IconButton } from '../components/Button'
@@ -10,7 +10,8 @@ import { HomeLink } from '../components/Logo'
 import { LegalLinks } from '../components/LegalLinks'
 import { userCan } from '../lib/permissions'
 import { mainNav } from './nav'
-import { QuickActions, useQuickActionsHotkey } from './QuickActions'
+import { quickActions } from './paletteActions'
+import { QuickActions, useAllowedQuickActions, useQuickActionsHotkey, type QuickActionsMode } from './QuickActions'
 import { VehicleSwitcher } from './VehicleSwitcher'
 import { useSession } from './session'
 import { markClean } from './pwa/dirty'
@@ -23,9 +24,11 @@ export function Layout() {
   const { user } = useSession()
   const qc = useQueryClient()
   const [drawer, setDrawer] = useState(false)
-  const [quickOpen, setQuickOpen] = useState(false)
-  const openQuick = useCallback(() => { setQuickOpen(true) }, [])
+  const [quick, setQuick] = useState<QuickActionsMode | null>(null)
+  const openQuick = useCallback(() => { setQuick('all') }, [])
   useQuickActionsHotkey(openQuick)
+  const { allowed } = useAllowedQuickActions()
+  const canCreate = quickActions.some((a) => a.creates === true && allowed(a))
   const location = useLocation()
   // Leaving a page leaves its input behind, so a pending update can load now.
   useEffect(() => {
@@ -85,6 +88,17 @@ export function Layout() {
     </button>
   )
 
+  const newButton = canCreate && (
+    <button
+      type="button"
+      onClick={() => { setDrawer(false); setQuick('new') }}
+      className="focus-ring flex h-10 w-full items-center justify-center gap-2 rounded-md bg-sky-500 px-3 text-sm font-medium text-zinc-950 hover:bg-sky-400"
+    >
+      <Plus size={16} />
+      {t('actions.new')}
+    </button>
+  )
+
   return (
     <div className="flex min-h-dvh">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-zinc-800 bg-zinc-900 md:flex">
@@ -93,6 +107,7 @@ export function Layout() {
         </div>
         <div className="space-y-3 px-3 pb-3">
           {quickButton}
+          {newButton}
           <VehicleSwitcher />
         </div>
         <div className="flex-1 overflow-y-auto">{nav}</div>
@@ -120,7 +135,10 @@ export function Layout() {
                   <X size={18} />
                 </IconButton>
               </div>
-              <div className="px-3 pb-3"><VehicleSwitcher onNavigate={() => { setDrawer(false) }} /></div>
+              <div className="space-y-3 px-3 pb-3">
+                {newButton}
+                <VehicleSwitcher onNavigate={() => { setDrawer(false) }} />
+              </div>
               <div className="flex-1 overflow-y-auto">{nav}</div>
               {userBox}
             </div>
@@ -135,7 +153,7 @@ export function Layout() {
         </footer>
       </div>
 
-      <QuickActions open={quickOpen} onClose={() => { setQuickOpen(false) }} />
+      <QuickActions open={quick !== null} mode={quick ?? 'all'} onClose={() => { setQuick(null) }} />
       <UpdateBanner />
     </div>
   )

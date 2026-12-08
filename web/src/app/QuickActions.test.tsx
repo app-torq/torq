@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { api } from '../lib/api'
 import type { SearchHit, SearchResponse, Vehicle } from '../lib/types'
-import { renderWithApp } from '../test/render'
+import { renderWithApp, testSession } from '../test/render'
 import { QuickActions } from './QuickActions'
 
 const sampleVehicle: Vehicle = {
@@ -52,7 +52,7 @@ function LocationProbe() {
   return <div data-testid="location">{`${loc.pathname}${loc.search}`}</div>
 }
 
-function renderPalette(onClose = vi.fn()) {
+function renderPalette(onClose = vi.fn(), mode: 'all' | 'new' = 'all', session = testSession) {
   return {
     onClose,
     ...renderWithApp(
@@ -63,12 +63,13 @@ function renderPalette(onClose = vi.fn()) {
             element={
               <>
                 <LocationProbe />
-                <QuickActions open onClose={onClose} />
+                <QuickActions open onClose={onClose} mode={mode} />
               </>
             }
           />
         </Routes>
       </MemoryRouter>,
+      session,
     ),
   }
 }
@@ -253,5 +254,60 @@ describe('QuickActions search palette', () => {
 
     resolveSearch({ query: 'oil', items: [], truncated: false })
     expect(await screen.findByText('No matching records found.')).toBeInTheDocument()
+  })
+})
+
+describe('QuickActions new mode', () => {
+  const golf: Vehicle = { ...sampleVehicle, permissions: ['vehicles.edit', 'service_logs.write', 'repairs.write', 'accessories.write'] }
+  const polo: Vehicle = { ...sampleVehicle, id: 8, model: 'Polo', permissions: ['vehicles.edit', 'accessories.write'] }
+
+  it('lists only the create actions the user may perform, in order, without search', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValue({ items: [golf, polo], total: 2 })
+    renderPalette(vi.fn(), 'new')
+
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: 'New' })).toBeInTheDocument()
+    await within(dialog).findByText('New accessory')
+    const labels = within(dialog).getAllByRole('option').map((o) => o.textContent)
+    expect(labels).toEqual(['New service entry', 'New repair project', 'New accessory', 'Add vehicle'])
+    expect(within(dialog).queryByRole('textbox')).toBeNull()
+    expect(getSpy).not.toHaveBeenCalledWith('/search', expect.anything())
+  })
+
+  it('leaves out accessories without accessories.write', async () => {
+    const noAccessories: Vehicle = { ...sampleVehicle, permissions: ['vehicles.edit', 'service_logs.write'] }
+    vi.spyOn(api, 'get').mockResolvedValue({ items: [noAccessories], total: 1 })
+    renderPalette(vi.fn(), 'new')
+
+    await screen.findByText('New service entry')
+    expect(screen.queryByText('New accessory')).toBeNull()
+    expect(screen.queryByText('Log odometer reading')).toBeNull()
+  })
+
+  it('leaves out actions whose page the role cannot see, despite write access on a vehicle', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ items: [golf], total: 1 })
+    const session = {
+      ...testSession,
+      user: { ...testSession.user, role: 'member' as const, permissions: (testSession.user.permissions ?? []).filter((p) => p !== 'accessories.view') },
+    }
+    renderPalette(vi.fn(), 'new', session)
+
+    await screen.findByText('New service entry')
+    expect(screen.queryByText('New accessory')).toBeNull()
+  })
+
+  it('picks a vehicle for a new accessory and opens its form', async () => {
+    const user = userEvent.setup()
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValue({ items: [golf, polo], total: 2 })
+    const { onClose } = renderPalette(vi.fn(), 'new')
+
+    await user.click(await screen.findByRole('button', { name: 'New accessory' }))
+    const input = screen.getByRole('textbox', { name: 'Choose a vehicle' })
+    expect(input).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: /Polo/ }))
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/vehicles/8/accessories/new')
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(getSpy).not.toHaveBeenCalledWith('/search', expect.anything())
   })
 })

@@ -4,6 +4,7 @@
     "vehicles": "Vehicles",
     "serviceLog": "Service Logbook",
     "repairs": "Self-Repair Projects",
+    "accessories": "Accessories",
     "reminders": "Reminders",
     "reports": "Reports",
     "settings": "Settings",
@@ -46,7 +47,8 @@
     "loadMore": "Load more",
     "logout": "Sign out",
     "changePassword": "Change password",
-    "quickActions": "Quick actions"
+    "quickActions": "Quick actions",
+    "new": "New"
   },
   "units": {
     "h": "h",
