@@ -663,6 +663,19 @@ corrected or deleted.
   see, newest installation first, in the same shape as `GET /vehicles/{id}/accessories`: `{items, total_cents}`.
   Optional `vehicle_id` narrows it to one vehicle; a vehicle the caller can't see gives an empty list. No pagination.
 
+### Passkeys in the Android app (API level 30)
+
+- **Android app passkeys (#129):** passkey sign-in, passkeys as second factor and adding passkeys under
+  `/me/passkeys` also accept responses from the torq Android app (`tech.torqapp.mobile`). Their origin is
+  `android:apk-key-hash:` followed by the unpadded base64url SHA-256 digest of the app's signing certificate.
+  The release build is trusted by default; operators add other builds with `TORQ_ANDROID_APK_FINGERPRINTS`.
+  Other app origins answer `passkey.invalid` as before. Passkeys still need `TORQ_BASE_URL`.
+- `GET /.well-known/assetlinks.json` (public, outside `/api/v1`, not in `openapi.yaml`) publishes the Digital
+  Asset Links statement Android checks before it offers a server's passkeys to the app. Android fetches it
+  from the root of the host in `TORQ_BASE_URL`: if a reverse proxy serves torq under a sub-path, forward
+  `/.well-known/assetlinks.json` at the host root to torq as well.
+- Apps offer passkey sign-in only when `api_version` is 30 or higher.
+
 ### QR pairing (API level 30)
 
 - **Pair the mobile app by scanning a QR code (#128):**

@@ -194,7 +194,7 @@ func NewServer(d Deps) *Server {
 			panic(err)
 		}
 	}
-	passkeys, err := mfa.NewPasskeys(d.Config.BaseURL, "torq", d.Clock)
+	passkeys, err := mfa.NewPasskeys(d.Config.BaseURL, "torq", d.Config.AndroidAPKFingerprints, d.Clock)
 	if err != nil {
 		d.Log.Error("passkeys unavailable", "err", err)
 	}
@@ -255,6 +255,7 @@ func NewServer(d Deps) *Server {
 	}}
 
 	s.mux.HandleFunc("GET /healthz", s.healthz)
+	s.mux.HandleFunc("GET /.well-known/assetlinks.json", assetLinks(d.Config.AndroidAPKFingerprints))
 	s.mux.Handle("/api/v1/", s.wrap(public, func(http.ResponseWriter, *http.Request) error { return errNotFound }))
 	s.routes()
 	s.mux.Handle("/", spaHandler(d.Dist))

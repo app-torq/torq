@@ -88,6 +88,7 @@ All settings are optional environment variables. The most common ones:
 | `TZ` | `UTC` | Time zone for reminder dates and digests |
 | `TORQ_BASE_URL` | *(empty)* | Public URL, e.g. `https://torq.example.com`. Enables links in notifications, passkeys, single sign-on, password reset and invitations by email and, with https, `Secure` cookies (also set for any request that arrives over HTTPS) |
 | `TORQ_TRUSTED_PROXIES` | *(empty)* | CIDRs of your reverse proxy, so login throttling sees real client IPs and `X-Forwarded-Proto` is trusted |
+| `TORQ_ANDROID_APK_FINGERPRINTS` | *(empty)* | SHA-256 signing certificates of other builds of the Android app (F-Droid, self-built) whose passkeys torq accepts, comma-separated. They add to the GitHub release build, which always works |
 | `TORQ_MAX_UPLOAD_MB` | `25` | Per-file upload limit (JPEG, PNG, WebP, HEIC, PDF) |
 | `TAVILY_API_KEY`, `GEMINI_API_KEY` | *(empty)* | Both together enable the optional spec-sheet auto-fill |
 | `TORQ_OIDC_ISSUER`, `TORQ_OIDC_CLIENT_ID`, `TORQ_OIDC_CLIENT_SECRET` (or `TORQ_OIDC_CLIENT_SECRET_FILE`) | *(empty)* | Single sign-on with an OpenID Connect provider; needs `TORQ_BASE_URL`. Register `<TORQ_BASE_URL>/api/v1/auth/oidc/callback` as the redirect URI. More options (button label, account creation, role mapping, access for mapped groups only, `TORQ_LOCAL_SIGNIN`) are in the documentation |

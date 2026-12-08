@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -111,6 +112,40 @@ func TestLoadSMTP(t *testing.T) {
 	} {
 		if _, err := Load(env(e)); err == nil {
 			t.Errorf("%s: want error", name)
+		}
+	}
+}
+
+func TestAndroidAPKFingerprints(t *testing.T) {
+	const def = "8C:9C:A6:BE:37:A3:CD:1D:D6:56:F7:AD:79:29:CB:60:D1:B1:A2:95:53:ED:69:AD:46:07:94:B8:D6:51:D5:C4"
+	extra := [32]byte{0: 0xAB, 31: 0x01}
+	load := func(v string) ([][32]byte, error) {
+		cfg, err := Load(env(map[string]string{"TORQ_ANDROID_APK_FINGERPRINTS": v}))
+		return cfg.AndroidAPKFingerprints, err
+	}
+	got, err := load("")
+	if err != nil || len(got) != 1 || got[0] != releaseAPKFingerprint {
+		t.Fatalf("unset: %x %v", got, err)
+	}
+	for _, v := range []string{
+		"AB:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:01",
+		"ab00000000000000000000000000000000000000000000000000000000000001",
+		" , ab:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:01 ,",
+		def + ",ab00000000000000000000000000000000000000000000000000000000000001," + strings.ToLower(def),
+		"AB00000000000000000000000000000000000000000000000000000000000001,ab00000000000000000000000000000000000000000000000000000000000001",
+	} {
+		got, err := load(v)
+		if err != nil || len(got) != 2 || got[0] != releaseAPKFingerprint || got[1] != extra {
+			t.Errorf("%q: %x %v", v, got, err)
+		}
+	}
+	for _, v := range []string{
+		"ab000000000000000000000000000000000000000000000000000000000000", // 31 bytes
+		"zz00000000000000000000000000000000000000000000000000000000000001",
+		def + ",nope",
+	} {
+		if _, err := load(v); err == nil || !strings.Contains(err.Error(), "TORQ_ANDROID_APK_FINGERPRINTS") {
+			t.Errorf("%q: %v", v, err)
 		}
 	}
 }
