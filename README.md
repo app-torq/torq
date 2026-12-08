@@ -18,7 +18,7 @@ Self-hosted · one small Docker container · your data stays on your server
 [![Demo](https://img.shields.io/badge/Demo-Available-green)](https://demo.torq-app.tech)
 [![Docs](https://img.shields.io/badge/Docs-docs.torq--app.tech-blue)](https://docs.torq-app.tech)
 
-[Quick start](#quick-start) · [Features](#features) · [On your phone](#use-torq-on-your-phone) · [Configuration](#configuration) · [Documentation](https://docs.torq-app.tech) · [Demo](https://demo.torq-app.tech)
+[Quick start](#quick-start) · [Features](#features) · [On your phone](#on-your-phone) · [Configuration](#configuration) · [Documentation](https://docs.torq-app.tech) · [Demo](https://demo.torq-app.tech)
 
 </div>
 
@@ -32,28 +32,33 @@ Self-hosted · one small Docker container · your data stays on your server
 > 
 > The Login is Username: `demo`, Password: `password123`
 
-torq is a free, open-source (MIT) web app for people who maintain their own vehicles: cars, motorcycles, and machinery tracked by operating hours. It keeps the service logbook, DIY repair projects, spec sheet and accessories of every vehicle, reminds you of due maintenance by webhook or email, and creates the service history as a PDF for a buyer or a warranty claim. A household, club or small shop can share one garage with roles, per-vehicle access, two-factor sign-in and single sign-on. It runs as one small Docker container with SQLite, offline and without any cloud service, in English and German, with metric, US or UK units.
+torq is a free, open-source (MIT) web app for people who maintain their own vehicles: cars, motorcycles, and machinery tracked by operating hours. It keeps the service logbook, service plan, DIY repair projects, spec sheet, tyres and accessories of every vehicle, reminds you of due maintenance by webhook or email, and creates the service history as a PDF for a buyer or a warranty claim. A household, club or small shop can share one garage with roles, per-vehicle access, two-factor sign-in and single sign-on. It runs as one small Docker container with SQLite, offline and without any cloud service, in English and German, with metric, US or UK units, in the browser and in the Android app.
 
 ## Features
 
-- 🛢️ **Service logbook**: oil changes, fluids, filters, brakes. Each entry records brand, spec, quantity, part numbers and cost, and resets its reminder.
-- 🔧 **Self-repair projects**: a board from *Planned* to *Completed*, with OBD2 fault codes, root cause, procedure notes, torque specs, a parts list and photos. Your own priorities (name, color, order) sort and filter the board and the list, and free-form tags filter it further (also from the search box: `tags:brakes,abs`).
+- 🛢️ **Service logbook**: oil changes, fluids, filters, brakes. Each entry records brand, spec, quantity, part numbers and cost, and resets its reminder. Routine services fill themselves in from the service plan or from the last entry of the same category, and tyre and brake items can be split front and rear.
+- 🔧 **Self-repair projects**: a board from *Planned* to *Completed*, with OBD2 fault codes, root cause, procedure notes, torque specs, a parts list and photos. A **work log** records each session with its time and photos and adds up the hours spent. Your own priorities (name, color, order) sort and filter the board and the list, and free-form tags filter it further (also from the search box: `tags:brakes,abs`).
 - ⏰ **Reminders** by distance, by time or whichever comes first, re-checked with every odometer update. Work that was never done is due right away.
+- 📅 **Service plan**: enter the intervals from the owner's manual once, with fluids and parts (or take them from the spec sheet in one click), and torq creates the reminders. At a glance it shows when each service was last done and how much is left until the next one.
 - ⏱️ **Hour meters** for tractors, machinery or a motorhome's generator: track operating hours next to the odometer or instead of it, with reminders by hours (e.g. every 250 h or 12 months).
 - 🏍️ **Cars and motorcycles**: motorcycles get their own spec sheet fields (final drive, sprockets, chain, fork oil, valve clearance) and service categories (chain care, valve clearance, fork oil).
 - 🚗 **Vehicle catalog that works offline**: enter the HSN/TSN from the German registration certificate, or pick make → model → chassis code (W203, E46, Golf IV) → engine to fill in the technical data. Motorcycles go make → model → version.
-- 📋 **Spec sheet** with oil and fluid specs, capacities, lug torque and tyre pressure, filled in from the web on request, with a source link for every value.
+- 📋 **Spec sheet** with oil and fluid specs, capacities, lug torque and tyre pressure, filled in from the web on request, with a source link for every value. Custom entries take photos, PDFs and ZIP archives (workshop manuals, wiring diagrams).
+- 🛞 **Tyre and wheel sets**: summer, winter and all-season sets with sizes, DOT codes and storage location; seasonal swaps with the distance each set has driven, and tread depth per wheel.
+- 🔎 **Search across the garage** from `Ctrl/⌘+K`: vehicles, service entries, projects, accessories and spec sheets, with part numbers matched however they are written (`1K0 698 151` finds `1K0-698-151`). A **New** button starts a service entry, project, accessory or vehicle in one tap.
+- 📥 **Import** from LubeLogger, Hammond or any CSV, with a preview before anything is saved, or restore a vehicle from torq's own JSON export.
 - 🏷️ **QR code and public link per vehicle**: stick a label on the vehicle that opens it in torq, or turn on a read-only link (off by default) so a workshop or a buyer can see the service history and upcoming maintenance without an account. Costs, license plate and VIN only when you include them; renew or turn it off at any time.
-- 🧰 **Accessories**: record what was fitted after purchase (tow bar, lights, wheels) with dates, reading, costs, warranty, invoices and photos; included in the cost report, the printed history and, if you like, the public link.
+- 🧰 **Accessories**: record what was fitted after purchase (tow bar, lights, wheels) with dates, reading, costs, warranty, invoices and photos, per vehicle or across the garage; included in the cost report, the printed history and, if you like, the public link.
 - 🪪 **Your shop's name and logo**: shown in the app, on the sign-in page, on QR labels, public vehicle pages and the history PDF, with your address and contact details on printouts.
 - ⚖️ **Legal notice and privacy policy**: link your own pages (off by default); they appear on the sign-in page, at the bottom of every page and on public vehicle pages.
 - 🔔 **Notifications** via webhooks to Discord, ntfy, Gotify, Home Assistant or any JSON endpoint, or by **email** through your own mail server: every user chooses due, overdue and weekly or monthly summary mails, limited to what they may see. With email set up, users with a confirmed address can reset a forgotten password themselves, and administrators can invite new users by email so they choose their own password.
 - 📊 **Reports**: costs per vehicle, service vs. repair, cost per km, a timeline and a printable history as PDF (also by email to yourself, or from a public link) and JSON/CSV export.
-- 📱 **On your phone like an app**: add torq to the home screen, no app store and no extra install.
+- 📱 **On your phone**: the [Android app](#on-your-phone) for odometer readings, service entries, repairs and photos at the vehicle, with the spec sheet offline; or add the web app to the home screen, no install needed.
 - 👥 **Roles and permissions**: several users share one garage; administrators decide per role what may be changed (read only, add service entries but not delete them, …) whether a user sees every vehicle or only the ones assigned to them, and what they see on a vehicle: a role can hide costs, notes, attachments, VIN and license plate, or the Service Logbook, projects, reminders and reports altogether. With permission, users share their own vehicles with others themselves.
-- 🔐 **Two-factor sign-in and passkeys**: authenticator apps with recovery codes, and passkeys that sign you in with a fingerprint or face, no password needed. Administrators can require a second factor per role or per user.
+- 🔐 **Two-factor sign-in and passkeys**: authenticator apps with recovery codes, and passkeys that sign you in with a fingerprint or face, no password needed, in the browser and in the Android app. Administrators can require a second factor per role or per user.
 - 🪪 **Single sign-on** with the identity provider you already run (Authentik, Keycloak, Authelia, Pocket ID or any OpenID Connect provider): users link their account or get one at their first sign-in, groups can decide the role, and password sign-in can be limited to administrators.
-- 🔌 **REST API** with token sign-in for apps and scripts, documented in [`openapi.yaml`](openapi.yaml) and [`docs/api.md`](docs/api.md); signed-in devices are listed and can be signed out.
+- 🔌 **REST API** for apps and scripts, documented in [`openapi.yaml`](openapi.yaml), [`docs/api.md`](docs/api.md) and the [API reference](https://docs.torq-app.tech/api/torq-api). Every user can create **API tokens** limited to chosen vehicles and tasks (e.g. odometer readings from Home Assistant or an OBD-II dongle), with an expiry date; signed-in devices are listed and can be signed out.
+- 💾 **Backups while it runs**: `torq backup` writes a consistent archive of the database, uploads and key, on demand or on a schedule.
 - 🌍 English and German; metric, US or UK units per user (each vehicle keeps its own km or mile odometer); multiple users per garage.
 
 ## Quick start
@@ -75,9 +80,11 @@ Prefer Compose or building it yourself? `docker compose up -d` builds the image 
 
 The image is a ~29 MB static binary on a distroless base. It runs as non-root, needs only the `/data` volume and typically uses well under 100 MB of RAM.
 
-## Use torq on your phone
+## On your phone
 
-torq installs as an app from the browser, no app store needed: in Safari tap **Share → Add to Home Screen**, in Chrome **⋮ → Install app**. It then opens in its own window and starts instantly. Your data stays on your server; the phone keeps only the app itself. Details, including what needs HTTPS, are in [Using torq on your phone](https://docs.torq-app.tech/docs/notifications-and-apps/phone-app).
+**Android app.** [torq mobile](https://github.com/app-torq/torq-mobile) is a native app for the work at the vehicle: update the odometer and hour meters, log services, work through a repair's parts list, add photos from the camera, read the spec sheet offline, scan torq's QR labels, and get reminders as notifications, without Google services or any server besides yours. Download the APK from [its releases](https://github.com/app-torq/torq-mobile/releases/latest) or get updates automatically with [Obtainium](https://obtainium.imranr.dev/); F-Droid is in preparation. Sign in with your username and password, or with **Settings → Devices → Pair mobile app** in the web app and the app's QR scanner. See [torq mobile](https://docs.torq-app.tech/docs/mobile/overview).
+
+**Web app.** torq also installs from the browser, no app store needed: in Safari tap **Share → Add to Home Screen**, in Chrome **⋮ → Install app**. It then opens in its own window and starts instantly. Your data stays on your server; the phone keeps only the app itself. Details, including what needs HTTPS, are in [Using torq on your phone](https://docs.torq-app.tech/docs/notifications-and-apps/phone-app).
 
 ## Configuration
 
@@ -97,7 +104,7 @@ All settings are optional environment variables. The most common ones:
 
 The full list, including logging, cookies, the Gemini model and catalog updates, is in the documentation under [Configuration](https://docs.torq-app.tech/docs/getting-started/configuration).
 
-Apps and scripts use the same REST API as the web app. A mobile app is in development. [docs/api.md](docs/api.md) explains sign-in with tokens and the compatibility promise; the contract is [`openapi.yaml`](openapi.yaml).
+Apps and scripts use the same REST API as the web app and the Android app. [docs/api.md](docs/api.md) explains sign-in with tokens and the compatibility promise; the contract is [`openapi.yaml`](openapi.yaml), browsable in the [API reference](https://docs.torq-app.tech/api/torq-api). Ready-made recipes for Home Assistant and `curl` are in [Automating torq](https://docs.torq-app.tech/docs/notifications-and-apps/automating-torq).
 
 > [!NOTE]
 > Apart from webhooks and email, which go where you point them, the spec-sheet auto-fill is the only feature that sends data to third parties: the vehicle's make, model, chassis code, year, engine and HSN/TSN go to [Tavily](https://tavily.com) and Google Gemini. It is off unless both keys are set. Both services have free tiers. See [Spec sheet auto-fill](https://docs.torq-app.tech/docs/garage/spec-sheet-auto-fill).
@@ -120,7 +127,7 @@ Schema migrations only move forward and run automatically at startup. More in [D
 
 ## Documentation
 
-The documentation at **[docs.torq-app.tech](https://docs.torq-app.tech)** covers installation, all settings, every feature, notifications and webhook payloads, the vehicle catalog, the spec-sheet auto-fill, backups, deployment and troubleshooting. It has a search and starts with an [overview](https://docs.torq-app.tech/docs/intro).
+The documentation at **[docs.torq-app.tech](https://docs.torq-app.tech)** covers installation, all settings, every feature, the Android app, notifications and webhook payloads, the API, the vehicle catalog, the spec-sheet auto-fill, backups, deployment and troubleshooting. It has a search and starts with an [overview](https://docs.torq-app.tech/docs/intro).
 
 Notes for contributors (building, testing, the catalog tooling) are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -142,7 +149,7 @@ The combined catalog (`internal/catalog/data/catalog_seed.json.gz`) is a derived
 ```bash
 make setup   # go mod download + npm ci
 make dev     # Go API on :8080 + Vite on :5173
-make check   # vet, golangci-lint, sqlc diff, tsc, eslint, i18n check
+make check   # vet, golangci-lint, govulncheck, sqlc diff, tsc, eslint, i18n check (after make build-web)
 make test    # go test + vitest
 make e2e     # Playwright suite against bin/torq
 ```
