@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.0](https://github.com/app-torq/torq/compare/v1.32.0...v1.33.0) (2026-12-09)
+
+
+### Features
+
+* repair projects and vehicle photo on share links, photo in the history PDF ([#152](https://github.com/app-torq/torq/issues/152), [#153](https://github.com/app-torq/torq/issues/153)) ([eda6c60](https://github.com/app-torq/torq/commit/eda6c6038ed10b07b3f7881156bf8de5c48ef0cf))
+
 ## [1.32.0](https://github.com/app-torq/torq/compare/v1.31.0...v1.32.0) (2026-12-08)
 
 
