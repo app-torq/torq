@@ -1,8 +1,12 @@
 package httpapi
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 )
@@ -260,5 +264,37 @@ func TestDeviceLinkKeepsSignInMethod(t *testing.T) {
 		if s.Current && s.SignInMethod != "local" {
 			t.Fatalf("paired session signed in by %q", s.SignInMethod)
 		}
+	}
+}
+
+// App versions that shipped QR pairing claim without X-Torq-Request (#157).
+// The claim sets no cookie, so it needs no header; a cross-site Origin is
+// still refused.
+func TestDeviceLinkClaimWithoutCSRFHeader(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+
+	claim := func(code, origin string) *httptest.ResponseRecorder {
+		body, _ := json.Marshal(map[string]string{"code": code})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/device-link/claim", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		rec := httptest.NewRecorder()
+		e.h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	link := mintLink(adm)
+	if rec := claim(link.Code, "https://evil.example"); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "csrf.origin_mismatch") {
+		t.Fatalf("cross-site claim: %d %s", rec.Code, rec.Body)
+	}
+	rec := claim(link.Code, "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"token":"`) {
+		t.Fatalf("claim without header: %d %s", rec.Code, rec.Body)
+	}
+	if len(rec.Result().Cookies()) != 0 {
+		t.Fatal("claim must not set cookies")
 	}
 }

@@ -37,6 +37,9 @@ func TestCSRFOnAllMutatingRoutes(t *testing.T) {
 			continue
 		}
 		path = strings.NewReplacer("{id}", "1").Replace(path)
+		if csrfHeaderExempt[path] {
+			continue
+		}
 		req := httptest.NewRequest(method, path, strings.NewReader("{}"))
 		req.Header.Set("Content-Type", "application/json")
 		req.AddCookie(adm.cookie)

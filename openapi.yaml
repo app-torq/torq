@@ -748,7 +748,7 @@ paths:
     post:
       operationId: claimDeviceLink
       summary: Sign the app in with a pairing code
-      description: "API level 30. Claims a code from POST /me/device-link (usually scanned as the torq://pair QR code) and signs in as its user, like POST /auth/login with token true: the response always carries a bearer token. Codes are valid 2 minutes and once. No second factor is asked: the session that created the code passed it, and the new session keeps its sign-in method (sign_in_method oidc after a single sign-on session). Failures count against the same per-IP throttle as password sign-in."
+      description: "API level 30. Claims a code from POST /me/device-link (usually scanned as the torq://pair QR code) and signs in as its user, like POST /auth/login with token true: the response always carries a bearer token. Codes are valid 2 minutes and once. No second factor is asked: the session that created the code passed it, and the new session keeps its sign-in method (sign_in_method oidc after a single sign-on session). Failures count against the same per-IP throttle as password sign-in. Since it never uses or sets the session cookie, the X-Torq-Request header is optional here."
       x-torq-access: public
       security: []
       requestBody:

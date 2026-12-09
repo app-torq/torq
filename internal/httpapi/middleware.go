@@ -78,6 +78,16 @@ func logPath(path string) string {
 	return path
 }
 
+// csrfHeaderExempt lists API paths that need no X-Torq-Request header. They
+// neither read nor set the session cookie and only answer with a bearer token
+// in the body, which a cross-site request can't read, so the header protects
+// nothing there. The Origin check still applies. The device-link claim is
+// here because app versions that shipped QR pairing don't send the header
+// (#157).
+var csrfHeaderExempt = map[string]bool{
+	"/api/v1/auth/device-link/claim": true,
+}
+
 // CSRF requires X-Torq-Request: 1 on mutating API requests and rejects
 // cross-origin Origin headers (research R6). Requests with a bearer token are
 // exempt (research M3): browsers attach cookies to cross-site requests on
@@ -91,7 +101,7 @@ func CSRF(baseURL string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, _ := bearerToken(r)
 		if strings.HasPrefix(r.URL.Path, "/api/") && r.Method != http.MethodGet && r.Method != http.MethodHead && token == "" {
-			if r.Header.Get("X-Torq-Request") != "1" {
+			if r.Header.Get("X-Torq-Request") != "1" && !csrfHeaderExempt[r.URL.Path] {
 				writeJSON(w, http.StatusForbidden, errorBody{errorPayload{Code: "csrf.missing_header"}})
 				return
 			}
