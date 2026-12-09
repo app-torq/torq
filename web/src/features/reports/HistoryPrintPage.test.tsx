@@ -3,7 +3,8 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { renderWithApp, testSession } from '../../test/render'
 import type { Session } from '../../app/session'
-import type { VehicleHistory } from '../../lib/types'
+import type { Vehicle, VehicleHistory } from '../../lib/types'
+import { vehiclePermissions } from '../../lib/permissions'
 import { HistoryPrintPage } from './HistoryPrintPage'
 
 const history: VehicleHistory = {
@@ -19,9 +20,15 @@ const history: VehicleHistory = {
 
 const urlOf = (input: RequestInfo | URL) => (typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
 
-function respond(handler: (url: string, init?: RequestInit) => unknown) {
+const vehicle: Vehicle = {
+  ...history.vehicle, avatar_url: null, archived: false, reminder_counts: { due_soon: 0, overdue: 0 }, created_at: 'x', updated_at: 'x',
+  permissions: vehiclePermissions,
+}
+
+function respond(handler: (url: string, init?: RequestInit) => unknown, avatarUrl: string | null = null) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-    const body = handler(urlOf(input), init)
+    const url = urlOf(input)
+    const body = url.endsWith('/api/v1/vehicles/7') ? { vehicle: { ...vehicle, avatar_url: avatarUrl } } : handler(url, init)
     return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
   })
 }
@@ -53,9 +60,32 @@ describe('HistoryPrintPage', () => {
     expect(await screen.findByRole('heading', { name: 'BMW 320d' })).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('Include costs'))
     const link = screen.getByRole('link', { name: 'Download PDF' })
-    expect(link.getAttribute('href')).toBe('/api/v1/vehicles/7/history?include_costs=false&include_notes=true&format=pdf')
+    expect(link.getAttribute('href')).toBe('/api/v1/vehicles/7/history?include_costs=false&include_notes=true&include_photo=false&format=pdf')
+    expect(screen.queryByLabelText('Vehicle photo')).toBeNull()
     // Without email set up there is nothing to send.
     expect(screen.queryByRole('button', { name: 'Send by email' })).toBeNull()
+  })
+
+  it('includes the vehicle photo by default when there is one', async () => {
+    const fetchSpy = respond((url) => (url.endsWith('/history/email') ? { result: { ok: true, error: null, detail: '' } } : history), '/api/v1/vehicles/7/avatar?v=1')
+    renderPage(withEmail(true))
+    expect(await screen.findByRole('img', { name: 'BMW 320d' })).toHaveAttribute('src', '/api/v1/vehicles/7/avatar?v=1')
+    const box = screen.getByLabelText('Vehicle photo')
+    expect(box).toBeChecked()
+    const link = screen.getByRole('link', { name: 'Download PDF' })
+    expect(link.getAttribute('href')).toBe('/api/v1/vehicles/7/history?include_costs=true&include_notes=true&include_photo=true&format=pdf')
+    expect(screen.getByRole('link', { name: 'Download JSON' }).getAttribute('href')).not.toContain('include_photo')
+    const historyCalls = () => fetchSpy.mock.calls.filter(([u]) => urlOf(u).includes('/history?')).length
+    const before = historyCalls()
+    fireEvent.click(box)
+    expect(screen.queryByRole('img', { name: 'BMW 320d' })).toBeNull()
+    expect(link.getAttribute('href')).toBe('/api/v1/vehicles/7/history?include_costs=true&include_notes=true&include_photo=false&format=pdf')
+    fireEvent.click(screen.getByRole('button', { name: 'Send by email' }))
+    await screen.findByText('The PDF is on its way to marek@example.test.')
+    const call = fetchSpy.mock.calls.find(([u]) => urlOf(u).endsWith('/history/email'))
+    expect(JSON.parse(call?.[1]?.body as string)).toEqual({ include_costs: true, include_notes: true, include_photo: false })
+    // The photo is only in the PDF; the preview isn't loaded again.
+    expect(historyCalls()).toBe(before)
   })
 
   it('asks to confirm the address before mailing', async () => {
@@ -76,7 +106,7 @@ describe('HistoryPrintPage', () => {
     expect(await screen.findByText('The PDF is on its way to marek@example.test.')).toBeInTheDocument()
     const call = fetchSpy.mock.calls.find(([u]) => urlOf(u).endsWith('/history/email'))
     expect(call?.[1]?.method).toBe('POST')
-    expect(JSON.parse(call?.[1]?.body as string)).toEqual({ include_costs: true, include_notes: false })
+    expect(JSON.parse(call?.[1]?.body as string)).toEqual({ include_costs: true, include_notes: false, include_photo: false })
   })
 
   it('shows a send failure', async () => {

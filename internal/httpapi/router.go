@@ -109,7 +109,7 @@ func onVehicle(p auth.Permission) access { return access{level: levelMember, per
 // info.version in openapi.yaml. Within /api/v1 changes are additive only, and
 // every release that adds operations, fields or capabilities raises it by one
 // so clients can detect features (research M7).
-const APIVersion = 31
+const APIVersion = 32
 
 // Server holds the handler dependencies, domain services and the route table.
 type Server struct {
@@ -154,6 +154,7 @@ type Server struct {
 	passkeyStarts *auth.RateLimit
 	// pdfLogo is the logo prepared for history PDFs.
 	pdfLogo     pdfLogo
+	photos      photoCache // vehicle photos cleaned for share links and PDFs (#153)
 	resetJobs   sync.WaitGroup
 	vehicles    *vehicles.Service
 	servicelog  *servicelog.Service

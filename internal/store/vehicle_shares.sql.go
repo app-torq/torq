@@ -21,7 +21,7 @@ func (q *Queries) DeleteVehicleShare(ctx context.Context, vehicleID int64) error
 
 const getVehicleShare = `-- name: GetVehicleShare :one
 
-SELECT vehicle_id, token, token_sha256, include_costs, include_license_plate, include_vin, created_by, created_at, last_opened_at, include_accessories, include_tyres FROM vehicle_shares WHERE vehicle_id = ?
+SELECT vehicle_id, token, token_sha256, include_costs, include_license_plate, include_vin, created_by, created_at, last_opened_at, include_accessories, include_tyres, include_repairs, include_repair_diagnosis, include_photo FROM vehicle_shares WHERE vehicle_id = ?
 `
 
 // Public read-only links per vehicle (#38).
@@ -40,27 +40,33 @@ func (q *Queries) GetVehicleShare(ctx context.Context, vehicleID int64) (Vehicle
 		&i.LastOpenedAt,
 		&i.IncludeAccessories,
 		&i.IncludeTyres,
+		&i.IncludeRepairs,
+		&i.IncludeRepairDiagnosis,
+		&i.IncludePhoto,
 	)
 	return i, err
 }
 
 const insertVehicleShare = `-- name: InsertVehicleShare :one
-INSERT INTO vehicle_shares (vehicle_id, token, token_sha256, include_costs, include_license_plate, include_vin, include_accessories, include_tyres, created_by, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING vehicle_id, token, token_sha256, include_costs, include_license_plate, include_vin, created_by, created_at, last_opened_at, include_accessories, include_tyres
+INSERT INTO vehicle_shares (vehicle_id, token, token_sha256, include_costs, include_license_plate, include_vin, include_accessories, include_tyres, include_repairs, include_repair_diagnosis, include_photo, created_by, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING vehicle_id, token, token_sha256, include_costs, include_license_plate, include_vin, created_by, created_at, last_opened_at, include_accessories, include_tyres, include_repairs, include_repair_diagnosis, include_photo
 `
 
 type InsertVehicleShareParams struct {
-	VehicleID           int64
-	Token               string
-	TokenSha256         []byte
-	IncludeCosts        int64
-	IncludeLicensePlate int64
-	IncludeVin          int64
-	IncludeAccessories  int64
-	IncludeTyres        int64
-	CreatedBy           sql.NullInt64
-	CreatedAt           string
+	VehicleID              int64
+	Token                  string
+	TokenSha256            []byte
+	IncludeCosts           int64
+	IncludeLicensePlate    int64
+	IncludeVin             int64
+	IncludeAccessories     int64
+	IncludeTyres           int64
+	IncludeRepairs         int64
+	IncludeRepairDiagnosis int64
+	IncludePhoto           int64
+	CreatedBy              sql.NullInt64
+	CreatedAt              string
 }
 
 func (q *Queries) InsertVehicleShare(ctx context.Context, arg InsertVehicleShareParams) (VehicleShare, error) {
@@ -73,6 +79,9 @@ func (q *Queries) InsertVehicleShare(ctx context.Context, arg InsertVehicleShare
 		arg.IncludeVin,
 		arg.IncludeAccessories,
 		arg.IncludeTyres,
+		arg.IncludeRepairs,
+		arg.IncludeRepairDiagnosis,
+		arg.IncludePhoto,
 		arg.CreatedBy,
 		arg.CreatedAt,
 	)
@@ -89,6 +98,9 @@ func (q *Queries) InsertVehicleShare(ctx context.Context, arg InsertVehicleShare
 		&i.LastOpenedAt,
 		&i.IncludeAccessories,
 		&i.IncludeTyres,
+		&i.IncludeRepairs,
+		&i.IncludeRepairDiagnosis,
+		&i.IncludePhoto,
 	)
 	return i, err
 }
@@ -146,7 +158,7 @@ func (q *Queries) ListVehicleShares(ctx context.Context) ([]ListVehicleSharesRow
 const renewVehicleShare = `-- name: RenewVehicleShare :one
 UPDATE vehicle_shares SET token = ?, token_sha256 = ?, created_by = ?, created_at = ?, last_opened_at = NULL
 WHERE vehicle_id = ?
-RETURNING vehicle_id, token, token_sha256, include_costs, include_license_plate, include_vin, created_by, created_at, last_opened_at, include_accessories, include_tyres
+RETURNING vehicle_id, token, token_sha256, include_costs, include_license_plate, include_vin, created_by, created_at, last_opened_at, include_accessories, include_tyres, include_repairs, include_repair_diagnosis, include_photo
 `
 
 type RenewVehicleShareParams struct {
@@ -178,31 +190,37 @@ func (q *Queries) RenewVehicleShare(ctx context.Context, arg RenewVehicleSharePa
 		&i.LastOpenedAt,
 		&i.IncludeAccessories,
 		&i.IncludeTyres,
+		&i.IncludeRepairs,
+		&i.IncludeRepairDiagnosis,
+		&i.IncludePhoto,
 	)
 	return i, err
 }
 
 const resolveVehicleShare = `-- name: ResolveVehicleShare :one
-SELECT vehicle_shares.vehicle_id, vehicle_shares.token, vehicle_shares.token_sha256, vehicle_shares.include_costs, vehicle_shares.include_license_plate, vehicle_shares.include_vin, vehicle_shares.created_by, vehicle_shares.created_at, vehicle_shares.last_opened_at, vehicle_shares.include_accessories, vehicle_shares.include_tyres, vehicles.archived_at AS vehicle_archived_at,
+SELECT vehicle_shares.vehicle_id, vehicle_shares.token, vehicle_shares.token_sha256, vehicle_shares.include_costs, vehicle_shares.include_license_plate, vehicle_shares.include_vin, vehicle_shares.created_by, vehicle_shares.created_at, vehicle_shares.last_opened_at, vehicle_shares.include_accessories, vehicle_shares.include_tyres, vehicle_shares.include_repairs, vehicle_shares.include_repair_diagnosis, vehicle_shares.include_photo, vehicles.archived_at AS vehicle_archived_at,
        (SELECT public_links_enabled FROM instance_settings WHERE id = 1) AS links_enabled
 FROM vehicle_shares JOIN vehicles ON vehicles.id = vehicle_shares.vehicle_id
 WHERE vehicle_shares.token_sha256 = ?
 `
 
 type ResolveVehicleShareRow struct {
-	VehicleID           int64
-	Token               string
-	TokenSha256         []byte
-	IncludeCosts        int64
-	IncludeLicensePlate int64
-	IncludeVin          int64
-	CreatedBy           sql.NullInt64
-	CreatedAt           string
-	LastOpenedAt        sql.NullString
-	IncludeAccessories  int64
-	IncludeTyres        int64
-	VehicleArchivedAt   sql.NullString
-	LinksEnabled        int64
+	VehicleID              int64
+	Token                  string
+	TokenSha256            []byte
+	IncludeCosts           int64
+	IncludeLicensePlate    int64
+	IncludeVin             int64
+	CreatedBy              sql.NullInt64
+	CreatedAt              string
+	LastOpenedAt           sql.NullString
+	IncludeAccessories     int64
+	IncludeTyres           int64
+	IncludeRepairs         int64
+	IncludeRepairDiagnosis int64
+	IncludePhoto           int64
+	VehicleArchivedAt      sql.NullString
+	LinksEnabled           int64
 }
 
 // The only lookup by token: by its hash, with what decides whether the link
@@ -222,6 +240,9 @@ func (q *Queries) ResolveVehicleShare(ctx context.Context, tokenSha256 []byte) (
 		&i.LastOpenedAt,
 		&i.IncludeAccessories,
 		&i.IncludeTyres,
+		&i.IncludeRepairs,
+		&i.IncludeRepairDiagnosis,
+		&i.IncludePhoto,
 		&i.VehicleArchivedAt,
 		&i.LinksEnabled,
 	)
@@ -246,18 +267,22 @@ func (q *Queries) TouchVehicleShare(ctx context.Context, arg TouchVehicleSharePa
 }
 
 const updateVehicleShareOptions = `-- name: UpdateVehicleShareOptions :one
-UPDATE vehicle_shares SET include_costs = ?, include_license_plate = ?, include_vin = ?, include_accessories = ?, include_tyres = ?
+UPDATE vehicle_shares SET include_costs = ?, include_license_plate = ?, include_vin = ?, include_accessories = ?, include_tyres = ?,
+    include_repairs = ?, include_repair_diagnosis = ?, include_photo = ?
 WHERE vehicle_id = ?
-RETURNING vehicle_id, token, token_sha256, include_costs, include_license_plate, include_vin, created_by, created_at, last_opened_at, include_accessories, include_tyres
+RETURNING vehicle_id, token, token_sha256, include_costs, include_license_plate, include_vin, created_by, created_at, last_opened_at, include_accessories, include_tyres, include_repairs, include_repair_diagnosis, include_photo
 `
 
 type UpdateVehicleShareOptionsParams struct {
-	IncludeCosts        int64
-	IncludeLicensePlate int64
-	IncludeVin          int64
-	IncludeAccessories  int64
-	IncludeTyres        int64
-	VehicleID           int64
+	IncludeCosts           int64
+	IncludeLicensePlate    int64
+	IncludeVin             int64
+	IncludeAccessories     int64
+	IncludeTyres           int64
+	IncludeRepairs         int64
+	IncludeRepairDiagnosis int64
+	IncludePhoto           int64
+	VehicleID              int64
 }
 
 func (q *Queries) UpdateVehicleShareOptions(ctx context.Context, arg UpdateVehicleShareOptionsParams) (VehicleShare, error) {
@@ -267,6 +292,9 @@ func (q *Queries) UpdateVehicleShareOptions(ctx context.Context, arg UpdateVehic
 		arg.IncludeVin,
 		arg.IncludeAccessories,
 		arg.IncludeTyres,
+		arg.IncludeRepairs,
+		arg.IncludeRepairDiagnosis,
+		arg.IncludePhoto,
 		arg.VehicleID,
 	)
 	var i VehicleShare
@@ -282,6 +310,9 @@ func (q *Queries) UpdateVehicleShareOptions(ctx context.Context, arg UpdateVehic
 		&i.LastOpenedAt,
 		&i.IncludeAccessories,
 		&i.IncludeTyres,
+		&i.IncludeRepairs,
+		&i.IncludeRepairDiagnosis,
+		&i.IncludePhoto,
 	)
 	return i, err
 }

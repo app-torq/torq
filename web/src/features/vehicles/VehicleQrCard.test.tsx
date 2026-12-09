@@ -15,6 +15,7 @@ const vehicle: Vehicle = {
 }
 const share: Share = {
   token: 'abc', path: '/s/abc', include_costs: false, include_license_plate: true, include_vin: false, include_accessories: false, include_tyres: false,
+  include_repairs: false, include_repair_diagnosis: false, include_photo: false,
   created_at: '2026-11-01T10:00:00Z', last_opened_at: null,
 }
 
@@ -66,13 +67,42 @@ describe('VehicleQrCard', () => {
     expect(put?.[1]?.body).toBe(JSON.stringify({ include_tyres: true }))
   })
 
+  it('saves include_repairs and include_photo right away', async () => {
+    const fetchSpy = respond({ share })
+    renderCard()
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Repair projects (completed only)' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Vehicle photo' }))
+    const puts = fetchSpy.mock.calls.filter(([, init]) => init?.method === 'PUT')
+    expect(puts.map(([u]) => u)).toEqual(['/api/v1/vehicles/4/share', '/api/v1/vehicles/4/share'])
+    expect(puts.map(([, init]) => init?.body)).toEqual([JSON.stringify({ include_repairs: true }), JSON.stringify({ include_photo: true })])
+  })
+
+  it('offers symptom and cause only while repair projects are shown', async () => {
+    respond({ share })
+    const { unmount } = renderCard()
+    expect(await screen.findByRole('checkbox', { name: 'With symptom and cause' })).toBeDisabled()
+    unmount()
+    vi.restoreAllMocks()
+
+    const fetchSpy = respond({ share: { ...share, include_repairs: true } })
+    renderCard()
+    const diagnosis = await screen.findByRole('checkbox', { name: 'With symptom and cause' })
+    expect(diagnosis).toBeEnabled()
+    await userEvent.click(diagnosis)
+    const put = fetchSpy.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(put?.[1]?.body).toBe(JSON.stringify({ include_repair_diagnosis: true }))
+  })
+
   it('offers only the options the role sees', async () => {
     respond({ share })
-    const user = { ...testSession.user, role: 'member' as const, permissions: (testSession.user.permissions ?? []).filter((p) => p !== 'costs.view' && p !== 'tyres.view') }
+    const user = { ...testSession.user, role: 'member' as const, permissions: (testSession.user.permissions ?? []).filter((p) => p !== 'costs.view' && p !== 'tyres.view' && p !== 'repairs.view') }
     renderCard({ ...testSession, user })
     expect(await screen.findByRole('checkbox', { name: 'License plate' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Vehicle photo' })).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Costs' })).toBeNull()
     expect(screen.queryByRole('checkbox', { name: 'Tyre sets' })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Repair projects (completed only)' })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'With symptom and cause' })).toBeNull()
   })
 
   it('hides the public link when the server has it turned off', () => {

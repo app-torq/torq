@@ -11,6 +11,7 @@ import { Badge, Loading } from '../../components/ui'
 import { TorqLogo } from '../../components/Logo'
 import { LegalLinks } from '../../components/LegalLinks'
 import { useErrorText } from '../../lib/errors'
+import { RichText } from '../../components/RichText'
 import { dueText, remainingText, stateTone } from '../reminders/dueText'
 import { entryReading } from '../vehicles/readings'
 import { specLines } from '../vehicles/specLines'
@@ -131,11 +132,16 @@ function Record({ record, pdfUrl }: { record: PublicVehicleRecord; pdfUrl: strin
             )}
           </div>
         </div>
-        <div>
-          <div className="text-xs uppercase tracking-wide text-zinc-400 print:text-black">{t('title')}</div>
-          <h1 className="mt-1 text-2xl font-semibold text-zinc-100 print:text-black">{v.make} {v.model}</h1>
-          {reading && <p className="tabular-nums text-zinc-300 print:text-black">{reading}</p>}
-          <p className="mt-1 text-xs text-zinc-500 print:text-black">{t('readOnly')}</p>
+        <div className="flex items-start gap-4">
+          {v.photo_url && (
+            <img src={v.photo_url} alt={`${v.make} ${v.model}`} className="h-20 w-28 shrink-0 rounded-md border border-zinc-800 object-cover sm:h-24 sm:w-32 print:border-gray-400" />
+          )}
+          <div className="min-w-0">
+            <div className="text-xs uppercase tracking-wide text-zinc-400 print:text-black">{t('title')}</div>
+            <h1 className="mt-1 text-2xl font-semibold text-zinc-100 print:text-black">{v.make} {v.model}</h1>
+            {reading && <p className="tabular-nums text-zinc-300 print:text-black">{reading}</p>}
+            <p className="mt-1 text-xs text-zinc-500 print:text-black">{t('readOnly')}</p>
+          </div>
         </div>
       </header>
 
@@ -198,6 +204,39 @@ function Record({ record, pdfUrl }: { record: PublicVehicleRecord; pdfUrl: strin
           ))}
         </div>
       </section>
+
+      {record.repairs.length > 0 && (
+        <section aria-labelledby="share-repairs">
+          <h2 id="share-repairs" className="mb-2 text-base font-semibold text-zinc-100 print:text-black">{t('repairs')}</h2>
+          <div className="space-y-3">
+            {record.repairs.map((r, i) => (
+              <div key={i} className="break-inside-avoid border-b border-zinc-800 pb-2 print:border-gray-400">
+                <div className="flex justify-between gap-3 font-medium text-zinc-100 print:text-black">
+                  <span>{[fmt.date(r.completed_on), entryReading(fmt, unit, r.odometer_km, r.odometer_recorded, r.meter_readings), r.title].filter(Boolean).join(' · ')}</span>
+                  {r.parts_total_cents !== null && <span className="tabular-nums">{fmt.money(r.parts_total_cents)}</span>}
+                </div>
+                {r.symptom && (
+                  <p className="text-zinc-300 print:text-black"><span className="text-zinc-400 print:text-black">{t('symptom')}:</span> <RichText text={r.symptom} inline /></p>
+                )}
+                {r.root_cause && (
+                  <p className="text-zinc-300 print:text-black"><span className="text-zinc-400 print:text-black">{t('rootCause')}:</span> <RichText text={r.root_cause} inline /></p>
+                )}
+                {r.parts.length > 0 && (
+                  <ul className="ml-4 list-disc text-zinc-300 print:text-black">
+                    {r.parts.map((p, j) => (
+                      <li key={j}>
+                        {[`${fmt.number(p.quantity)} × ${p.name}`,
+                          [p.oem_part_number, [p.aftermarket_brand, p.aftermarket_part_number].filter(Boolean).join(' ')].filter(Boolean).join(' / ') || null,
+                          p.unit_cost_cents !== null ? fmt.money(p.quantity * p.unit_cost_cents) : null].filter(Boolean).join(' · ')}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {record.accessories.length > 0 && (
         <section aria-labelledby="share-accessories">

@@ -132,12 +132,18 @@ func (s *Server) userHistory(r *http.Request, id int64, costs, notes bool) (repo
 }
 
 // renderUserHistory draws h as a PDF in the current user's language, formats
-// and units, with the sections their role sees (#62).
-func (s *Server) renderUserHistory(r *http.Request, h reports.History) ([]byte, error) {
+// and units, with the sections their role sees (#62) and the vehicle photo
+// when asked for (#153).
+func (s *Server) renderUserHistory(r *http.Request, vehicleID int64, h reports.History, photo bool) ([]byte, error) {
 	v := visibilityOf(r.Context())
 	in, err := s.pdfInput(r.Context(), h, userLocale(currentUser(r)), true)
 	if err != nil {
 		return nil, err
+	}
+	if photo {
+		if in.Photo, err = s.pdfPhoto(r.Context(), vehicleID); err != nil {
+			return nil, err
+		}
 	}
 	in.ShowServices, in.ShowRepairs, in.ShowVIN, in.ShowPlate = v.serviceLogs, v.repairs, v.vehicleIDs, v.vehicleIDs
 	return reports.RenderPDF(in)
@@ -179,6 +185,11 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	// Only the PDF shows the photo; json and csv ignore the option.
+	photo, err := boolQuery(r, "include_photo", false)
+	if err != nil {
+		return err
+	}
 	format := r.URL.Query().Get("format")
 	if format != "" && format != "json" && format != "csv" && format != "pdf" {
 		return apperr.BadRequest("request.malformed")
@@ -190,7 +201,7 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request) error {
 	base := historyFileName(h, s.Clock.Today())
 	switch format {
 	case "pdf":
-		b, err := s.renderUserHistory(r, h)
+		b, err := s.renderUserHistory(r, id, h, photo)
 		if err != nil {
 			return err
 		}

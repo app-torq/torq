@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/app-torq/torq/internal/auth"
 )
 
 // Share links (#38, specs/007-vehicle-share-link).
@@ -324,5 +326,134 @@ func TestSharedRecordExcludesCompletedRepairWorkLogs(t *testing.T) {
 	}
 	if strings.Contains(jsonRec.Body.String(), `"work_log"`) || strings.Contains(jsonRec.Body.String(), `"total_minutes"`) {
 		t.Errorf("public JSON exposed repair work log fields: %s", jsonRec.Body.String())
+	}
+}
+
+// TestShareRepairs covers #152: completed repair projects on a link only when
+// included, with the diagnosis and costs only when those are included too.
+func TestShareRepairs(t *testing.T) {
+	e := newEnv(t)
+	c := e.admin()
+	id := sharedVehicle(t, e, c) // has a planned "Secret repair project"
+	path := "/vehicles/" + itoa(id) + "/share"
+
+	var rep repairResp
+	c.call(http.MethodPost, "/repairs", map[string]any{
+		"vehicle_id": id, "title": "Clutch replacement", "symptom": "Clutch slipping in 4th", "root_cause": "Worn friction disc",
+		"procedure_notes": "SecretProcedure", "special_tools": "SecretTool", "fault_codes": []string{"P0868"},
+		"torque_specs": []map[string]any{{"label": "SecretTorque", "value_nm": 55}},
+	}, http.StatusCreated, &rep)
+	base := "/repairs/" + itoa(rep.Repair.ID)
+	c.call(http.MethodPost, base+"/parts", map[string]any{
+		"name": "Clutch kit", "oem_part_number": "21207521", "aftermarket_brand": "LuK", "aftermarket_part_number": "624 3",
+		"quantity": 2, "unit_cost_cents": 24555, "supplier_url": "https://secret-supplier.example",
+	}, http.StatusCreated, nil)
+	c.call(http.MethodPost, base+"/work-log", map[string]any{"logged_on": "2026-10-01", "note": "SecretWorkLog", "duration_minutes": 90}, http.StatusCreated, nil)
+	c.call(http.MethodPost, base+"/status", map[string]any{"status": "completed", "completed_on": "2026-10-02", "completion_odometer_km": 213000}, http.StatusOK, nil)
+	c.call(http.MethodPost, "/repairs", map[string]any{"vehicle_id": id, "title": "Ongoing door seal", "status": "in_progress"}, http.StatusCreated, nil)
+
+	// New link: the options are off, and repairs stay out.
+	var got shareResp
+	c.call(http.MethodPut, path, map[string]any{"include_costs": true}, http.StatusCreated, &got)
+	if got.Share.IncludeRepairs || got.Share.IncludeRepairDiagnosis || got.Share.IncludePhoto {
+		t.Fatalf("new share %+v", got.Share)
+	}
+	token := got.Share.Token
+	var pub publicRecordJSON
+	rec := publicGet(e, "198.51.100.1", token, "")
+	if err := json.Unmarshal(rec.Body.Bytes(), &pub); err != nil || pub.Repairs == nil || len(pub.Repairs) != 0 ||
+		strings.Contains(rec.Body.String(), "Clutch replacement") {
+		t.Fatalf("repairs without include_repairs: %s", rec.Body)
+	}
+	if text := pdfText(t, publicPDF(e, "198.51.100.1", token, "", "")); strings.Contains(text, "Clutch replacement") {
+		t.Fatalf("public PDF shows repairs without include_repairs:\n%s", text)
+	}
+
+	// Repairs with costs, without diagnosis.
+	c.call(http.MethodPut, path, map[string]any{"include_repairs": true}, http.StatusOK, &got)
+	if !got.Share.IncludeRepairs || got.Share.IncludeRepairDiagnosis || !got.Share.IncludeCosts {
+		t.Fatalf("share %+v", got.Share)
+	}
+	rec = publicGet(e, "198.51.100.1", token, "")
+	body := rec.Body.String()
+	pub = publicRecordJSON{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &pub); err != nil || len(pub.Repairs) != 1 {
+		t.Fatalf("repairs: %s", body)
+	}
+	r := pub.Repairs[0]
+	if r.Title != "Clutch replacement" || r.CompletedOn != "2026-10-02" || r.OdometerKm != 213000 || !r.OdometerRecorded ||
+		r.Symptom != nil || r.RootCause != nil || len(r.Parts) != 1 || r.PartsTotalCents == nil || *r.PartsTotalCents != 49110 {
+		t.Fatalf("repair %+v", r)
+	}
+	if p := r.Parts[0]; p.Name != "Clutch kit" || p.OEMPartNumber != "21207521" || p.AftermarketBrand != "LuK" ||
+		p.AftermarketPartNumber != "624 3" || p.Quantity != 2 || p.UnitCostCents == nil || *p.UnitCostCents != 24555 {
+		t.Fatalf("part %+v", p)
+	}
+	for _, hidden := range []string{"Secret repair", "Ongoing door seal", "SecretProcedure", "SecretTool", "P0868", "SecretTorque",
+		"SecretWorkLog", "secret-supplier", "Clutch slipping", "Worn friction", `"status"`, `"fault_codes"`, `"procedure_notes"`, `"work_log"`} {
+		if strings.Contains(body, hidden) {
+			t.Errorf("public record contains %q", hidden)
+		}
+	}
+
+	// Without costs the costs are null; with diagnosis, symptom and root cause appear.
+	c.call(http.MethodPut, path, map[string]any{"include_costs": false, "include_repair_diagnosis": true}, http.StatusOK, &got)
+	if !got.Share.IncludeRepairs || !got.Share.IncludeRepairDiagnosis {
+		t.Fatalf("share %+v", got.Share)
+	}
+	pub = publicRecordJSON{}
+	_ = json.Unmarshal(publicGet(e, "198.51.100.1", token, "").Body.Bytes(), &pub)
+	if len(pub.Repairs) != 1 {
+		t.Fatalf("repairs %+v", pub.Repairs)
+	}
+	r = pub.Repairs[0]
+	if r.PartsTotalCents != nil || r.Parts[0].UnitCostCents != nil || r.Symptom == nil || *r.Symptom != "Clutch slipping in 4th" ||
+		r.RootCause == nil || *r.RootCause != "Worn friction disc" {
+		t.Fatalf("repair without costs, with diagnosis %+v", r)
+	}
+
+	text := pdfText(t, publicPDF(e, "198.51.100.1", token, "", ""))
+	if !strings.Contains(text, "Clutch replacement") || !strings.Contains(text, "Clutch kit") || !strings.Contains(text, "Clutch slipping") {
+		t.Fatalf("public PDF missing the repair:\n%s", text)
+	}
+	for _, hidden := range []string{"Ongoing door seal", "SecretProcedure", "SecretTool", "P0868", "SecretTorque", "SecretWorkLog", "245.55", "491.10"} {
+		if strings.Contains(text, hidden) {
+			t.Errorf("public PDF contains %q", hidden)
+		}
+	}
+
+	// The diagnosis is stored but has no effect without repairs; omitted options keep their value.
+	c.call(http.MethodPut, path, map[string]any{"include_repairs": false, "include_photo": true}, http.StatusOK, &got)
+	if got.Share.IncludeRepairs || !got.Share.IncludeRepairDiagnosis || !got.Share.IncludePhoto || got.Share.IncludeCosts {
+		t.Fatalf("share %+v", got.Share)
+	}
+	if body := publicGet(e, "198.51.100.1", token, "").Body.String(); strings.Contains(body, "Clutch") {
+		t.Fatalf("repairs shown after turning them off: %s", body)
+	}
+}
+
+// TestShareRepairsNeedRepairsView: only who sees repairs may publish them or
+// see a link that shows them (#152).
+func TestShareRepairsNeedRepairsView(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+	id := sharedVehicle(t, e, adm)
+	path := "/vehicles/" + itoa(id) + "/share"
+	noRepairs := roleUser(t, e, adm, "NoRepairs", without(auth.PermRepairsView, auth.PermRepairsWrite, auth.PermRepairsDelete))
+
+	for _, opt := range []string{"include_repairs", "include_repair_diagnosis"} {
+		if code := noRepairs.errorCode(http.MethodPut, path, map[string]any{opt: true}, http.StatusForbidden); code != "auth.forbidden" {
+			t.Fatalf("put %s without repairs.view = %q", opt, code)
+		}
+	}
+	// The photo needs no extra permission.
+	var got shareResp
+	noRepairs.call(http.MethodPut, path, map[string]any{"include_photo": true}, http.StatusCreated, &got)
+	if !got.Share.IncludePhoto {
+		t.Fatalf("share %+v", got.Share)
+	}
+	adm.call(http.MethodPut, path, map[string]any{"include_repairs": true}, http.StatusOK, nil)
+	if code := noRepairs.errorCode(http.MethodGet, path, nil, http.StatusForbidden); code != "auth.forbidden" {
+		t.Fatalf("get share with include_repairs without repairs.view = %q", code)
 	}
 }

@@ -203,9 +203,9 @@
   },
   "share": {
     "title": "Public link",
-    "intro": "A read-only page with this vehicle's service history, upcoming maintenance and specifications, e.g. for a workshop or a buyer. Anyone with the link can open it without signing in. Notes, attachments, repair projects and user names are never shown.",
+    "intro": "A read-only page with this vehicle's service history, upcoming maintenance and specifications, e.g. for a workshop or a buyer. Anyone with the link can open it without signing in. Notes, attachments and user names are never shown.",
     "turnOn": "Turn on",
-    "on": "Anyone with this link can see the maintenance record. Notes, attachments, repair projects and user names are never shown. Accessories, when shown, appear without costs or dealer.",
+    "on": "Anyone with this link can see the maintenance record. Notes, attachments and user names are never shown. Accessories, when shown, appear without costs or dealer. Repair projects, when shown, appear without notes or steps.",
     "archived": "The vehicle is archived, so the link is paused. Restoring the vehicle turns it back on.",
     "copy": "Copy",
     "copied": "Copied",
@@ -215,7 +215,10 @@
       "include_license_plate": "License plate",
       "include_vin": "VIN",
       "include_accessories": "Accessories",
-      "include_tyres": "Tyre sets"
+      "include_tyres": "Tyre sets",
+      "include_repairs": "Repair projects (completed only)",
+      "include_repair_diagnosis": "With symptom and cause",
+      "include_photo": "Vehicle photo"
     },
     "lastOpened": "Last opened {{date}}",
     "neverOpened": "Not opened yet",

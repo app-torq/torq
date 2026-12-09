@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "31"
+  version: "32"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -84,7 +84,7 @@ paths:
     get:
       operationId: getSharedRecordPDF
       summary: The vehicle history of a share link as a PDF
-      description: "No sign-in needed; answers like GET /shared/{token} for invalid links. The history shows what the link allows (costs, license plate, VIN, accessories), never notes, repairs or attachments, in the garage's default formats and units. API level 19."
+      description: "No sign-in needed; answers like GET /shared/{token} for invalid links. The history shows what the link allows (costs, license plate, VIN, accessories, tyres, completed repair projects and the vehicle photo from API level 32), never notes or attachments, in the garage's default formats and units. API level 19."
       x-torq-access: public
       security: []
       parameters:
@@ -107,6 +107,33 @@ paths:
           description: The PDF, as a download.
           content:
             application/pdf:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Error"
+  "/shared/{token}/photo":
+    get:
+      operationId: getSharedPhoto
+      summary: The vehicle photo of a share link
+      description: "No sign-in needed; answers like GET /shared/{token} for invalid links. The vehicle photo, re-encoded as a JPEG of at most 1600 px on its longer side without EXIF or other metadata. 404 when the link doesn't include the photo, the vehicle has none, or it can't be decoded (HEIC/HEIF); for a valid link that 404 doesn't count as a failed attempt. Use vehicle.photo_url of GET /shared/{token}. API level 32."
+      x-torq-access: public
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          description: The token of the link (43 characters).
+          schema:
+            type: string
+      x-torq-error-codes:
+        - auth.throttled
+        - not_found
+      responses:
+        "200":
+          description: The photo.
+          content:
+            image/jpeg:
               schema:
                 type: string
                 format: binary
@@ -5101,7 +5128,7 @@ paths:
     get:
       operationId: getShare
       summary: The vehicle's public link
-      description: "A link always shows the vehicle's services and reminders, plus the options turned on. A user whose role doesn't see all of that (service_logs.view, reminders.view, and costs.view, vehicle_ids.view or accessories.view for the options) gets 403 auth.forbidden when the vehicle has a link."
+      description: "A link always shows the vehicle's services and reminders, plus the options turned on. A user whose role doesn't see all of that (service_logs.view, reminders.view, and costs.view, vehicle_ids.view, accessories.view, tyres.view or repairs.view for the options) gets 403 auth.forbidden when the vehicle has a link."
       x-torq-access: member
       security:
         - cookieAuth: []
@@ -5154,6 +5181,15 @@ paths:
                 include_tyres:
                   type: boolean
                   description: "Show the vehicle's tyre sets and swap history (without purchase cost or notes). Needs tyres.view. API level 27."
+                include_repairs:
+                  type: boolean
+                  description: "Show the vehicle's completed repair projects: title, completion, readings and parts (costs only with include_costs), never procedure notes, special tools, torque specs, work log, attachments or fault codes. Off by default. Needs repairs.view. API level 32."
+                include_repair_diagnosis:
+                  type: boolean
+                  description: "Show the symptom and root cause of the shared repair projects. Only has an effect while include_repairs is on. Off by default. Needs repairs.view. API level 32."
+                include_photo:
+                  type: boolean
+                  description: "Show the vehicle photo on the public page and its PDF, re-encoded without metadata. HEIC/HEIF photos can't be shown. Off by default. API level 32."
               additionalProperties: false
       x-torq-error-codes:
         - demo.shares_locked
@@ -6585,6 +6621,16 @@ paths:
               - "false"
               - "1"
               - "0"
+        - name: include_photo
+          in: query
+          description: "Show the vehicle photo in the header of the PDF (default false; ignored for json and csv). HEIC/HEIF photos are left out. API level 32."
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+              - "1"
+              - "0"
         - name: download
           in: query
           description: "0 shows JSON inline instead of as a download."
@@ -6633,6 +6679,9 @@ paths:
                 include_notes:
                   type: boolean
                   description: Include notes (default true; only if the role sees them).
+                include_photo:
+                  type: boolean
+                  description: "Show the vehicle photo in the header of the PDF (default false). HEIC/HEIF photos are left out. API level 32."
       x-torq-error-codes:
         - auth.forbidden
         - auth.throttled
@@ -9933,6 +9982,7 @@ components:
         - model
         - model_year
         - odometer_unit
+        - photo_url
         - power_kw
         - power_unit
         - power_w
@@ -9983,6 +10033,11 @@ components:
             - "null"
         odometer_unit:
           type: string
+        photo_url:
+          type:
+            - string
+            - "null"
+          description: "Path of GET /shared/{token}/photo; null unless the owner included the photo and the vehicle has one that can be shown (not HEIC/HEIF). API level 32."
         power_kw:
           type:
             - integer
@@ -10196,14 +10251,88 @@ components:
           oneOf:
             - $ref: "#/components/schemas/MeterReading"
             - type: "null"
+    PublicRepairPart:
+      type: object
+      required:
+        - name
+        - oem_part_number
+        - aftermarket_brand
+        - aftermarket_part_number
+        - quantity
+        - unit_cost_cents
+      properties:
+        name:
+          type: string
+        oem_part_number:
+          type: string
+        aftermarket_brand:
+          type: string
+        aftermarket_part_number:
+          type: string
+        quantity:
+          type: integer
+        unit_cost_cents:
+          type:
+            - integer
+            - "null"
+          description: Null unless the owner included costs.
+    PublicRepair:
+      type: object
+      description: "A completed repair project on a share link (API level 32). Never procedure notes, special tools, torque specs, work log, attachments or fault codes."
+      required:
+        - title
+        - completed_on
+        - odometer_km
+        - odometer_recorded
+        - meter_readings
+        - symptom
+        - root_cause
+        - parts
+        - parts_total_cents
+      properties:
+        title:
+          type: string
+        completed_on:
+          type: string
+          format: date
+        odometer_km:
+          type: integer
+          description: The odometer at completion.
+        odometer_recorded:
+          type: boolean
+        meter_readings:
+          type: array
+          description: The hour meter readings at completion.
+          items:
+            $ref: "#/components/schemas/MeterReading"
+        symptom:
+          type:
+            - string
+            - "null"
+          description: Null unless the owner included the diagnosis.
+        root_cause:
+          type:
+            - string
+            - "null"
+          description: Null unless the owner included the diagnosis.
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicRepairPart"
+        parts_total_cents:
+          type:
+            - integer
+            - "null"
+          description: Null unless the owner included costs.
     PublicVehicleRecord:
       type: object
-      description: "The read-only record a share link shows. It never contains notes, attachments, repairs or user data."
+      description: "The read-only record a share link shows. It never contains notes, attachments or user data, and repair projects only when the owner included them."
       required:
         - accessories
         - branding
         - formats
         - reminders
+        - repairs
         - service_logs
         - spec_entries
         - specs
@@ -10245,6 +10374,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PublicReminder"
+        repairs:
+          type: array
+          description: "Completed repair projects; empty unless the owner included repairs. API level 32."
+          items:
+            $ref: "#/components/schemas/PublicRepair"
         service_logs:
           type: array
           items:
@@ -11910,6 +12044,9 @@ components:
         - include_vin
         - include_accessories
         - include_tyres
+        - include_repairs
+        - include_repair_diagnosis
+        - include_photo
         - last_opened_at
         - path
         - token
@@ -11928,6 +12065,15 @@ components:
         include_tyres:
           type: boolean
           description: Tyre sets and swap history are shown on the link (API level 27).
+        include_repairs:
+          type: boolean
+          description: Completed repair projects are shown on the link (API level 32).
+        include_repair_diagnosis:
+          type: boolean
+          description: "Symptom and root cause of the shared repair projects are shown; only has an effect while include_repairs is on (API level 32)."
+        include_photo:
+          type: boolean
+          description: The vehicle photo is shown on the link (API level 32).
         last_opened_at:
           type:
             - string

@@ -47,17 +47,26 @@ func TestShareLifecycle(t *testing.T) {
 		t.Fatalf("no link yet: %v", err)
 	}
 
-	sh, created, err := s.EnableShare(ctx, v.ID, ShareOptions{IncludeVIN: true, IncludeTyres: true}, 0)
-	if err != nil || !created || sh.IncludeVin != 1 || sh.IncludeCosts != 0 || sh.IncludeTyres != 1 {
+	sh, created, err := s.EnableShare(ctx, v.ID, ShareOptions{IncludeVIN: true, IncludeTyres: true,
+		IncludeRepairs: true, IncludeRepairDiagnosis: true, IncludePhoto: true}, 0)
+	if err != nil || !created || sh.IncludeVin != 1 || sh.IncludeCosts != 0 || sh.IncludeTyres != 1 ||
+		sh.IncludeRepairs != 1 || sh.IncludeRepairDiagnosis != 1 || sh.IncludePhoto != 1 {
 		t.Fatalf("enable %+v %v %v", sh, created, err)
 	}
 	// Changing options keeps the token.
 	again, created, err := s.EnableShare(ctx, v.ID, ShareOptions{IncludeCosts: true}, 0)
-	if err != nil || created || again.Token != sh.Token || again.IncludeCosts != 1 || again.IncludeVin != 0 || again.IncludeTyres != 0 {
+	if err != nil || created || again.Token != sh.Token || again.IncludeCosts != 1 || again.IncludeVin != 0 || again.IncludeTyres != 0 ||
+		again.IncludeRepairs != 0 || again.IncludeRepairDiagnosis != 0 || again.IncludePhoto != 0 {
 		t.Fatalf("options %+v %v %v", again, created, err)
 	}
 	if got, err := s.ResolveShare(ctx, sh.Token); err != nil || got.VehicleID != v.ID {
 		t.Fatalf("resolve %+v %v", got, err)
+	}
+	if _, _, err := s.EnableShare(ctx, v.ID, ShareOptions{IncludeRepairs: true, IncludePhoto: true}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.ResolveShare(ctx, sh.Token); err != nil || got.IncludeRepairs != 1 || got.IncludeRepairDiagnosis != 0 || got.IncludePhoto != 1 {
+		t.Fatalf("resolve options %+v %v", got, err)
 	}
 	// Change the last character to one it isn't: it carries only 4 bits, so a
 	// fixed replacement would match the real token every 16th run.

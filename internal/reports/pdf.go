@@ -22,6 +22,7 @@ type PDFInput struct {
 	Brand        string   // garage name; "torq" when empty
 	Contact      []string // address lines, phone, email, website
 	Logo         *pdf.Image
+	Photo        *pdf.Image // vehicle photo, already free of metadata (#153)
 	Generated    time.Time
 	ShowServices bool
 	ShowRepairs  bool
@@ -712,7 +713,7 @@ func RenderPDF(in PDFInput) ([]byte, error) {
 	doc := pdf.New(pdf.Info{Title: d.Title, Created: in.Generated})
 	margin := pdf.MM(15)
 	f := pdf.NewFlow(doc, margin, pdf.MM(8))
-	drawHeader(f, d, in.Logo)
+	drawHeader(f, d, in.Logo, in.Photo)
 
 	for i, b := range d.Blocks {
 		switch b.Kind {
@@ -755,9 +756,9 @@ func RenderPDF(in PDFInput) ([]byte, error) {
 	return doc.Bytes()
 }
 
-// drawHeader draws the kicker, vehicle and date on the left and the logo
-// and contact lines on the right, then a rule.
-func drawHeader(f *pdf.Flow, d Document, logo *pdf.Image) {
+// drawHeader draws the vehicle photo, if any, then the kicker, vehicle and
+// date on the left and the logo and contact lines on the right, then a rule.
+func drawHeader(f *pdf.Flow, d Document, logo, photo *pdf.Image) {
 	p, top := f.Page(), f.Y()
 	right := 0.0
 	rightY := top
@@ -792,8 +793,19 @@ func drawHeader(f *pdf.Flow, d Document, logo *pdf.Image) {
 			p.Text(f.Right()-pdf.Width(text, stSmall), rightY-pdf.LineHeight(stSmall)*0.25, stSmall, text)
 		}
 	}
+	left, photoY := f.Left(), top
+	if photo != nil {
+		maxW, maxH := pdf.MM(40), pdf.MM(30)
+		w, h := maxW, maxW*float64(photo.Height)/float64(photo.Width)
+		if h > maxH {
+			h, w = maxH, maxH*float64(photo.Width)/float64(photo.Height)
+		}
+		p.Image(photo, left, top, w, h)
+		left += w + pdf.MM(5)
+		photoY = top + h
+	}
 	// The left column wraps beside the right one.
-	leftWidth := f.Width() - right - pdf.MM(6)
+	leftWidth := f.Right() - left - right - pdf.MM(6)
 	y := top
 	for _, item := range []struct {
 		text string
@@ -805,10 +817,10 @@ func drawHeader(f *pdf.Flow, d Document, logo *pdf.Image) {
 				text += r.Text
 			}
 			y += pdf.LineHeight(item.st)
-			p.Text(f.Left(), y-pdf.LineHeight(item.st)*0.25, item.st, text)
+			p.Text(left, y-pdf.LineHeight(item.st)*0.25, item.st, text)
 		}
 	}
-	f.SetY(max(y, rightY) + 4)
+	f.SetY(max(y, rightY, photoY) + 4)
 	f.Rule(pdf.Black, 6)
 }
 
