@@ -35,6 +35,9 @@ specs/
 skills-lock.json
 claude*
 CLAUDE*
+gemini*
+GEMINI*
 PLAN.md
 TODO.md
 .audit-results
+BLUEPRINT.md

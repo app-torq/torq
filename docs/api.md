@@ -160,8 +160,9 @@ vehicle's QR code.
   copy or encode in a QR code.
 - `GET /shared/{token}` is the public record behind the link and needs no sign-in: vehicle profile,
   readings, service history, reminders, spec sheet, the instance branding and the instance's default
-  `formats` for displaying values to a visitor. It never contains notes, attachments, repairs, user names
-  or IDs; `license_plate`, `vin` and the cost fields are `null` unless the owner included them. Signed-in
+  `formats` for displaying values to a visitor. It never contains notes, attachments, user names or IDs,
+  and repair projects only when the owner included them (API level 32); `license_plate`, `vin` and the cost
+  fields are `null` unless the owner included them. Signed-in
   requests also get `vehicle_id`, to open the vehicle in the app. Category names follow `Accept-Language`
   (`de` or `en`).
 - An unknown, renewed, turned-off or paused link (the vehicle is archived, or an admin turned public links
@@ -737,6 +738,29 @@ corrected or deleted.
 - Rendered fields: `notes` of service entries, accessories, tyre sets, tyre swaps and tread measurements; `symptom`,
   `root_cause` and `procedure_notes` of repair projects; `note` of work log entries. Short fields (titles, names,
   captions) stay plain text.
+
+### Repair projects and vehicle photo on share links (API level 32)
+
+- **Repair projects (#152):** share links have two new options, `include_repairs` and `include_repair_diagnosis`, both
+  off by default and in `PUT /vehicles/{id}/share` and the `share` object. Setting either needs `repairs.view`
+  (otherwise `403 auth.forbidden`), and a link with `include_repairs` is only shown to roles with it.
+  `include_repair_diagnosis` is stored as given but only has an effect while `include_repairs` is on. The public
+  record gains `repairs` (always present, empty unless included): the vehicle's completed projects only, each
+  with `title`, `completed_on`, `odometer_km`, `odometer_recorded`, `meter_readings`, `parts` (`name`, part
+  numbers, `aftermarket_brand`, `quantity`, `unit_cost_cents`) and `parts_total_cents`. The costs are `null` unless
+  the link includes costs; `symptom` and `root_cause` are `null` unless it includes the diagnosis. Procedure notes,
+  special tools, torque specs, the work log, attachments, fault codes, suppliers and part status are never
+  included. The link's PDF lists the same projects.
+- **Vehicle photo (#153):** share links have an `include_photo` option, off by default and set like the others; it
+  needs no extra permission. While it is on and the vehicle has a photo, the public record's `vehicle.photo_url` is
+  the path of `GET /shared/{token}/photo` (otherwise `null`). That route answers like the other `/shared` routes
+  for invalid links and serves the photo re-encoded as a JPEG of at most 1600 px on its longer side, without EXIF
+  or other metadata (no GPS position). It is `404 not_found` when the option is off, the vehicle has no photo, or
+  the photo can't be decoded (HEIC/HEIF); for a valid link that 404 doesn't count toward the throttle. The
+  original upload is never reachable through a link. The link's PDF shows the photo in its header while the
+  option is on. Signed-in users can add it to their own history PDF with `include_photo=1` on
+  `GET /vehicles/{id}/history?format=pdf` (default off; ignored for JSON and CSV) and `"include_photo": true` in
+  the body of `POST /vehicles/{id}/history/email`.
 
 Errors are JSON with a dotted code and never prose, so each client translates them:
 

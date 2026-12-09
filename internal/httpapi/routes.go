@@ -16,6 +16,7 @@ func (s *Server) routes() {
 	s.route("GET /instance/logo", public, s.getLogo)
 	s.route("GET /shared/{token}", public, s.getSharedRecord)
 	s.route("GET /shared/{token}/pdf", public, s.getSharedRecordPDF)
+	s.route("GET /shared/{token}/photo", public, s.getSharedPhoto)
 	s.route("GET /setup/status", public, s.setupStatus)
 	s.route("POST /setup", public, s.setup)
 	s.route("POST /auth/login", public, s.login)

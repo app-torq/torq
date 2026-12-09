@@ -18,6 +18,10 @@ test('V26: public vehicle link', async ({ page, browser }) => {
     items: [{ category_id: oil, brand: 'Motul', specification: '5W-30', cost_cents: 7450 }],
   })
   await apiPost(page.request, '/reminders', { vehicle_id: vid, service_category_id: oil, interval_km: 15000, interval_months: 12 })
+  // Issue #152: a completed repair project can be shared, an open one never.
+  const { repair } = await apiPost<{ repair: { id: number } }>(page.request, '/repairs', { vehicle_id: vid, title: 'Replace timing belt', symptom: 'Squeal on cold start' })
+  await apiPost(page.request, `/repairs/${String(repair.id)}/status`, { status: 'completed', completed_on: '2026-09-15', completion_odometer_km: 200000 })
+  await apiPost(page.request, '/repairs', { vehicle_id: vid, title: 'Rust on the tailgate' })
 
   // Turn the link on from the vehicle's QR card.
   await page.goto(`/vehicles/${String(vid)}`)
@@ -34,7 +38,7 @@ test('V26: public vehicle link', async ({ page, browser }) => {
   await expect(guest.getByText(/Motul · 5W-30/)).toBeVisible()
   await expect(guest.getByRole('heading', { name: 'Upcoming maintenance' })).toBeVisible()
   await expect(guest.getByText('Engine oil').first()).toBeVisible()
-  for (const hidden of ['HH-SH 26', 'YV1SW71K481234567', 'Secret note', '74.50', 'Marek']) {
+  for (const hidden of ['HH-SH 26', 'YV1SW71K481234567', 'Secret note', '74.50', 'Marek', 'Replace timing belt']) {
     await expect(guest.getByText(hidden)).toHaveCount(0)
   }
   await expect(guest.getByRole('button')).toHaveCount(0)
@@ -53,6 +57,31 @@ test('V26: public vehicle link', async ({ page, browser }) => {
   await expect(guest.getByText('HH-SH 26')).toBeVisible()
   await expect(guest.getByText(/74\.50/).first()).toBeVisible()
   await expect(guest.getByText('YV1SW71K481234567')).toHaveCount(0)
+
+  // Repair projects show completed work; symptom and cause only when asked for.
+  const repairs = card.getByRole('checkbox', { name: 'Repair projects (completed only)' })
+  const diagnosis = card.getByRole('checkbox', { name: 'With symptom and cause' })
+  await expect(diagnosis).toBeDisabled()
+  await repairs.click()
+  await expect(repairs).toBeChecked()
+  await expect(diagnosis).toBeEnabled()
+  await expect.poll(async () => {
+    const res = await page.request.get(`/api/v1/vehicles/${String(vid)}/share`)
+    return ((await res.json()) as { share: { include_repairs: boolean } }).share
+  }).toMatchObject({ include_repairs: true })
+  await guest.reload()
+  await expect(guest.getByRole('heading', { name: 'Repair projects' })).toBeVisible()
+  await expect(guest.getByText(/Replace timing belt/)).toBeVisible()
+  await expect(guest.getByText('Rust on the tailgate')).toHaveCount(0)
+  await expect(guest.getByText('Squeal on cold start')).toHaveCount(0)
+  await diagnosis.click()
+  await expect(diagnosis).toBeChecked()
+  await expect.poll(async () => {
+    const res = await page.request.get(`/api/v1/vehicles/${String(vid)}/share`)
+    return ((await res.json()) as { share: { include_repair_diagnosis: boolean } }).share
+  }).toMatchObject({ include_repair_diagnosis: true })
+  await guest.reload()
+  await expect(guest.getByText('Squeal on cold start')).toBeVisible()
 
   // Signed in, the page offers to open the vehicle in torq.
   await page.goto(address)

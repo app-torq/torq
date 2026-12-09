@@ -190,7 +190,7 @@ func hourReadingPath(f garageFixture) string {
 // this order against the editable vehicle, so deletes come last, children
 // before their parents.
 var accessRoutes = []accessRoute{
-	{pattern: "GET /instance"}, {pattern: "GET /instance/logo"}, {pattern: "GET /shared/{token}"}, {pattern: "GET /shared/{token}/pdf"},
+	{pattern: "GET /instance"}, {pattern: "GET /instance/logo"}, {pattern: "GET /shared/{token}"}, {pattern: "GET /shared/{token}/pdf"}, {pattern: "GET /shared/{token}/photo"},
 	{pattern: "GET /setup/status"}, {pattern: "POST /setup"}, {pattern: "POST /auth/login"},
 	{pattern: "POST /auth/logout"}, {pattern: "GET /auth/me"}, {pattern: "POST /auth/password"},
 	{pattern: "PATCH /me/preferences"}, {pattern: "GET /me/sessions"}, {pattern: "DELETE /me/sessions/{id}"},

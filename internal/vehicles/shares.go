@@ -25,6 +25,12 @@ type ShareOptions struct {
 	IncludeVIN          bool
 	IncludeAccessories  bool
 	IncludeTyres        bool
+	// IncludeRepairs shows completed repair projects (#152); IncludeRepairDiagnosis
+	// adds their symptom and root cause, and only matters with IncludeRepairs.
+	IncludeRepairs         bool
+	IncludeRepairDiagnosis bool
+	// IncludePhoto shows the vehicle photo (#153).
+	IncludePhoto bool
 }
 
 // NewShareToken returns 32 random bytes as 43 characters of unpadded base64url.
@@ -71,7 +77,8 @@ func (s *Service) EnableShare(ctx context.Context, vehicleID int64, opts ShareOp
 		sh, err = q.UpdateVehicleShareOptions(ctx, store.UpdateVehicleShareOptionsParams{
 			IncludeCosts: boolInt(opts.IncludeCosts), IncludeLicensePlate: boolInt(opts.IncludeLicensePlate),
 			IncludeVin: boolInt(opts.IncludeVIN), IncludeAccessories: boolInt(opts.IncludeAccessories),
-			IncludeTyres: boolInt(opts.IncludeTyres), VehicleID: vehicleID,
+			IncludeTyres: boolInt(opts.IncludeTyres), IncludeRepairs: boolInt(opts.IncludeRepairs),
+			IncludeRepairDiagnosis: boolInt(opts.IncludeRepairDiagnosis), IncludePhoto: boolInt(opts.IncludePhoto), VehicleID: vehicleID,
 		})
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
@@ -85,7 +92,8 @@ func (s *Service) EnableShare(ctx context.Context, vehicleID int64, opts ShareOp
 			VehicleID: vehicleID, Token: token, TokenSha256: ShareHash(token),
 			IncludeCosts: boolInt(opts.IncludeCosts), IncludeLicensePlate: boolInt(opts.IncludeLicensePlate),
 			IncludeVin: boolInt(opts.IncludeVIN), IncludeAccessories: boolInt(opts.IncludeAccessories),
-			IncludeTyres: boolInt(opts.IncludeTyres), CreatedBy: sql.NullInt64{Int64: userID, Valid: userID > 0},
+			IncludeTyres: boolInt(opts.IncludeTyres), IncludeRepairs: boolInt(opts.IncludeRepairs),
+			IncludeRepairDiagnosis: boolInt(opts.IncludeRepairDiagnosis), IncludePhoto: boolInt(opts.IncludePhoto), CreatedBy: sql.NullInt64{Int64: userID, Valid: userID > 0},
 			CreatedAt: clock.Timestamp(s.Clock.Now()),
 		})
 		return err
@@ -147,7 +155,8 @@ func (s *Service) ResolveShare(ctx context.Context, token string) (store.Vehicle
 	return store.VehicleShare{
 		VehicleID: row.VehicleID, Token: row.Token, TokenSha256: row.TokenSha256, IncludeCosts: row.IncludeCosts,
 		IncludeLicensePlate: row.IncludeLicensePlate, IncludeVin: row.IncludeVin, IncludeAccessories: row.IncludeAccessories,
-		IncludeTyres: row.IncludeTyres, CreatedBy: row.CreatedBy,
+		IncludeTyres: row.IncludeTyres, IncludeRepairs: row.IncludeRepairs, IncludeRepairDiagnosis: row.IncludeRepairDiagnosis,
+		IncludePhoto: row.IncludePhoto, CreatedBy: row.CreatedBy,
 		CreatedAt: row.CreatedAt, LastOpenedAt: row.LastOpenedAt,
 	}, nil
 }

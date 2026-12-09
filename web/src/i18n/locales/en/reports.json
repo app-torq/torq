@@ -58,6 +58,7 @@
     "options": "Options",
     "includeCosts": "Include costs",
     "includeNotes": "Include notes",
+    "includePhoto": "Vehicle photo",
     "print": "Print",
     "downloadJson": "Download JSON",
     "downloadCsv": "Download CSV",

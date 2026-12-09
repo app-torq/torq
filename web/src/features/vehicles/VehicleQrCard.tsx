@@ -118,7 +118,7 @@ export function VehicleQrCard({ vehicle }: { vehicle: Vehicle }) {
   )
 }
 
-type Options = Pick<Share, 'include_costs' | 'include_license_plate' | 'include_vin' | 'include_accessories' | 'include_tyres'>
+type Options = Pick<Share, 'include_costs' | 'include_license_plate' | 'include_vin' | 'include_accessories' | 'include_tyres' | 'include_repairs' | 'include_repair_diagnosis' | 'include_photo'>
 
 /** Turns a vehicle's public read-only link on and off, and sets what it shows. */
 function PublicLink({ vehicle, link, demo, canManage, onOff }: { vehicle: Vehicle; link: Share | null; demo: boolean; canManage: boolean; onOff: () => void }) {
@@ -129,13 +129,23 @@ function PublicLink({ vehicle, link, demo, canManage, onOff }: { vehicle: Vehicl
   const path = `/vehicles/${String(vehicle.id)}/share`
   const [confirm, setConfirm] = useState<'renew' | 'off' | null>(null)
   const [copied, setCopied] = useState(false)
-  // Only who sees costs, VIN and plate, accessories, or tyres may publish them.
+  // Only who sees costs, VIN and plate, accessories, tyres, or repairs may publish them.
   const seesCosts = useCan('costs.view')
   const seesIds = useCan('vehicle_ids.view')
   const seesAccessories = useCan('accessories.view')
   const seesTyres = useCan('tyres.view')
-  const options = (['include_costs', 'include_license_plate', 'include_vin', 'include_accessories', 'include_tyres'] as const).filter((k) =>
-    k === 'include_costs' ? seesCosts : k === 'include_accessories' ? seesAccessories : k === 'include_tyres' ? seesTyres : seesIds)
+  const seesRepairs = useCan('repairs.view')
+  const sees: Record<keyof Options, boolean> = {
+    include_photo: true,
+    include_costs: seesCosts,
+    include_license_plate: seesIds,
+    include_vin: seesIds,
+    include_accessories: seesAccessories,
+    include_tyres: seesTyres,
+    include_repairs: seesRepairs,
+    include_repair_diagnosis: seesRepairs,
+  }
+  const options = (Object.keys(sees) as (keyof Options)[]).filter((k) => sees[k])
   const saved = (data: { share: Share | null }) => {
     qc.setQueryData(queryKeys.share(vehicle.id), data)
     void qc.invalidateQueries({ queryKey: queryKeys.shares })
@@ -204,8 +214,14 @@ function PublicLink({ vehicle, link, demo, canManage, onOff }: { vehicle: Vehicl
           {options.length > 0 && <fieldset className="space-y-1.5">
             <legend className="mb-1 text-sm text-zinc-300">{t('share.alsoShow')}</legend>
             {options.map((k) => (
-              <div key={k}>
-                <Checkbox label={t(`share.options.${k}`)} checked={link[k]} disabled={demo || renew.isPending || off.isPending} onChange={(v) => { put.mutate({ [k]: v }) }} />
+              // Symptom and cause belong to the repair projects and count only while those are shown.
+              <div key={k} className={k === 'include_repair_diagnosis' ? 'ml-6' : undefined}>
+                <Checkbox
+                  label={t(`share.options.${k}`)}
+                  checked={link[k]}
+                  disabled={demo || renew.isPending || off.isPending || (k === 'include_repair_diagnosis' && !link.include_repairs)}
+                  onChange={(v) => { put.mutate({ [k]: v }) }}
+                />
               </div>
             ))}
           </fieldset>}

@@ -10,7 +10,7 @@ const record: PublicVehicleRecord = {
     vehicle_type: 'car', make: 'Volkswagen', model: 'Golf', chassis_code: 'Mk7', model_year: 2015, engine_code: 'CJZA',
     hsn: null, tsn: null, displacement_cc: 1197, power_kw: 77, power_w: 77000, fuel_type: 'petrol', has_odometer: true,
     current_odometer_km: 120000, odometer_unit: 'km', displacement_unit: null, power_unit: null, hour_meters: [],
-    license_plate: null, vin: null,
+    license_plate: null, vin: null, photo_url: null,
   },
   accessories: [],
   service_logs: [{
@@ -18,6 +18,7 @@ const record: PublicVehicleRecord = {
     items: [{ category: 'Engine oil', brand: 'Castrol', specification: '5W-30', quantity_ml: 4000, quantity_unit: 'L', oem_part_number: '', aftermarket_part_number: '', cost_cents: null }],
     extra_cost_cents: null, extra_cost_label: '', total_cents: null,
   }],
+  repairs: [],
   reminders: [{
     name: 'Engine oil', state: 'overdue', trigger: 'km', next_due_date: null, next_due_km: 119000, next_due_hours: null,
     remaining_days: null, remaining_km: -1000, remaining_hours: null, hour_meter: null,
@@ -153,5 +154,62 @@ describe('SharePage', () => {
     expect(screen.getByText('2025-11-01 · 115,000 km')).toBeInTheDocument()
     expect(screen.getByText('Mounted: Winter 17" · Unmounted: Summer 18"')).toBeInTheDocument()
     expect(screen.queryByText(/€/)).toBeNull()
+  })
+
+  it('shows completed repair projects with symptom, cause and part costs when included', async () => {
+    respond(200, {
+      ...record,
+      repairs: [{
+        title: 'Replace water pump', completed_on: '2026-02-10', odometer_km: 117500, odometer_recorded: true, meter_readings: [],
+        symptom: 'Coolant loss', root_cause: 'Leaking pump seal',
+        parts: [
+          { name: 'Water pump', oem_part_number: '04E121600', aftermarket_brand: 'INA', aftermarket_part_number: '538 0360 10', quantity: 1, unit_cost_cents: 12000 },
+          { name: 'Gasket', oem_part_number: '', aftermarket_brand: '', aftermarket_part_number: '', quantity: 2, unit_cost_cents: 250 },
+        ],
+        parts_total_cents: 12500,
+      }],
+    })
+    renderWithApp(<SharePage token="tok" />)
+    expect(await screen.findByRole('heading', { name: 'Repair projects' })).toBeInTheDocument()
+    expect(screen.getByText('2026-02-10 · 117,500 km · Replace water pump')).toBeInTheDocument()
+    expect(screen.getByText(/125\.00/)).toBeInTheDocument()
+    expect(screen.getByText('Symptom:')).toBeInTheDocument()
+    expect(screen.getByText('Coolant loss')).toBeInTheDocument()
+    expect(screen.getByText('Cause:')).toBeInTheDocument()
+    expect(screen.getByText('Leaking pump seal')).toBeInTheDocument()
+    expect(screen.getByText(/^1 × Water pump · 04E121600 \/ INA 538 0360 10 · €120\.00$/)).toBeInTheDocument()
+    expect(screen.getByText(/^2 × Gasket · €5\.00$/)).toBeInTheDocument()
+  })
+
+  it('shows repair projects without symptom, cause or costs when they are left out', async () => {
+    respond(200, {
+      ...record,
+      repairs: [{
+        title: 'Replace water pump', completed_on: '2026-02-10', odometer_km: 117500, odometer_recorded: true, meter_readings: [],
+        symptom: null, root_cause: null,
+        parts: [{ name: 'Water pump', oem_part_number: '04E121600', aftermarket_brand: '', aftermarket_part_number: '', quantity: 1, unit_cost_cents: null }],
+        parts_total_cents: null,
+      }],
+    })
+    renderWithApp(<SharePage token="tok" />)
+    expect(await screen.findByText('2026-02-10 · 117,500 km · Replace water pump')).toBeInTheDocument()
+    expect(screen.getByText('1 × Water pump · 04E121600')).toBeInTheDocument()
+    expect(screen.queryByText('Symptom:')).toBeNull()
+    expect(screen.queryByText('Cause:')).toBeNull()
+    expect(screen.queryByText(/€/)).toBeNull()
+  })
+
+  it('leaves out the repair section and photo when the record has none', async () => {
+    respond(200, record)
+    renderWithApp(<SharePage token="tok" />)
+    expect(await screen.findByRole('heading', { name: 'Volkswagen Golf' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Repair projects' })).toBeNull()
+    expect(screen.queryByRole('img', { name: 'Volkswagen Golf' })).toBeNull()
+  })
+
+  it('shows the vehicle photo when it is shared', async () => {
+    respond(200, { ...record, vehicle: { ...record.vehicle, photo_url: '/api/v1/shared/tok/photo' } })
+    renderWithApp(<SharePage token="tok" />)
+    expect(await screen.findByRole('img', { name: 'Volkswagen Golf' })).toHaveAttribute('src', '/api/v1/shared/tok/photo')
   })
 })

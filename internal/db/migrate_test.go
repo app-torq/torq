@@ -1867,3 +1867,59 @@ func TestTyreSetFilesCostsMigration(t *testing.T) {
 		t.Fatalf("attachments survived their vehicle: %d %v", left, err)
 	}
 }
+
+// TestShareRepairsPhotoMigration covers migration 00045 (#152, #153): an
+// existing link keeps its options and gets the new ones off, which accept
+// only 0 and 1.
+func TestShareRepairsPhotoMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 44); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) error {
+		_, err := d.Writer.ExecContext(ctx, q)
+		return err
+	}
+	for _, stmt := range []string{
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (1, 'BMW', 'E46', 100000, 'x', 'x')`,
+		`INSERT INTO vehicle_shares (vehicle_id, token, token_sha256, include_tyres, created_at) VALUES (1, 'tok', x'01', 1, 'x')`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	var tyres, repairs, diagnosis, photo int
+	if err := d.Reader.QueryRowContext(ctx, `SELECT include_tyres, include_repairs, include_repair_diagnosis, include_photo
+		FROM vehicle_shares WHERE vehicle_id = 1`).Scan(&tyres, &repairs, &diagnosis, &photo); err != nil {
+		t.Fatal(err)
+	}
+	if tyres != 1 || repairs != 0 || diagnosis != 0 || photo != 0 {
+		t.Fatalf("options = %d %d %d %d", tyres, repairs, diagnosis, photo)
+	}
+	for _, col := range []string{"include_repairs", "include_repair_diagnosis", "include_photo"} {
+		if err := exec(`UPDATE vehicle_shares SET ` + col + ` = 1 WHERE vehicle_id = 1`); err != nil {
+			t.Errorf("%s = 1: %v", col, err)
+		}
+		if err := exec(`UPDATE vehicle_shares SET ` + col + ` = 2 WHERE vehicle_id = 1`); err == nil {
+			t.Errorf("accepted %s = 2", col)
+		}
+	}
+}

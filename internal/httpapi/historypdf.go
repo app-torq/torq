@@ -5,14 +5,12 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"math"
 	"net/http"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/auth"
 	"github.com/app-torq/torq/internal/i18n"
 	"github.com/app-torq/torq/internal/notify"
@@ -117,6 +115,7 @@ func (s *Server) emailHistory(w http.ResponseWriter, r *http.Request) error {
 	in := struct {
 		IncludeCosts *bool `json:"include_costs"`
 		IncludeNotes *bool `json:"include_notes"`
+		IncludePhoto bool  `json:"include_photo"`
 	}{}
 	if r.ContentLength != 0 {
 		if err := decodeJSON(w, r, &in); err != nil {
@@ -138,7 +137,7 @@ func (s *Server) emailHistory(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	b, err := s.renderUserHistory(r, h)
+	b, err := s.renderUserHistory(r, id, h, in.IncludePhoto)
 	if err != nil {
 		return err
 	}
@@ -153,22 +152,14 @@ func (s *Server) emailHistory(w http.ResponseWriter, r *http.Request) error {
 }
 
 // getSharedRecordPDF is the public record of a share link as a history PDF:
-// what the link allows and never notes, repairs or attachments, in the
-// garage's default formats (#62, research D11).
+// what the link allows (completed repairs only when included, #152) and never
+// notes or attachments, in the garage's default formats (#62, research D11).
 func (s *Server) getSharedRecordPDF(w http.ResponseWriter, r *http.Request) error {
-	setShareHeaders(w.Header())
-	key := "share:" + auth.ClientIP(r, s.Config.TrustedProxies)
-	if wait := s.shareThrottle.RetryAfter(key); wait > 0 {
-		return apperr.Throttled(int(math.Ceil(wait.Seconds())))
-	}
-	ctx := r.Context()
-	sh, err := s.vehicles.ResolveShare(ctx, r.PathValue("token"))
+	sh, err := s.resolveSharedLink(w, r)
 	if err != nil {
-		if e, ok := apperr.As(err); ok && e.Status == http.StatusNotFound {
-			s.shareThrottle.Fail(key)
-		}
 		return err
 	}
+	ctx := r.Context()
 	settings, err := store.New(s.DB.Reader).GetInstanceSettings(ctx)
 	if err != nil {
 		return err
@@ -181,7 +172,7 @@ func (s *Server) getSharedRecordPDF(w http.ResponseWriter, r *http.Request) erro
 	loc := i18n.Locale{Lang: lang, DateFormat: defaults.DateFormat, NumberFormat: defaults.NumberFormat,
 		CurrencyCode: defaults.CurrencyCode, Units: unitsOf(defaults)}
 	h, err := s.reports.History(ctx, sh.VehicleID, reports.ExportOptions{
-		IncludeCosts: sh.IncludeCosts == 1, OmitRepairs: true, OmitAttachments: true, OmitAccessories: sh.IncludeAccessories != 1,
+		IncludeCosts: sh.IncludeCosts == 1, OmitRepairs: sh.IncludeRepairs != 1, OmitAttachments: true, OmitAccessories: sh.IncludeAccessories != 1,
 		OmitTyres: sh.IncludeTyres != 1, OmitServicePlan: true, Locale: loc,
 	})
 	if err != nil {
@@ -193,7 +184,12 @@ func (s *Server) getSharedRecordPDF(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
-	in.ShowServices, in.ShowVIN, in.ShowPlate = true, sh.IncludeVin == 1, sh.IncludeLicensePlate == 1
+	in.ShowServices, in.ShowRepairs, in.ShowVIN, in.ShowPlate = true, sh.IncludeRepairs == 1, sh.IncludeVin == 1, sh.IncludeLicensePlate == 1
+	if sh.IncludePhoto == 1 {
+		if in.Photo, err = s.pdfPhoto(ctx, sh.VehicleID); err != nil {
+			return err
+		}
+	}
 	b, err := reports.RenderPDF(in)
 	if err != nil {
 		return err

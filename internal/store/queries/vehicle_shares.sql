@@ -12,12 +12,13 @@ FROM vehicle_shares JOIN vehicles ON vehicles.id = vehicle_shares.vehicle_id
 WHERE vehicle_shares.token_sha256 = ?;
 
 -- name: InsertVehicleShare :one
-INSERT INTO vehicle_shares (vehicle_id, token, token_sha256, include_costs, include_license_plate, include_vin, include_accessories, include_tyres, created_by, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO vehicle_shares (vehicle_id, token, token_sha256, include_costs, include_license_plate, include_vin, include_accessories, include_tyres, include_repairs, include_repair_diagnosis, include_photo, created_by, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: UpdateVehicleShareOptions :one
-UPDATE vehicle_shares SET include_costs = ?, include_license_plate = ?, include_vin = ?, include_accessories = ?, include_tyres = ?
+UPDATE vehicle_shares SET include_costs = ?, include_license_plate = ?, include_vin = ?, include_accessories = ?, include_tyres = ?,
+    include_repairs = ?, include_repair_diagnosis = ?, include_photo = ?
 WHERE vehicle_id = ?
 RETURNING *;
 

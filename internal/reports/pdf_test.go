@@ -292,6 +292,38 @@ func TestRenderPDF(t *testing.T) {
 	}
 }
 
+// TestRenderPDFWithPhoto draws the vehicle photo beside the title (#153); the
+// photo changes nothing in the text.
+func TestRenderPDFWithPhoto(t *testing.T) {
+	in := input(sampleHistory())
+	logo, err := pdf.NewImage(logoPNG(t, 1800, 600))
+	if err != nil {
+		t.Fatal(err)
+	}
+	photo, err := pdf.NewPhoto(logoPNG(t, 1200, 900))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if photo.Width != 800 || photo.Height != 600 {
+		t.Errorf("photo %d×%d, want 800×600", photo.Width, photo.Height)
+	}
+	without := Layout(in).Text()
+	in.Logo, in.Photo = logo, photo
+	if Layout(in).Text() != without {
+		t.Error("photo changed the layout text")
+	}
+	b, err := RenderPDF(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := bytes.Count(b, []byte("/Subtype /Image")); n < 3 { // logo with mask, photo
+		t.Errorf("%d images, want logo, its mask and the photo", n)
+	}
+	if err := pdf.CheckStructure(b, bytes.Count(b, []byte("/Type /Page "))); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func BenchmarkPDF(b *testing.B) {
 	in := input(bigHistory())
 	logo, _ := pdf.NewImage(logoPNG(b, 1800, 600))

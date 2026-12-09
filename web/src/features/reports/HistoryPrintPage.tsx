@@ -15,6 +15,7 @@ import { ErrorBanner, Loading, Notice } from '../../components/ui'
 import { BRAND } from '../../lib/brand'
 import { useSession } from '../../app/session'
 import { entryReading } from '../vehicles/readings'
+import { useVehicle } from '../vehicles/hooks'
 import { motorcycleSpecLines, partsSpecLines, suspensionSpecLines } from '../vehicles/specLines'
 import { tyreSetDetails, tyreSetTitle, tyreSwapSetsLine, tyreTreadLine } from './tyreLines'
 import { useCan } from '../../lib/permissions'
@@ -33,6 +34,10 @@ export function HistoryPrintPage() {
   const errorText = useErrorText()
   const [costs, setCosts] = useState(true)
   const [notes, setNotes] = useState(true)
+  const [photo, setPhoto] = useState(true)
+  const vehicle = useVehicle(vehicleId)
+  const photoUrl = vehicle.data?.avatar_url ?? null
+  const showPhoto = photo && photoUrl !== null
   const seesCosts = useCan('costs.view')
   const seesNotes = useCan('notes.view')
   const seesIds = useCan('vehicle_ids.view')
@@ -43,7 +48,9 @@ export function HistoryPrintPage() {
     queryKey: queryKeys.history(vehicleId, params),
     queryFn: () => api.get<VehicleHistory>(`/vehicles/${vehicleId}/history`, { ...params, format: 'json', download: '0' }),
   })
-  const exportUrl = (format: 'json' | 'csv' | 'pdf') => API_BASE + withQuery(`/vehicles/${vehicleId}/history`, { ...params, format })
+  // The photo only goes into the PDF, so it isn't part of the preview's query.
+  const exportUrl = (format: 'json' | 'csv' | 'pdf') =>
+    API_BASE + withQuery(`/vehicles/${vehicleId}/history`, format === 'pdf' ? { ...params, include_photo: showPhoto, format } : { ...params, format })
   const h = history.data
   const none = t('common:state.none')
   const { instance, user } = useSession()
@@ -51,7 +58,7 @@ export function HistoryPrintPage() {
   // The PDF goes only to the reader's own confirmed address (#62).
   const canMail = instance.email_available && !instance.demo_mode
   const mailPdf = useMutation({
-    mutationFn: () => api.post<{ result: EmailResult }>(`/vehicles/${vehicleId}/history/email`, { include_costs: costs, include_notes: notes }).then((r) => r.result),
+    mutationFn: () => api.post<{ result: EmailResult }>(`/vehicles/${vehicleId}/history/email`, { ...params, include_photo: showPhoto }).then((r) => r.result),
   })
   const contact = branding.contact
   const contactLines = contact ? [contact.address, contact.phone, contact.email, contact.website].filter(Boolean) : []
@@ -87,6 +94,7 @@ export function HistoryPrintPage() {
         <span className="flex-1" />
         {seesCosts && <Checkbox label={t('history.includeCosts')} checked={costs} onChange={setCosts} />}
         {seesNotes && <Checkbox label={t('history.includeNotes')} checked={notes} onChange={setNotes} />}
+        {photoUrl && <Checkbox label={t('history.includePhoto')} checked={photo} onChange={setPhoto} />}
         <Button variant="primary" onClick={() => { window.print() }}>
           <Printer size={15} />
           {t('history.print')}
@@ -130,10 +138,15 @@ export function HistoryPrintPage() {
       {h && (
         <article className="space-y-8 text-sm print:text-[11pt]">
           <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b border-zinc-800 pb-4 print:flex-nowrap print:border-black">
-            <div className="min-w-0">
-              <div className="text-xs uppercase tracking-wide text-zinc-400 print:text-black">{branding.name || BRAND} · {t('history.title')}</div>
-              <h1 className="mt-1 text-2xl font-semibold print:text-black">{h.vehicle.make} {h.vehicle.model}</h1>
-              <p className="text-zinc-400 print:text-black">{t('history.generated', { date: fmt.date(new Date().toISOString().slice(0, 10)) })}</p>
+            <div className="flex min-w-0 items-start gap-4">
+              {photo && photoUrl && (
+                <img src={photoUrl} alt={`${h.vehicle.make} ${h.vehicle.model}`} className="h-20 w-28 shrink-0 rounded-md border border-zinc-800 object-cover sm:h-24 sm:w-32 print:border-gray-400" />
+              )}
+              <div className="min-w-0">
+                <div className="text-xs uppercase tracking-wide text-zinc-400 print:text-black">{branding.name || BRAND} · {t('history.title')}</div>
+                <h1 className="mt-1 text-2xl font-semibold print:text-black">{h.vehicle.make} {h.vehicle.model}</h1>
+                <p className="text-zinc-400 print:text-black">{t('history.generated', { date: fmt.date(new Date().toISOString().slice(0, 10)) })}</p>
+              </div>
             </div>
             {(branding.logo_url || contactLines.length > 0) && (
               <div className="space-y-2 text-xs text-zinc-400 sm:text-right print:text-right print:text-black">

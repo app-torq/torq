@@ -20,15 +20,19 @@ import (
 // (research S7).
 
 type shareJSON struct {
-	Token               string  `json:"token"`
-	Path                string  `json:"path"`
-	IncludeCosts        bool    `json:"include_costs"`
-	IncludeLicensePlate bool    `json:"include_license_plate"`
-	IncludeVIN          bool    `json:"include_vin"`
-	IncludeAccessories  bool    `json:"include_accessories"`
-	IncludeTyres        bool    `json:"include_tyres"`
-	CreatedAt           string  `json:"created_at"`
-	LastOpenedAt        *string `json:"last_opened_at"`
+	Token               string `json:"token"`
+	Path                string `json:"path"`
+	IncludeCosts        bool   `json:"include_costs"`
+	IncludeLicensePlate bool   `json:"include_license_plate"`
+	IncludeVIN          bool   `json:"include_vin"`
+	IncludeAccessories  bool   `json:"include_accessories"`
+	IncludeTyres        bool   `json:"include_tyres"`
+	// IncludeRepairDiagnosis only has an effect with IncludeRepairs (#152).
+	IncludeRepairs         bool    `json:"include_repairs"`
+	IncludeRepairDiagnosis bool    `json:"include_repair_diagnosis"`
+	IncludePhoto           bool    `json:"include_photo"`
+	CreatedAt              string  `json:"created_at"`
+	LastOpenedAt           *string `json:"last_opened_at"`
 }
 
 func toShareJSON(sh store.VehicleShare) shareJSON {
@@ -36,6 +40,7 @@ func toShareJSON(sh store.VehicleShare) shareJSON {
 		Token: sh.Token, Path: "/s/" + sh.Token, IncludeCosts: sh.IncludeCosts == 1,
 		IncludeLicensePlate: sh.IncludeLicensePlate == 1, IncludeVIN: sh.IncludeVin == 1,
 		IncludeAccessories: sh.IncludeAccessories == 1, IncludeTyres: sh.IncludeTyres == 1,
+		IncludeRepairs: sh.IncludeRepairs == 1, IncludeRepairDiagnosis: sh.IncludeRepairDiagnosis == 1, IncludePhoto: sh.IncludePhoto == 1,
 		CreatedAt: sh.CreatedAt, LastOpenedAt: strPtr(sh.LastOpenedAt),
 	}
 }
@@ -45,13 +50,14 @@ func toShareJSON(sh store.VehicleShare) shareJSON {
 func (v visibility) seesShare(opts vehicles.ShareOptions) bool {
 	return v.serviceLogs && v.reminders && (!opts.IncludeCosts || v.costs) &&
 		(!opts.IncludeVIN && !opts.IncludeLicensePlate || v.vehicleIDs) &&
-		(!opts.IncludeAccessories || v.accessories) && (!opts.IncludeTyres || v.tyres)
+		(!opts.IncludeAccessories || v.accessories) && (!opts.IncludeTyres || v.tyres) && (!opts.IncludeRepairs || v.repairs)
 }
 
 func shareOptions(sh store.VehicleShare) vehicles.ShareOptions {
 	return vehicles.ShareOptions{
 		IncludeCosts: sh.IncludeCosts == 1, IncludeLicensePlate: sh.IncludeLicensePlate == 1, IncludeVIN: sh.IncludeVin == 1,
 		IncludeAccessories: sh.IncludeAccessories == 1, IncludeTyres: sh.IncludeTyres == 1,
+		IncludeRepairs: sh.IncludeRepairs == 1, IncludeRepairDiagnosis: sh.IncludeRepairDiagnosis == 1, IncludePhoto: sh.IncludePhoto == 1,
 	}
 }
 
@@ -90,14 +96,21 @@ func (s *Server) putShare(w http.ResponseWriter, r *http.Request) error {
 		IncludeVIN          *bool `json:"include_vin"`
 		IncludeAccessories  *bool `json:"include_accessories"`
 		IncludeTyres        *bool `json:"include_tyres"`
+		// IncludeRepairDiagnosis is stored as given; it only has an effect
+		// while IncludeRepairs is on (#152).
+		IncludeRepairs         *bool `json:"include_repairs"`
+		IncludeRepairDiagnosis *bool `json:"include_repair_diagnosis"`
+		IncludePhoto           *bool `json:"include_photo"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	// Only who sees costs, VIN and plate, accessories, or tyres may publish them (#49, #104).
+	// Only who sees costs, VIN and plate, accessories, tyres, or repairs may
+	// publish them (#49, #104, #152).
 	v := visibilityOf(r.Context())
 	if (in.IncludeCosts != nil && !v.costs) || ((in.IncludeVIN != nil || in.IncludeLicensePlate != nil) && !v.vehicleIDs) ||
-		(in.IncludeAccessories != nil && !v.accessories) || (in.IncludeTyres != nil && !v.tyres) {
+		(in.IncludeAccessories != nil && !v.accessories) || (in.IncludeTyres != nil && !v.tyres) ||
+		((in.IncludeRepairs != nil || in.IncludeRepairDiagnosis != nil) && !v.repairs) {
 		return apperr.Forbidden("auth.forbidden")
 	}
 	// Omitted options keep their current value (off for a new link).
@@ -111,6 +124,8 @@ func (s *Server) putShare(w http.ResponseWriter, r *http.Request) error {
 	}{
 		{in.IncludeCosts, &opts.IncludeCosts}, {in.IncludeLicensePlate, &opts.IncludeLicensePlate}, {in.IncludeVIN, &opts.IncludeVIN},
 		{in.IncludeAccessories, &opts.IncludeAccessories}, {in.IncludeTyres, &opts.IncludeTyres},
+		{in.IncludeRepairs, &opts.IncludeRepairs}, {in.IncludeRepairDiagnosis, &opts.IncludeRepairDiagnosis},
+		{in.IncludePhoto, &opts.IncludePhoto},
 	} {
 		if o.in != nil {
 			*o.out = *o.in
@@ -218,6 +233,9 @@ type publicVehicleJSON struct {
 	// LicensePlate and VIN are null unless the owner included them.
 	LicensePlate *string `json:"license_plate"`
 	VIN          *string `json:"vin"`
+	// PhotoURL is null unless the owner included the photo and there is
+	// one that can be shown (#153).
+	PhotoURL *string `json:"photo_url"`
 }
 
 type publicReadingJSON struct {
@@ -323,6 +341,30 @@ type publicTyreSwapJSON struct {
 	Hours            *publicReadingJSON `json:"hours"`
 }
 
+// publicRepairPartJSON is a part of a shared repair project: never supplier, status or notes (#152).
+type publicRepairPartJSON struct {
+	Name                  string `json:"name"`
+	OEMPartNumber         string `json:"oem_part_number"`
+	AftermarketBrand      string `json:"aftermarket_brand"`
+	AftermarketPartNumber string `json:"aftermarket_part_number"`
+	Quantity              int64  `json:"quantity"`
+	UnitCostCents         *int64 `json:"unit_cost_cents"` // null unless the link includes costs
+}
+
+// publicRepairJSON is a completed repair project on a public link (#152): never
+// procedure notes, special tools, torque specs, work log, attachments or fault codes.
+type publicRepairJSON struct {
+	Title            string                 `json:"title"`
+	CompletedOn      string                 `json:"completed_on"`
+	OdometerKm       int64                  `json:"odometer_km"`
+	OdometerRecorded bool                   `json:"odometer_recorded"`
+	MeterReadings    []publicReadingJSON    `json:"meter_readings"`
+	Symptom          *string                `json:"symptom"`    // null unless include_repair_diagnosis
+	RootCause        *string                `json:"root_cause"` // null unless include_repair_diagnosis
+	Parts            []publicRepairPartJSON `json:"parts"`
+	PartsTotalCents  *int64                 `json:"parts_total_cents"` // null unless include_costs
+}
+
 type publicEntryJSON struct {
 	Label string `json:"label"`
 	Value string `json:"value"`
@@ -335,10 +377,12 @@ type publicBrandingJSON struct {
 
 type publicRecordJSON struct {
 	// VehicleID is only sent to signed-in users, for "Open in torq".
-	VehicleID   *int64               `json:"vehicle_id,omitempty"`
-	Vehicle     publicVehicleJSON    `json:"vehicle"`
-	ServiceLogs []publicServiceJSON  `json:"service_logs"`
-	Reminders   []publicReminderJSON `json:"reminders"`
+	VehicleID   *int64              `json:"vehicle_id,omitempty"`
+	Vehicle     publicVehicleJSON   `json:"vehicle"`
+	ServiceLogs []publicServiceJSON `json:"service_logs"`
+	// Repairs is empty unless the owner included them (#152).
+	Repairs   []publicRepairJSON   `json:"repairs"`
+	Reminders []publicReminderJSON `json:"reminders"`
 	// Accessories is empty unless the owner included them.
 	Accessories []publicAccessoryJSON `json:"accessories"`
 	// TyreSets and TyreSwaps are empty unless the owner included them.
@@ -372,19 +416,29 @@ func setShareHeaders(h http.Header) {
 	h.Set("Referrer-Policy", "no-referrer")
 }
 
-// getSharedRecord serves the public record of a link. Every failure is the
-// same 404 (FR-004); an IP that keeps failing is slowed down (FR-005).
-func (s *Server) getSharedRecord(w http.ResponseWriter, r *http.Request) error {
+// resolveSharedLink sets the share headers and resolves the link in the
+// request path. Every failure is the same 404 (FR-004); an IP that keeps
+// failing is slowed down (FR-005).
+func (s *Server) resolveSharedLink(w http.ResponseWriter, r *http.Request) (store.VehicleShare, error) {
 	setShareHeaders(w.Header())
 	key := "share:" + auth.ClientIP(r, s.Config.TrustedProxies)
 	if wait := s.shareThrottle.RetryAfter(key); wait > 0 {
-		return apperr.Throttled(int(math.Ceil(wait.Seconds())))
+		return store.VehicleShare{}, apperr.Throttled(int(math.Ceil(wait.Seconds())))
 	}
 	sh, err := s.vehicles.ResolveShare(r.Context(), r.PathValue("token"))
 	if err != nil {
 		if e, ok := apperr.As(err); ok && e.Status == http.StatusNotFound {
 			s.shareThrottle.Fail(key)
 		}
+		return store.VehicleShare{}, err
+	}
+	return sh, nil
+}
+
+// getSharedRecord serves the public record of a link.
+func (s *Server) getSharedRecord(w http.ResponseWriter, r *http.Request) error {
+	sh, err := s.resolveSharedLink(w, r)
+	if err != nil {
 		return err
 	}
 	rec, err := s.publicRecord(r, sh)
@@ -403,9 +457,11 @@ func (s *Server) getSharedRecord(w http.ResponseWriter, r *http.Request) error {
 }
 
 // publicHistory keeps only what a public link shows of a vehicle's history:
-// the same allow-list for the public page and its PDF. Never notes, repairs,
-// attachments, accessory costs or suppliers; costs, VIN, plate and
-// accessories only when the owner included them.
+// the same allow-list for the public page and its PDF. Never notes,
+// attachments, accessory costs or suppliers; costs, VIN, plate, accessories,
+// tyres and completed repairs only when the owner included them. Of a repair
+// only its title, completion, readings and parts; symptom and root cause only
+// with the diagnosis option (#152).
 func publicHistory(h reports.History, sh store.VehicleShare) reports.History {
 	out := reports.History{Schema: h.Schema, Instance: h.Instance, Vehicle: h.Vehicle, Specs: h.Specs,
 		Entries: h.Entries, Services: []reports.HistoryService{}, Repairs: []reports.HistoryRepair{},
@@ -443,6 +499,29 @@ func publicHistory(h reports.History, sh store.VehicleShare) reports.History {
 				Attachments: []reports.HistoryAttachment{}})
 		}
 	}
+	if sh.IncludeRepairs == 1 {
+		for _, rp := range h.Repairs {
+			p := reports.HistoryRepair{ID: rp.ID, Title: rp.Title, CompletedOn: rp.CompletedOn, OdometerKm: rp.OdometerKm,
+				OdometerRecorded: rp.OdometerRecorded, MeterReadings: rp.MeterReadings, FaultCodes: []string{},
+				TorqueSpecs: []reports.HistoryTorque{}, Parts: []reports.HistoryPart{}, WorkLog: []reports.HistoryWorkLogEntry{},
+				Attachments: []reports.HistoryAttachment{}}
+			if costs {
+				p.PartsTotal = rp.PartsTotal
+			}
+			if sh.IncludeRepairDiagnosis == 1 {
+				p.Symptom, p.RootCause = rp.Symptom, rp.RootCause
+			}
+			for _, pt := range rp.Parts {
+				pp := reports.HistoryPart{Name: pt.Name, OEMPartNumber: pt.OEMPartNumber, AftermarketBrand: pt.AftermarketBrand,
+					AftermarketPartNumber: pt.AftermarketPartNumber, Quantity: pt.Quantity}
+				if costs {
+					pp.UnitCostCents, pp.CostType = pt.UnitCostCents, pt.CostType
+				}
+				p.Parts = append(p.Parts, pp)
+			}
+			out.Repairs = append(out.Repairs, p)
+		}
+	}
 	if sh.IncludeTyres == 1 {
 		for _, ts := range h.TyreSets {
 			out.TyreSets = append(out.TyreSets, reports.HistoryTyreSet{
@@ -474,7 +553,8 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 	defaults := auth.DefaultsFromStore(settings)
 	loc := i18n.Locale{Lang: shareLang(r), DateFormat: defaults.DateFormat, NumberFormat: defaults.NumberFormat}
 	h, err := s.reports.History(ctx, sh.VehicleID, reports.ExportOptions{
-		IncludeCosts: sh.IncludeCosts == 1, IncludeNotes: false, OmitTyres: sh.IncludeTyres != 1, Locale: loc,
+		IncludeCosts: sh.IncludeCosts == 1, IncludeNotes: false, OmitRepairs: sh.IncludeRepairs != 1,
+		OmitTyres: sh.IncludeTyres != 1, Locale: loc,
 	})
 	if err != nil {
 		return publicRecordJSON{}, err
@@ -489,7 +569,7 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 			OdometerUnit: v.OdometerUnit, DisplacementUnit: v.DisplacementUnit, PowerUnit: v.PowerUnit,
 			HourMeters: []publicHourMeterJSON{},
 		},
-		ServiceLogs: []publicServiceJSON{}, Reminders: []publicReminderJSON{}, Accessories: []publicAccessoryJSON{},
+		ServiceLogs: []publicServiceJSON{}, Repairs: []publicRepairJSON{}, Reminders: []publicReminderJSON{}, Accessories: []publicAccessoryJSON{},
 		TyreSets: []publicTyreSetJSON{}, TyreSwaps: []publicTyreSwapJSON{},
 		Specs: h.Specs, SpecEntries: []publicEntryJSON{},
 		Formats: toFormatsJSON(defaults),
@@ -499,6 +579,16 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 	}
 	if sh.IncludeVin == 1 {
 		rec.Vehicle.VIN = v.VIN
+	}
+	if sh.IncludePhoto == 1 {
+		_, ok, err := s.vehiclePhoto(ctx, sh.VehicleID)
+		if err != nil {
+			return publicRecordJSON{}, err
+		}
+		if ok {
+			u := sharedPhotoURL(sh.Token)
+			rec.Vehicle.PhotoURL = &u
+		}
 	}
 	meterNames := map[int64]string{}
 	for _, m := range v.HourMeters {
@@ -528,6 +618,31 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 			out.ExtraCostCents, out.ExtraCostLabel, out.TotalCents = sv.ExtraCostCents, sv.ExtraCostLabel, sv.TotalCents
 		}
 		rec.ServiceLogs = append(rec.ServiceLogs, out)
+	}
+	// h.Repairs is already empty unless the link includes them (publicHistory).
+	for _, rp := range h.Repairs {
+		out := publicRepairJSON{
+			Title: rp.Title, CompletedOn: rp.CompletedOn, OdometerKm: rp.OdometerKm, OdometerRecorded: rp.OdometerRecorded,
+			MeterReadings: []publicReadingJSON{}, Parts: []publicRepairPartJSON{},
+		}
+		for _, m := range rp.MeterReadings {
+			out.MeterReadings = append(out.MeterReadings, publicReadingJSON{HourMeterID: m.HourMeterID, Hours: m.Hours})
+		}
+		if sh.IncludeRepairDiagnosis == 1 {
+			symptom, cause := rp.Symptom, rp.RootCause
+			out.Symptom, out.RootCause = &symptom, &cause
+		}
+		for _, pt := range rp.Parts {
+			out.Parts = append(out.Parts, publicRepairPartJSON{Name: pt.Name, OEMPartNumber: pt.OEMPartNumber,
+				AftermarketBrand: pt.AftermarketBrand, AftermarketPartNumber: pt.AftermarketPartNumber, Quantity: pt.Quantity})
+		}
+		if sh.IncludeCosts == 1 {
+			for i, pt := range rp.Parts {
+				out.Parts[i].UnitCostCents = pt.UnitCostCents
+			}
+			out.PartsTotalCents = rp.PartsTotal
+		}
+		rec.Repairs = append(rec.Repairs, out)
 	}
 	if sh.IncludeAccessories == 1 {
 		for _, a := range h.Accessories {

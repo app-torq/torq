@@ -47,6 +47,20 @@ type Image struct {
 // NewImage prepares a PNG or JPEG for embedding, scaling it down when it is
 // larger than the logo needs.
 func NewImage(data []byte) (*Image, error) {
+	return newImage(data, maxImageWidth, maxImageHeight)
+}
+
+// maxPhotoSide bounds a vehicle photo, printed at most 40 × 30 mm (#153).
+const maxPhotoSide = 800
+
+// NewPhoto prepares a vehicle photo for embedding, scaled to fit 800 × 800.
+// A small JPEG is embedded byte for byte, metadata included, so callers pass
+// only photos they have already re-encoded (attachments.CleanPhoto).
+func NewPhoto(data []byte) (*Image, error) {
+	return newImage(data, maxPhotoSide, maxPhotoSide)
+}
+
+func newImage(data []byte, maxW, maxH int) (*Image, error) {
 	switch {
 	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
 		cfg, err := png.DecodeConfig(bytes.NewReader(data))
@@ -60,7 +74,7 @@ func NewImage(data []byte) (*Image, error) {
 		if err != nil {
 			return nil, err
 		}
-		return fromImage(shrink(img)), nil
+		return fromImage(shrink(img, maxW, maxH)), nil
 	case bytes.HasPrefix(data, []byte{0xFF, 0xD8, 0xFF}):
 		cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
 		if err != nil {
@@ -69,7 +83,7 @@ func NewImage(data []byte) (*Image, error) {
 		if err := checkSize(cfg); err != nil {
 			return nil, err
 		}
-		if cfg.ColorModel != nil && cfg.Width <= maxImageWidth && cfg.Height <= maxImageHeight && isRGBorGray(data) {
+		if cfg.ColorModel != nil && cfg.Width <= maxW && cfg.Height <= maxH && isRGBorGray(data) {
 			return &Image{Width: cfg.Width, Height: cfg.Height, filter: "DCTDecode", data: data, gray: cfg.ColorModel == color.GrayModel}, nil
 		}
 		img, err := jpeg.Decode(bytes.NewReader(data))
@@ -77,7 +91,7 @@ func NewImage(data []byte) (*Image, error) {
 			return nil, err
 		}
 		var out bytes.Buffer
-		small := shrink(img)
+		small := shrink(img, maxW, maxH)
 		if err := jpeg.Encode(&out, small, &jpeg.Options{Quality: 90}); err != nil {
 			return nil, err
 		}
@@ -105,15 +119,15 @@ func isRGBorGray(data []byte) bool {
 	return false
 }
 
-// shrink scales img to fit maxImageWidth × maxImageHeight, keeping its
-// aspect ratio; smaller images are returned unchanged.
-func shrink(img image.Image) image.Image {
+// shrink scales img to fit maxW × maxH, keeping its aspect ratio; smaller
+// images are returned unchanged.
+func shrink(img image.Image, maxW, maxH int) image.Image {
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
-	if w <= maxImageWidth && h <= maxImageHeight {
+	if w <= maxW && h <= maxH {
 		return img
 	}
-	scale := min(float64(maxImageWidth)/float64(w), float64(maxImageHeight)/float64(h))
+	scale := min(float64(maxW)/float64(w), float64(maxH)/float64(h))
 	nw, nh := max(1, int(float64(w)*scale+0.5)), max(1, int(float64(h)*scale+0.5))
 	dst := image.NewNRGBA(image.Rect(0, 0, nw, nh))
 	draw.CatmullRom.Scale(dst, dst.Bounds(), img, b, draw.Src, nil)

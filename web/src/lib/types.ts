@@ -247,6 +247,12 @@ export interface Share {
   include_accessories: boolean
   /** Tyre sets and swap history are shown on the link (#104). */
   include_tyres: boolean
+  /** Completed repair projects are shown on the link, without notes or steps (#152). */
+  include_repairs: boolean
+  /** Repair projects show their symptom and root cause; only while include_repairs is on (#152). */
+  include_repair_diagnosis: boolean
+  /** The vehicle photo is shown on the link (#153). */
+  include_photo: boolean
   created_at: string
   last_opened_at: string | null
 }
@@ -286,6 +292,8 @@ export interface PublicVehicleRecord {
     hour_meters: HourMeter[]
     license_plate: string | null
     vin: string | null
+    /** Same-origin address of the shared photo (JPEG); null when not shared or there is none (#153). */
+    photo_url: string | null
   }
   /** Empty unless the owner included accessories. */
   accessories: {
@@ -323,6 +331,8 @@ export interface PublicVehicleRecord {
     extra_cost_label: string
     total_cents: number | null
   }[]
+  /** Completed repair projects; empty unless the owner included them (#152). */
+  repairs: PublicRepair[]
   reminders: {
     name: string
     state: 'upcoming' | 'due_soon' | 'overdue'
@@ -1309,6 +1319,32 @@ export interface HistoryTyreSwap {
   odometer_km: number | null
   meter_readings: MeterReading[]
   notes?: string
+}
+
+/** A completed repair project on a share link (#152). */
+export interface PublicRepair {
+  title: string
+  completed_on: string
+  odometer_km: number
+  odometer_recorded: boolean
+  meter_readings: MeterReading[]
+  /** Null unless the owner included symptom and cause. */
+  symptom: string | null
+  /** Null unless the owner included symptom and cause. */
+  root_cause: string | null
+  parts: PublicRepairPart[]
+  /** Null unless the owner included costs. */
+  parts_total_cents: number | null
+}
+
+export interface PublicRepairPart {
+  name: string
+  oem_part_number: string
+  aftermarket_brand: string
+  aftermarket_part_number: string
+  quantity: number
+  /** Null unless the owner included costs. */
+  unit_cost_cents: number | null
 }
 
 export interface PublicTyreTread {

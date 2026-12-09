@@ -626,17 +626,20 @@ type VehicleAccess struct {
 }
 
 type VehicleShare struct {
-	VehicleID           int64
-	Token               string
-	TokenSha256         []byte
-	IncludeCosts        int64
-	IncludeLicensePlate int64
-	IncludeVin          int64
-	CreatedBy           sql.NullInt64
-	CreatedAt           string
-	LastOpenedAt        sql.NullString
-	IncludeAccessories  int64
-	IncludeTyres        int64
+	VehicleID              int64
+	Token                  string
+	TokenSha256            []byte
+	IncludeCosts           int64
+	IncludeLicensePlate    int64
+	IncludeVin             int64
+	CreatedBy              sql.NullInt64
+	CreatedAt              string
+	LastOpenedAt           sql.NullString
+	IncludeAccessories     int64
+	IncludeTyres           int64
+	IncludeRepairs         int64
+	IncludeRepairDiagnosis int64
+	IncludePhoto           int64
 }
 
 type VehicleSpec struct {
