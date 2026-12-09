@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.1](https://github.com/app-torq/torq/compare/v1.33.0...v1.33.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* accept QR pairing claims without the X-Torq-Request header ([#157](https://github.com/app-torq/torq/issues/157)) ([#158](https://github.com/app-torq/torq/issues/158)) ([7933924](https://github.com/app-torq/torq/commit/7933924e9c6a46db4026dce14a08d0d54362adc0))
+
 ## [1.33.0](https://github.com/app-torq/torq/compare/v1.32.0...v1.33.0) (2026-12-09)
 
 
