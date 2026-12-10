@@ -10,18 +10,27 @@ import (
 // vehicles they see (#49). Responses leave hidden values out here, so hiding
 // never depends on the app: values that can be null become null, numbers
 // that can't become 0, texts "" and lists empty.
+//
+// An API token additionally sees only what its scopes cover: reminders need
+// reminders:read, a vehicle's identifiers and technical data vehicles:read.
 type visibility struct {
 	costs, notes, attachments, vehicleIDs, reminders, repairs, serviceLogs, reports, accessories, tyres bool
+	// vehicleDetails is off for API tokens without vehicles:read.
+	vehicleDetails bool
 }
 
-// visibilityOf reads the role from the request context. Without a signed-in
-// user (public routes) nothing is hidden here; those build their own records.
+// visibilityOf reads the role and any API token scopes from the request
+// context. Without a signed-in user (public routes) nothing is hidden here;
+// those build their own records.
 func visibilityOf(ctx context.Context) visibility {
 	u, ok := auth.UserFrom(ctx)
 	if !ok {
-		return visibility{true, true, true, true, true, true, true, true, true, true}
+		return visibility{true, true, true, true, true, true, true, true, true, true, true}
 	}
-	return visibilityFor(u.Access)
+	v := visibilityFor(u.Access)
+	v.reminders = v.reminders && tokenAllows(ctx, auth.ScopeRemindersRead)
+	v.vehicleDetails = tokenAllows(ctx, auth.ScopeVehiclesRead)
+	return v
 }
 
 // visibilityFor is visibilityOf for a known access.
@@ -31,6 +40,7 @@ func visibilityFor(a auth.Access) visibility {
 		vehicleIDs: a.Can(auth.PermVehicleIDsView), reminders: a.Can(auth.PermRemindersView), repairs: a.Can(auth.PermRepairsView),
 		serviceLogs: a.Can(auth.PermServiceLogsView), reports: a.Can(auth.PermReportsView),
 		accessories: a.Can(auth.PermAccessoriesView), tyres: a.Can(auth.PermTyresView),
+		vehicleDetails: true,
 	}
 }
 
@@ -131,6 +141,12 @@ func (v visibility) vehicle(j *vehicleJSON) {
 	}
 	if !v.reminders {
 		j.ReminderCounts = reminderCounts{}
+	}
+	if !v.vehicleDetails {
+		j.VIN, j.LicensePlate, j.HSN, j.TSN, j.ModelYear = nil, nil, nil, nil, nil
+		j.DisplacementCC, j.DisplacementUnit, j.PowerKW, j.PowerW, j.PowerUnit, j.FuelType = nil, nil, nil, nil, nil, nil
+		j.AvatarURL, j.SharedBy = nil, nil
+		j.ChassisCode, j.EngineCode = "", ""
 	}
 }
 

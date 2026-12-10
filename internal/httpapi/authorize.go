@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/app-torq/torq/internal/apperr"
@@ -15,6 +16,10 @@ const sessionCookie = "torq_session"
 
 // viaBearerKey marks a request whose session came from a bearer token.
 type viaBearerKey struct{}
+
+// tokenScopesKey holds the scopes of the API token that authenticated the
+// request; requests signed in with a session don't carry it.
+type tokenScopesKey struct{}
 
 // authorize resolves the session or scoped API token from a bearer token or
 // the session cookie and enforces the route's access level, token scope,
@@ -56,6 +61,7 @@ func (s *Server) authorize(r *http.Request, a access) (*http.Request, error) {
 		}
 		ctx := auth.WithUser(r.Context(), user, 0)
 		ctx = context.WithValue(ctx, viaBearerKey{}, true)
+		ctx = context.WithValue(ctx, tokenScopesKey{}, tok.Scopes)
 		return r.WithContext(ctx), nil
 	}
 	user, sessionID, err := s.sessions.Lookup(r.Context(), raw, auth.ClientIP(r, s.Config.TrustedProxies))
@@ -113,6 +119,13 @@ func bearerToken(r *http.Request) (string, bool) {
 func viaBearer(r *http.Request) bool {
 	v, _ := r.Context().Value(viaBearerKey{}).(bool)
 	return v
+}
+
+// tokenAllows reports whether the request may see what scope covers: always
+// for sessions, and for API tokens only when the token grants the scope.
+func tokenAllows(ctx context.Context, scope auth.TokenScope) bool {
+	scopes, ok := ctx.Value(tokenScopesKey{}).([]auth.TokenScope)
+	return !ok || slices.Contains(scopes, scope)
 }
 
 // secureCookies reports whether the session cookie gets the Secure flag. It

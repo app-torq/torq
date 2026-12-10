@@ -546,3 +546,140 @@ func TestAPITokensLockedInDemo(t *testing.T) {
 		}
 	}
 }
+
+// TestAPITokenAnswersFollowScopes checks that answers to API tokens leave out
+// reminders and vehicle details the token's scopes don't cover.
+func TestAPITokenAnswersFollowScopes(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+
+	var veh struct {
+		Vehicle struct {
+			ID int64 `json:"id"`
+		} `json:"vehicle"`
+	}
+	adm.call(http.MethodPost, "/vehicles", map[string]any{
+		"make": "BMW", "model": "E46", "current_odometer_km": 100000, "vin": "WBA12345678901234",
+		"license_plate": "B-XY 123", "hsn": "0005", "tsn": "ABC", "engine_code": "M54B30", "chassis_code": "E46", "model_year": 2003,
+	}, http.StatusCreated, &veh)
+	vid := itoa(veh.Vehicle.ID)
+	var hm struct {
+		HourMeter struct {
+			ID int64 `json:"id"`
+		} `json:"hour_meter"`
+	}
+	adm.call(http.MethodPost, "/vehicles/"+vid+"/hour-meters", map[string]any{"name": "Engine", "hours": 10}, http.StatusCreated, &hm)
+	adm.call(http.MethodPost, "/reminders", map[string]any{
+		"vehicle_id": veh.Vehicle.ID, "title": "Oil change", "interval_km": 10000, "start_odometer_km": 90000,
+	}, http.StatusCreated, nil)
+
+	type vehicleOut struct {
+		Make              string  `json:"make"`
+		Model             string  `json:"model"`
+		VIN               *string `json:"vin"`
+		LicensePlate      *string `json:"license_plate"`
+		HSN               *string `json:"hsn"`
+		TSN               *string `json:"tsn"`
+		ModelYear         *int64  `json:"model_year"`
+		EngineCode        string  `json:"engine_code"`
+		ChassisCode       string  `json:"chassis_code"`
+		CurrentOdometerKm int64   `json:"current_odometer_km"`
+		HourMeters        []struct {
+			ID int64 `json:"id"`
+		} `json:"hour_meters"`
+		ReminderCounts reminderCounts `json:"reminder_counts"`
+	}
+	type answer struct {
+		Vehicle   vehicleOut        `json:"vehicle"`
+		Reminders []json.RawMessage `json:"reminders"`
+	}
+	hidden := func(t *testing.T, v vehicleOut) {
+		t.Helper()
+		if v.VIN != nil || v.LicensePlate != nil || v.HSN != nil || v.TSN != nil || v.ModelYear != nil || v.EngineCode != "" || v.ChassisCode != "" {
+			t.Fatalf("vehicle details not hidden: %+v", v)
+		}
+		if v.Make != "BMW" || v.Model != "E46" || v.CurrentOdometerKm == 0 || len(v.HourMeters) != 1 {
+			t.Fatalf("kept fields missing: %+v", v)
+		}
+	}
+	shown := func(t *testing.T, v vehicleOut) {
+		t.Helper()
+		if v.VIN == nil || *v.VIN != "WBA12345678901234" || v.LicensePlate == nil || v.HSN == nil || v.EngineCode != "M54B30" {
+			t.Fatalf("vehicle details hidden: %+v", v)
+		}
+	}
+	token := func(scopes ...string) *client {
+		tok := createTestAPIToken(t, adm, map[string]any{"name": strings.Join(scopes, " "), "scopes": scopes})
+		return &client{e: e, token: tok.Token}
+	}
+
+	// Only readings:write: no reminders, no vehicle details.
+	writer := token("readings:write")
+	var out answer
+	writer.call(http.MethodPost, "/vehicles/"+vid+"/odometer", map[string]any{"odometer_km": 101000}, http.StatusOK, &out)
+	if out.Reminders == nil || len(out.Reminders) != 0 || out.Vehicle.ReminderCounts != (reminderCounts{}) {
+		t.Fatalf("readings:write odometer: reminders %d, counts %+v", len(out.Reminders), out.Vehicle.ReminderCounts)
+	}
+	hidden(t, out.Vehicle)
+	out = answer{}
+	writer.call(http.MethodPost, "/hour-meters/"+itoa(hm.HourMeter.ID)+"/readings", map[string]any{"hours": 12}, http.StatusOK, &out)
+	if out.Reminders == nil || len(out.Reminders) != 0 || out.Vehicle.ReminderCounts != (reminderCounts{}) {
+		t.Fatalf("readings:write hours: reminders %d, counts %+v", len(out.Reminders), out.Vehicle.ReminderCounts)
+	}
+	hidden(t, out.Vehicle)
+
+	// All three scopes: everything as before.
+	full := token("readings:write", "reminders:read", "vehicles:read")
+	out = answer{}
+	full.call(http.MethodPost, "/vehicles/"+vid+"/odometer", map[string]any{"odometer_km": 101500}, http.StatusOK, &out)
+	if len(out.Reminders) != 1 || out.Vehicle.ReminderCounts.Overdue != 1 {
+		t.Fatalf("full odometer: reminders %d, counts %+v", len(out.Reminders), out.Vehicle.ReminderCounts)
+	}
+	shown(t, out.Vehicle)
+	out = answer{}
+	full.call(http.MethodPost, "/hour-meters/"+itoa(hm.HourMeter.ID)+"/readings", map[string]any{"hours": 13}, http.StatusOK, &out)
+	if len(out.Reminders) != 1 {
+		t.Fatalf("full hours: reminders %d", len(out.Reminders))
+	}
+	shown(t, out.Vehicle)
+
+	// vehicles:read without reminders:read: details, but no reminder counts.
+	var list struct {
+		Items []vehicleOut `json:"items"`
+	}
+	var one struct {
+		Vehicle vehicleOut `json:"vehicle"`
+	}
+	reader := token("vehicles:read")
+	reader.call(http.MethodGet, "/vehicles", nil, http.StatusOK, &list)
+	if len(list.Items) != 1 || list.Items[0].ReminderCounts != (reminderCounts{}) {
+		t.Fatalf("vehicles:read list: %+v", list.Items)
+	}
+	shown(t, list.Items[0])
+	reader.call(http.MethodGet, "/vehicles/"+vid, nil, http.StatusOK, &one)
+	if one.Vehicle.ReminderCounts != (reminderCounts{}) {
+		t.Fatalf("vehicles:read get: counts %+v", one.Vehicle.ReminderCounts)
+	}
+	shown(t, one.Vehicle)
+
+	// vehicles:read with reminders:read: counts too.
+	both := token("vehicles:read", "reminders:read")
+	list.Items = nil
+	both.call(http.MethodGet, "/vehicles", nil, http.StatusOK, &list)
+	if len(list.Items) != 1 || list.Items[0].ReminderCounts.Overdue != 1 {
+		t.Fatalf("vehicles+reminders list: %+v", list.Items)
+	}
+	one.Vehicle = vehicleOut{}
+	both.call(http.MethodGet, "/vehicles/"+vid, nil, http.StatusOK, &one)
+	if one.Vehicle.ReminderCounts.Overdue != 1 {
+		t.Fatalf("vehicles+reminders get: counts %+v", one.Vehicle.ReminderCounts)
+	}
+
+	// A session sees everything.
+	out = answer{}
+	adm.call(http.MethodPost, "/vehicles/"+vid+"/odometer", map[string]any{"odometer_km": 102000}, http.StatusOK, &out)
+	if len(out.Reminders) != 1 || out.Vehicle.ReminderCounts.Overdue != 1 {
+		t.Fatalf("session odometer: reminders %d, counts %+v", len(out.Reminders), out.Vehicle.ReminderCounts)
+	}
+	shown(t, out.Vehicle)
+}

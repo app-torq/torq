@@ -657,6 +657,12 @@ corrected or deleted.
     - `vehicles:read`: `GET /vehicles`, `GET /vehicles/{id}`, `GET /vehicles/{id}/odometer-readings`, `GET /hour-meters/{id}/readings`
   - Every token is bounded by its scopes, its vehicle selection (`all_vehicles` or explicit `vehicle_ids`), optional
     `expires_at`, and the owning user's current role permissions, vehicle visibility, enabled state, and MFA setup state.
+  - Answers contain only what the token's scopes cover. Without `reminders:read`, `reminders` in the answer to a
+    reading is empty and `reminder_counts` is zero. Without `vehicles:read`, the vehicle in the answer to a reading
+    keeps only `id`, `vehicle_type`, `make`, `model`, `archived`, `current_odometer_km`, `has_odometer`, `hour_meters`,
+    `odometer_unit`, `permissions` and the timestamps; its identifiers and technical data (`vin`, `license_plate`,
+    `hsn`, `tsn`, `model_year`, displacement, power, `fuel_type`, `avatar_url`, `shared_by`) are null and
+    `chassis_code`/`engine_code` are `""`.
 
 ### Accessories across the garage (API level 29)
 

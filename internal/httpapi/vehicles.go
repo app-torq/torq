@@ -62,6 +62,8 @@ type vehicleExtras struct {
 	meters  map[int64][]store.HourMeter
 	access  auth.Access
 	sharers map[int64]string
+	// vis is what the caller sees, including any API token scopes.
+	vis visibility
 }
 
 func (s *Server) toVehicleJSON(v store.Vehicle, x vehicleExtras) vehicleJSON {
@@ -80,15 +82,17 @@ func (s *Server) toVehicleJSON(v store.Vehicle, x vehicleExtras) vehicleJSON {
 	if name, ok := x.sharers[v.ID]; ok {
 		out.SharedBy = &sharedByJSON{DisplayName: name}
 	}
-	visibilityFor(x.access).vehicle(&out)
+	x.vis.vehicle(&out)
 	return out
 }
 
 // loadVehicleExtras loads reminder counts and avatar URLs for vehicle cards.
 func (s *Server) loadVehicleExtras(ctx context.Context) (vehicleExtras, error) {
 	x := vehicleExtras{counts: map[int64]reminderCounts{}, avatar: map[int64]string{}, sharers: map[int64]string{}}
+	x.vis = visibilityFor(x.access)
 	if u, ok := auth.UserFrom(ctx); ok {
 		x.access = u.Access
+		x.vis = visibilityOf(ctx)
 		for id := range u.Access.Received {
 			name, ok, err := s.roles.VehicleSharer(ctx, u.ID, id)
 			if err != nil {
@@ -99,13 +103,16 @@ func (s *Server) loadVehicleExtras(ctx context.Context) (vehicleExtras, error) {
 			}
 		}
 	}
-	counts, err := s.reminders.CountsByVehicle(ctx)
-	if err != nil {
-		return x, err
+	if x.vis.reminders {
+		counts, err := s.reminders.CountsByVehicle(ctx)
+		if err != nil {
+			return x, err
+		}
+		for id, c := range counts {
+			x.counts[id] = reminderCounts{DueSoon: c[0], Overdue: c[1]}
+		}
 	}
-	for id, c := range counts {
-		x.counts[id] = reminderCounts{DueSoon: c[0], Overdue: c[1]}
-	}
+	var err error
 	if x.avatar, err = s.vehicleAvatars(ctx); err != nil {
 		return x, err
 	}

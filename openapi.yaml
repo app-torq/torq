@@ -2788,6 +2788,7 @@ paths:
     post:
       operationId: quickUpdateOdometer
       summary: Record an odometer reading
+      description: "With an API token, reminders is empty and vehicle.reminder_counts is zero unless the token has reminders:read, and without vehicles:read the vehicle's identifiers and technical data are null or \"\" (only id, vehicle_type, make, model, archived, current_odometer_km, has_odometer, hour_meters, odometer_unit, permissions and the timestamps are kept)."
       x-torq-access: member
       x-torq-permission: vehicles.edit
       x-torq-token-scope: readings:write
@@ -3032,7 +3033,7 @@ paths:
     post:
       operationId: quickUpdateHours
       summary: Record an hour meter reading
-      description: Same rules as the odometer quick update. A lower value or a jump of more than double the current value or more than 5,000 h needs the matching confirm flag.
+      description: "Same rules as the odometer quick update. A lower value or a jump of more than double the current value or more than 5,000 h needs the matching confirm flag. With an API token, reminders is empty and vehicle.reminder_counts is zero unless the token has reminders:read, and without vehicles:read the vehicle's identifiers and technical data are null or \"\" (only id, vehicle_type, make, model, archived, current_odometer_km, has_odometer, hour_meters, odometer_unit, permissions and the timestamps are kept)."
       x-torq-access: member
       x-torq-permission: vehicles.edit
       x-torq-token-scope: readings:write
@@ -12419,6 +12420,7 @@ components:
           description: "Empty for a pending invitation (see invitation)."
     Vehicle:
       type: object
+      description: "With an API token without vehicles:read (for example in the answer to a reading), vin, license_plate, hsn, tsn, model_year, displacement_cc, displacement_unit, power_kw, power_w, power_unit, fuel_type, avatar_url and shared_by are null and chassis_code and engine_code \"\"."
       required:
         - archived
         - avatar_url
@@ -12537,6 +12539,7 @@ components:
           description: "kw, ps or hp: the unit this vehicle's power is shown in. Null means the user's power_unit."
         reminder_counts:
           $ref: "#/components/schemas/ReminderCounts"
+          description: "Zero for viewers who may not see reminders and for API tokens without reminders:read."
         tsn:
           type:
             - string
