@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.33.2](https://github.com/app-torq/torq/compare/v1.33.1...v1.33.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* count second-factor attempts before checking them ([9e46d2f](https://github.com/app-torq/torq/commit/9e46d2f55d6283129e9398d93697087fb8cb9edb))
+* count wrong current passwords towards the sign-in limits ([7e23253](https://github.com/app-torq/torq/commit/7e232530c08e5e83cf25ffca731266d3e4049396))
+* keep API token answers within the token's scopes ([20190eb](https://github.com/app-torq/torq/commit/20190eb0926f02752e5fd3d90703530a0ca2ebff))
+* limit spec and service-plan auto-fill lookups ([050adf3](https://github.com/app-torq/torq/commit/050adf34f9a9352e1e9a509320fa1d71e1d548cd))
+* send reminder and digest emails only to confirmed addresses ([cfaab29](https://github.com/app-torq/torq/commit/cfaab2936cc2d6ea5d0507f68665fcd13d40a94d))
+
 ## [1.33.1](https://github.com/app-torq/torq/compare/v1.33.0...v1.33.1) (2026-12-09)
 
 
