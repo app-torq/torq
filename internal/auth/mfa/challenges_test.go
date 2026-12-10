@@ -2,6 +2,8 @@ package mfa
 
 import (
 	"errors"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -22,16 +24,17 @@ func TestStore(t *testing.T) {
 	if v, ok := s.Get(id); !ok || v != 42 {
 		t.Fatalf("get %d %v", v, ok)
 	}
-	for want := ChallengeAttempts - 1; want > 0; want-- {
-		if left := s.Fail(id); left != want {
-			t.Fatalf("left %d, want %d", left, want)
+	for want := ChallengeAttempts - 1; want >= 0; want-- {
+		if v, left, ok := s.Reserve(id); !ok || v != 42 || left != want {
+			t.Fatalf("reserve %d %d %v, want %d left", v, left, ok, want)
 		}
 	}
-	if s.Fail(id) != 0 {
+	if _, _, ok := s.Reserve(id); ok {
 		t.Fatal("still attempts after the last")
 	}
-	if _, ok := s.Get(id); ok {
-		t.Fatal("usable after too many failures")
+	// The last answer in flight can still use the challenge.
+	if v, ok := s.Take(id); !ok || v != 42 {
+		t.Fatalf("take after the last attempt %d %v", v, ok)
 	}
 
 	id = put(t, s, 7)
@@ -47,11 +50,37 @@ func TestStore(t *testing.T) {
 	if _, ok := s.Get(id); ok {
 		t.Fatal("usable after it expired")
 	}
-	if s.Fail(id) != 0 {
-		t.Fatal("expired value took a failure")
+	if _, _, ok := s.Reserve(id); ok {
+		t.Fatal("expired value took an attempt")
 	}
 	if a, b := put(t, s, 1), put(t, s, 1); a == b {
 		t.Fatal("ids repeat")
+	}
+}
+
+// TestStoreReserveConcurrently: concurrent answers to one challenge get no
+// more attempts than it has, and the last one can still take it.
+func TestStoreReserveConcurrently(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	s := NewStore[int](func() time.Time { return now })
+	id := put(t, s, 42)
+	var reserved atomic.Int32
+	var wg sync.WaitGroup
+	for range 50 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, _, ok := s.Reserve(id); ok {
+				reserved.Add(1)
+			}
+		}()
+	}
+	wg.Wait()
+	if n := reserved.Load(); n != ChallengeAttempts {
+		t.Fatalf("%d reservations, want %d", n, ChallengeAttempts)
+	}
+	if v, ok := s.Take(id); !ok || v != 42 {
+		t.Fatalf("take %d %v", v, ok)
 	}
 }
 

@@ -63,6 +63,12 @@ func (s *Server) putSharedWith(w http.ResponseWriter, r *http.Request) error {
 	}
 	me := currentUser(r)
 	key := strconv.FormatInt(me.ID, 10)
+	// One attempt per user at a time, so a burst can't pass the throttle
+	// together before any of it has been refused.
+	if !s.sharingGate.Enter(key) {
+		return apperr.Throttled(1)
+	}
+	defer s.sharingGate.Leave(key)
 	if wait := s.sharingThrottle.RetryAfter(key); wait > 0 {
 		return apperr.Throttled(int(math.Ceil(wait.Seconds())))
 	}

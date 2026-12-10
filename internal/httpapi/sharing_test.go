@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/app-torq/torq/internal/auth"
@@ -348,5 +349,36 @@ func TestShareFromRolesThatSeeAllVehicles(t *testing.T) {
 	eva.call(http.MethodGet, sharedWith(g.b), nil, http.StatusOK, &list)
 	if len(list.Items) != 1 || list.Items[0].Username != "kai" {
 		t.Fatalf("eva's shares %+v", list.Items)
+	}
+}
+
+// TestSharingGateLimitsConcurrentAttempts: a burst of concurrent attempts to
+// share with unknown users can't pass the throttle together.
+func TestSharingGateLimitsConcurrentAttempts(t *testing.T) {
+	g := newSharingGarage(t)
+	const n = 20
+	statuses := make([]int, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c := &client{e: g.e, ip: g.olga.ip, cookie: g.olga.cookie}
+			statuses[i] = c.do(http.MethodPut, sharedWith(g.a), map[string]any{"username": "ghost" + itoa(int64(i)), "level": "view"}).Code
+		}()
+	}
+	wg.Wait()
+	refused := 0
+	for _, status := range statuses {
+		switch status {
+		case http.StatusUnprocessableEntity:
+			refused++
+		case http.StatusTooManyRequests:
+		default:
+			t.Fatalf("status %d in %v", status, statuses)
+		}
+	}
+	if refused > 10+1 {
+		t.Fatalf("%d attempts reached the sharing check: %v", refused, statuses)
 	}
 }

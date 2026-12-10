@@ -111,21 +111,21 @@ func (s *Store[T]) Take(id string) (T, bool) {
 	return e.value, true
 }
 
-// Fail counts a wrong answer and returns how many are left; at zero the id is
-// gone.
-func (s *Store[T]) Fail(id string) int {
+// Reserve uses up one attempt of id before its answer is checked and returns
+// the value and the attempts left after this one. It refuses a missing or
+// expired id and one without attempts left, so concurrent answers can't test
+// more than ChallengeAttempts codes. An id at zero stays until it expires, so
+// the answer in flight can still Take it when it is right.
+func (s *Store[T]) Reserve(id string) (T, int, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	e, ok := s.get(id)
-	if !ok {
-		return 0
+	if !ok || e.attempts <= 0 {
+		var zero T
+		return zero, 0, false
 	}
 	e.attempts--
-	if e.attempts <= 0 {
-		delete(s.items, id)
-		return 0
-	}
-	return e.attempts
+	return e.value, e.attempts, true
 }
 
 // sweep drops expired values. It runs at most every tenth of the lifetime

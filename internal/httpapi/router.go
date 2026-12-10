@@ -133,6 +133,8 @@ type Server struct {
 	// sharingThrottle slows down a user whose attempts to share a vehicle
 	// keep being refused, so usernames can't be guessed in bulk (#50).
 	sharingThrottle *auth.Throttle
+	// sharingGate lets each user run one sharing attempt at a time.
+	sharingGate *auth.Gate
 	// tokens issues reset and confirmation links; reset holds their limits
 	// and resetJobs tracks reset requests still being processed (#60).
 	tokens *auth.AccountTokens
@@ -206,6 +208,7 @@ func NewServer(d Deps) *Server {
 	s.loginGate = auth.NewGate(loginsPerIP)
 	s.shareThrottle = auth.NewThrottle(d.Clock.Now, 10)
 	s.sharingThrottle = auth.NewThrottle(d.Clock.Now, 10)
+	s.sharingGate = auth.NewGate(1)
 	s.tokens = &auth.AccountTokens{DB: d.DB, Clock: d.Clock}
 	s.reset = newResetLimits(d.Clock.Now)
 	s.invites = auth.NewRateLimit(d.Clock.Now, invitesPerHour, inviteWindow)

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -529,4 +530,79 @@ func TestPasskeySignInStartsAreLimited(t *testing.T) {
 	e.clientFrom("198.51.100.51").call(http.MethodPost, "/auth/passkey/options", nil, http.StatusOK, nil)
 	e.clock.Advance(passkeyStartWindow)
 	c.call(http.MethodPost, "/auth/passkey/options", nil, http.StatusOK, nil)
+}
+
+// TestMFAChallengeConcurrentAnswers: answers sent at once to one challenge
+// from many addresses check no more codes than the challenge allows.
+func TestMFAChallengeConcurrentAnswers(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+	setUpTOTP(t, e, adm)
+	id, _ := challenge(t, e, "marek", nil)
+	for range 50 - mfa.ChallengeAttempts - 1 {
+		e.srv.userThrottle.Fail("user:marek")
+	}
+	const n = 20
+	codes := make([]string, n)
+	statuses := make([]int, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c := e.clientFrom("198.51.100." + itoa(int64(100+i)))
+			rec := c.do(http.MethodPost, "/auth/mfa", map[string]any{"challenge": id, "code": "111111"})
+			var out mfaError
+			_ = json.Unmarshal(rec.Body.Bytes(), &out)
+			statuses[i], codes[i] = rec.Code, out.Error.Code
+		}()
+	}
+	wg.Wait()
+	invalid := 0
+	for i, code := range codes {
+		switch {
+		case statuses[i] == http.StatusUnauthorized && code == "auth.mfa_invalid":
+			invalid++
+		case statuses[i] == http.StatusUnauthorized && code == "auth.mfa_challenge_expired":
+		case statuses[i] == http.StatusTooManyRequests && code == "auth.throttled":
+		default:
+			t.Fatalf("answer %d: %d %s in %v", i, statuses[i], code, codes)
+		}
+	}
+	if invalid > mfa.ChallengeAttempts-1 {
+		t.Fatalf("%d answers told to try again: %v", invalid, codes)
+	}
+	// Every checked wrong code counts against the account, which was one
+	// more than the challenge allows away from being blocked.
+	if e.srv.userThrottle.RetryAfter("user:marek") > 0 {
+		t.Fatalf("more than %d codes checked against one challenge: %v", mfa.ChallengeAttempts, codes)
+	}
+}
+
+// TestMFAChallengeAfterDemotion: with local sign-in limited to
+// administrators, an administrator demoted between the password and the
+// second factor gets no session.
+func TestMFAChallengeAfterDemotion(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+	adm.call(http.MethodPost, "/users", map[string]any{
+		"username": "chef", "display_name": "Chef", "password": testPassword, "role": "admin",
+	}, http.StatusCreated, nil)
+	secret, _ := setUpTOTP(t, e, adm)
+	var me meResp
+	adm.call(http.MethodGet, "/auth/me", nil, http.StatusOK, &me)
+	e.srv.Config.LocalSignInAdminsOnly = true
+	chef := e.login("chef", testPassword)
+
+	e.clock.Advance(30 * time.Second)
+	id, _ := challenge(t, e, "marek", nil)
+	chef.call(http.MethodPatch, "/users/"+itoa(me.User.ID), map[string]any{"role": "member"}, http.StatusOK, nil)
+	c := e.client()
+	code := mfa.CodeAt(secret, mfa.Step(e.clock.Now()))
+	if got := c.errorCode(http.MethodPost, "/auth/mfa", map[string]any{"challenge": id, "code": code}, http.StatusUnauthorized); got != "auth.invalid_credentials" {
+		t.Fatalf("demoted user: %q", got)
+	}
+	if c.cookie != nil {
+		t.Fatal("demoted user got a session")
+	}
 }

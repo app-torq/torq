@@ -49,6 +49,10 @@ func (s *Server) finishSignIn(w http.ResponseWriter, r *http.Request, user auth.
 	if user.Disabled {
 		return &apperr.Error{Status: http.StatusUnauthorized, Code: "auth.invalid_credentials"}
 	}
+	// The user may have lost the administrator role since the password.
+	if s.Config.LocalSignInAdminsOnly && !user.IsAdmin() {
+		return &apperr.Error{Status: http.StatusUnauthorized, Code: "auth.invalid_credentials"}
+	}
 	token, err := s.startSession(w, r, user.ID, in)
 	if err != nil {
 		return err
@@ -90,6 +94,16 @@ func (s *Server) completeMFA(w http.ResponseWriter, r *http.Request) error {
 	if wait := max(s.throttle.RetryAfter(ipKeys...), s.userThrottle.RetryAfter(userKeys...)); wait > 0 {
 		return apperr.Throttled(int(math.Ceil(wait.Seconds())))
 	}
+	if !s.loginGate.Enter(ipKeys[0]) {
+		return apperr.Throttled(1)
+	}
+	defer s.loginGate.Leave(ipKeys[0])
+	// The attempt counts before the answer is checked, so concurrent answers
+	// can't test more codes than the challenge allows.
+	ch, left, ok := s.mfa.Challenges.Reserve(in.Challenge)
+	if !ok {
+		return mfa.ChallengeExpired()
+	}
 	var passed bool
 	switch {
 	case in.Code != "" && slices.Contains(ch.Methods, mfa.MethodTOTP):
@@ -105,8 +119,8 @@ func (s *Server) completeMFA(w http.ResponseWriter, r *http.Request) error {
 	if !passed {
 		s.throttle.Fail(ipKeys...)
 		s.userThrottle.Fail(userKeys...)
-		left := s.mfa.Challenges.Fail(in.Challenge)
 		if left == 0 {
+			s.mfa.Challenges.Take(in.Challenge)
 			return mfa.ChallengeExpired()
 		}
 		return &apperr.Error{Status: http.StatusUnauthorized, Code: "auth.mfa_invalid", Params: map[string]any{"attempts_left": left}}

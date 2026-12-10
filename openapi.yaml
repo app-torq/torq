@@ -304,6 +304,7 @@ paths:
         - auth.mfa_invalid
         - auth.mfa_challenge_expired
         - auth.throttled
+        - auth.invalid_credentials
       responses:
         "200":
           description: Success; the same body as POST /auth/login.
