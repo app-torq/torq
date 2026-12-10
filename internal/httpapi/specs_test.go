@@ -5,8 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 
+	"github.com/app-torq/torq/internal/auth"
 	"github.com/app-torq/torq/internal/specfill"
 )
 
@@ -101,6 +106,8 @@ func TestAutofillSpecs(t *testing.T) {
 		"engine_oil_spec":         {},
 	}}
 	e.srv.specfill = fake
+	// This test makes more lookups than the hourly limit allows.
+	e.srv.autofills = auth.NewRateLimit(e.srv.Clock.Now, 100, time.Hour)
 	c.call(http.MethodGet, "/auth/me", nil, http.StatusOK, &me)
 	if !me.Instance.SpecAutofill {
 		t.Fatal("auto-fill not advertised")
@@ -252,5 +259,102 @@ func TestSpecGroupsOlderClients(t *testing.T) {
 	if f["parts.spark_plug_count"] != "validation.range" || f["parts.spark_plug_gap_max_mm"] != "validation.range" ||
 		f["suspension.compression_front_clicks"] != "validation.range" {
 		t.Fatalf("errors %v", f)
+	}
+}
+
+// autofillUser adds a member and returns their client.
+func autofillUser(t *testing.T, e *env, adm *client, name string) *client {
+	t.Helper()
+	adm.call(http.MethodPost, "/users", map[string]any{"username": name, "display_name": name, "password": testPassword, "role": "member"}, http.StatusCreated, nil)
+	return e.login(name, testPassword)
+}
+
+func TestAutofillHourlyLimit(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+	v := createVehicle(t, adm, 1000)
+	specs := "/vehicles/" + itoa(v.ID) + "/autofill-specs"
+	plan := "/vehicles/" + itoa(v.ID) + "/autofill-service-plan"
+	e.srv.specfill = &fakeLookup{out: map[string]specfill.Value{}, intervals: map[int64]specfill.Interval{}}
+
+	// Unknown vehicles don't count.
+	adm.errorCode(http.MethodPost, "/vehicles/999/autofill-specs", nil, http.StatusNotFound)
+	for range autofillsPerHour {
+		adm.call(http.MethodPost, specs, nil, http.StatusOK, nil)
+	}
+	if code := adm.errorCode(http.MethodPost, specs, nil, http.StatusTooManyRequests); code != "auth.throttled" {
+		t.Fatalf("over the limit: %q", code)
+	}
+	// The service plan has its own limit, and so has every other user.
+	adm.call(http.MethodPost, plan, nil, http.StatusOK, nil)
+	autofillUser(t, e, adm, "hanna").call(http.MethodPost, specs, nil, http.StatusOK, nil)
+}
+
+// blockingLookup holds every lookup until release is closed; entered gets a
+// value as each one starts and never blocks (it has room for every test lookup).
+type blockingLookup struct {
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (b *blockingLookup) wait() {
+	b.entered <- struct{}{}
+	<-b.release
+}
+
+func (b *blockingLookup) Lookup(context.Context, specfill.Vehicle) (map[string]specfill.Value, error) {
+	b.wait()
+	return map[string]specfill.Value{}, nil
+}
+
+func (b *blockingLookup) LookupIntervals(context.Context, specfill.Vehicle, []specfill.Category) (map[int64]specfill.Interval, error) {
+	b.wait()
+	return map[int64]specfill.Interval{}, nil
+}
+
+func TestAutofillInstanceGate(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+	v := createVehicle(t, adm, 1000)
+	specs := "/vehicles/" + itoa(v.ID) + "/autofill-specs"
+	plan := "/vehicles/" + itoa(v.ID) + "/autofill-service-plan"
+	hanna := autofillUser(t, e, adm, "hanna")
+	other := e.login("marek", testPassword)
+	fake := &blockingLookup{entered: make(chan struct{}, 2*autofillsPerHour), release: make(chan struct{})}
+	e.srv.specfill = fake
+	release := sync.OnceFunc(func() { close(fake.release) })
+	t.Cleanup(release)
+
+	codes := make(chan int, autofillsAtOnce)
+	go func() { codes <- adm.do(http.MethodPost, specs, nil).Code }()
+	go func() { codes <- other.do(http.MethodPost, plan, nil).Code }()
+	for range autofillsAtOnce {
+		select {
+		case <-fake.entered:
+		case <-time.After(5 * time.Second):
+			t.Fatal("lookups did not start")
+		}
+	}
+	// A third lookup must be refused rather than wait for the other two.
+	third := make(chan *httptest.ResponseRecorder, 1)
+	go func() { third <- hanna.do(http.MethodPost, specs, nil) }()
+	var rec *httptest.ResponseRecorder
+	select {
+	case rec = <-third:
+	case <-time.After(5 * time.Second):
+		t.Fatal("third lookup was not refused")
+	}
+	release()
+	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), `"auth.throttled"`) {
+		t.Fatalf("third lookup: %d %s", rec.Code, rec.Body)
+	}
+	for range autofillsAtOnce {
+		if c := <-codes; c != http.StatusOK {
+			t.Fatalf("running lookup: %d", c)
+		}
+	}
+	// Refused by the gate, hanna's quota is untouched; the gate is free again.
+	for range autofillsPerHour {
+		hanna.call(http.MethodPost, specs, nil, http.StatusOK, nil)
 	}
 }

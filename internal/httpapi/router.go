@@ -154,6 +154,10 @@ type Server struct {
 	testMails *auth.RateLimit
 	// passkeyStarts limits the passkey sign-ins one IP may start.
 	passkeyStarts *auth.RateLimit
+	// autofills limits the paid spec and service-plan lookups per user and
+	// endpoint; autofillGate limits how many run on the instance at once.
+	autofills    *auth.RateLimit
+	autofillGate *auth.Gate
 	// pdfLogo is the logo prepared for history PDFs.
 	pdfLogo     pdfLogo
 	photos      photoCache // vehicle photos cleaned for share links and PDFs (#153)
@@ -218,6 +222,8 @@ func NewServer(d Deps) *Server {
 	s.oidcStarts = auth.NewRateLimit(d.Clock.Now, oidcStartsPerIP, oidcStartWindow)
 	s.testMails = auth.NewRateLimit(d.Clock.Now, testMailsPerHour, time.Hour)
 	s.passkeyStarts = auth.NewRateLimit(d.Clock.Now, passkeyStartsPerIP, passkeyStartWindow)
+	s.autofills = auth.NewRateLimit(d.Clock.Now, autofillsPerHour, time.Hour)
+	s.autofillGate = auth.NewGate(autofillsAtOnce)
 	if d.Config.OIDC != nil {
 		// Token expiry is checked against the real time: the provider signs
 		// with its own clock, not torq's (which tests may fake).

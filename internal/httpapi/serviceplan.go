@@ -214,6 +214,11 @@ func (s *Server) autofillServicePlan(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return err
 	}
+	leave, err := s.enterAutofill(r, "plan")
+	if err != nil {
+		return err
+	}
+	defer leave()
 	rows, err := store.New(s.DB.Reader).ListCategories(r.Context(), store.ListCategoriesParams{VehicleType: v.VehicleType})
 	if err != nil {
 		return err

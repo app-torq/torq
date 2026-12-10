@@ -3239,7 +3239,7 @@ paths:
     post:
       operationId: autofillSpecs
       summary: Look up spec sheet values on the web (optional feature)
-      description: "fields has one entry per looked-up key: the fluid, wheel and tyre pressure fields; tire_size_front, tire_size_rear, spark_plug_type, spark_plug_gap_min_mm (value_max is the upper end), spark_plug_count and oil_filter_part_number (API level 22); for motorcycles also final_drive, sprocket_front_teeth, sprocket_rear_teeth, chain_size, chain_links, fork_oil_spec, fork_oil_capacity_ml and valve_clearance_intake_min_mm / valve_clearance_exhaust_min_mm (value_max is the upper end; API level 22). Capacities other than fork oil are in litres (*_capacity_l)."
+      description: "fields has one entry per looked-up key: the fluid, wheel and tyre pressure fields; tire_size_front, tire_size_rear, spark_plug_type, spark_plug_gap_min_mm (value_max is the upper end), spark_plug_count and oil_filter_part_number (API level 22); for motorcycles also final_drive, sprocket_front_teeth, sprocket_rear_teeth, chain_size, chain_links, fork_oil_spec, fork_oil_capacity_ml and valve_clearance_intake_min_mm / valve_clearance_exhaust_min_mm (value_max is the upper end; API level 22). Capacities other than fork oil are in litres (*_capacity_l). Lookups are limited per user and per instance (429 auth.throttled)."
       x-torq-access: member
       x-torq-permission: specs.edit
       security:
@@ -3248,6 +3248,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/id"
       x-torq-error-codes:
+        - auth.throttled
         - not_found
         - specs.autofill_busy
         - specs.autofill_disabled
@@ -4109,7 +4110,7 @@ paths:
     post:
       operationId: autofillServicePlan
       summary: "Look up service plan intervals on the web (optional feature, API level 22)"
-      description: "Looks up the manufacturer's intervals for the service categories that apply to the vehicle's type, as the spec auto-fill does (TAVILY_API_KEY and GEMINI_API_KEY). It saves nothing. Sends the vehicle's make, model, generation, model year, engine data and the category names."
+      description: "Looks up the manufacturer's intervals for the service categories that apply to the vehicle's type, as the spec auto-fill does (TAVILY_API_KEY and GEMINI_API_KEY). It saves nothing. Sends the vehicle's make, model, generation, model year, engine data and the category names. Lookups are limited per user and per instance (429 auth.throttled)."
       x-torq-access: member
       x-torq-see: reminders.view
       x-torq-permission: reminders.write
@@ -4119,6 +4120,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/id"
       x-torq-error-codes:
+        - auth.throttled
         - not_found
         - specs.autofill_busy
         - specs.autofill_disabled

@@ -8,6 +8,7 @@ package specfill
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,6 +18,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -341,6 +343,11 @@ func (c *Client) engineNames(ctx context.Context, v Vehicle) ([]string, error) {
 	return names, nil
 }
 
+// maxPassagesPerName caps the separate passages kept per engine name. Each
+// is at least 3500 bytes, so the earlier ones already fill maxRawContent
+// runes (4 bytes at most each) and later ones would be cut off anyway.
+const maxPassagesPerName = 64
+
 // excerpt cuts a whole page to the passages that name the engine: each
 // mention plus the table rows after it, merged and capped at maxRawContent.
 // It returns "" when the page never names the engine.
@@ -353,25 +360,31 @@ func excerpt(page string, names []string) string {
 	var spans []span
 	for _, n := range names {
 		needle := strings.ToLower(n)
+		first := len(spans)
 		for i := 0; ; {
 			j := strings.Index(lower[i:], needle)
 			if j < 0 {
 				break
 			}
 			at := i + j
-			spans = append(spans, span{max(0, at-200), min(len(page), at+3500)})
 			i = at + len(needle)
+			s := span{max(0, at-200), min(len(page), at+3500)}
+			// A mention inside this name's last passage only extends it.
+			if last := len(spans) - 1; last >= first && s.from <= spans[last].to {
+				spans[last].to = max(spans[last].to, s.to)
+				continue
+			}
+			if len(spans)-first == maxPassagesPerName {
+				break
+			}
+			spans = append(spans, s)
 		}
 	}
 	if len(spans) == 0 {
 		return ""
 	}
 	// Merge overlapping passages in page order.
-	for i := 1; i < len(spans); i++ {
-		for j := i; j > 0 && spans[j].from < spans[j-1].from; j-- {
-			spans[j], spans[j-1] = spans[j-1], spans[j]
-		}
-	}
+	slices.SortFunc(spans, func(a, b span) int { return cmp.Compare(a.from, b.from) })
 	var b strings.Builder
 	cur := spans[0]
 	flush := func(s span) {

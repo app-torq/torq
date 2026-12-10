@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/app-torq/torq/internal/apperr"
@@ -304,6 +305,11 @@ func (s *Server) autofillSpecs(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	leave, err := s.enterAutofill(r, "specs")
+	if err != nil {
+		return err
+	}
+	defer leave()
 	fields, err := s.specfill.Lookup(r.Context(), specfill.Vehicle{
 		Make: v.Make, Model: v.Model, ChassisCode: v.ChassisCode, EngineCode: v.EngineCode,
 		FuelType: v.FuelType.String, HSN: v.Hsn.String, TSN: v.Tsn.String,
@@ -322,6 +328,30 @@ func (s *Server) autofillSpecs(w http.ResponseWriter, r *http.Request) error {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"fields": fields})
 	return nil
+}
+
+const (
+	// autofillsPerHour is how many lookups one user may start per hour on
+	// each auto-fill endpoint; every lookup makes several paid API calls.
+	autofillsPerHour = 10
+	// autofillsAtOnce is how many lookups may run on the instance at once.
+	autofillsAtOnce = 2
+	// autofillGateKey is the one key of autofillGate: the limit is per instance.
+	autofillGateKey = "autofill"
+)
+
+// enterAutofill admits an auto-fill lookup on endpoint for the current user:
+// the instance-wide gate first, so a refused request doesn't use up the
+// user's hourly quota. The caller must call leave when the lookup is done.
+func (s *Server) enterAutofill(r *http.Request, endpoint string) (leave func(), err error) {
+	if !s.autofillGate.Enter(autofillGateKey) {
+		return nil, apperr.Throttled(5)
+	}
+	if ok, wait := s.autofills.Allow(endpoint + ":" + strconv.FormatInt(currentUser(r).ID, 10)); !ok {
+		s.autofillGate.Leave(autofillGateKey)
+		return nil, throttledFor(wait)
+	}
+	return func() { s.autofillGate.Leave(autofillGateKey) }, nil
 }
 
 // autofillError tells the admin what to fix: a retired model (GEMINI_MODEL),

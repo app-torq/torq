@@ -8,10 +8,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // fakes serves Tavily under /search and Gemini under /models/… and records
@@ -456,5 +458,95 @@ func TestLookupMotorcycle(t *testing.T) {
 	all := strings.Join(f.queries, " | ")
 	if len(f.queries) != 4 || !strings.Contains(all, "Kette") || !strings.Contains(all, "Ventilspiel") || strings.Contains(all, "Radschrauben") {
 		t.Fatalf("motorcycle searches %q", f.queries)
+	}
+}
+
+// excerptUncapped is excerpt before passages were capped: every mention
+// becomes a span, so it shows what excerpt must still return.
+func excerptUncapped(page string, names []string) string {
+	if page == "" || len(names) == 0 {
+		return ""
+	}
+	lower := strings.ToLower(page)
+	type span struct{ from, to int }
+	var spans []span
+	for _, n := range names {
+		needle := strings.ToLower(n)
+		for i := 0; ; {
+			j := strings.Index(lower[i:], needle)
+			if j < 0 {
+				break
+			}
+			at := i + j
+			spans = append(spans, span{max(0, at-200), min(len(page), at+3500)})
+			i = at + len(needle)
+		}
+	}
+	if len(spans) == 0 {
+		return ""
+	}
+	sort.SliceStable(spans, func(i, j int) bool { return spans[i].from < spans[j].from })
+	var b strings.Builder
+	cur := spans[0]
+	flush := func(s span) {
+		for s.from > 0 && !utf8.RuneStart(page[s.from]) {
+			s.from--
+		}
+		for s.to < len(page) && !utf8.RuneStart(page[s.to]) {
+			s.to++
+		}
+		if b.Len() > 0 {
+			b.WriteString("\n[…]\n")
+		}
+		b.WriteString(page[s.from:s.to])
+	}
+	for _, s := range spans[1:] {
+		if s.from <= cur.to {
+			cur.to = max(cur.to, s.to)
+			continue
+		}
+		flush(cur)
+		cur = s
+	}
+	flush(cur)
+	return truncate(b.String(), maxRawContent)
+}
+
+func TestExcerptMatchesUncapped(t *testing.T) {
+	names := []string{"M271", "M 271 E18", "OM646"}
+	filler := func(n int) string { return strings.Repeat("Ölwechsel nach Herstellervorgabe — ", n) }
+	pages := map[string]string{
+		"none":   filler(100),
+		"one":    filler(20) + "M271 | 5.5 l | 229.5" + filler(200),
+		"sparse": filler(200) + "OM646 6.5 l" + filler(300) + "m271 5.5 l" + filler(10) + "M 271 E18 Kompressor" + filler(400),
+		// A table naming the engine in every row: dense, overlapping mentions.
+		"table": filler(5) + strings.Repeat("| M271 | 5.5 l | 229.5 |\n", 3000) + filler(50),
+		// Mentions further apart than a passage, more than the cap per name.
+		"spread": strings.Repeat(filler(150)+"M271 OM646 ", 200),
+		"mixed":  strings.Repeat("M 271 E18 "+filler(3)+"OM646 "+filler(120), 300),
+	}
+	for name, page := range pages {
+		got, want := excerpt(page, names), excerptUncapped(page, names)
+		if got != want {
+			t.Errorf("%s: excerpt differs (%d vs %d runes)", name, utf8.RuneCountInString(got), utf8.RuneCountInString(want))
+		}
+	}
+}
+
+func TestExcerptLargePage(t *testing.T) {
+	// About 4 MiB, naming three engines over and over.
+	row := "| M271 | 5.5 l | OM646 | 6.5 l | M 271 E18 | 229.5 |\n"
+	page := "# Specs\n" + strings.Repeat(row+strings.Repeat("x", 40), 4<<20/(len(row)+40))
+	got := excerpt(page, []string{"M271", "OM646", "M 271 E18"})
+	if !strings.HasPrefix(got, "# Specs\n"+row) || utf8.RuneCountInString(got) > maxRawContent {
+		t.Fatalf("excerpt starts %q, %d runes", got[:min(len(got), 80)], utf8.RuneCountInString(got))
+	}
+
+	// Many separate passages of one name: the first is still there.
+	sep := strings.Repeat("y", 4000)
+	page = "intro OM646 first passage" + strings.Repeat(sep+"OM646 later", 1000)
+	got = excerpt(page, []string{"OM646"})
+	if !strings.HasPrefix(got, "intro OM646 first passage") || utf8.RuneCountInString(got) > maxRawContent {
+		t.Fatalf("capped excerpt starts %q, %d runes", got[:min(len(got), 80)], utf8.RuneCountInString(got))
 	}
 }
