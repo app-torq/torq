@@ -134,7 +134,7 @@ export function UsersPage() {
                   >
                     {u.email || t('users.emailNone')}
                   </button>
-                  {instance.password_reset && u.email && !u.email_confirmed && (
+                  {instance.email_available && u.email && !u.email_confirmed && (
                     <span className="ml-2"><Badge tone="amber">{t('users.emailUnconfirmed')}</Badge></span>
                   )}
                 </td>

@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import type { EmailSettings, MyEmail } from '../../lib/types'
 import { renderWithApp, testSession } from '../../test/render'
 import { EmailServerPage } from './EmailServerPage'
 import { EmailNotificationsPage } from './EmailNotificationsPage'
+import { UnconfirmedEmailBanner } from './UnconfirmedEmailBanner'
 
 function json(status: number, body: unknown) {
   return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
@@ -95,10 +97,60 @@ describe('EmailNotificationsPage', () => {
   it('shows an unconfirmed address and sends the confirmation again', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((url) =>
       typeof url === 'string' && url.endsWith('/me/email/confirmation') ? json(202, {}) : json(200, { ...mine, email: 'anna@example.com', confirmed: false }))
-    renderWithApp(<EmailNotificationsPage />, { ...testSession, instance: { ...testSession.instance, email_available: true, password_reset: true } })
+    renderWithApp(<EmailNotificationsPage />, { ...testSession, instance: { ...testSession.instance, email_available: true, email_confirmation: true } })
     expect(await screen.findByText('Not confirmed')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Send confirmation email' }))
     expect(await screen.findByText(/Confirmation email sent/)).toBeInTheDocument()
     expect(fetchSpy.mock.calls.some(([u, i]) => u === '/api/v1/me/email/confirmation' && i?.method === 'POST')).toBe(true)
+  })
+})
+
+describe('UnconfirmedEmailBanner', () => {
+  const unconfirmed: MyEmail = { email: 'anna@example.com', due_soon: false, overdue: true, weekly: false, monthly: false, confirmed: false }
+  const withEmail = { ...testSession, instance: { ...testSession.instance, email_available: true, email_confirmation: true } }
+
+  function mockMine(value: MyEmail) {
+    return vi.spyOn(globalThis, 'fetch').mockImplementation((url) =>
+      typeof url === 'string' && url.endsWith('/me/email/confirmation') ? json(202, {}) : json(200, value))
+  }
+
+  function renderBanner(session = withEmail) {
+    return renderWithApp(<MemoryRouter><UnconfirmedEmailBanner /></MemoryRouter>, session)
+  }
+
+  it('asks to confirm an address that gets reminders and sends the confirmation', async () => {
+    const fetchSpy = mockMine(unconfirmed)
+    renderBanner()
+    expect(await screen.findByText(/Your email address anna@example.com isn't confirmed\. Confirm it/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Email settings' })).toHaveAttribute('href', '/settings/notifications')
+    await userEvent.click(screen.getByRole('button', { name: 'Send confirmation email' }))
+    expect(await screen.findByText(/Confirmation email sent/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send confirmation email' })).toBeDisabled()
+    expect(fetchSpy.mock.calls.some(([u, i]) => u === '/api/v1/me/email/confirmation' && i?.method === 'POST')).toBe(true)
+  })
+
+  it('asks for an administrator when confirmation links cannot be sent', async () => {
+    mockMine(unconfirmed)
+    renderBanner({ ...withEmail, instance: { ...withEmail.instance, email_confirmation: false } })
+    expect(await screen.findByText(/Ask an administrator to enter your address under Users/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send confirmation email' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['the address is confirmed', { ...unconfirmed, confirmed: true }],
+    ['no reminder email is chosen', { ...unconfirmed, overdue: false }],
+  ])('stays hidden when %s', async (_, value) => {
+    const fetchSpy = mockMine(value)
+    const { container } = renderBanner()
+    await waitFor(() => { expect(fetchSpy).toHaveBeenCalled() })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('stays hidden without email on the server', () => {
+    const fetchSpy = mockMine(unconfirmed)
+    const { container } = renderBanner({ ...withEmail, instance: { ...withEmail.instance, email_available: false } })
+    expect(container).toBeEmptyDOMElement()
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 })

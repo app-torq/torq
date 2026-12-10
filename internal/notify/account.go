@@ -31,8 +31,9 @@ const (
 // mail log never holds a working link.
 const tokenPlaceholder = "@@TORQ_TOKEN@@"
 
-// ErrResetUnavailable is returned when confirmation mail can't be sent
-// because password reset isn't available.
+// ErrResetUnavailable is returned when a reset or confirmation link can't
+// be sent: email isn't ready, the public address is unknown or, for reset
+// links, the administrator's switch is off.
 var ErrResetUnavailable = apperr.Conflict("email.reset_unavailable", nil)
 
 type pendingLink struct {
@@ -82,6 +83,14 @@ var ErrInvitationsUnavailable = apperr.Conflict("email.invitations_unavailable",
 // email (#61): email ready and the public address known. Unlike password
 // reset it doesn't depend on the reset switch.
 func (s *Service) InvitationsAvailableFrom(row store.InstanceSetting) bool {
+	return s.emailReady(row) && s.BaseURL != ""
+}
+
+// EmailConfirmAvailableFrom reports whether users can confirm their own
+// address by link: email ready and the public address known. Unlike
+// password reset it doesn't depend on the reset switch, since reminder and
+// digest mail goes only to confirmed addresses.
+func (s *Service) EmailConfirmAvailableFrom(row store.InstanceSetting) bool {
 	return s.emailReady(row) && s.BaseURL != ""
 }
 
@@ -135,7 +144,11 @@ func (s *Service) linkMail(ctx context.Context, tokens *auth.AccountTokens, user
 		if err != nil {
 			return err
 		}
-		if !s.PasswordResetAvailableFrom(cfg) {
+		available := s.PasswordResetAvailableFrom(cfg)
+		if purpose == auth.PurposeEmailConfirm {
+			available = s.EmailConfirmAvailableFrom(cfg)
+		}
+		if !available {
 			return ErrResetUnavailable
 		}
 		u, err := q.GetUser(ctx, userID)

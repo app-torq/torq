@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "32"
+  version: "33"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -1497,7 +1497,7 @@ paths:
     post:
       operationId: resendEmailConfirmation
       summary: Send the confirmation mail for your address again
-      description: "A confirmed address can be used to reset your password. 202 when a mail was queued, 204 when the address is confirmed already. At most 3 per hour. API level 17."
+      description: "A confirmed address gets reminder and summary mail (API level 33) and can be used to reset your password. Works whenever email_confirmation in the instance info is true (email on and TORQ_BASE_URL set), independent of the password-reset switch since API level 33; otherwise email.reset_unavailable. 202 when a mail was queued, 204 when the address is confirmed already. At most 3 per hour. API level 17."
       x-torq-access: member
       security:
         - cookieAuth: []
@@ -9258,7 +9258,7 @@ components:
         confirmed:
           type: boolean
           readOnly: true
-          description: "The address was confirmed by link (or set by an administrator for you) and can be used to reset your password; ignored in requests. API level 17."
+          description: "The address was confirmed by link (or set by an administrator for you) and can be used to reset your password; ignored in requests. Reminder (due_soon, overdue) and summary (weekly, monthly) mail goes only to a confirmed address (API level 33). API level 17."
       additionalProperties: false
     ImportResult:
       type: object
@@ -9324,6 +9324,9 @@ components:
         invitations:
           type: boolean
           description: "Administrators can invite users by email (POST /users/invitations): email is on and TORQ_BASE_URL is set. API level 18."
+        email_confirmation:
+          type: boolean
+          description: "Users can confirm their own email address by link: email on and TORQ_BASE_URL set. Reminder and digest emails go only to confirmed addresses (API level 33)."
         oidc:
           description: "The single sign-on provider for the web app's sign-in button, or null when none is configured. API level 20."
           oneOf:

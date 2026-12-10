@@ -206,6 +206,8 @@ export interface InstanceInfo {
   password_reset: boolean
   /** Administrators can invite by email: email on and TORQ_BASE_URL set (#61, API level 18). */
   invitations: boolean
+  /** Users can confirm their own address by link: email on and TORQ_BASE_URL set; reminder mail needs a confirmed address (API level 33). */
+  email_confirmation: boolean
   /** The single sign-on provider, null when none is configured (#46, API level 20); label null means the default text. */
   oidc: { label: string | null } | null
   /** False when only administrators may sign in with a password or passkey (API level 20). */

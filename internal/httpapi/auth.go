@@ -211,6 +211,10 @@ type instanceInfo struct {
 	// Invitations tells clients whether administrators can invite by email:
 	// email ready and TORQ_BASE_URL set (#61).
 	Invitations bool `json:"invitations"`
+	// EmailConfirmation tells clients whether users can confirm their own
+	// address by link: email ready and TORQ_BASE_URL set. Reminder and
+	// digest mail goes only to confirmed addresses.
+	EmailConfirmation bool `json:"email_confirmation"`
 	// OIDC describes the single sign-on provider, null when none is
 	// configured (#46).
 	OIDC *oidcInfoJSON `json:"oidc"`
@@ -237,9 +241,10 @@ func (s *Server) instanceInfo(ctx context.Context, signedIn bool) (instanceInfo,
 		DemoMode: s.Config.DemoMode, TokenAuth: true, SpecAutofill: s.specfill != nil, Branding: b,
 		PublicLinks: c.PublicLinksEnabled == 1, Passkeys: s.mfa.Passkeys != nil,
 		Legal: s.legalInfo(c), EmailAvailable: s.notify.EmailAvailableFrom(c),
-		PasswordReset: s.notify.PasswordResetAvailableFrom(c),
-		Invitations:   !s.Config.DemoMode && s.notify.InvitationsAvailableFrom(c),
-		OIDC:          s.oidcInfo(), LocalSignIn: !s.Config.LocalSignInAdminsOnly,
+		PasswordReset:     s.notify.PasswordResetAvailableFrom(c),
+		Invitations:       !s.Config.DemoMode && s.notify.InvitationsAvailableFrom(c),
+		EmailConfirmation: s.notify.EmailConfirmAvailableFrom(c),
+		OIDC:              s.oidcInfo(), LocalSignIn: !s.Config.LocalSignInAdminsOnly,
 		Markdown: s.Config.Markdown,
 	}, nil
 }

@@ -255,7 +255,7 @@ func (s *Server) resendEmailConfirm(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
-	if !s.notify.PasswordResetAvailableFrom(cfg) {
+	if !s.notify.EmailConfirmAvailableFrom(cfg) {
 		return notify.ErrResetUnavailable
 	}
 	if ok, wait := s.reset.confirms.Allow("user:" + strconv.FormatInt(u.ID, 10)); !ok {

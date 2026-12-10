@@ -1,12 +1,14 @@
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { settingsNav } from '../../app/nav'
 import { useSession } from '../../app/session'
 import { userCan } from '../../lib/permissions'
+import { UnconfirmedEmailBanner } from './UnconfirmedEmailBanner'
 
 export function SettingsLayout() {
   const { t } = useTranslation()
   const { user } = useSession()
+  const { pathname } = useLocation()
   return (
     <div className="flex flex-col gap-6 lg:flex-row">
       <nav aria-label={t('nav.settings')} className="flex gap-1 overflow-x-auto lg:w-52 lg:shrink-0 lg:flex-col">
@@ -25,6 +27,7 @@ export function SettingsLayout() {
           ))}
       </nav>
       <div className="min-w-0 flex-1">
+        {!pathname.startsWith('/settings/notifications') && <UnconfirmedEmailBanner />}
         <Outlet />
       </div>
     </div>

@@ -202,7 +202,7 @@
     "failed": "Senden fehlgeschlagen.",
     "not_configured": "E-Mail ist nicht eingerichtet oder ausgeschaltet.",
     "managed_by_environment": "Der Mailserver ist über Umgebungsvariablen festgelegt.",
-    "reset_unavailable": "Passwort zurücksetzen per E-Mail ist auf diesem Server nicht verfügbar.",
+    "reset_unavailable": "Auf diesem Server können keine E-Mail-Links verschickt werden: Bitte deinen Administrator, E-Mail und die öffentliche Adresse einzurichten.",
     "link_expired": "Der Link ist abgelaufen, bevor die E-Mail gesendet werden konnte.",
     "recipient_changed": "Nicht gesendet: Der Empfänger wurde deaktiviert oder gelöscht, hat seine Adresse geändert oder vor dem Versand den Zugriff verloren.",
     "invitations_unavailable": "Einladungen brauchen eingeschaltete E-Mail und TORQ_BASE_URL.",

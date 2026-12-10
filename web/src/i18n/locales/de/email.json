@@ -87,8 +87,11 @@
     "test": "Test-E-Mail an mich senden",
     "confirmed": "Bestätigt",
     "unconfirmed": "Nicht bestätigt",
-    "confirmHint": "Bestätige deine Adresse mit dem Link, den wir dir geschickt haben, damit du damit ein vergessenes Passwort zurücksetzen kannst.",
+    "confirmHint": "Bestätige deine Adresse mit dem Link, den wir dir geschickt haben. Erinnerungs-E-Mails gehen nur an bestätigte Adressen, und du kannst damit ein vergessenes Passwort zurücksetzen.",
     "resend": "Bestätigungs-E-Mail senden",
-    "resent": "Bestätigungs-E-Mail gesendet. Sieh in deinem Posteingang nach."
+    "resent": "Bestätigungs-E-Mail gesendet. Sieh in deinem Posteingang nach.",
+    "unconfirmedBanner": "Deine E-Mail-Adresse {{email}} ist nicht bestätigt. Bestätige sie, damit du weiter Erinnerungs-E-Mails bekommst.",
+    "askAdmin": "Deine E-Mail-Adresse {{email}} ist nicht bestätigt, deshalb bekommst du keine Erinnerungs-E-Mails. Bitte einen Administrator, deine Adresse unter Benutzer einzutragen.",
+    "settingsLink": "E-Mail-Einstellungen"
   }
 }

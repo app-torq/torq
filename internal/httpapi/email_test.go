@@ -349,7 +349,12 @@ func TestReminderEmails(t *testing.T) {
 		var u struct {
 			User userJSON `json:"user"`
 		}
-		adm.call(http.MethodPost, "/users", map[string]any{"username": name, "display_name": name, "password": testPassword, "role_id": roleID}, http.StatusCreated, &u)
+		// An address the administrator enters is confirmed; gina types her own.
+		create := map[string]any{"username": name, "display_name": name, "password": testPassword, "role_id": roleID}
+		if name != "gina" {
+			create["email"] = name + "@example.test"
+		}
+		adm.call(http.MethodPost, "/users", create, http.StatusCreated, &u)
 		adm.call(http.MethodPut, "/users/"+itoa(u.User.ID)+"/vehicle-access", map[string]any{"items": []map[string]any{{"vehicle_id": vehicleID, "level": "view"}}}, http.StatusOK, nil)
 		body := map[string]any{"email": name + "@example.test", "due_soon": false, "overdue": false, "weekly": false, "monthly": false}
 		for k, v := range prefs {
@@ -370,6 +375,7 @@ func TestReminderEmails(t *testing.T) {
 	user("emil", customer, alpha, map[string]any{"due_soon": true})
 	frank := user("frank", customer, alpha, all)
 	adm.call(http.MethodPatch, "/users/"+itoa(frank), map[string]any{"disabled": true}, http.StatusOK, nil)
+	gina := user("gina", customer, alpha, all)
 
 	adm.call(http.MethodPost, "/reminders", map[string]any{"vehicle_id": alpha, "title": "Oil change", "interval_km": 500, "start_odometer_km": 0}, http.StatusCreated, nil)
 	if err := e.srv.notify.ProcessDue(context.Background()); err != nil {
@@ -386,7 +392,7 @@ func TestReminderEmails(t *testing.T) {
 	if len(dora) != 1 || strings.Contains(dora[0].Subject+dora[0].Text+dora[0].HTML, "B-AB 123") || !strings.HasPrefix(dora[0].Subject, "Überfällig: Oil change") {
 		t.Fatalf("dora: %+v", dora)
 	}
-	for _, name := range []string{"ben", "carl", "emil", "frank"} {
+	for _, name := range []string{"ben", "carl", "emil", "frank", "gina"} {
 		if n := len(box.to(name + "@example.test")); n != 0 {
 			t.Errorf("%s got %d mails", name, n)
 		}
@@ -401,6 +407,8 @@ func TestReminderEmails(t *testing.T) {
 	if n := len(box.to("anna@example.test")); n != 1 {
 		t.Fatalf("summary before the next slot: %d", n)
 	}
+	// Once confirmed, gina gets the summaries too.
+	confirmAddress(t, e, gina)
 	e.clock.Advance(4 * 24 * time.Hour) // past the 1 Nov monthly and the Monday 08:00 weekly slot
 	for range 2 {
 		if err := e.srv.notify.EnqueueDigests(context.Background()); err != nil {
@@ -422,6 +430,9 @@ func TestReminderEmails(t *testing.T) {
 	if n := len(box.to("carl@example.test")); n != 0 {
 		t.Fatalf("carl got a summary")
 	}
+	if n := len(box.to("gina@example.test")); n != 2 {
+		t.Fatalf("gina got %d summaries after confirming", n)
+	}
 
 	// Switched off: nothing new is queued.
 	off := map[string]any{}
@@ -437,12 +448,100 @@ func TestReminderEmails(t *testing.T) {
 	}
 }
 
+// confirmAddress marks a user's current address as confirmed, as opening the
+// confirmation link would.
+func confirmAddress(t *testing.T, e *env, userID int64) {
+	t.Helper()
+	if _, err := e.srv.DB.Writer.Exec(`UPDATE users SET email_confirmed_at = '2026-01-01T00:00:00Z' WHERE id = ?`, userID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestReminderEmailsNeedConfirmedAddress: reminder mail goes only to
+// confirmed addresses, and confirmation links work with the password-reset
+// switch off.
+func TestReminderEmailsNeedConfirmedAddress(t *testing.T) {
+	e, box, adm := resetEnv(t)
+	off := map[string]any{"password_reset_enabled": false}
+	for k, v := range smtpSettings {
+		off[k] = v
+	}
+	adm.call(http.MethodPut, "/settings/email", off, http.StatusOK, nil)
+	var info map[string]any
+	e.client().call(http.MethodGet, "/instance", nil, http.StatusOK, &info)
+	if info["email_confirmation"] != true || info["password_reset"] != false {
+		t.Fatalf("instance %v", info)
+	}
+	var veh struct {
+		Vehicle vehicleJSON `json:"vehicle"`
+	}
+	adm.call(http.MethodPost, "/vehicles", map[string]any{"make": "VW", "model": "Golf", "current_odometer_km": 1000}, http.StatusCreated, &veh)
+	var u struct {
+		User userJSON `json:"user"`
+	}
+	adm.call(http.MethodPost, "/users", map[string]any{"username": "ben", "display_name": "Ben", "password": testPassword, "role": "member"}, http.StatusCreated, &u)
+	ben := e.login("ben", testPassword)
+	prefs := map[string]any{"email": "ben@example.test", "due_soon": true, "overdue": true, "weekly": true, "monthly": true}
+	ben.call(http.MethodPut, "/me/email", prefs, http.StatusOK, nil)
+
+	// Unconfirmed: the confirmation mail goes out, the reminder mail doesn't.
+	adm.call(http.MethodPost, "/reminders", map[string]any{"vehicle_id": veh.Vehicle.ID, "title": "Oil", "interval_km": 500, "start_odometer_km": 0}, http.StatusCreated, nil)
+	deliver(e)
+	if got := box.to("ben@example.test"); len(got) != 1 || !strings.Contains(got[0].Text, "/confirm-email") {
+		t.Fatalf("unconfirmed: %+v", got)
+	}
+	// Sending the link again works with the reset switch off.
+	ben.call(http.MethodPost, "/me/email/confirmation", nil, http.StatusAccepted, nil)
+	deliver(e)
+	token := linkToken(t, box, "ben@example.test", "https://torq.example.org/confirm-email")
+	e.client().call(http.MethodPost, "/auth/email/confirm", map[string]string{"token": token}, http.StatusNoContent, nil)
+
+	// Confirmed: reminder mail arrives.
+	before := len(box.to("ben@example.test"))
+	adm.call(http.MethodPost, "/reminders", map[string]any{"vehicle_id": veh.Vehicle.ID, "title": "Brakes", "interval_km": 500, "start_odometer_km": 0}, http.StatusCreated, nil)
+	deliver(e)
+	got := box.to("ben@example.test")
+	if len(got) != before+1 || !strings.Contains(got[len(got)-1].Subject, "Brakes") {
+		t.Fatalf("confirmed: %+v", got)
+	}
+
+	// Mail queued while confirmed is dropped when the address is no longer
+	// confirmed at send time (as for mail queued before this rule).
+	adm.call(http.MethodPost, "/reminders", map[string]any{"vehicle_id": veh.Vehicle.ID, "title": "Coolant", "interval_km": 500, "start_odometer_km": 0}, http.StatusCreated, nil)
+	if _, err := e.srv.DB.Writer.Exec(`UPDATE users SET email_confirmed_at = NULL WHERE id = ?`, u.User.ID); err != nil {
+		t.Fatal(err)
+	}
+	deliver(e)
+	if got := box.to("ben@example.test"); len(got) != before+1 {
+		t.Fatalf("sent to an unconfirmed address: %+v", got[len(got)-1])
+	}
+}
+
+// TestEmailConfirmationNeedsBaseURL: without TORQ_BASE_URL no link can be
+// built.
+func TestEmailConfirmationNeedsBaseURL(t *testing.T) {
+	e := newEnv(t)
+	withMailbox(e)
+	adm := e.admin()
+	adm.call(http.MethodPut, "/settings/email", smtpSettings, http.StatusOK, nil)
+	adm.call(http.MethodPut, "/me/email", map[string]any{"email": "marek@example.test"}, http.StatusOK, nil)
+	var info map[string]any
+	e.client().call(http.MethodGet, "/instance", nil, http.StatusOK, &info)
+	if info["email_confirmation"] != false {
+		t.Fatalf("email_confirmation without base URL: %v", info["email_confirmation"])
+	}
+	if code := adm.errorCode(http.MethodPost, "/me/email/confirmation", nil, http.StatusConflict); code != "email.reset_unavailable" {
+		t.Fatalf("resend without base URL: %s", code)
+	}
+}
+
 func TestEmailRetries(t *testing.T) {
 	e := newEnv(t)
 	box := withMailbox(e)
 	adm := e.admin()
 	adm.call(http.MethodPut, "/settings/email", smtpSettings, http.StatusOK, nil)
 	adm.call(http.MethodPut, "/me/email", map[string]any{"email": "marek@example.test", "due_soon": true, "overdue": true, "weekly": false, "monthly": false}, http.StatusOK, nil)
+	confirmAddress(t, e, 1)
 	var veh struct {
 		Vehicle vehicleJSON `json:"vehicle"`
 	}
@@ -506,7 +605,7 @@ func TestQueuedEmailsFollowTheRecipient(t *testing.T) {
 		var u struct {
 			User userJSON `json:"user"`
 		}
-		adm.call(http.MethodPost, "/users", map[string]any{"username": name, "display_name": name, "password": testPassword, "role_id": customer}, http.StatusCreated, &u)
+		adm.call(http.MethodPost, "/users", map[string]any{"username": name, "display_name": name, "password": testPassword, "role_id": customer, "email": name + "@example.test"}, http.StatusCreated, &u)
 		adm.call(http.MethodPut, "/users/"+itoa(u.User.ID)+"/vehicle-access", map[string]any{"items": []map[string]any{{"vehicle_id": car, "level": "view"}}}, http.StatusOK, nil)
 		e.login(name, testPassword).call(http.MethodPut, "/me/email", map[string]any{"email": name + "@example.test", "due_soon": true, "overdue": true, "weekly": false, "monthly": false}, http.StatusOK, nil)
 		ids[name] = u.User.ID
@@ -520,9 +619,12 @@ func TestQueuedEmailsFollowTheRecipient(t *testing.T) {
 	if err := e.srv.notify.ProcessDue(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	// carl's old (confirmed) address gets only the notice that it changed.
 	for _, addr := range []string{"anna@example.test", "ben@example.test", "carl@example.test", "carl-new@example.test"} {
-		if n := len(box.to(addr)); n != 0 {
-			t.Errorf("%s got %d mails", addr, n)
+		for _, m := range box.to(addr) {
+			if strings.Contains(m.Subject, "Timing belt") {
+				t.Errorf("%s got the reminder", addr)
+			}
 		}
 	}
 	dora := box.to("dora@example.test")

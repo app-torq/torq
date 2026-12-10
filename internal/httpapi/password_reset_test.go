@@ -267,7 +267,7 @@ func TestEmailConfirmation(t *testing.T) {
 		t.Fatalf("stale confirmation: %s", code)
 	}
 
-	// Reminder and test mails still reach unconfirmed addresses.
+	// Test mails still reach unconfirmed addresses.
 	anna.call(http.MethodPut, "/me/email", map[string]any{"email": "anna@fifth.test"}, http.StatusOK, nil)
 	var res struct {
 		Result emailResultJSON `json:"result"`
@@ -310,16 +310,16 @@ func TestPasswordResetSwitch(t *testing.T) {
 	if len(box.sent) != 0 {
 		t.Fatalf("%d mails while off", len(box.sent))
 	}
+	// Confirmation links don't depend on the switch (API level 33).
+	if info["email_confirmation"] != true {
+		t.Fatal("email confirmation off with the reset switch")
+	}
 	anna := e.login("anna", testPassword)
 	anna.call(http.MethodPut, "/me/email", map[string]any{"email": "anna@new.test"}, http.StatusOK, nil)
-	if code := anna.errorCode(http.MethodPost, "/me/email/confirmation", nil, http.StatusConflict); code != "email.reset_unavailable" {
-		t.Fatalf("resend while off: %s", code)
-	}
+	anna.call(http.MethodPost, "/me/email/confirmation", nil, http.StatusAccepted, nil)
 	deliver(e)
-	for _, m := range box.sent {
-		if m.To == "anna@new.test" {
-			t.Fatal("confirmation sent while reset is off")
-		}
+	if n := len(box.to("anna@new.test")); n != 2 {
+		t.Fatalf("%d confirmation mails while reset is off", n)
 	}
 }
 

@@ -768,6 +768,18 @@ corrected or deleted.
   `GET /vehicles/{id}/history?format=pdf` (default off; ignored for JSON and CSV) and `"include_photo": true` in
   the body of `POST /vehicles/{id}/history/email`.
 
+### Confirmed addresses for reminder emails (API level 33)
+
+- **`instance.email_confirmation`:** `true` when email is on and `TORQ_BASE_URL` is set, so users can confirm their
+  own address by link.
+- **Reminder and digest mail:** due soon and overdue mails and the weekly and monthly summaries go only to
+  confirmed addresses (`confirmed` in `GET /me/email`). Opt-ins on an unconfirmed address are kept but send
+  nothing until the address is confirmed; mails already queued for an address that isn't confirmed are dropped.
+- **Confirmation links:** `POST /me/email/confirmation` (and the confirmation mail after changing the address)
+  works whenever `email_confirmation` is `true`, independent of the administrator's password-reset switch;
+  otherwise it is still `409 email.reset_unavailable`.
+- Addresses an administrator enters for another user count as confirmed, as before.
+
 Errors are JSON with a dotted code and never prose, so each client translates them:
 
 ```json

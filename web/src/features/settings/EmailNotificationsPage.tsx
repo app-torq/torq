@@ -70,15 +70,15 @@ function MyEmailForm({ value }: { value: MyEmail }) {
           error={fe.email}
           disabled={locked}
         />
-        {instance.password_reset && base.email !== '' && !dirty && (
+        {available && base.email !== '' && !dirty && (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={base.confirmed ? 'emerald' : 'amber'}>{base.confirmed ? t('mine.confirmed') : t('mine.unconfirmed')}</Badge>
-              {!base.confirmed && (
+              {!base.confirmed && instance.email_confirmation && (
                 <Button size="sm" onClick={() => { resend.mutate() }} disabled={resend.isPending || resend.isSuccess}>{t('mine.resend')}</Button>
               )}
             </div>
-            {!base.confirmed && <p className="text-xs text-zinc-400">{t('mine.confirmHint')}</p>}
+            {!base.confirmed && <p className="text-xs text-zinc-400">{instance.email_confirmation ? t('mine.confirmHint') : t('mine.askAdmin', { email: base.email })}</p>}
             {resend.isSuccess && <Notice tone="emerald">{t('mine.resent')}</Notice>}
             {resend.isError && <ErrorBanner message={errorText(resend.error)} />}
           </div>

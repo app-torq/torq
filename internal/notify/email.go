@@ -573,7 +573,9 @@ func recipients(ctx context.Context, q *store.Queries) ([]recipient, error) {
 	}
 	out := make([]recipient, 0, len(users))
 	for _, u := range users {
-		if u.EmailDueSoon+u.EmailOverdue+u.EmailWeekly+u.EmailMonthly == 0 {
+		// Only confirmed addresses get reminder and digest mail, so nobody
+		// can sign a stranger up for it.
+		if u.EmailDueSoon+u.EmailOverdue+u.EmailWeekly+u.EmailMonthly == 0 || !u.EmailConfirmedAt.Valid {
 			continue
 		}
 		a, err := auth.LoadAccess(ctx, q, auth.FromStore(u))
@@ -816,11 +818,11 @@ func (s *Service) processDueEmails(ctx context.Context) error {
 // current checks a queued reminder, digest or history mail against its
 // recipient as they are now, since roles, vehicle access and addresses can
 // change while it waits or retries. It reports false when the mail must not
-// go out: the user is gone, disabled or has another address, no longer opts
-// in, or no longer sees the reminder. Reminder and digest mails are rendered
-// again with the current access, so e.g. a plate the role no longer sees is
-// left out; other kinds come back with an empty message and are sent as
-// queued.
+// go out: the user is gone, disabled or has another address, the address
+// isn't confirmed (reminders and digests), no longer opts in, or no longer
+// sees the reminder. Reminder and digest mails are rendered again with the
+// current access, so e.g. a plate the role no longer sees is left out; other
+// kinds come back with an empty message and are sent as queued.
 func (s *Service) current(ctx context.Context, q *store.Queries, d store.EmailDelivery, cfg store.InstanceSetting) (mail.Message, bool, error) {
 	switch d.Kind {
 	case EventDueSoon, EventOverdue, EventDigestWeekly, EventDigestMonthly, KindHistory:
@@ -841,6 +843,11 @@ func (s *Service) current(ctx context.Context, q *store.Queries, d store.EmailDe
 	}
 	if d.Kind == KindHistory {
 		return mail.Message{}, true, nil
+	}
+	// Reminder and digest mail queued before the address was confirmed, or
+	// after it lost its confirmation, stays unsent.
+	if !u.EmailConfirmedAt.Valid {
+		return mail.Message{}, false, nil
 	}
 	a, err := auth.LoadAccess(ctx, q, auth.FromStore(u))
 	if err != nil {
