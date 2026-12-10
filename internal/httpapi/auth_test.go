@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -128,6 +129,98 @@ func TestLoginGateTurnsAwayConcurrentAttempts(t *testing.T) {
 	e.clientFrom("203.0.113.6").call(http.MethodPost, "/auth/login", body, http.StatusOK, nil)
 	e.srv.loginGate.Leave(busy)
 	e.clientFrom("198.51.100.20").call(http.MethodPost, "/auth/login", body, http.StatusOK, nil)
+}
+
+// TestChangePasswordThrottle: wrong current passwords count towards the
+// sign-in limits, shared with login for the same user and IP.
+func TestChangePasswordThrottle(t *testing.T) {
+	e := newEnv(t)
+	e.admin()
+	c := e.clientFrom("198.51.100.40")
+	c.call(http.MethodPost, "/auth/login", map[string]string{"username": "marek", "password": testPassword}, http.StatusOK, nil)
+	for i := 0; i < 5; i++ {
+		var out struct {
+			Error struct {
+				Code   string            `json:"code"`
+				Fields map[string]string `json:"fields"`
+			} `json:"error"`
+		}
+		c.call(http.MethodPost, "/auth/password", map[string]string{
+			"current_password": "wrong-password", "new_password": "another-manual-2",
+		}, http.StatusUnprocessableEntity, &out)
+		if out.Error.Code != "validation.failed" || out.Error.Fields["current_password"] != "auth.invalid_credentials" {
+			t.Fatalf("got %+v", out.Error)
+		}
+	}
+	if code := c.errorCode(http.MethodPost, "/auth/password", map[string]string{
+		"current_password": testPassword, "new_password": "another-manual-2",
+	}, http.StatusTooManyRequests); code != "auth.throttled" {
+		t.Fatalf("code %q", code)
+	}
+	if code := e.clientFrom("198.51.100.40").errorCode(http.MethodPost, "/auth/login",
+		map[string]string{"username": "marek", "password": testPassword}, http.StatusTooManyRequests); code != "auth.throttled" {
+		t.Fatalf("login code %q", code)
+	}
+}
+
+// TestChangePasswordRejectedNewPasswordIsNoFailure: with the right current
+// password, a too-short new one doesn't count towards the limits.
+func TestChangePasswordRejectedNewPasswordIsNoFailure(t *testing.T) {
+	e := newEnv(t)
+	c := e.admin()
+	for i := 0; i < 6; i++ {
+		var out struct {
+			Error struct {
+				Fields map[string]string `json:"fields"`
+			} `json:"error"`
+		}
+		c.call(http.MethodPost, "/auth/password", map[string]string{
+			"current_password": testPassword, "new_password": "short",
+		}, http.StatusUnprocessableEntity, &out)
+		if out.Error.Fields["new_password"] != "validation.password_too_short" {
+			t.Fatalf("fields %v", out.Error.Fields)
+		}
+	}
+	c.call(http.MethodPost, "/auth/password", map[string]string{
+		"current_password": testPassword, "new_password": "another-manual-2",
+	}, http.StatusNoContent, nil)
+}
+
+// TestChangePasswordGateLimitsConcurrentAttempts: a burst of concurrent
+// wrong current passwords from one IP gets only a few password checks.
+func TestChangePasswordGateLimitsConcurrentAttempts(t *testing.T) {
+	e := newEnv(t)
+	e.admin()
+	const ip = "198.51.100.41"
+	base := e.clientFrom(ip)
+	base.call(http.MethodPost, "/auth/login", map[string]string{"username": "marek", "password": testPassword}, http.StatusOK, nil)
+	const n = 20
+	codes := make([]int, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c := &client{e: e, ip: ip, cookie: base.cookie}
+			codes[i] = c.do(http.MethodPost, "/auth/password", map[string]string{
+				"current_password": "wrong-password", "new_password": "another-manual-2",
+			}).Code
+		}()
+	}
+	wg.Wait()
+	checked := 0
+	for _, code := range codes {
+		switch code {
+		case http.StatusUnprocessableEntity:
+			checked++
+		case http.StatusTooManyRequests:
+		default:
+			t.Fatalf("status %d in %v", code, codes)
+		}
+	}
+	if checked > 5+loginsPerIP {
+		t.Fatalf("%d password checks ran: %v", checked, codes)
+	}
 }
 
 func TestLoginThrottleDoesNotLockOutOtherIPs(t *testing.T) {

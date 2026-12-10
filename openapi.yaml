@@ -1142,6 +1142,7 @@ paths:
     post:
       operationId: changePassword
       summary: "Change your password; other sessions end"
+      description: "A wrong current_password counts towards the same failure limits as POST /auth/login. Once a limit is reached, or while too many password checks from the client's IP run at once, the answer is 429 auth.throttled."
       x-torq-access: member
       x-torq-mfa-setup: true
       security:
@@ -1161,6 +1162,7 @@ paths:
               additionalProperties: false
       x-torq-error-codes:
         - auth.invalid_credentials
+        - auth.throttled
         - demo.accounts_locked
         - validation.failed
         - validation.password_too_long

@@ -449,10 +449,28 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) error {
 	if err := s.requireLocalSignIn(currentUser(r)); err != nil {
 		return err
 	}
+	// A wrong current password counts towards the sign-in limits, with the
+	// same keys as login, so this endpoint can't be used to guess around them.
+	ipKeys, userKeys := s.throttleKeys(r, currentUser(r).Username)
+	ip := ipKeys[0]
+	if wait := max(s.throttle.RetryAfter(ipKeys...), s.userThrottle.RetryAfter(userKeys...)); wait > 0 {
+		return apperr.Throttled(int(math.Ceil(wait.Seconds())))
+	}
+	if !s.loginGate.Enter(ip) {
+		return apperr.Throttled(1)
+	}
+	defer s.loginGate.Leave(ip)
 	sessionID, _ := auth.SessionIDFrom(r.Context())
 	if err := s.users.ChangeOwnPassword(r.Context(), currentUser(r).ID, sessionID, in.CurrentPassword, in.NewPassword); err != nil {
+		// A rejected new password means the current one was right.
+		if e, ok := apperr.As(err); ok && e.Fields["current_password"] != "" || r.Context().Err() != nil {
+			s.throttle.Fail(ipKeys...)
+			s.userThrottle.Fail(userKeys...)
+		}
 		return err
 	}
+	s.throttle.Succeed(ipKeys[1:]...)
+	s.userThrottle.Succeed(userKeys...)
 	s.dropChallenges(currentUser(r).ID)
 	s.notifyPasswordChanged(r.Context(), currentUser(r).ID)
 	w.WriteHeader(http.StatusNoContent)
