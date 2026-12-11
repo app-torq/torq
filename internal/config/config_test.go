@@ -188,3 +188,51 @@ func TestAndroidAPKFingerprints(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadLibrary(t *testing.T) {
+	cfg, err := Load(env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.LibraryMaxUploadMB != 200 || cfg.OCR || cfg.OCRLanguages != "eng+deu" ||
+		cfg.WebDAVEnabled || cfg.WebDAVEndpoint != "" || cfg.WebDAVLabel != "Nextcloud / WebDAV" {
+		t.Fatalf("defaults: %+v", cfg)
+	}
+	cfg, err = Load(env(map[string]string{"TORQ_LIBRARY_MAX_UPLOAD_MB": "2048", "TORQ_OCR": "true",
+		"TORQ_OCR_LANGUAGES": "eng+chi_sim", "TORQ_WEBDAV_INTEGRATION": "true",
+		"TORQ_WEBDAV_ENDPOINT": "https://cloud.example.test/remote.php/dav/files/{user}/", "TORQ_WEBDAV_LABEL": "Cloud"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.LibraryMaxUploadMB != 2048 || !cfg.OCR || cfg.OCRLanguages != "eng+chi_sim" || !cfg.WebDAVEnabled ||
+		cfg.WebDAVEndpoint != "https://cloud.example.test/remote.php/dav/files/{user}/" || cfg.WebDAVLabel != "Cloud" {
+		t.Fatalf("got %+v", cfg)
+	}
+	// An endpoint without the switch stays off.
+	cfg, err = Load(env(map[string]string{"TORQ_WEBDAV_ENDPOINT": "https://dav.example.test/"}))
+	if err != nil || cfg.WebDAVEnabled || cfg.WebDAVEndpoint != "" {
+		t.Fatalf("endpoint only: %+v %v", cfg, err)
+	}
+	// The demo reaches no other servers on a visitor's behalf.
+	cfg, err = Load(env(map[string]string{"TORQ_DEMO_MODE": "true", "TORQ_WEBDAV_INTEGRATION": "true", "TORQ_WEBDAV_ENDPOINT": "https://dav.example.test/"}))
+	if err != nil || cfg.WebDAVEnabled {
+		t.Fatalf("demo: %+v %v", cfg, err)
+	}
+	for name, e := range map[string]map[string]string{
+		"upload zero":       {"TORQ_LIBRARY_MAX_UPLOAD_MB": "0"},
+		"upload too large":  {"TORQ_LIBRARY_MAX_UPLOAD_MB": "2049"},
+		"upload text":       {"TORQ_LIBRARY_MAX_UPLOAD_MB": "big"},
+		"bad ocr":           {"TORQ_OCR": "yes"},
+		"bad languages":     {"TORQ_OCR_LANGUAGES": "eng deu"},
+		"languages case":    {"TORQ_OCR_LANGUAGES": "ENG"},
+		"trailing plus":     {"TORQ_OCR_LANGUAGES": "eng+"},
+		"bad webdav switch": {"TORQ_WEBDAV_INTEGRATION": "on"},
+		"no endpoint":       {"TORQ_WEBDAV_INTEGRATION": "true"},
+		"relative endpoint": {"TORQ_WEBDAV_INTEGRATION": "true", "TORQ_WEBDAV_ENDPOINT": "/dav/{user}"},
+		"ftp endpoint":      {"TORQ_WEBDAV_INTEGRATION": "true", "TORQ_WEBDAV_ENDPOINT": "ftp://dav.example.test/"},
+	} {
+		if _, err := Load(env(e)); err == nil {
+			t.Errorf("%s: want error", name)
+		}
+	}
+}

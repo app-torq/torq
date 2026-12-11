@@ -425,12 +425,15 @@
       "accessories.delete": "Zubehör löschen",
       "tyres.write": "Reifensätze anlegen und bearbeiten",
       "tyres.delete": "Reifensätze löschen",
+      "library.write": "Bibliotheksdokumente, Seitenbeschriftungen und Lesezeichen hinzufügen und bearbeiten",
+      "library.delete": "Bibliotheksdokumente löschen",
       "shares.manage": "Öffentliche Links verwalten",
       "vehicle_access.share": "Eigene Fahrzeuge mit anderen Benutzern teilen",
       "history.export": "Historie exportieren und drucken",
       "vehicles.create": "Fahrzeuge hinzufügen",
       "categories.manage": "Servicekategorien verwalten",
       "repair_lists.manage": "Projektprioritäten und Tags verwalten",
+      "library.manage": "Bibliotheksdokumente für alle Fahrzeuge verwalten",
       "catalog.update": "Fahrzeugkatalog online aktualisieren",
       "service_logs.view": "Wartungsheft sehen",
       "repairs.view": "Reparaturprojekte sehen",
@@ -441,6 +444,7 @@
       "costs.view": "Kosten sehen",
       "notes.view": "Notizen sehen",
       "attachments.view": "Anhänge sehen",
+      "library.view": "Bibliothek sehen",
       "vehicle_ids.view": "FIN und Kennzeichen sehen"
     },
     "needsView": "Braucht „{{permission}}“",
@@ -517,6 +521,21 @@
       "unlink": "Verknüpfung lösen",
       "unlinkTitle": "Verknüpfung mit {{name}} lösen",
       "unlinkBody": "Du kannst dich dann nicht mehr mit {{name}} anmelden. Sitzungen, die du damit gestartet hast, werden abgemeldet."
+    },
+    "webdav": {
+      "connected": "Verbunden",
+      "intro": "Dein Konto bei {{name}}, über das du PDFs in die Bibliothek importierst. torq verbindet sich nur mit dem Server, den deine Administration eingerichtet hat.",
+      "appPasswordHint": "Verwende ein App-Passwort statt deines Hauptpassworts, damit du es einzeln widerrufen kannst. In Nextcloud: Einstellungen → Sicherheit → Geräte & Sitzungen.",
+      "username": "Benutzername",
+      "password": "App-Passwort",
+      "save": "Prüfen und speichern",
+      "checking": "Wird geprüft…",
+      "saved": "Der Server hat die Zugangsdaten akzeptiert. Sie sind gespeichert.",
+      "signedInAs": "Angemeldet als {{account}}",
+      "verified": "Geprüft am {{date}}",
+      "replace": "Ersetzen",
+      "removeTitle": "{{name}}-Konto entfernen?",
+      "removeBody": "torq löscht den gespeicherten Benutzernamen und das Passwort. Bereits importierte Dokumente bleiben in der Bibliothek."
     }
   }
 }

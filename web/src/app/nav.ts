@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import type { Permission } from '../lib/types'
-import { Bell, Car, ChartColumn, Cog, Hammer, LayoutDashboard, NotebookPen, Package } from 'lucide-react'
+import { Bell, BookOpen, Car, ChartColumn, Cog, Hammer, LayoutDashboard, NotebookPen, Package } from 'lucide-react'
 
 export interface NavItem {
   to: string
@@ -17,6 +17,7 @@ export const mainNav: NavItem[] = [
   { to: '/service', labelKey: 'nav.serviceLog', icon: NotebookPen, sees: ['service_logs.view'] },
   { to: '/repairs', labelKey: 'nav.repairs', icon: Hammer, sees: ['repairs.view'] },
   { to: '/accessories', labelKey: 'nav.accessories', icon: Package, sees: ['accessories.view'] },
+  { to: '/library', labelKey: 'nav.library', icon: BookOpen, sees: ['library.view'] },
   { to: '/reminders', labelKey: 'nav.reminders', icon: Bell, sees: ['reminders.view'] },
   { to: '/reports', labelKey: 'nav.reports', icon: ChartColumn, sees: ['reports.view', 'costs.view'] },
   { to: '/settings', labelKey: 'nav.settings', icon: Cog },

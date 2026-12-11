@@ -659,8 +659,9 @@ func TestRolesMigration(t *testing.T) {
 		(SELECT count(*) FROM vehicle_access)`).Scan(&member, &viewer, &admin, &access); err != nil {
 		t.Fatal(err)
 	}
-	// 13 from this migration plus accessories.write/.delete (00026) and tyres.write/.delete (00040).
-	if member != 17 || viewer != 0 || admin != 0 || access != 0 {
+	// 13 from this migration plus accessories.write/.delete (00026), tyres.write/.delete (00040)
+	// and library.write/.delete/.manage (00046).
+	if member != 20 || viewer != 0 || admin != 0 || access != 0 {
 		t.Fatalf("permissions: member %d, viewer %d, admin %d; access rows %d", member, viewer, admin, access)
 	}
 
@@ -801,8 +802,8 @@ func TestViewPermissionsMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	// Eight from this migration plus accessories.view (00026) and tyres.view (00040).
-	want := map[string]int{"admin": 0, "member": 10, "viewer": 10, "Customer": 10}
+	// Eight from this migration plus accessories.view (00026), tyres.view (00040) and library.view (00046).
+	want := map[string]int{"admin": 0, "member": 11, "viewer": 11, "Customer": 11}
 	for rows.Next() {
 		var name string
 		var n int
@@ -1920,6 +1921,136 @@ func TestShareRepairsPhotoMigration(t *testing.T) {
 		}
 		if err := exec(`UPDATE vehicle_shares SET ` + col + ` = 2 WHERE vehicle_id = 1`); err == nil {
 			t.Errorf("accepted %s = 2", col)
+		}
+	}
+}
+
+// TestLibraryMigration covers migration 00046 (#170): the permission grants,
+// the full-text index kept in sync by triggers, and the cascades.
+func TestLibraryMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 45); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string, args ...any) error {
+		_, err := d.Writer.ExecContext(ctx, q, args...)
+		return err
+	}
+	for _, stmt := range []string{
+		`INSERT INTO roles (id, custom_name, all_vehicles, created_at, updated_at) VALUES (10, 'Looker', 0, 'x', 'x')`,
+		`INSERT INTO role_permissions (role_id, permission) VALUES (10, 'attachments.view')`,
+		`INSERT INTO roles (id, custom_name, all_vehicles, created_at, updated_at) VALUES (11, 'Fixer', 0, 'x', 'x')`,
+		`INSERT INTO role_permissions (role_id, permission) VALUES (11, 'repairs.view'), (11, 'repairs.write')`,
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (1, 'BMW', 'E46', 100000, 'x', 'x')`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	perms := func(role string) string {
+		var out string
+		if err := d.Reader.QueryRowContext(ctx, `SELECT COALESCE(group_concat(permission, ','), '') FROM (
+			SELECT permission FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
+			WHERE COALESCE(r.builtin_key, r.custom_name) = ? AND permission LIKE 'library.%' ORDER BY permission)`, role).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for role, want := range map[string]string{
+		"admin":  "",
+		"member": "library.delete,library.manage,library.view,library.write",
+		"viewer": "library.view",
+		"Looker": "library.view",
+		"Fixer":  "library.write",
+	} {
+		if got := perms(role); got != want {
+			t.Errorf("%s: %q, want %q", role, got, want)
+		}
+	}
+
+	for _, stmt := range []string{
+		`INSERT INTO library_documents (id, vehicle_id, title, file_name, storage_key, size_bytes, sha256, source, created_at, updated_at)
+			VALUES (1, 1, 'Workshop manual', 'e46.pdf', '2026/12/a.pdf', 1, 'x', 'upload', 'x', 'x')`,
+		`INSERT INTO library_documents (id, vehicle_id, title, file_name, storage_key, size_bytes, sha256, source, created_at, updated_at)
+			VALUES (2, NULL, 'Torque tables', 't.pdf', '2026/12/b.pdf', 1, 'x', 'webdav', 'x', 'x')`,
+		`INSERT INTO library_pages (document_id, page, text, text_source) VALUES (1, 1, 'Zylinderkopf Anzugsmoment', 'pdf')`,
+		`INSERT INTO library_pages (document_id, page, text, text_source) VALUES (1, 2, '', 'none')`,
+		`INSERT INTO library_pages (document_id, page, text, text_source) VALUES (2, 1, 'Wheel bolts', 'pdf')`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	match := func(q string) string {
+		var out string
+		if err := d.Reader.QueryRowContext(ctx, `SELECT COALESCE(group_concat(p.document_id || ':' || p.page, ','), '') FROM (
+			SELECT p.document_id, p.page FROM library_pages_fts f JOIN library_pages p ON p.id = f.rowid
+			WHERE library_pages_fts MATCH ? ORDER BY p.document_id, p.page) p`, q).Scan(&out); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+		return out
+	}
+	if got := match("anzugsmoment"); got != "1:1" {
+		t.Errorf("text: %q", got)
+	}
+	if err := exec(`UPDATE library_pages SET caption = 'Wiring diagram – Lüfter' WHERE document_id = 1 AND page = 2`); err != nil {
+		t.Fatal(err)
+	}
+	if got := match("caption:lufter"); got != "1:2" {
+		t.Errorf("caption without diacritics: %q", got)
+	}
+	// Reindexing keeps the caption; the upsert updates the indexed text.
+	if err := exec(`INSERT INTO library_pages (document_id, page, text, text_source) VALUES (1, 2, 'Relais K5', 'ocr')
+		ON CONFLICT (document_id, page) DO UPDATE SET text = excluded.text, text_source = excluded.text_source`); err != nil {
+		t.Fatal(err)
+	}
+	if got := match("relais AND wiring"); got != "1:2" {
+		t.Errorf("text and kept caption: %q", got)
+	}
+	if got := match("zylinderkopf OR wheel"); got != "1:1,2:1" {
+		t.Errorf("both documents: %q", got)
+	}
+	// Deleting the vehicle removes its documents, their pages and index rows.
+	if err := exec(`DELETE FROM vehicles WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if got := match("anzugsmoment OR relais OR wiring"); got != "" {
+		t.Errorf("index rows survived the document: %q", got)
+	}
+	if got := match("wheel"); got != "2:1" {
+		t.Errorf("general document: %q", got)
+	}
+	if err := exec(`INSERT INTO library_pages_fts (library_pages_fts, rank) VALUES ('integrity-check', 1)`); err != nil {
+		t.Errorf("index out of sync with library_pages: %v", err)
+	}
+	for _, stmt := range []string{
+		`INSERT INTO library_pages (document_id, page, text, text_source) VALUES (2, 0, '', 'none')`,
+		`INSERT INTO library_pages (document_id, page, text, text_source) VALUES (2, 1, '', 'none')`,
+		`INSERT INTO library_pages (document_id, page, text, text_source) VALUES (2, 3, '', 'scan')`,
+		`UPDATE library_documents SET status = 'done' WHERE id = 2`,
+		`UPDATE library_documents SET source = 'ftp' WHERE id = 2`,
+		`UPDATE library_documents SET title = ' ' WHERE id = 2`,
+	} {
+		if err := exec(stmt); err == nil {
+			t.Errorf("accepted: %s", stmt)
 		}
 	}
 }

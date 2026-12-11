@@ -228,6 +228,51 @@ type InstanceSetting struct {
 	DefaultLengthUnit       string
 }
 
+type LibraryBookmark struct {
+	ID         int64
+	DocumentID int64
+	Page       int64
+	Label      string
+	CreatedBy  sql.NullInt64
+	CreatedAt  string
+	UpdatedAt  string
+}
+
+type LibraryDocument struct {
+	ID               int64
+	VehicleID        sql.NullInt64
+	Title            string
+	Note             string
+	FileName         string
+	StorageKey       string
+	SizeBytes        int64
+	Sha256           string
+	PageCount        int64
+	PagesWithoutText int64
+	Source           string
+	SourcePath       string
+	Status           string
+	Failure          string
+	CreatedBy        sql.NullInt64
+	CreatedAt        string
+	UpdatedAt        string
+	IndexedAt        sql.NullString
+}
+
+type LibraryPage struct {
+	ID         int64
+	DocumentID int64
+	Page       int64
+	Text       string
+	TextSource string
+	Caption    string
+}
+
+type LibraryPagesFt struct {
+	Text    string
+	Caption string
+}
+
 type OdometerReading struct {
 	ID                  int64
 	VehicleID           int64
@@ -698,6 +743,15 @@ type VehicleSpecEntry struct {
 	SortOrder int64
 	CreatedAt string
 	UpdatedAt string
+}
+
+type WebdavCredential struct {
+	UserID         int64
+	Username       string
+	PasswordSealed []byte
+	VerifiedAt     string
+	CreatedAt      string
+	UpdatedAt      string
 }
 
 type Webhook struct {

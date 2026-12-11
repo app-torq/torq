@@ -5,17 +5,17 @@ import type { Permission, User, Vehicle } from './types'
 export const vehiclePermissions: Permission[] = [
   'vehicles.edit', 'vehicles.delete', 'specs.edit', 'service_logs.write', 'service_logs.delete',
   'reminders.write', 'repairs.write', 'repairs.delete', 'accessories.write', 'accessories.delete',
-  'tyres.write', 'tyres.delete',
+  'tyres.write', 'tyres.delete', 'library.write', 'library.delete',
   'shares.manage', 'vehicle_access.share', 'history.export',
 ]
 
 /** Garage-wide permissions. */
-export const garagePermissions: Permission[] = ['vehicles.create', 'categories.manage', 'repair_lists.manage', 'catalog.update']
+export const garagePermissions: Permission[] = ['vehicles.create', 'categories.manage', 'repair_lists.manage', 'library.manage', 'catalog.update']
 
 /** What a role sees; areas first, then fields. */
 export const viewPermissions: Permission[] = [
   'service_logs.view', 'repairs.view', 'accessories.view', 'tyres.view', 'reminders.view', 'reports.view',
-  'costs.view', 'notes.view', 'attachments.view', 'vehicle_ids.view',
+  'costs.view', 'notes.view', 'attachments.view', 'library.view', 'vehicle_ids.view',
 ]
 
 /** The "see" permission a change needs: a role can't change an area it doesn't see. */
@@ -29,6 +29,8 @@ export const needsView: Partial<Record<Permission, Permission>> = {
   'accessories.delete': 'accessories.view',
   'tyres.write': 'tyres.view',
   'tyres.delete': 'tyres.view',
+  'library.write': 'library.view',
+  'library.delete': 'library.view',
 }
 
 /** Whether the user holds a permission; administrators hold every one. */

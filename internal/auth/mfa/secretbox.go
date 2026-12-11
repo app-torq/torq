@@ -71,3 +71,25 @@ func (b *Box) Open(userID int64, sealed []byte) ([]byte, error) {
 	}
 	return b.aead.Open(nil, sealed[:n], sealed[n:], ad(userID))
 }
+
+func purposeAD(purpose string, userID int64) []byte {
+	return binary.BigEndian.AppendUint64([]byte(purpose+":"), uint64(userID)) //nolint:gosec // ids are positive
+}
+
+// SealFor encrypts plain for userID and a purpose such as "webdav". The
+// purpose is bound as additional data, so a value sealed for one purpose
+// can't be swapped with an authenticator secret or another purpose's value.
+func (b *Box) SealFor(purpose string, userID int64, plain []byte) []byte {
+	nonce := make([]byte, b.aead.NonceSize())
+	_, _ = rand.Read(nonce)
+	return b.aead.Seal(nonce, nonce, plain, purposeAD(purpose, userID))
+}
+
+// OpenFor decrypts what SealFor returned for the same purpose and userID.
+func (b *Box) OpenFor(purpose string, userID int64, sealed []byte) ([]byte, error) {
+	n := b.aead.NonceSize()
+	if len(sealed) < n {
+		return nil, errors.New("sealed secret too short")
+	}
+	return b.aead.Open(nil, sealed[:n], sealed[n:], purposeAD(purpose, userID))
+}

@@ -425,12 +425,15 @@
       "accessories.delete": "Delete accessories",
       "tyres.write": "Add and edit tyre sets",
       "tyres.delete": "Delete tyre sets",
+      "library.write": "Add and edit library documents, page captions and bookmarks",
+      "library.delete": "Delete library documents",
       "shares.manage": "Manage public links",
       "vehicle_access.share": "Share own vehicles with other users",
       "history.export": "Export and print the history",
       "vehicles.create": "Add vehicles",
       "categories.manage": "Manage service categories",
       "repair_lists.manage": "Manage project priorities and tags",
+      "library.manage": "Manage library documents for all vehicles",
       "catalog.update": "Update the vehicle catalog online",
       "service_logs.view": "See the Service Logbook",
       "repairs.view": "See self-repair projects",
@@ -441,6 +444,7 @@
       "costs.view": "See costs",
       "notes.view": "See notes",
       "attachments.view": "See attachments",
+      "library.view": "See the library",
       "vehicle_ids.view": "See VIN and license plate"
     },
     "needsView": "Needs “{{permission}}”",
@@ -517,6 +521,21 @@
       "unlink": "Unlink",
       "unlinkTitle": "Unlink {{name}}",
       "unlinkBody": "You will no longer be able to sign in with {{name}}. Sessions you started with it are signed out."
+    },
+    "webdav": {
+      "connected": "Connected",
+      "intro": "Your account on {{name}}, used to import PDFs into the library. torq only connects to the server your administrator set up.",
+      "appPasswordHint": "Use an app password rather than your main password, so you can revoke it on its own. In Nextcloud: Settings → Security → Devices & sessions.",
+      "username": "User name",
+      "password": "App password",
+      "save": "Check and save",
+      "checking": "Checking…",
+      "saved": "The server accepted the credentials. They are stored.",
+      "signedInAs": "Signed in as {{account}}",
+      "verified": "Verified {{date}}",
+      "replace": "Replace",
+      "removeTitle": "Remove the {{name}} account?",
+      "removeBody": "torq deletes the stored user name and password. Documents you already imported stay in the library."
     }
   }
 }

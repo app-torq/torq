@@ -22,6 +22,10 @@ function serviceWorkerShell(): Plugin {
         .filter((e) => e.isFile())
         .map((e) => '/' + relative(dist, join(e.parentPath, e.name)).split(sep).join('/'))
         .filter((p) => p !== '/sw.js' && p !== '/.gitkeep')
+        // pdf.js (about 2 MB) only serves the library viewer, which needs the
+        // server for the PDF anyway; it loads on demand instead of being
+        // cached for every installed app.
+        .filter((p) => !p.startsWith('/assets/pdfjs-') && !/^\/assets\/pdf(\.worker\.min)?-[\w-]+\.m?js$/.test(p))
         .sort()
       const hash = createHash('sha256')
       for (const f of files) hash.update(f).update(readFileSync(join(dist, f)))
@@ -37,8 +41,30 @@ function serviceWorkerShell(): Plugin {
   }
 }
 
+/**
+ * Copies pdf.js's JavaScript decoders for JPEG 2000 and JBIG2 images into
+ * assets/pdfjs-<version>/ under their own names, where the library viewer's
+ * wasmUrl points (specs/030-reference-library, research R5). pdf.js loads
+ * them by name, so they can't go through the hashed asset pipeline; the
+ * version in the path keeps the immutable cache of assets/ safe.
+ */
+function pdfjsDecoders(): Plugin {
+  const pkg = join(import.meta.dirname, 'node_modules', 'pdfjs-dist')
+  const files = ['openjpeg_nowasm_fallback.js', 'jbig2_nowasm_fallback.js']
+  return {
+    name: 'torq-pdfjs-decoders',
+    apply: 'build',
+    generateBundle() {
+      const { version } = JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8')) as { version: string }
+      for (const f of files) {
+        this.emitFile({ type: 'asset', fileName: `assets/pdfjs-${version}/${f}`, source: readFileSync(join(pkg, 'wasm', f)) })
+      }
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), serviceWorkerShell()],
+  plugins: [react(), tailwindcss(), pdfjsDecoders(), serviceWorkerShell()],
   server: {
     // changeOrigin must stay false: the API's CSRF guard compares the Origin
     // header with Host, and the string shorthand would rewrite Host to :8080.

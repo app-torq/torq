@@ -222,5 +222,22 @@
     "cannot_retire_mounted": "Demontiere diesen Reifensatz, bevor du ihn ausmusterst.",
     "cannot_mount_retired": "Ein ausgemusterter Reifensatz kann nicht montiert werden.",
     "already_mounted": "Dieser Reifensatz ist bereits montiert."
+  },
+  "library": {
+    "not_pdf": "Zur Bibliothek können nur PDF-Dateien hinzugefügt werden.",
+    "too_large": "Das PDF ist größer als {{max_mb}} MB.",
+    "not_indexed": "Die Seiten des Dokuments sind noch nicht indiziert.",
+    "unreadable": "Das PDF kann nicht gelesen werden.",
+    "encrypted": "Das PDF ist passwortgeschützt. Entferne das Passwort und lade es erneut hoch.",
+    "timeout": "Das Lesen des PDFs hat zu lange gedauert.",
+    "file_missing": "Die Datei fehlt im Datenverzeichnis des Servers."
+  },
+  "webdav": {
+    "disabled": "Der WebDAV-Import ist auf diesem Server nicht aktiviert.",
+    "not_configured": "Verbinde zuerst dein WebDAV-Konto.",
+    "credentials_invalid": "Der WebDAV-Server hat Benutzername oder Passwort abgelehnt.",
+    "unreachable": "Der WebDAV-Server ist nicht erreichbar. Versuche es später erneut.",
+    "path_invalid": "Dieser Pfad ist ungültig.",
+    "listing_too_large": "Dieser Ordner hat zu viele Einträge, um sie anzuzeigen."
   }
 }

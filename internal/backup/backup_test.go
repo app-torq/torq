@@ -91,6 +91,8 @@ func TestWriteArchive(t *testing.T) {
 	ctx := context.Background()
 	dir, _ := setup(t)
 	writeFile(t, filepath.Join(dir, "attachments", "ab", "photo.jpg"), "jpeg")
+	writeFile(t, filepath.Join(dir, "library", "2026", "12", "manual.pdf"), "%PDF-1.4")
+	writeFile(t, filepath.Join(dir, "tmp", "library-upload"), "partial")
 	writeFile(t, filepath.Join(dir, "secret.key"), "key")
 	writeFile(t, filepath.Join(dir, "backups", "torq-00012-20260101T000000Z.db"), "old")
 	writeFile(t, filepath.Join(dir, "unrelated.txt"), "no")
@@ -101,12 +103,16 @@ func TestWriteArchive(t *testing.T) {
 	}
 	out, names := extract(t, &buf)
 	slices.Sort(names)
-	want := []string{"attachments/", "attachments/ab/", "attachments/ab/photo.jpg", "secret.key", "torq.db"}
+	want := []string{"attachments/", "attachments/ab/", "attachments/ab/photo.jpg",
+		"library/", "library/2026/", "library/2026/12/", "library/2026/12/manual.pdf", "secret.key", "torq.db"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("entries = %v, want %v", names, want)
 	}
 	if b, _ := os.ReadFile(filepath.Join(out, "attachments", "ab", "photo.jpg")); string(b) != "jpeg" {
 		t.Fatalf("photo = %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(out, "library", "2026", "12", "manual.pdf")); string(b) != "%PDF-1.4" {
+		t.Fatalf("library file = %q", b)
 	}
 
 	snap, err := sql.Open("sqlite", "file:"+filepath.Join(out, "torq.db"))

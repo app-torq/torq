@@ -15,6 +15,7 @@ export const testSession: Session = {
   },
   instance: {
     api_version: 1, max_upload_mb: 25, version: 'test', demo_mode: false, token_auth: true, spec_autofill: false, public_links: true, passkeys: false, legal: null, email_available: false, password_reset: false, invitations: false, email_confirmation: false, oidc: null, local_sign_in: true, markdown: false,
+    library_max_upload_mb: 200, ocr: false, webdav: null,
     branding: { name: '', logo_url: null, contact: { address: '', phone: '', email: '', website: '' } },
   },
 }

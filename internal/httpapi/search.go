@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/app-torq/torq/internal/apperr"
+	"github.com/app-torq/torq/internal/auth"
 	"github.com/app-torq/torq/internal/search"
 )
 
@@ -14,13 +15,15 @@ type searchVehicleRefJSON struct {
 }
 
 type searchHitJSON struct {
-	Kind         string               `json:"kind"`
-	ID           int64                `json:"id"`
-	Vehicle      searchVehicleRefJSON `json:"vehicle"`
-	Date         *string              `json:"date"`
-	Title        string               `json:"title"`
-	MatchedField string               `json:"matched_field"`
-	Excerpt      string               `json:"excerpt"`
+	Kind string `json:"kind"`
+	ID   int64  `json:"id"`
+	// Vehicle is null only for library hits of general documents.
+	Vehicle      *searchVehicleRefJSON `json:"vehicle"`
+	Date         *string               `json:"date"`
+	Title        string                `json:"title"`
+	MatchedField string                `json:"matched_field"`
+	Excerpt      string                `json:"excerpt"`
+	Page         *int64                `json:"page,omitempty"`
 }
 
 type searchResponseJSON struct {
@@ -85,6 +88,7 @@ func (s *Server) searchGarage(w http.ResponseWriter, r *http.Request) error {
 			Accessories: vis.accessories,
 			Notes:       vis.notes,
 			VehicleIDs:  vis.vehicleIDs,
+			Library:     currentUser(r).Access.Can(auth.PermLibraryView),
 		},
 	})
 	if err != nil {
@@ -93,17 +97,19 @@ func (s *Server) searchGarage(w http.ResponseWriter, r *http.Request) error {
 
 	items := make([]searchHitJSON, 0, len(res.Items))
 	for _, hit := range res.Items {
+		var ref *searchVehicleRefJSON
+		if hit.Vehicle != nil {
+			ref = &searchVehicleRefJSON{ID: hit.Vehicle.ID, Name: hit.Vehicle.Name}
+		}
 		items = append(items, searchHitJSON{
-			Kind: string(hit.Kind),
-			ID:   hit.ID,
-			Vehicle: searchVehicleRefJSON{
-				ID:   hit.Vehicle.ID,
-				Name: hit.Vehicle.Name,
-			},
+			Kind:         string(hit.Kind),
+			ID:           hit.ID,
+			Vehicle:      ref,
 			Date:         hit.Date,
 			Title:        hit.Title,
 			MatchedField: hit.MatchedField,
 			Excerpt:      hit.Excerpt,
+			Page:         hit.Page,
 		})
 	}
 	writeJSON(w, http.StatusOK, searchResponseJSON{

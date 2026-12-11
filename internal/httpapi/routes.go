@@ -38,6 +38,9 @@ func (s *Server) routes() {
 	s.route("POST /auth/password", self, s.demoLocked(accountsLocked, s.changePassword))
 	s.route("PATCH /me/preferences", self, s.updatePreferences)
 	s.route("GET /me/mfa", self, s.getMFA)
+	s.route("GET /me/webdav", member, s.getMyWebDAV)
+	s.route("PUT /me/webdav", member, s.demoLocked(accountsLocked, s.putMyWebDAV))
+	s.route("DELETE /me/webdav", member, s.demoLocked(accountsLocked, s.deleteMyWebDAV))
 	s.route("GET /me/email", member, s.getMyEmail)
 	s.route("PUT /me/email", member, s.demoLocked(emailLocked, s.putMyEmail))
 	s.route("POST /me/email/test", member, s.demoLocked(emailLocked, s.testMyEmail))
@@ -215,6 +218,27 @@ func (s *Server) routes() {
 	s.route("GET /attachments/{id}", onVehicle(""), s.getAttachment)
 	s.route("PATCH /attachments/{id}", onVehicle(""), s.patchAttachment)
 	s.route("DELETE /attachments/{id}", onVehicle(""), s.deleteAttachment)
+
+	// Reference library (#170): documents of a vehicle follow its per-vehicle
+	// permissions, general documents need library.manage to change (see
+	// libraryGuard).
+	s.route("GET /library/documents", member.seeing(auth.PermLibraryView), s.listLibraryDocuments)
+	s.route("POST /library/documents", onVehicle(auth.PermLibraryWrite).seeing(auth.PermLibraryView), s.demoLocked(uploadsLocked, s.uploadLibraryDocument))
+	s.route("GET /library/documents/{id}", onVehicle("").seeing(auth.PermLibraryView), s.getLibraryDocument)
+	s.route("PATCH /library/documents/{id}", onVehicle(auth.PermLibraryWrite).seeing(auth.PermLibraryView), s.demoLocked(uploadsLocked, s.updateLibraryDocument))
+	s.route("DELETE /library/documents/{id}", onVehicle(auth.PermLibraryDelete).seeing(auth.PermLibraryView), s.demoLocked(uploadsLocked, s.deleteLibraryDocument))
+	s.route("GET /library/documents/{id}/file", onVehicle("").seeing(auth.PermLibraryView), s.getLibraryFile)
+	s.route("POST /library/documents/{id}/reindex", onVehicle(auth.PermLibraryWrite).seeing(auth.PermLibraryView), s.demoLocked(uploadsLocked, s.reindexLibraryDocument))
+	s.route("GET /library/documents/{id}/pages", onVehicle("").seeing(auth.PermLibraryView), s.listLibraryPages)
+	s.route("GET /library/documents/{id}/pages/{page}", onVehicle("").seeing(auth.PermLibraryView), s.getLibraryPage)
+	s.route("PUT /library/documents/{id}/pages/{page}/caption", onVehicle(auth.PermLibraryWrite).seeing(auth.PermLibraryView), s.demoLocked(uploadsLocked, s.putLibraryCaption))
+	s.route("GET /library/documents/{id}/bookmarks", onVehicle("").seeing(auth.PermLibraryView), s.listLibraryBookmarks)
+	s.route("POST /library/documents/{id}/bookmarks", onVehicle(auth.PermLibraryWrite).seeing(auth.PermLibraryView), s.demoLocked(uploadsLocked, s.createLibraryBookmark))
+	s.route("PATCH /library/bookmarks/{id}", onVehicle(auth.PermLibraryWrite).seeing(auth.PermLibraryView), s.demoLocked(uploadsLocked, s.updateLibraryBookmark))
+	s.route("DELETE /library/bookmarks/{id}", onVehicle(auth.PermLibraryWrite).seeing(auth.PermLibraryView), s.demoLocked(uploadsLocked, s.deleteLibraryBookmark))
+	s.route("GET /library/search", member.seeing(auth.PermLibraryView), s.searchLibrary)
+	s.route("GET /library/webdav/files", member.seeing(auth.PermLibraryView), s.listWebDAVFiles)
+	s.route("POST /library/webdav/import", onVehicle(auth.PermLibraryWrite).seeing(auth.PermLibraryView), s.demoLocked(uploadsLocked, s.importWebDAVFile))
 
 	// Webhooks & instance settings (admin)
 	s.route("GET /webhooks", admin, s.listWebhooks)

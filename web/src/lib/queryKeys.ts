@@ -63,6 +63,19 @@ export const queryKeys = {
   webhooks: ['webhooks'] as const,
   webhook: (id: number) => ['webhooks', 'detail', id] as const,
   deliveries: (id: number, page: number) => ['webhooks', 'deliveries', id, page] as const,
+  library: ['library'] as const,
+  /** filter: 'all', 'general' or a vehicle ID. */
+  libraryDocuments: (filter: string) => ['library', 'documents', filter] as const,
+  libraryDocument: (id: number) => ['library', 'document', id] as const,
+  libraryPages: (id: number) => ['library', 'pages', id] as const,
+  libraryBookmarks: (id: number) => ['library', 'bookmarks', id] as const,
+  librarySearch: (params: { q: string; vehicle_id?: number | undefined }) => ['library', 'search', params] as const,
+  webdav: ['webdav'] as const,
+  webdavCredentials: ['webdav', 'me'] as const,
+  /** path: the folder relative to the account's root, '' for the root. */
+  webdavFiles: (path: string) => ['webdav', 'files', path] as const,
+  /** Prefix of every garage search query. */
+  searchAll: ['search'] as const,
   search: (params: { q: string; vehicle_id?: number | undefined; kinds?: string | undefined; limit?: number | undefined }) => ['search', params] as const,
 }
 

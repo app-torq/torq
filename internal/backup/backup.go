@@ -1,5 +1,7 @@
 // Package backup writes consistent archives of torq's data directory while
-// torq runs: a snapshot of the database, the attachments and the secret key.
+// torq runs: a snapshot of the database, the attachments, the reference
+// library and the secret key. Restoring is extracting the archive into an
+// empty data directory.
 package backup
 
 import (
@@ -32,9 +34,9 @@ const (
 func Dir(dataDir string) string { return filepath.Join(dataDir, "backups") }
 
 // Write writes a gzip-compressed tar archive of dataDir to w: a snapshot of
-// torq.db, the attachments tree and secret.key. The database is snapshotted
-// before the files are added, so every attachment the snapshot references is
-// in the archive.
+// torq.db, the attachments and library trees and secret.key. The database is
+// snapshotted before the files are added, so every file the snapshot
+// references is in the archive.
 func Write(ctx context.Context, dataDir string, w io.Writer) error {
 	snapshot, err := snapshotDB(ctx, dataDir)
 	if err != nil {
@@ -47,8 +49,10 @@ func Write(ctx context.Context, dataDir string, w io.Writer) error {
 	if err := addFile(tw, snapshot, "torq.db"); err != nil {
 		return err
 	}
-	if err := addTree(tw, dataDir, "attachments"); err != nil {
-		return err
+	for _, tree := range []string{"attachments", "library"} {
+		if err := addTree(tw, dataDir, tree); err != nil {
+			return err
+		}
 	}
 	if err := addFile(tw, filepath.Join(dataDir, mfa.KeyFile), mfa.KeyFile); err != nil {
 		return err

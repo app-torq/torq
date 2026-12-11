@@ -1,0 +1,130 @@
+{
+  "title": "Bibliothek",
+  "intro": "Werkstatthandbücher, Schaltpläne und Servicemitteilungen, Seite für Seite durchsuchbar.",
+  "empty": "Lege hier die PDFs ab, mit denen du schraubst: Werkstatthandbücher, Schaltpläne, Servicemitteilungen, Betriebsanleitungen. Ihre Seiten werden durchsuchbar, damit das Anzugsmoment der Bremssattelschraube nur eine Suche entfernt ist.",
+  "emptyFiltered": "Keine Dokumente für diese Auswahl.",
+  "allVehicles": "Alle Fahrzeuge",
+  "filter": {
+    "label": "Dokumente",
+    "all": "Alle Dokumente",
+    "general": "Nur für alle Fahrzeuge"
+  },
+  "search": {
+    "label": "Bibliothek durchsuchen",
+    "placeholder": "Seitentext und Beschriftungen durchsuchen…",
+    "minChars": "Gib mindestens 2 Zeichen ein.",
+    "noResults": "Keine passenden Seiten.",
+    "page": "Seite {{page}}",
+    "inCaption": "Beschriftung",
+    "truncated": "Es werden die besten Treffer angezeigt. Verfeinere die Suche, um weitere zu sehen.",
+    "clear": "Suche leeren"
+  },
+  "document": {
+    "pages_one": "{{formatted}} Seite",
+    "pages_other": "{{formatted}} Seiten",
+    "withoutText": "{{count}} von {{total}} Seiten haben keinen Text",
+    "addedOn": "Hinzugefügt am {{date}}"
+  },
+  "source": {
+    "upload": "Hochgeladen",
+    "webdav": "Über WebDAV importiert"
+  },
+  "status": {
+    "queued": "Wartet auf Indizierung",
+    "indexing": "Wird indiziert…",
+    "ocr": "Text wird erkannt…",
+    "ready": "Bereit",
+    "failed": "Konnte nicht gelesen werden"
+  },
+  "actions": {
+    "upload": "PDF hochladen",
+    "download": "Herunterladen",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "reindex": "Neu indizieren"
+  },
+  "form": {
+    "file": "PDF-Datei",
+    "title": "Titel",
+    "note": "Notiz",
+    "vehicle": "Fahrzeug",
+    "maxSize": "Bis {{max_mb}} MB.",
+    "progress": "Fortschritt des Hochladens"
+  },
+  "upload": {
+    "title": "PDF hochladen",
+    "submit": "Hochladen",
+    "noFile": "Wähle eine PDF-Datei."
+  },
+  "edit": {
+    "title": "Dokument bearbeiten",
+    "submit": "Speichern"
+  },
+  "delete": {
+    "title": "Dokument löschen?",
+    "body": "„{{title}}“ wird mit Seitenindex, Beschriftungen und Lesezeichen gelöscht.",
+    "confirm": "Löschen"
+  },
+  "ocr": {
+    "available": "Texterkennung ist auf diesem Server verfügbar: Mit „Neu indizieren“ werden Seiten ohne Text erkannt.",
+    "unavailable": "Texterkennung ist auf diesem Server nicht verfügbar. Lass Scans vor dem Hochladen durch ein Werkzeug wie OCRmyPDF laufen, damit ihre Seiten gefunden werden."
+  },
+  "viewer": {
+    "loading": "Dokument wird geladen…",
+    "loadFailed": "Das PDF kann nicht angezeigt werden.",
+    "pages": "Seiten",
+    "togglePages": "Seitenliste ein- oder ausblenden",
+    "prev": "Vorherige Seite",
+    "next": "Nächste Seite",
+    "pageNumber": "Seitenzahl",
+    "of": "von {{total}}",
+    "pageLabel": "Seite {{page}}",
+    "noText": "Kein Text",
+    "noTextHint": "Diese Seite hat keinen Text, daher findet die Suche sie nicht.",
+    "bookmarked": "Mit Lesezeichen",
+    "hasCaption": "Hat eine Beschriftung"
+  },
+  "panel": {
+    "label": "Beschriftung und Lesezeichen"
+  },
+  "caption": {
+    "title": "Beschriftung von Seite {{page}}",
+    "label": "Beschriftung",
+    "placeholder": "Was zeigt diese Seite? Zum Beispiel: Schaltplan Rückleuchten, Anhängersteckdose",
+    "none": "Keine Beschriftung.",
+    "hint": "Beschriftungen sind durchsuchbar, so werden auch Schaltpläne ohne Text gefunden.",
+    "count": "{{count}} / {{max}}",
+    "notIndexed": "Beschriftungen sind möglich, sobald das Dokument indiziert ist."
+  },
+  "bookmarks": {
+    "title": "Lesezeichen",
+    "empty": "Noch keine Lesezeichen.",
+    "add": "Lesezeichen setzen",
+    "remove": "Lesezeichen entfernen",
+    "label": "Name des Lesezeichens",
+    "labelPlaceholder": "Name (optional)",
+    "save": "Lesezeichen hinzufügen",
+    "labelFor": "Name des Lesezeichens auf Seite {{page}}",
+    "edit": "Lesezeichen auf Seite {{page}} bearbeiten",
+    "delete": "Lesezeichen auf Seite {{page}} löschen"
+  },
+  "webdav": {
+    "open": "Aus {{name}} importieren",
+    "title": "Aus {{name}} importieren",
+    "notConfigured": "Verbinde zuerst dein {{name}}-Konto unter Einstellungen → Anmeldung & Sicherheit.",
+    "openSettings": "Einstellungen öffnen",
+    "breadcrumb": "Ordner",
+    "up": "Nach oben",
+    "emptyFolder": "Hier gibt es keine Ordner oder PDFs.",
+    "import_one": "{{count}} Datei importieren",
+    "import_other": "{{count}} Dateien importieren",
+    "results": "Importergebnis",
+    "summary_one": "{{done}} von {{count}} Datei importiert.",
+    "summary_other": "{{done}} von {{count}} Dateien importiert.",
+    "state": {
+      "pending": "Wartet",
+      "importing": "Wird importiert…",
+      "done": "Importiert"
+    }
+  }
+}

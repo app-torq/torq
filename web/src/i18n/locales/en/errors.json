@@ -222,5 +222,22 @@
     "cannot_retire_mounted": "Unmount this tyre set before retiring it.",
     "cannot_mount_retired": "A retired tyre set cannot be mounted.",
     "already_mounted": "This tyre set is already mounted."
+  },
+  "library": {
+    "not_pdf": "Only PDF files can be added to the library.",
+    "too_large": "The PDF is larger than {{max_mb}} MB.",
+    "not_indexed": "The document's pages haven't been indexed yet.",
+    "unreadable": "The PDF can't be read.",
+    "encrypted": "The PDF is password-protected. Remove the password and upload it again.",
+    "timeout": "Reading the PDF took too long.",
+    "file_missing": "The file is missing from the server's data directory."
+  },
+  "webdav": {
+    "disabled": "The WebDAV import is not enabled on this server.",
+    "not_configured": "Connect your WebDAV account first.",
+    "credentials_invalid": "The WebDAV server rejected the user name or password.",
+    "unreachable": "The WebDAV server can't be reached. Try again later.",
+    "path_invalid": "This path is not valid.",
+    "listing_too_large": "This folder has too many entries to show."
   }
 }

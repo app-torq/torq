@@ -27,6 +27,10 @@ Images report their version from the release tag (for example `v1.29.0`); the im
 (`v1.29.0-rc.1`) publish and attest `:<version>` and `:preview` for testing, but never `:latest`, and
 nothing is deployed.
 
+Every release also has an opt-in OCR variant built, pushed and attested from the same commit, tagged with an
+`-ocr` suffix (`:<version>-ocr`, `:sha-<commit>-ocr`, `:latest-ocr`, `:preview-ocr`). The deployment
+always rolls out the default image; see [OCR image variant](#ocr-image-variant).
+
 The VPS never builds anything and needs no open web ports. Cloudflare Tunnel connects outward, so only SSH
 is reachable from the internet. Images are pinned to the commit they were built from, so rolling back is
 one command (see [Rolling back](#rolling-back)).
@@ -197,3 +201,60 @@ before pulling or deploying it with the GitHub CLI:
 ```sh
 gh attestation verify oci://ghcr.io/app-torq/torq:<version> --owner app-torq
 ```
+
+The OCR variant carries its own attestation: verify `torq:<version>-ocr` the same way.
+
+## OCR image variant
+
+The default image is distroless and has no OCR tools. Scanned manuals in the reference library (pages
+without a text layer) can only be searched with the OCR variant: the same `/torq` binary on Debian slim
+with `tesseract` and `pdftoppm` (poppler-utils). It is still one container with the same `/data` volume, runs
+as the same non-root user (uid/gid 65532) and keeps every other feature, so you can switch between the two
+images on the same data volume.
+
+| Tag | Content |
+|---|---|
+| `:<version>-ocr` | release `<version>` |
+| `:latest-ocr` | latest stable release |
+| `:sha-<commit>-ocr` | release built from `<commit>` |
+| `:preview-ocr` | latest release candidate |
+
+OCR stays off until you turn it on. Use the `-ocr` image and set `TORQ_OCR=true`:
+
+```yaml
+services:
+  torq:
+    image: ghcr.io/app-torq/torq:X.Y.Z-ocr
+    environment:
+      TORQ_OCR: "true"
+      # TORQ_OCR_LANGUAGES: eng+deu   # tesseract language codes joined by +
+    volumes:
+      - torq-data:/data
+```
+
+At start, torq checks that `pdftoppm` and `tesseract` are on `PATH`. If `TORQ_OCR=true` is set on the
+default image, it logs the warning `OCR is enabled (TORQ_OCR) but pdftoppm/tesseract are missing` once and
+runs without OCR.
+
+The `deploy` job above always rolls out the default image (it writes `TORQ_IMAGE` to `/opt/torq/.env` on
+each release). Run the variant on a server you update yourself, or change the deployment to append `-ocr`.
+
+**Languages.** The image ships English (`eng`) and German (`deu`) only. For other languages, build a derived
+image and keep the non-root user:
+
+```dockerfile
+FROM ghcr.io/app-torq/torq:X.Y.Z-ocr
+USER root
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tesseract-ocr-fra \
+ && rm -rf /var/lib/apt/lists/*
+USER 65532:65532
+```
+
+Then set `TORQ_OCR_LANGUAGES=eng+deu+fra`.
+
+**Resources.** The image is considerably larger than the default one (Debian slim plus tesseract and its
+language data). OCR runs in the background, one page at a time, and limits tesseract to one thread
+(`OMP_THREAD_LIMIT=1`), so it uses about one CPU core while it works through newly added scans. Each page
+is rendered at 300 dpi into a temporary file under `/data/tmp` and removed afterwards; a page gets up to two
+minutes per tool.

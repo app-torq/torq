@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import '../i18n'
@@ -40,6 +41,11 @@ import { SharePage, shareToken } from '../features/share/SharePage'
 import { AccountLinkPage, isAccountLinkPath } from '../features/auth/AccountLinkPages'
 import { SearchPage } from '../features/search/SearchPage'
 import { ImportPage } from '../features/importer/ImportPage'
+import { Loading } from '../components/ui'
+
+// The library loads on first use; the viewer brings pdf.js, which loads only when a document is opened.
+const LibraryPage = lazy(() => import('../features/library/LibraryPage').then((m) => ({ default: m.LibraryPage })))
+const DocumentViewer = lazy(() => import('../features/library/DocumentViewer').then((m) => ({ default: m.DocumentViewer })))
 
 const queryClient = new QueryClient({
   // A successful save leaves nothing unsaved, so updates may apply again.
@@ -75,6 +81,8 @@ const router = createBrowserRouter([
       { path: 'repairs/:id', element: <RequirePermission permission="repairs.view"><RepairDetailPage /></RequirePermission> },
       { path: 'accessories', element: <RequirePermission permission="accessories.view"><AccessoryListPage /></RequirePermission> },
       { path: 'reports', element: <RequirePermission permission="reports.view"><RequirePermission permission="costs.view"><ReportsPage /></RequirePermission></RequirePermission> },
+      { path: 'library', element: <RequirePermission permission="library.view"><Suspense fallback={<Loading />}><LibraryPage /></Suspense></RequirePermission> },
+      { path: 'library/:id', element: <RequirePermission permission="library.view"><Suspense fallback={<Loading />}><DocumentViewer /></Suspense></RequirePermission> },
       { path: 'search', element: <SearchPage /> },
       {
         path: 'settings',

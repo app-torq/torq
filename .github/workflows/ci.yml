@@ -69,6 +69,36 @@ jobs:
           test "$status" = healthy
           curl -fsS http://localhost:8080/healthz | grep '"ok"'
           docker run --rm -v torq-ci-data:/data busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec test -f /data/torq.db
+      # The opt-in OCR variant (:X.Y.Z-ocr): same binary, Debian slim with
+      # tesseract and poppler-utils. Not held to the 30 MB limit.
+      - name: Build multi-arch OCR image
+        run: docker buildx build --platform linux/amd64,linux/arm64 --build-arg VERSION=${{ github.sha }} --target ocr -t torq:ci-ocr .
+      - name: Load amd64 OCR image
+        run: |
+          docker buildx build --platform linux/amd64 --build-arg VERSION=${{ github.sha }} --target ocr --load -t torq:ci-ocr .
+          echo "OCR image size: $(docker image inspect torq:ci-ocr --format '{{.Size}}') bytes"
+      - name: Start OCR image with only /data mounted and TORQ_OCR=true
+        run: |
+          docker volume create torq-ci-ocr-data
+          docker run -d --name torq-ci-ocr -p 8081:8080 -e TORQ_OCR=true -v torq-ci-ocr-data:/data torq:ci-ocr
+          for i in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' torq-ci-ocr)
+            [ "$status" = healthy ] && break
+            sleep 2
+          done
+          test "$status" = healthy
+          curl -fsS http://localhost:8081/healthz | grep '"ok"'
+          logs=$(docker logs torq-ci-ocr 2>&1)
+          if grep -F 'OCR is enabled (TORQ_OCR) but' <<<"$logs"; then
+            echo "OCR tools missing in the OCR image" >&2
+            exit 1
+          fi
+          langs=$(docker exec torq-ci-ocr tesseract --list-langs 2>&1)
+          echo "$langs"
+          grep -qx eng <<<"$langs"
+          grep -qx deu <<<"$langs"
+          docker exec torq-ci-ocr pdftoppm -v
+          docker rm -f torq-ci-ocr
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -94,6 +124,8 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The OCR variant runs apt-get for arm64 too.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -106,6 +138,8 @@ jobs:
           echo "name=$repo" >> "$GITHUB_OUTPUT"
           echo "version=$repo:${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           echo "preview=$repo:preview" >> "$GITHUB_OUTPUT"
+          echo "version_ocr=$repo:${GITHUB_REF_NAME#v}-ocr" >> "$GITHUB_OUTPUT"
+          echo "preview_ocr=$repo:preview-ocr" >> "$GITHUB_OUTPUT"
       - id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -123,4 +157,24 @@ jobs:
         with:
           subject-name: ${{ steps.image.outputs.name }}
           subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      # The OCR variant from the same commit: :<version>-ocr and :preview-ocr.
+      - id: push-ocr
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: ocr
+          platforms: linux/amd64,linux/arm64
+          build-args: VERSION=${{ github.ref_name }}
+          push: true
+          tags: |
+            ${{ steps.image.outputs.version_ocr }}
+            ${{ steps.image.outputs.preview_ocr }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.push-ocr.outputs.digest }}
           push-to-registry: true

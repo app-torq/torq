@@ -2,7 +2,8 @@ name: release
 
 # Attaches the API contract of the released version to every release, so app
 # builds can pin the exact openapi.yaml of a server version (docs/api.md).
-# Also promotes stable releases to :latest and rolls them out on the VPS.
+# Also promotes stable releases to :latest (and :<version>-ocr to :latest-ocr)
+# and rolls the default image out on the VPS.
 on:
   release:
     types: [published]
@@ -47,6 +48,8 @@ jobs:
           repo="ghcr.io/${GITHUB_REPOSITORY,,}"
           image="$repo:${TAG#v}"
           docker buildx imagetools create --tag "$repo:latest" "$image"
+          # The OCR variant follows; the VPS keeps running the default image.
+          docker buildx imagetools create --tag "$repo:latest-ocr" "$image-ocr"
           echo "image=$image" >> "$GITHUB_OUTPUT"
 
   deploy:

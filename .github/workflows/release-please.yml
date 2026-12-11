@@ -62,6 +62,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+      # The OCR variant runs apt-get for arm64 too.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -76,6 +78,8 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "version_tag=$name:$VERSION" >> "$GITHUB_OUTPUT"
           echo "sha_tag=$name:sha-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "version_ocr_tag=$name:$VERSION-ocr" >> "$GITHUB_OUTPUT"
+          echo "sha_ocr_tag=$name:sha-$GITHUB_SHA-ocr" >> "$GITHUB_OUTPUT"
       - id: push
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -93,6 +97,26 @@ jobs:
         with:
           subject-name: ${{ steps.image.outputs.name }}
           subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      # The opt-in OCR variant from the same commit: :<version>-ocr.
+      - id: push-ocr
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: ocr
+          platforms: linux/amd64,linux/arm64
+          build-args: VERSION=${{ needs.release-please.outputs.tag_name }}
+          push: true
+          tags: |
+            ${{ steps.image.outputs.version_ocr_tag }}
+            ${{ steps.image.outputs.sha_ocr_tag }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.push-ocr.outputs.digest }}
           push-to-registry: true
       - name: Upload openapi.yaml
         env:
