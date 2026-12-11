@@ -99,7 +99,7 @@ All settings are optional environment variables. The most common ones:
 | `TORQ_MAX_UPLOAD_MB` | `25` | Per-file upload limit (JPEG, PNG, WebP, HEIC, PDF) |
 | `TORQ_LIBRARY_MAX_UPLOAD_MB` | `200` | Per-file upload limit for PDFs in the reference library |
 | `TORQ_OCR`, `TORQ_OCR_LANGUAGES` | `false`, `eng+deu` | Recognise text on scanned library pages; needs the `-ocr` image variant |
-| `TORQ_WEBDAV_INTEGRATION`, `TORQ_WEBDAV_ENDPOINT`, `TORQ_WEBDAV_LABEL` | `false`, *(empty)*, `Nextcloud / WebDAV` | Import library PDFs from one WebDAV server; the endpoint may contain `{user}`, e.g. `https://cloud.example.com/remote.php/dav/files/{user}/` |
+| `TORQ_WEBDAV_INTEGRATION`, `TORQ_WEBDAV_ENDPOINT`, `TORQ_WEBDAV_LABEL`, `TORQ_WEBDAV_CA_FILE` | `false`, *(empty)*, `Nextcloud / WebDAV`, *(empty)* | Import library PDFs from one WebDAV server; the endpoint may contain `{user}`, e.g. `https://cloud.example.com/remote.php/dav/files/{user}/`. The CA file (PEM) adds certificates to trust, for a private CA or a self-signed server |
 | `TORQ_MARKDOWN` | `false` | Show notes and long text fields with basic Markdown (bold, italic, strikethrough, lists, code) |
 | `TORQ_BACKUP_INTERVAL`, `TORQ_BACKUP_KEEP` | *(empty)*, `7` | Write a backup archive to `/data/backups` this often (e.g. `24h`, at least `1h`) and keep the newest 7 there |
 | `TAVILY_API_KEY`, `GEMINI_API_KEY` | *(empty)* | Both together enable the optional spec-sheet auto-fill |

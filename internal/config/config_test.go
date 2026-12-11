@@ -1,7 +1,13 @@
 package config
 
 import (
+	"bytes"
+	"encoding/pem"
+	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -234,5 +240,39 @@ func TestLoadLibrary(t *testing.T) {
 		if _, err := Load(env(e)); err == nil {
 			t.Errorf("%s: want error", name)
 		}
+	}
+}
+
+func TestLoadWebDAVCAFile(t *testing.T) {
+	dir := t.TempDir()
+	good := filepath.Join(dir, "ca.pem")
+	srv := httptest.NewTLSServer(http.NotFoundHandler())
+	srv.Close()
+	pemBytes := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
+	if err := os.WriteFile(good, pemBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bad := filepath.Join(dir, "bad.pem")
+	if err := os.WriteFile(bad, []byte("not a certificate"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	base := map[string]string{"TORQ_WEBDAV_INTEGRATION": "true", "TORQ_WEBDAV_ENDPOINT": "https://localhost:9200/remote.php/webdav/"}
+	with := func(path string) map[string]string {
+		m := maps.Clone(base)
+		m["TORQ_WEBDAV_CA_FILE"] = path
+		return m
+	}
+	cfg, err := Load(env(with(good)))
+	if err != nil || !bytes.Equal(cfg.WebDAVCAs, pemBytes) {
+		t.Fatalf("good file: err %v, %d bytes", err, len(cfg.WebDAVCAs))
+	}
+	for _, p := range []string{bad, filepath.Join(dir, "missing.pem")} {
+		if _, err := Load(env(with(p))); err == nil {
+			t.Errorf("%s: want an error", p)
+		}
+	}
+	cfg, err = Load(env(base))
+	if err != nil || cfg.WebDAVCAs != nil {
+		t.Fatalf("no file: err %v, CAs %v", err, cfg.WebDAVCAs)
 	}
 }
