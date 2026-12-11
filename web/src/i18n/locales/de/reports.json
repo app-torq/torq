@@ -83,5 +83,41 @@
     "tyreSwaps": "Reifenwechsel",
     "noTyreSets": "Keine Reifensätze.",
     "noTyreSwaps": "Keine Reifenwechsel."
+  },
+  "charts": {
+    "title": "Strecke und Betriebsstunden im Zeitverlauf",
+    "distance": "Strecke",
+    "hours": "Betriebsstunden",
+    "distanceChart": "Diagramm Strecke",
+    "hoursChart": "Diagramm Betriebsstunden",
+    "view": "Diagrammansicht",
+    "views": {
+      "cumulative": "Kumuliert",
+      "period": "Pro Zeitraum"
+    },
+    "granularity": "Intervall",
+    "auto": "Automatisch ({{granularity}})",
+    "granularities": {
+      "day": "Tag",
+      "month": "Monat",
+      "year": "Jahr"
+    },
+    "trend": "Trendlinie",
+    "legend": "Legende",
+    "empty": "Keine Ablesungen in diesem Zeitraum.",
+    "truncated": "Einige Fahrzeuge haben in diesem Zeitraum mehr Ablesungen, als angezeigt werden können; ihre ältesten Ablesungen fehlen.",
+    "meterLabel": "{{vehicle}} – {{meter}}",
+    "sinceStart": "{{value}} seit Beginn des Zeitraums",
+    "announcePoint": "{{series}}, {{date}}: {{value}}, {{since}} seit Beginn des Zeitraums",
+    "seriesValue": "{{series}}: {{value}}",
+    "announceBucket": "{{bucket}}: {{values}}",
+    "noData": "Keine Ablesungen",
+    "rate": {
+      "day": "≈ {{value}}/Tag",
+      "month": "≈ {{value}}/Monat",
+      "year": "≈ {{value}}/Jahr"
+    },
+    "keyboardHint": "Mit den Pfeiltasten links und rechts zwischen Ablesungen wechseln, mit oben und unten zwischen Fahrzeugen.",
+    "keyboardHintPeriod": "Mit den Pfeiltasten links und rechts zwischen Zeiträumen wechseln."
   }
 }

@@ -21,6 +21,9 @@ export const queryKeys = {
   vehicle: (id: number) => ['vehicles', 'detail', id] as const,
   odometerReadings: (id: number) => ['vehicles', 'readings', id] as const,
   hourReadings: (meterId: number) => ['vehicles', 'hour-readings', meterId] as const,
+  /** Under odometerReadings: a reading change refreshes the Reports charts too. */
+  odometerReadingsRange: (id: number, params: object) => ['vehicles', 'readings', id, params] as const,
+  hourReadingsRange: (meterId: number, params: object) => ['vehicles', 'hour-readings', meterId, params] as const,
   specs: (vehicleId: number) => ['specs', vehicleId] as const,
   categories: ['service-categories'] as const,
   serviceLogs: ['service-logs'] as const,
