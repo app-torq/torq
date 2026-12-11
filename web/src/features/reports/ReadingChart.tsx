@@ -1,12 +1,12 @@
 // Plain SVG charts for the Reports page (#167): readings since the start of the
-// period as lines, or the amount per day, month or year as grouped bars. No
+// period as lines, or the amount per day, week, month or year as grouped bars. No
 // chart library (Constitution VI). Values arrive in their stored unit (km or
 // hours); `ValueFormat` converts them for display.
 
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFormat } from '../../lib/useFormat'
-import { bucketValues, buckets, dayNumber, ratePer, trend, type Granularity, type SeriesPoint } from './readingSeries'
+import { bucketValues, buckets, dayNumber, ratePer, trend, weekStart, type Granularity, type SeriesPoint } from './readingSeries'
 
 /** Series colours; full class names so Tailwind generates them. */
 export const PALETTE = [
@@ -57,7 +57,7 @@ const HEIGHT = 260
 const DEFAULT_WIDTH = 640
 const M = { top: 20, right: 12, bottom: 28, left: 56 }
 /** Rough label widths per granularity, for thinning the x labels. */
-const LABEL_WIDTH: Record<Granularity, number> = { day: 80, month: 72, year: 44 }
+const LABEL_WIDTH: Record<Granularity, number> = { day: 80, week: 80, month: 72, year: 44 }
 
 /** A line chart (cumulative) or grouped bars (per period) with its legend. */
 export function ReadingChart({ label, series, span, granularity, view, showTrend, format }: Props) {
@@ -106,7 +106,7 @@ function useWidth(ref: RefObject<HTMLDivElement | null>): number {
   return width
 }
 
-/** Labels for a date at a granularity: the date, month and year, or the year (locale-aware). */
+/** Labels for a date at a granularity: the date (days and weeks), month and year, or the year (locale-aware). */
 function useDateLabel(): (date: string, g: Granularity) => string {
   const { i18n } = useTranslation()
   const fmt = useFormat()
@@ -115,9 +115,16 @@ function useDateLabel(): (date: string, g: Granularity) => string {
     year: new Intl.DateTimeFormat(i18n.language, { year: 'numeric', timeZone: 'UTC' }),
   }), [i18n.language])
   return useCallback((date: string, g: Granularity) => {
-    if (g === 'day') return fmt.date(date)
+    if (g === 'day' || g === 'week') return fmt.date(date)
     return formats[g].format(new Date(dayNumber(date) * 86_400_000))
   }, [fmt, formats])
+}
+
+/** Whether a date is the first day of a calendar bucket, not a clipped start. */
+function isBucketStart(date: string, g: Granularity): boolean {
+  if (g === 'day') return true
+  if (g === 'week') return weekStart(dayNumber(date)) === dayNumber(date)
+  return g === 'month' ? date.endsWith('-01') : date.endsWith('-01-01')
 }
 
 /** Ticks from 0 to at least max in steps of 1, 2 or 5 times a power of ten. */
@@ -244,10 +251,10 @@ function CumulativePlot({ label, width, series, span, granularity, showTrend, fo
   const px = (p: SeriesPoint) => x(p.dayNumber + 0.5)
   const py = (p: SeriesPoint) => y(format.toDisplay(p.sinceStart))
 
-  // Axis ticks at the starts of days, months or years inside the period.
+  // Axis ticks at the starts of days, weeks (Mondays), months or years inside the period.
   const starts = buckets(span.from, span.to, granularity)
     .map((b) => b.start)
-    .filter((d, i) => i > 0 || granularity === 'day' || (granularity === 'month' ? d.endsWith('-01') : d.endsWith('-01-01')))
+    .filter((d, i) => i > 0 || isBucketStart(d, granularity))
   const every = thin(starts.length, plotW, LABEL_WIDTH[granularity])
   const xLabels = starts.filter((_, i) => i % every === 0).map((d) => ({ x: x(dayNumber(d)), label: dateLabel(d, granularity), tick: true }))
 
@@ -362,6 +369,7 @@ function nearestIndex(points: SeriesPoint[], day: number): number {
 
 function PeriodPlot({ label, width, series, span, granularity, format }: Omit<Props, 'view' | 'showTrend'> & { width: number }) {
   const { t, i18n } = useTranslation('reports')
+  const fmt = useFormat()
   const dateLabel = useDateLabel()
   const [active, setActive] = useState<number | null>(null)
   const [fromKeyboard, setFromKeyboard] = useState(false)
@@ -389,7 +397,7 @@ function PeriodPlot({ label, width, series, span, granularity, format }: Omit<Pr
     const v = values[si]?.[current]
     return v === null || v === undefined ? [] : [t('charts.seriesValue', { series: s.label, value: format.text(v) })]
   })
-  const bucketText = bucket ? dateLabel(bucket.start, granularity) : ''
+  const bucketText = !bucket ? '' : granularity === 'week' ? t('charts.weekOf', { date: fmt.date(bucket.start) }) : dateLabel(bucket.start, granularity)
   const tip = bucket && current !== null ? {
     x: M.left + (current + 0.5) * groupW,
     y: M.top,

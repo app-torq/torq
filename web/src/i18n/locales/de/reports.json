@@ -99,6 +99,7 @@
     "auto": "Automatisch ({{granularity}})",
     "granularities": {
       "day": "Tag",
+      "week": "Woche",
       "month": "Monat",
       "year": "Jahr"
     },
@@ -111,9 +112,11 @@
     "announcePoint": "{{series}}, {{date}}: {{value}}, {{since}} seit Beginn des Zeitraums",
     "seriesValue": "{{series}}: {{value}}",
     "announceBucket": "{{bucket}}: {{values}}",
+    "weekOf": "Woche ab {{date}}",
     "noData": "Keine Ablesungen",
     "rate": {
       "day": "≈ {{value}}/Tag",
+      "week": "≈ {{value}}/Woche",
       "month": "≈ {{value}}/Monat",
       "year": "≈ {{value}}/Jahr"
     },

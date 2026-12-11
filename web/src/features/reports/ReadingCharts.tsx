@@ -1,10 +1,12 @@
 // Distance and operating hours over time on the Reports page (#167). One
 // reading list request per odometer and hour meter in the selection; the
-// series maths lives in readingSeries.ts, the SVG in ReadingChart.tsx.
+// series maths lives in readingSeries.ts, the SVG in ReadingChart.tsx. The
+// section can be collapsed; collapsed, it requests no readings.
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { api } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { useErrorText } from '../../lib/errors'
@@ -14,12 +16,31 @@ import { DISTANCE, fromMetric } from '../../lib/units'
 import { Checkbox, inputClass } from '../../components/Field'
 import { Card, ErrorBanner, Loading } from '../../components/ui'
 import { ReadingChart, type ChartSeries, type ChartView, type ValueFormat } from './ReadingChart'
-import { autoGranularity, dayNumber, isTruncated, periodSpan, toSeriesPoints, type Granularity, type ReadingInput } from './readingSeries'
+import { autoGranularity, dayNumber, isTruncated, periodSpan, toSeriesPoints, weekStart, type Granularity, type ReadingInput } from './readingSeries'
 
 /** More buckets than this make a granularity unavailable (about three years of days). */
 const MAX_BUCKETS = 1100
 
-const GRANULARITIES: Granularity[] = ['day', 'month', 'year']
+const GRANULARITIES: Granularity[] = ['day', 'week', 'month', 'year']
+
+const COLLAPSED_KEY = 'torq.readingCharts.collapsed'
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function storeCollapsed(collapsed: boolean) {
+  try {
+    if (collapsed) localStorage.setItem(COLLAPSED_KEY, '1')
+    else localStorage.removeItem(COLLAPSED_KEY)
+  } catch {
+    // Storage may be unavailable; the state then lasts for this page only.
+  }
+}
 
 interface Source {
   kind: 'distance' | 'hours'
@@ -39,18 +60,57 @@ function toInput(r: { id: number; reading_date: string; deleted_at?: string }, v
 /** Number of calendar buckets of a granularity in the period. */
 function bucketCount(from: string, to: string, g: Granularity): number {
   if (g === 'day') return dayNumber(to) - dayNumber(from) + 1
+  if (g === 'week') return (weekStart(dayNumber(to)) - weekStart(dayNumber(from))) / 7 + 1
   const [fy = 0, fm = 0] = from.split('-').map(Number)
   const [ty = 0, tm = 0] = to.split('-').map(Number)
   return g === 'month' ? (ty - fy) * 12 + tm - fm + 1 : ty - fy + 1
 }
 
-/** Charts of the readings of the selected vehicles (all of them when vehicleId is 0) in the period. */
-export function ReadingCharts({ vehicles, vehicleId, range, unit }: {
+interface ChartsProps {
   vehicles: Vehicle[]
   vehicleId: number
   range: { from: string; to: string }
   unit: DistanceUnit
-}) {
+}
+
+/**
+ * Collapsible charts of the readings of the selected vehicles (all of them
+ * when vehicleId is 0) in the period. Nothing without an odometer or hour meter.
+ */
+export function ReadingCharts(props: ChartsProps) {
+  const { t } = useTranslation('reports')
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+  const headingId = useId()
+  const bodyId = useId()
+  const selected = props.vehicleId ? props.vehicles.filter((v) => v.id === props.vehicleId) : props.vehicles
+  if (!selected.some((v) => v.has_odometer || v.hour_meters.length > 0)) return null
+  const toggle = () => {
+    setCollapsed((c) => {
+      storeCollapsed(!c)
+      return !c
+    })
+  }
+  return (
+    <section className="space-y-3" aria-labelledby={headingId}>
+      <h2 id={headingId} className="text-base font-semibold text-zinc-100">
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          aria-controls={bodyId}
+          onClick={toggle}
+          className="focus-ring -mx-1 inline-flex items-center gap-2 rounded px-1 py-0.5 text-left hover:text-white"
+        >
+          {t('charts.title')}
+          {collapsed ? <ChevronDown aria-hidden size={18} className="text-zinc-400" /> : <ChevronUp aria-hidden size={18} className="text-zinc-400" />}
+        </button>
+      </h2>
+      {!collapsed && <ChartsBody id={bodyId} {...props} />}
+    </section>
+  )
+}
+
+/** Controls and charts; mounted only while the section is expanded, so it alone fetches readings. */
+function ChartsBody({ id, vehicles, vehicleId, range, unit }: ChartsProps & { id: string }) {
   const { t } = useTranslation(['reports', 'common'])
   const fmt = useFormat()
   const errorText = useErrorText()
@@ -123,7 +183,7 @@ export function ReadingCharts({ vehicles, vehicleId, range, unit }: {
   )
 
   return (
-    <section className="space-y-3" aria-label={t('charts.title')}>
+    <div id={id} className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <div role="group" aria-label={t('charts.view')} className="inline-flex rounded-md border border-zinc-800 bg-zinc-900 p-0.5">
           {viewButton('cumulative')}
@@ -154,6 +214,6 @@ export function ReadingCharts({ vehicles, vehicleId, range, unit }: {
           </Card>
         )
       })}
-    </section>
+    </div>
   )
 }

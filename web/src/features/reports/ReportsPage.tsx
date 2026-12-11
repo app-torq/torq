@@ -80,25 +80,21 @@ export function ReportsPage() {
       {report.isPending && <Loading />}
       {report.isError && <ErrorBanner message={errorText(report.error)} onRetry={() => void report.refetch()} />}
       {r && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Tile label={t('tiles.total')} value={fmt.money(r.total_cents)} />
-          {byHours ? (
-            <>
-              <Tile label={t('tiles.costPerHour')} value={r.cost_per_hour_cents === null ? t('tiles.notEnoughData') : perHour(r.cost_per_hour_cents)} muted={r.cost_per_hour_cents === null} />
-              <Tile label={t('tiles.hours')} value={r.hours === null ? t('tiles.notEnoughData') : fmt.hours(r.hours)} muted={r.hours === null} />
-            </>
-          ) : (
-            <>
-              <Tile label={t(unit === 'mi' ? 'tiles.costPerMi' : 'tiles.costPerKm')} value={r.cost_per_km_cents === null ? t('tiles.notEnoughData') : perDistance(r.cost_per_km_cents, unit, r.cost_per_km_cents < 10 ? 3 : 2)} muted={r.cost_per_km_cents === null} />
-              <Tile label={t('tiles.distance')} value={r.distance_km === null ? t('tiles.notEnoughData') : fmt.distance(r.distance_km, unit)} muted={r.distance_km === null} />
-            </>
-          )}
-        </div>
-      )}
-      {/* Readings come from their own requests, so the charts don't wait for the cost report. */}
-      {vehicles.data && <ReadingCharts vehicles={vehicles.data.items} vehicleId={Number(vehicle)} range={range} unit={unit} />}
-      {r && (
         <>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Tile label={t('tiles.total')} value={fmt.money(r.total_cents)} />
+            {byHours ? (
+              <>
+                <Tile label={t('tiles.costPerHour')} value={r.cost_per_hour_cents === null ? t('tiles.notEnoughData') : perHour(r.cost_per_hour_cents)} muted={r.cost_per_hour_cents === null} />
+                <Tile label={t('tiles.hours')} value={r.hours === null ? t('tiles.notEnoughData') : fmt.hours(r.hours)} muted={r.hours === null} />
+              </>
+            ) : (
+              <>
+                <Tile label={t(unit === 'mi' ? 'tiles.costPerMi' : 'tiles.costPerKm')} value={r.cost_per_km_cents === null ? t('tiles.notEnoughData') : perDistance(r.cost_per_km_cents, unit, r.cost_per_km_cents < 10 ? 3 : 2)} muted={r.cost_per_km_cents === null} />
+                <Tile label={t('tiles.distance')} value={r.distance_km === null ? t('tiles.notEnoughData') : fmt.distance(r.distance_km, unit)} muted={r.distance_km === null} />
+              </>
+            )}
+          </div>
           {r.total_cents === 0 ? (
             <p className="text-sm text-zinc-400">{t('empty')}</p>
           ) : (
@@ -168,6 +164,8 @@ export function ReportsPage() {
           )}
         </>
       )}
+      {/* Readings come from their own requests, so the charts don't wait for the cost report. */}
+      {vehicles.data && <ReadingCharts vehicles={vehicles.data.items} vehicleId={Number(vehicle)} range={range} unit={unit} />}
     </div>
   )
 }
