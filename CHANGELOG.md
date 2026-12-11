@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.34.0](https://github.com/app-torq/torq/compare/v1.33.2...v1.34.0) (2026-12-11)
+
+
+### Features
+
+* distance and operating-hours charts on the Reports page ([#173](https://github.com/app-torq/torq/issues/173)) ([3550c0a](https://github.com/app-torq/torq/commit/3550c0a14f5e095ebf8807c57dae17a0084fd796))
+* tagged, accessible history PDF (PDF/UA-1) ([#182](https://github.com/app-torq/torq/issues/182)) ([eef6cf3](https://github.com/app-torq/torq/commit/eef6cf331f817e79019f2c08566106aaf90da5e3)), closes [#171](https://github.com/app-torq/torq/issues/171)
+* technical reference library with full-text search ([#177](https://github.com/app-torq/torq/issues/177)) ([040c3b1](https://github.com/app-torq/torq/commit/040c3b177584fde39abd4053d01cf839d5a314ab))
+* trust a private CA for WebDAV imports and enable library features in dev-demo ([#179](https://github.com/app-torq/torq/issues/179)) ([1ead115](https://github.com/app-torq/torq/commit/1ead115246c17d58968b78a8f9b40297d4d4fec0))
+* weekly interval and foldable charts section on the Reports page ([#176](https://github.com/app-torq/torq/issues/176)) ([d81982c](https://github.com/app-torq/torq/commit/d81982c599edd3bd28e519be3d4536f41783590d))
+
+
+### Bug Fixes
+
+* build the image with Go 1.27.5 and scan the image's binary in CI ([#183](https://github.com/app-torq/torq/issues/183)) ([7f9edff](https://github.com/app-torq/torq/commit/7f9edffda1e3e84dc5cc8f9b4ce88818f48ccc05))
+* keep spaces between words in library page text and wrap long search excerpts ([#181](https://github.com/app-torq/torq/issues/181)) ([fadd0b7](https://github.com/app-torq/torq/commit/fadd0b72b02fd945c55b51ce8777fc886d3d1f80))
+
 ## [1.33.2](https://github.com/app-torq/torq/compare/v1.33.1...v1.33.2) (2026-12-10)
 
 
