@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ledongthuc/pdf"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Failure codes stored on failed documents.
@@ -55,10 +57,11 @@ type errorLine struct {
 	Error string `json:"error"`
 }
 
-// Normalize removes control characters, collapses whitespace runs to single
+// Normalize attaches spacing accents to the letter before them, applies
+// Unicode NFKC (so ligatures such as "ﬁ" become plain letters), removes control characters, collapses whitespace runs to single
 // spaces, trims, and caps the text at 64 KiB on a rune boundary.
 func Normalize(s string) string {
-	s = strings.ToValidUTF8(s, "")
+	s = norm.NFKC.String(combineAccents(strings.ToValidUTF8(s, "")))
 	s = strings.Map(func(r rune) rune {
 		switch {
 		case unicode.IsSpace(r):
@@ -77,6 +80,51 @@ func Normalize(s string) string {
 		s = strings.TrimSpace(s[:cut])
 	}
 	return s
+}
+
+// combiningAccents maps spacing accents to their combining marks.
+var combiningAccents = map[rune]rune{
+	'\u00A8': '\u0308', // diaeresis
+	'\u00B4': '\u0301', // acute
+	'\u0060': '\u0300', // grave
+	'\u02C6': '\u0302', // circumflex
+	'\u02DC': '\u0303', // tilde
+	'\u02C7': '\u030C', // caron
+	'\u00B8': '\u0327', // cedilla
+	'\u02DA': '\u030A', // ring
+	'\u02D8': '\u0306', // breve
+	'\u02D9': '\u0307', // dot above
+	'\u02DD': '\u030B', // double acute
+	'\u00AF': '\u0304', // macron
+}
+
+// combineAccents replaces a letter followed by a spacing accent (with only
+// spaces between them; a backtick only directly between two letters) by the letter and the combining mark, the way LaTeX
+// PDFs draw accented letters as two glyphs ("O¨zgu¨r"). NFKC then composes
+// them ("Özgür"). An accent after anything but a letter stays as it is.
+func combineAccents(s string) string {
+	if !strings.ContainsFunc(s, func(r rune) bool { _, ok := combiningAccents[r]; return ok }) {
+		return s
+	}
+	rs := []rune(s)
+	out := make([]rune, 0, len(rs))
+	for j, r := range rs {
+		if mark, ok := combiningAccents[r]; ok {
+			i := len(out)
+			for i > 0 && out[i-1] == ' ' && r != '`' {
+				i--
+			}
+			// A backtick is also a quote mark, so it only counts as an
+			// accent directly between two letters.
+			between := r != '`' || (j+1 < len(rs) && unicode.IsLetter(rs[j+1]))
+			if i > 0 && unicode.IsLetter(out[i-1]) && between {
+				out = append(out[:i], mark)
+				continue
+			}
+		}
+		out = append(out, r)
+	}
+	return string(out)
 }
 
 // HasText reports whether s has at least three letters or digits, the
@@ -160,6 +208,9 @@ func (h *headerFix) ReadAt(p []byte, off int64) (int, error) {
 }
 
 // pageText extracts one page; a page the library panics on has no text.
+// The text is rebuilt from the glyph positions, since many PDFs place each
+// word on its own without space characters; if that yields nothing, the
+// library's plain text is used.
 func pageText(r *pdf.Reader, i int) (text string) {
 	defer func() {
 		if recover() != nil {
@@ -170,11 +221,95 @@ func pageText(r *pdf.Reader, i int) (text string) {
 	if p.V.IsNull() {
 		return ""
 	}
+	if t := Normalize(layoutText(p)); HasText(t) {
+		return t
+	}
 	t, err := p.GetPlainText(nil)
 	if err != nil {
 		return ""
 	}
 	return Normalize(t)
+}
+
+// layoutText returns the page's glyphs as text with spaces and line breaks
+// derived from their positions; a page the library panics on gives "".
+func layoutText(p pdf.Page) (text string) {
+	defer func() {
+		if recover() != nil {
+			text = ""
+		}
+	}()
+	return joinGlyphs(p.Content().Text)
+}
+
+// Layout thresholds, relative to the font size: a horizontal gap wider than
+// wordGap separates words, a vertical move larger than lineGap starts a new
+// line, and a move back left by more than backGap separates text on the same
+// baseline (another column, a table cell). Rotated glyphs carry no size or
+// width in the library's output; consecutive ones further apart than
+// rotatedGap points are separated.
+const (
+	wordGap         = 0.15
+	lineGap         = 0.5
+	backGap         = 1.0
+	defaultFontSize = 10.0
+	rotatedGap      = 20.0
+)
+
+// joinGlyphs joins glyphs in content-stream order, which keeps the columns of
+// multi-column layouts apart, inserting a space where the gap to the previous
+// glyph is wider than a letter gap and a line break where the baseline moves.
+func joinGlyphs(glyphs []pdf.Text) string {
+	var b strings.Builder
+	var prevX, prevY, prevEnd, prevSize float64
+	started, prevRotated, prevEstimated := false, false, false
+	for _, g := range glyphs {
+		// The library adds a "\n" pseudo-glyph after each TJ array; the
+		// positions decide where words and lines end.
+		if g.S == "" || g.S == "\n" {
+			continue
+		}
+		size := math.Abs(g.FontSize)
+		rotated := size < 0.01
+		if rotated {
+			size = defaultFontSize
+		}
+		w := g.W
+		estimated := w <= 0
+		if estimated {
+			w = 0.5 * size * float64(utf8.RuneCountInString(g.S))
+		}
+		end := g.X + w
+		if started {
+			ref := max(size, prevSize)
+			switch {
+			case rotated && prevRotated:
+				if math.Hypot(g.X-prevX, g.Y-prevY) > rotatedGap {
+					b.WriteByte(' ')
+				}
+			case math.Abs(g.Y-prevY) > lineGap*ref:
+				b.WriteByte('\n')
+			case prevEstimated && g.X < prevEnd && g.X > prevX-backGap*ref:
+				// Glyphs without widths don't advance the position, so a
+				// string, or the parts of a TJ array, start where the previous
+				// one did: continue the run.
+				end = prevEnd + w
+			default:
+				if gap := g.X - prevEnd; gap > wordGap*ref || gap < -backGap*ref {
+					b.WriteByte(' ')
+				}
+			}
+		}
+		b.WriteString(g.S)
+		if _, accent := combiningAccents[[]rune(g.S)[0]]; accent && started && !prevRotated && g.X < prevEnd {
+			// A spacing accent drawn over the previous letter: the next
+			// letter's gap counts from that letter.
+			continue
+		}
+		prevX, prevY, prevEnd, prevSize = g.X, g.Y, end, size
+		started, prevRotated, prevEstimated = true, rotated, estimated
+	}
+	return b.String()
 }
 
 // ExtractPages runs the extraction in a child process of the torq binary,

@@ -60,7 +60,7 @@ function CaptionSection({ documentId, page, pageInfo, canWrite }: { documentId: 
   return (
     <section className={sectionClass}>
       <h2 className="text-sm font-semibold text-zinc-100">{t('caption.title', { page })}</h2>
-      {!canWrite && <p className="whitespace-pre-line text-sm text-zinc-300">{saved || <span className="text-zinc-400">{t('caption.none')}</span>}</p>}
+      {!canWrite && <p className="whitespace-pre-line text-sm text-zinc-300 [overflow-wrap:anywhere]">{saved || <span className="text-zinc-400">{t('caption.none')}</span>}</p>}
       {canWrite && !pageInfo && <p className="text-sm text-zinc-400">{t('caption.notIndexed')}</p>}
       {canWrite && pageInfo && (
         <form

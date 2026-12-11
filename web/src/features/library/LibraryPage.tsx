@@ -271,12 +271,12 @@ function SearchResults({ hits, query, truncated, pending, error, onRetry, vehicl
                 data-testid="library-hit"
               >
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-zinc-100">{h.document_title}</span>
+                  <span className="min-w-0 font-medium text-zinc-100 [overflow-wrap:anywhere]">{h.document_title}</span>
                   <Badge tone="sky">{t('search.page', { page: h.page })}</Badge>
                   {h.match === 'caption' && <Badge tone="amber">{t('search.inCaption')}</Badge>}
                   <span className="text-xs text-zinc-400">{h.vehicle_id === null ? t('allVehicles') : v ? vehicleName(v) : null}</span>
                 </span>
-                <span className="block text-sm text-zinc-300"><HighlightExcerpt text={h.excerpt} query={query} /></span>
+                <span className="block text-sm text-zinc-300 [overflow-wrap:anywhere]"><HighlightExcerpt text={h.excerpt} query={query} /></span>
               </Link>
             </li>
           )

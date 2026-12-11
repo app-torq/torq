@@ -295,7 +295,7 @@ export function SearchPage() {
                       {hit.date && <span className="tabular-nums">{fmt.date(hit.date)}</span>}
                     </div>
                   </div>
-                  <div className="mt-1.5 text-sm text-zinc-300">
+                  <div className="mt-1.5 text-sm text-zinc-300 [overflow-wrap:anywhere]">
                     {hit.kind !== 'library' && (
                       <>
                         <span className="text-xs text-zinc-400">
