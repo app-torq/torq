@@ -544,3 +544,18 @@ func TestNextcloudListing(t *testing.T) {
 		t.Fatalf("file %+v", e)
 	}
 }
+
+func TestConfiguredServer(t *testing.T) {
+	c := New("https://cloud.example.com/remote.php/dav/files/{user}/", 1<<20)
+	for raw, want := range map[string]bool{
+		"https://cloud.example.com/remote.php/dav/files/kim/a.pdf": true,
+		"https://other.example.com/remote.php/dav/files/kim/":      false,
+		"http://cloud.example.com/remote.php/dav/files/kim/":       false,
+		"https://cloud.example.com:8443/":                          false,
+	} {
+		u, _ := url.Parse(raw)
+		if got := c.configuredServer(u); got != want {
+			t.Errorf("configuredServer(%s) = %v, want %v", raw, got, want)
+		}
+	}
+}

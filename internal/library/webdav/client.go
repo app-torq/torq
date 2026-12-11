@@ -173,6 +173,9 @@ func target(base *url.URL, rel string, folder bool) *url.URL {
 }
 
 func (c *Client) do(ctx context.Context, method string, u *url.URL, user, pass, depth string) (*http.Response, error) {
+	if !c.configuredServer(u) {
+		return nil, ErrPathInvalid
+	}
 	var body io.Reader
 	if method == "PROPFIND" {
 		body = strings.NewReader(propfindBody)
@@ -194,6 +197,14 @@ func (c *Client) do(ctx context.Context, method string, u *url.URL, user, pass, 
 		return nil, fmt.Errorf("%w: %w", ErrUnreachable, err)
 	}
 	return resp, nil
+}
+
+// configuredServer reports whether u points at the administrator-configured
+// endpoint's scheme and host. User input only ever fills escaped path
+// segments; this check makes sure no request leaves for another server.
+func (c *Client) configuredServer(u *url.URL) bool {
+	e, err := url.Parse(strings.ReplaceAll(c.endpoint, UserPlaceholder, "x"))
+	return err == nil && u.Scheme == e.Scheme && u.Host == e.Host
 }
 
 func statusErr(code int) error {
