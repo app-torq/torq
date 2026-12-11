@@ -260,6 +260,12 @@ func NewServer(d Deps) *Server {
 	if d.Config.WebDAVEnabled {
 		s.webdav = webdav.New(d.Config.WebDAVEndpoint, int64(d.Config.LibraryMaxUploadMB)<<20)
 		s.webdav.UserAgent = "torq/" + d.Version
+		if len(d.Config.WebDAVCAs) > 0 {
+			// Config already checked that the file holds a certificate.
+			if err := s.webdav.TrustPEM(d.Config.WebDAVCAs); err != nil {
+				d.Log.Error("TORQ_WEBDAV_CA_FILE not used", "err", err)
+			}
+		}
 	}
 	s.webdavThrottle = auth.NewThrottle(d.Clock.Now, webdavFreeFailures)
 	s.webdavGate = auth.NewGate(1)

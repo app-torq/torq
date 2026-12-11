@@ -161,9 +161,15 @@ func TestSharedPhoto(t *testing.T) {
 	}
 
 	// An unknown token is a counted miss like the record's.
+	// Change the first character to one the token doesn't start with, so the
+	// guess is never the real token.
+	unknown := "x" + token[1:]
+	if token[0] == 'x' {
+		unknown = "y" + token[1:]
+	}
 	var last *httptest.ResponseRecorder
 	for range 12 {
-		last = publicPhoto(e, "198.51.100.21", "x"+token[1:])
+		last = publicPhoto(e, "198.51.100.21", unknown)
 	}
 	if last.Code != http.StatusTooManyRequests || !strings.Contains(last.Body.String(), "auth.throttled") {
 		t.Errorf("guessing not throttled: %d", last.Code)

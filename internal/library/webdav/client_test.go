@@ -3,6 +3,7 @@ package webdav
 import (
 	"bytes"
 	"context"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -557,5 +558,28 @@ func TestConfiguredServer(t *testing.T) {
 		if got := c.configuredServer(u); got != want {
 			t.Errorf("configuredServer(%s) = %v, want %v", raw, got, want)
 		}
+	}
+}
+
+func TestTrustPEM(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		w.WriteHeader(http.StatusMultiStatus)
+		_, _ = io.WriteString(w, `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"><d:response><d:href>/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`)
+	}))
+	defer srv.Close()
+	c := New(srv.URL+"/", 1<<20)
+	if err := c.Check(t.Context(), "kim", "pw"); !errors.Is(err, ErrUnreachable) {
+		t.Fatalf("untrusted self-signed certificate: err = %v, want ErrUnreachable", err)
+	}
+	if err := c.TrustPEM([]byte("garbage")); err == nil {
+		t.Fatal("TrustPEM accepted garbage")
+	}
+	ca := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
+	if err := c.TrustPEM(ca); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Check(t.Context(), "kim", "pw"); err != nil {
+		t.Fatalf("trusted certificate: %v", err)
 	}
 }

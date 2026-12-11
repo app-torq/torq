@@ -8,6 +8,8 @@ package webdav
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -87,6 +89,22 @@ func New(endpoint string, maxFile int64) *Client {
 		MaxFile:    maxFile,
 		UserAgent:  "torq",
 	}
+}
+
+// TrustPEM makes the client trust the PEM certificates in pem in addition to
+// the system's (TORQ_WEBDAV_CA_FILE), for a server with a private CA or a
+// self-signed certificate.
+func (c *Client) TrustPEM(pem []byte) error {
+	pool, err := x509.SystemCertPool()
+	if err != nil {
+		pool = x509.NewCertPool()
+	}
+	if !pool.AppendCertsFromPEM(pem) {
+		return errors.New("no PEM certificate found")
+	}
+	tr := c.http.Transport.(*http.Transport) //nolint:forcetypeassert // New always sets *http.Transport
+	tr.TLSClientConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+	return nil
 }
 
 // Entry is a folder or PDF in a listing.

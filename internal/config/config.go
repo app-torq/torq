@@ -2,6 +2,7 @@
 package config
 
 import (
+	"crypto/x509"
 	"encoding/hex"
 	"fmt"
 	"maps"
@@ -90,6 +91,10 @@ type Config struct {
 	WebDAVEndpoint string
 	// WebDAVLabel names the WebDAV service in the web app.
 	WebDAVLabel string
+	// WebDAVCAs holds PEM certificates from TORQ_WEBDAV_CA_FILE that the
+	// WebDAV client trusts in addition to the system's, for servers with a
+	// private CA or a self-signed certificate.
+	WebDAVCAs []byte
 }
 
 // releaseAPKFingerprint is the SHA-256 fingerprint of the signing certificate
@@ -291,6 +296,16 @@ func loadLibrary(cfg *Config, get func(key, def string) string) error {
 	u, err := url.Parse(strings.ReplaceAll(endpoint, "{user}", "x"))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("TORQ_WEBDAV_ENDPOINT must be an absolute http(s) URL, got %q", endpoint)
+	}
+	if path := get("TORQ_WEBDAV_CA_FILE", ""); path != "" {
+		pem, err := os.ReadFile(path) //nolint:gosec // the administrator names the file
+		if err != nil {
+			return fmt.Errorf("TORQ_WEBDAV_CA_FILE: %w", err)
+		}
+		if !x509.NewCertPool().AppendCertsFromPEM(pem) {
+			return fmt.Errorf("TORQ_WEBDAV_CA_FILE %s holds no PEM certificate", path)
+		}
+		cfg.WebDAVCAs = pem
 	}
 	cfg.WebDAVEnabled, cfg.WebDAVEndpoint = true, endpoint
 	return nil
