@@ -83,5 +83,41 @@
     "tyreSwaps": "Tyre swaps",
     "noTyreSets": "No tyre sets.",
     "noTyreSwaps": "No tyre swaps."
+  },
+  "charts": {
+    "title": "Distance and operating hours over time",
+    "distance": "Distance",
+    "hours": "Operating hours",
+    "distanceChart": "Distance chart",
+    "hoursChart": "Operating hours chart",
+    "view": "Chart view",
+    "views": {
+      "cumulative": "Cumulative",
+      "period": "Per period"
+    },
+    "granularity": "Interval",
+    "auto": "Automatic ({{granularity}})",
+    "granularities": {
+      "day": "Day",
+      "month": "Month",
+      "year": "Year"
+    },
+    "trend": "Trend line",
+    "legend": "Legend",
+    "empty": "No readings in this period.",
+    "truncated": "Some vehicles have more readings in this period than can be shown; their oldest readings are left out.",
+    "meterLabel": "{{vehicle}} – {{meter}}",
+    "sinceStart": "{{value}} since the start of the period",
+    "announcePoint": "{{series}}, {{date}}: {{value}}, {{since}} since the start of the period",
+    "seriesValue": "{{series}}: {{value}}",
+    "announceBucket": "{{bucket}}: {{values}}",
+    "noData": "No readings",
+    "rate": {
+      "day": "≈ {{value}}/day",
+      "month": "≈ {{value}}/month",
+      "year": "≈ {{value}}/year"
+    },
+    "keyboardHint": "Use the left and right arrow keys to move between readings, up and down to switch vehicles.",
+    "keyboardHintPeriod": "Use the left and right arrow keys to move between periods."
   }
 }

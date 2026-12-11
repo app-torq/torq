@@ -1,17 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { vehiclePermissions } from '../../lib/permissions'
-import type { CostReport, Vehicle } from '../../lib/types'
+import type { CostReport, HourMeterReading, OdometerReading, Vehicle } from '../../lib/types'
 import { renderWithApp } from '../../test/render'
 import { ReportsPage } from './ReportsPage'
 
-const vehicles: Vehicle[] = [{
+const golf: Vehicle = {
   id: 4, vehicle_type: 'car', make: 'Volkswagen', model: 'Golf', chassis_code: '', model_year: null, engine_code: '',
   vin: null, license_plate: null, hsn: null, tsn: null, displacement_cc: null, power_kw: null, power_w: null, fuel_type: null,
   current_odometer_km: 120000, odometer_unit: 'km', has_odometer: true, hour_meters: [], displacement_unit: null, power_unit: null,
   avatar_url: null, archived: false, reminder_counts: { due_soon: 0, overdue: 0 }, created_at: 'x', updated_at: 'x', permissions: vehiclePermissions,
-}]
+}
+const vehicles: Vehicle[] = [golf]
 
 const report: CostReport = {
   from: '2026-01-01',
@@ -58,5 +59,97 @@ describe('ReportsPage', () => {
     expect(await screen.findByText('Service, projects and accessories')).toBeInTheDocument()
     expect(screen.getAllByText('Tyres')).toHaveLength(2)
     expect(screen.getAllByText(/600\.00/)).toHaveLength(2)
+  })
+})
+
+const year = new Date().getFullYear()
+
+function odometer(id: number, date: string, km: number, deleted?: string): OdometerReading {
+  return { id, reading_date: date, odometer_km: km, source: 'quick_update', ...(deleted ? { deleted_at: deleted } : {}) }
+}
+
+function hours(id: number, date: string, h: number): HourMeterReading {
+  return { id, reading_date: date, hours: h, source: 'quick_update', created_at: `${date}T10:00:00Z` }
+}
+
+/** Routes the page's requests: vehicles, odometer readings, hour meter readings and the cost report. */
+function mockApi(opts: { vehicles?: Vehicle[]; odometer?: OdometerReading[]; hours?: HourMeterReading[] } = {}) {
+  const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+  return vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (url.includes('/odometer-readings')) { const items = opts.odometer ?? []; return json({ items, total: items.length }) }
+    if (url.includes('/hour-meters/')) { const items = opts.hours ?? []; return json({ items, total: items.length }) }
+    if (url.includes('/vehicles')) { const items = opts.vehicles ?? vehicles; return json({ items, total: items.length }) }
+    return json(report)
+  })
+}
+
+const readings = [
+  odometer(1, `${year}-01-10`, 100000),
+  odometer(2, `${year}-03-10`, 101000),
+  odometer(3, `${year}-02-10`, 999999, `${year}-02-11T00:00:00Z`),
+]
+
+const liveRegion = () => document.querySelector('[aria-live="polite"]')
+
+describe('ReportsPage reading charts', () => {
+  it('draws the distance chart with a legend and no hours chart without hour meters', async () => {
+    mockApi({ odometer: readings })
+    renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    const chart = await screen.findByRole('group', { name: 'Distance chart' })
+    expect(within(screen.getByRole('list', { name: 'Legend' })).getByText('Volkswagen Golf')).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Operating hours chart' })).not.toBeInTheDocument()
+    // The deleted reading is left out: two markers.
+    expect(chart.querySelectorAll('g[data-series="Volkswagen Golf"] circle')).toHaveLength(2)
+    // 1,000 km from 10 January to 10 March: about 500 km a month.
+    fireEvent.click(screen.getByLabelText('Trend line'))
+    expect(screen.getByText(/^≈ \d{3} km\/month$/)).toBeInTheDocument()
+  })
+
+  it('draws an hours chart for a vehicle with an hour meter', async () => {
+    const withMeter: Vehicle[] = [{ ...golf, hour_meters: [{ id: 7, name: 'Engine', current_hours: 120 }] }]
+    mockApi({ vehicles: withMeter, odometer: readings, hours: [hours(1, `${year}-01-10`, 100), hours(2, `${year}-02-10`, 120.5)] })
+    renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    const chart = await screen.findByRole('group', { name: 'Operating hours chart' })
+    expect(chart.querySelectorAll('circle')).toHaveLength(2)
+  })
+
+  it('hints that readings are missing when a list hits the limit', async () => {
+    const many = Array.from({ length: 500 }, (_, i) => odometer(i + 1, `${year}-01-${String((i % 28) + 1).padStart(2, '0')}`, 100000 + i))
+    mockApi({ odometer: many })
+    renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    expect(await screen.findByText(/more readings in this period than can be shown/)).toBeInTheDocument()
+  })
+
+  it('shows miles for a vehicle tracked in miles and announces the reading on arrow keys', async () => {
+    const miles: Vehicle[] = [{ ...golf, odometer_unit: 'mi' }]
+    mockApi({ vehicles: miles, odometer: [odometer(1, `${year}-01-10`, 16093.44), odometer(2, `${year}-03-10`, 17702.784)] })
+    renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    await screen.findByRole('option', { name: 'Volkswagen Golf' })
+    fireEvent.change(screen.getByLabelText('Vehicle'), { target: { value: '4' } })
+    const chart = await screen.findByRole('group', { name: 'Distance chart' })
+    expect(within(chart).getByText('mi')).toBeInTheDocument()
+    fireEvent.keyDown(chart, { key: 'ArrowRight' })
+    expect(liveRegion()).toHaveTextContent(`Volkswagen Golf, ${year}-01-10: 10,000 mi, 0 mi since the start of the period`)
+    fireEvent.keyDown(chart, { key: 'ArrowRight' })
+    expect(liveRegion()).toHaveTextContent(`Volkswagen Golf, ${year}-03-10: 11,000 mi, 1,000 mi since the start of the period`)
+  })
+
+  it('switches to bars per period', async () => {
+    mockApi({ odometer: readings })
+    renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    await screen.findByRole('group', { name: 'Distance chart' })
+    fireEvent.click(screen.getByRole('button', { name: 'Per period' }))
+    const chart = screen.getByRole('group', { name: 'Distance chart' })
+    expect(chart.querySelectorAll('rect[data-bar]').length).toBeGreaterThan(0)
+    expect(screen.queryByLabelText('Trend line')).not.toBeInTheDocument()
+    fireEvent.keyDown(chart, { key: 'Home' })
+    expect(liveRegion()).toHaveTextContent(/Volkswagen Golf: \d/)
+  })
+
+  it('shows an empty chart without readings', async () => {
+    mockApi({ odometer: [] })
+    renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    expect(await screen.findByText('No readings in this period.')).toBeInTheDocument()
   })
 })
