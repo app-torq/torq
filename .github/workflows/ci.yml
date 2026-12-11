@@ -52,6 +52,19 @@ jobs:
         run: docker buildx build --platform linux/amd64,linux/arm64 --build-arg VERSION=${{ github.sha }} -t torq:ci .
       - name: Load amd64 image
         run: docker buildx build --platform linux/amd64 --build-arg VERSION=${{ github.sha }} --load -t torq:ci .
+      # `make check` scans with the runner's Go; this scans the binary the
+      # image ships, built with the Go version pinned in the Dockerfile.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Scan the image's binary for known vulnerabilities
+        run: |
+          id=$(docker create torq:ci)
+          docker cp "$id":/torq "$RUNNER_TEMP/torq"
+          docker rm "$id"
+          go version "$RUNNER_TEMP/torq"
+          make vulncheck-binary BIN="$RUNNER_TEMP/torq"
       - name: Image must stay under 30 MB
         run: |
           size=$(docker image inspect torq:ci --format '{{.Size}}')

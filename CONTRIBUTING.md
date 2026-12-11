@@ -21,6 +21,7 @@ make test      # go test + vitest
 make e2e       # builds bin/torq and runs the Playwright suite against it (run the whole suite)
 make build     # bin/torq with the frontend embedded
 make docker    # production image
+make vulncheck-binary BIN=<file>  # govulncheck on a built binary (CI scans the one in the image)
 make generate  # sqlc generate
 ```
 

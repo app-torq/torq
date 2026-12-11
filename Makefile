@@ -8,7 +8,7 @@ GOVULNCHECK_VERSION ?= v1.10.0
 -include .env
 export $(shell sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' .env 2>/dev/null)
 
-.PHONY: setup generate dev dev-demo dev-api dev-web build-web build check test e2e docker clean catalog
+.PHONY: setup generate dev dev-demo dev-api dev-web build-web build check vulncheck-binary test e2e docker clean catalog
 
 setup:
 	go mod download
@@ -43,6 +43,12 @@ check:
 	npm run typecheck --prefix web
 	npm run lint --prefix web
 	npm run i18n:check --prefix web
+
+# Scans a built binary (BIN=path) with the Go version and modules it was built
+# with. CI runs it on the binary inside the image, whose Go toolchain is pinned
+# in the Dockerfile and can differ from the one `make check` runs with.
+vulncheck-binary:
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) -mode=binary $(BIN)
 
 test:
 	go test ./...
