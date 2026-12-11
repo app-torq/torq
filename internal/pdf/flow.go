@@ -14,13 +14,16 @@ type Run struct {
 // Leading is the line height as a multiple of the font size.
 const Leading = 1.35
 
-// Flow lays out text top to bottom over as many pages as needed.
+// Flow lays out text top to bottom over as many pages as needed. Once the
+// document is tagged (Doc.Root), the flow also builds the structure tree:
+// each method adds its elements under Parent and tags what it draws.
 type Flow struct {
 	doc                      *Doc
 	page                     *Page
 	pages                    []*Page
 	left, right, top, bottom float64
 	y                        float64
+	parent                   *Elem
 }
 
 // NewFlow starts a flow on a new page with the given margin on every side
@@ -36,6 +39,21 @@ func (f *Flow) newPage() {
 	f.pages = append(f.pages, f.page)
 	f.y = f.top
 }
+
+// Parent is the element new content goes under: the one set with
+// SetParent, else the document's root. It is nil in an untagged document.
+func (f *Flow) Parent() *Elem {
+	if !f.doc.tagged() {
+		return nil
+	}
+	if f.parent == nil {
+		return f.doc.Root()
+	}
+	return f.parent
+}
+
+// SetParent makes new content go under e; nil means the document's root.
+func (f *Flow) SetParent(e *Elem) { f.parent = e }
 
 // Page is the current page.
 func (f *Flow) Page() *Page { return f.page }
@@ -193,66 +211,103 @@ func (f *Flow) drawLine(line []Run, x float64, st Style) {
 	}
 }
 
-// Paragraph writes runs wrapped between left+indent and the right edge.
+// Paragraph writes runs wrapped between left+indent and the right edge, as
+// a P element.
 func (f *Flow) Paragraph(runs []Run, indent float64) {
 	if len(runs) == 0 {
 		return
 	}
+	f.paragraph(f.Parent().Add("P"), runs, indent)
+}
+
+// paragraph writes runs as content of e, one marked-content sequence per
+// line.
+func (f *Flow) paragraph(e *Elem, runs []Run, indent float64) {
 	for _, line := range Lines(runs, f.Width()-indent) {
 		st := lineStyle(line, runs[0].Style)
 		f.Need(LineHeight(st))
-		f.drawLine(line, f.left+indent, st)
+		f.page.Tag(e, func() { f.drawLine(line, f.left+indent, st) })
 		f.y += LineHeight(st)
 	}
 }
 
-// Bullet writes a paragraph with a bullet in front, indented by indent.
+// List writes the bullets items writes as one L element.
+func (f *Flow) List(items func()) {
+	parent := f.parent
+	f.parent = f.Parent().Add("L")
+	items()
+	f.parent = parent
+}
+
+// Bullet writes a paragraph with a bullet in front, indented by indent, as
+// an LI element with the bullet as Lbl and the paragraph in LBody. Outside
+// List it is a list of its own.
 func (f *Flow) Bullet(runs []Run, indent float64) {
 	if len(runs) == 0 {
 		return
 	}
+	list := f.Parent()
+	if list != nil && list.role != "L" {
+		list = list.Add("L")
+	}
+	li := list.Add("LI")
 	st := runs[0].Style
 	f.Need(LineHeight(st))
-	f.page.Text(f.left+indent-st.Size*0.8, baseline(f.y, st), st, "•")
-	f.Paragraph(runs, indent)
+	f.page.Tag(li.Add("Lbl"), func() { f.page.Text(f.left+indent-st.Size*0.8, baseline(f.y, st), st, "•") })
+	f.paragraph(li.Add("LBody").Add("P"), runs, indent)
 }
 
 // Row writes runs on the left and right on the same first line; the left
-// text wraps before the right text.
-func (f *Flow) Row(left []Run, right Run) {
+// text wraps before the right text. Both are one element with the given
+// role, the right text read after the left.
+func (f *Flow) Row(left []Run, right Run, role string) {
 	rw := 0.0
 	if right.Text != "" {
 		rw = Width(right.Text, right.Style) + right.Style.Size
 	}
-	lines := Lines(left, f.Width()-rw)
-	for i, line := range lines {
+	e := f.Parent().Add(role)
+	var first *Page
+	var firstBaseline float64
+	for i, line := range Lines(left, f.Width()-rw) {
 		st := lineStyle(line, left[0].Style)
 		f.Need(LineHeight(st))
-		f.drawLine(line, f.left, st)
-		if i == 0 && right.Text != "" {
-			f.page.Text(f.right-Width(right.Text, right.Style), baseline(f.y, st), right.Style, right.Text)
+		if i == 0 {
+			first, firstBaseline = f.page, baseline(f.y, st)
 		}
+		f.page.Tag(e, func() { f.drawLine(line, f.left, st) })
 		f.y += LineHeight(st)
+	}
+	if right.Text != "" {
+		first.Tag(e, func() {
+			first.Text(f.right-Width(right.Text, right.Style), firstBaseline, right.Style, right.Text)
+		})
 	}
 }
 
-// Heading writes a title and keeps it with keep points of what follows.
-func (f *Flow) Heading(text string, st Style, keep float64) {
+// Heading writes a title as an element with the given role (H1, H2, …) and
+// keeps it with keep points of what follows.
+func (f *Flow) Heading(text string, st Style, keep float64, role string) {
 	f.Need(LineHeight(st) + keep)
-	f.Paragraph([]Run{{text, st}}, 0)
+	f.paragraph(f.Parent().Add(role), []Run{{text, st}}, 0)
 }
 
 // Rule draws a thin line across the content width and moves down by gap.
+// It is a layout artifact.
 func (f *Flow) Rule(c Color, gap float64) {
 	f.Need(gap)
-	f.page.Line(f.left, f.y+gap/2, f.right, f.y+gap/2, 0.5, c)
+	f.page.Artifact("Layout", func() { f.page.Line(f.left, f.y+gap/2, f.right, f.y+gap/2, 0.5, c) })
 	f.y += gap
 }
 
 // Grid writes label/value pairs in cols columns, each label small above its
-// value, row by row.
+// value, row by row. It is a Table whose rows hold a TH (scope Row) for
+// each label followed by a TD for its value.
 func (f *Flow) Grid(rows [][2]string, cols int, label, value Style) {
+	if len(rows) == 0 {
+		return
+	}
 	colW := f.Width() / float64(cols)
+	table := f.Parent().Add("Table")
 	for start := 0; start < len(rows); start += cols {
 		end := min(start+cols, len(rows))
 		// Wrap every cell first to know the row height.
@@ -266,23 +321,32 @@ func (f *Flow) Grid(rows [][2]string, cols int, label, value Style) {
 		}
 		f.Need(height)
 		top := f.y
+		tr := table.Add("TR")
 		for i, c := range cells {
+			th, td := tr.Add("TH"), tr.Add("TD")
+			th.SetScope("Row")
 			f.y = top
 			x := f.left + float64(i)*colW
 			for _, line := range c[0] {
-				f.drawLine(line, x, label)
+				f.page.Tag(th, func() { f.drawLine(line, x, label) })
 				f.y += LineHeight(label)
 			}
 			for _, line := range c[1] {
-				f.drawLine(line, x, value)
+				f.page.Tag(td, func() { f.drawLine(line, x, value) })
 				f.y += LineHeight(value)
 			}
+		}
+		// Every row of a table has the same number of cells.
+		for range cols - len(cells) {
+			tr.Add("TD")
+			tr.Add("TD")
 		}
 		f.y = top + height + 3
 	}
 }
 
-// Finish calls footer for every page once the page count is known.
+// Finish calls footer for every page once the page count is known. In a
+// tagged document footer draws inside Page.Artifact("Pagination", …).
 func (f *Flow) Finish(footer func(p *Page, page, total int)) {
 	for i, p := range f.pages {
 		footer(p, i+1, len(f.pages))

@@ -193,6 +193,8 @@
   "pdf.tyres.swapsTitle": "Reifenwechsel",
   "pdf.tyres.swapMounted": "Montiert: {name}",
   "pdf.tyres.swapUnmounted": "Demontiert: {name}",
+  "pdf.alt.photo": "Foto des Fahrzeugs: {vehicle}",
+  "pdf.alt.logo": "Logo: {brand}",
   "pdf.page": "Seite {page} von {total}",
   "pdf.axle.both": "Vorne & hinten",
   "pdf.axle.front": "Vorne",

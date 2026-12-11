@@ -73,6 +73,9 @@ type Document struct {
 	Contact                  []string
 	Footer                   string
 	Blocks                   []Block
+	// DocTitle is the title PDF viewers show in place of the file name;
+	// PhotoAlt and LogoAlt are the text alternatives of the images.
+	DocTitle, PhotoAlt, LogoAlt string
 }
 
 // Text returns all text of the document, for tests.
@@ -218,7 +221,17 @@ func Layout(in PDFInput) Document {
 		Generated: t("pdf.history.generated", "date", l.Date(in.Generated.Format("2006-01-02"))),
 		Contact:   in.Contact,
 		Footer:    vehicle,
+		DocTitle:  t("pdf.history.title"),
+		LogoAlt:   t("pdf.alt.logo", "brand", brand),
 	}
+	if vehicle != "" {
+		doc.DocTitle = vehicle + " · " + doc.DocTitle
+	}
+	photoVehicle := vehicle
+	if v.ModelYear != nil {
+		photoVehicle = strings.TrimSpace(photoVehicle + " (" + strconv.FormatInt(*v.ModelYear, 10) + ")")
+	}
+	doc.PhotoAlt = t("pdf.alt.photo", "vehicle", photoVehicle)
 	add := func(b Block) { doc.Blocks = append(doc.Blocks, b) }
 	motorcycle := v.VehicleType == "motorcycle"
 
@@ -707,10 +720,14 @@ var (
 	stLabel   = pdf.Style{Size: 7.5, Color: pdf.Gray}
 )
 
-// RenderPDF lays out and draws the history as an A4 PDF.
+// RenderPDF lays out and draws the history as an A4 PDF. The PDF is tagged
+// (PDF/UA-1): headings, sections, lists and tables are in its structure tree
+// in reading order, and footers and rules are artifacts.
 func RenderPDF(in PDFInput) ([]byte, error) {
 	d := Layout(in)
-	doc := pdf.New(pdf.Info{Title: d.Title, Created: in.Generated})
+	lang := cmp.Or(in.Locale.Lang, "en")
+	doc := pdf.New(pdf.Info{Title: d.DocTitle, Created: in.Generated, Lang: lang})
+	root := doc.Root()
 	margin := pdf.MM(15)
 	f := pdf.NewFlow(doc, margin, pdf.MM(8))
 	drawHeader(f, d, in.Logo, in.Photo)
@@ -718,13 +735,15 @@ func RenderPDF(in PDFInput) ([]byte, error) {
 	for i, b := range d.Blocks {
 		switch b.Kind {
 		case BlockHeading:
+			// A heading opens a section that holds the blocks up to the next one.
+			f.SetParent(root.Add("Sect"))
 			f.Space(10)
 			// Keep a heading with the start of what follows.
 			keep := pdf.LineHeight(stBody) * 2
 			if i+1 < len(d.Blocks) && d.Blocks[i+1].Kind == BlockGrid {
 				keep = pdf.LineHeight(stLabel) + pdf.LineHeight(stBody)
 			}
-			f.Heading(b.Text, stHeading, keep)
+			f.Heading(b.Text, stHeading, keep, "H2")
 			f.Space(2)
 		case BlockGrid:
 			f.Grid(b.Rows, 3, stLabel, stBody)
@@ -748,59 +767,76 @@ func RenderPDF(in PDFInput) ([]byte, error) {
 	}
 	footerY := pdf.PageHeight - margin
 	f.Finish(func(p *pdf.Page, page, total int) {
-		p.Line(margin, footerY-pdf.MM(5), pdf.PageWidth-margin, footerY-pdf.MM(5), 0.4, pdf.Light)
-		p.Text(margin, footerY, stSmall, d.Footer)
-		n := in.Locale.T("pdf.page", map[string]string{"page": strconv.Itoa(page), "total": strconv.Itoa(total)})
-		p.Text(pdf.PageWidth-margin-pdf.Width(n, stSmall), footerY, stSmall, n)
+		p.Artifact("Pagination", func() {
+			p.Line(margin, footerY-pdf.MM(5), pdf.PageWidth-margin, footerY-pdf.MM(5), 0.4, pdf.Light)
+			p.Text(margin, footerY, stSmall, d.Footer)
+			n := in.Locale.T("pdf.page", map[string]string{"page": strconv.Itoa(page), "total": strconv.Itoa(total)})
+			p.Text(pdf.PageWidth-margin-pdf.Width(n, stSmall), footerY, stSmall, n)
+		})
 	})
 	return doc.Bytes()
 }
 
 // drawHeader draws the vehicle photo, if any, then the kicker, vehicle and
 // date on the left and the logo and contact lines on the right, then a rule.
+// Positions are worked out first; the drawing then follows the reading
+// order: kicker, vehicle (H1), date, photo, logo, contact.
 func drawHeader(f *pdf.Flow, d Document, logo, photo *pdf.Image) {
-	p, top := f.Page(), f.Y()
+	p, top, parent := f.Page(), f.Y(), f.Parent()
+	type placed struct {
+		x, y float64
+		text string
+	}
 	right := 0.0
 	rightY := top
+	var logoX, logoW, logoH float64
 	if logo != nil {
 		maxW, maxH := pdf.MM(48), pdf.MM(16)
 		w, h := maxW, maxW*float64(logo.Height)/float64(logo.Width)
 		if h > maxH {
 			h, w = maxH, maxH*float64(logo.Width)/float64(logo.Height)
 		}
-		p.Image(logo, f.Right()-w, top, w, h)
+		logoX, logoW, logoH = f.Right()-w, w, h
 		right = w
 		rightY = top + h + 4
 	}
-	var contact []string
-	for _, c := range d.Contact {
+	// Each contact entry is one paragraph of one or more lines.
+	contact := make([][]string, len(d.Contact))
+	for i, c := range d.Contact {
 		for line := range strings.SplitSeq(c, "\n") {
 			if line = strings.TrimSpace(line); line != "" {
-				contact = append(contact, line)
+				contact[i] = append(contact[i], line)
 			}
 		}
 	}
-	for _, c := range contact {
-		right = max(right, min(pdf.Width(c, stSmall), f.Width()/2))
+	for _, group := range contact {
+		for _, c := range group {
+			right = max(right, min(pdf.Width(c, stSmall), f.Width()/2))
+		}
 	}
-	for _, c := range contact {
-		for _, line := range pdf.Lines([]pdf.Run{{Text: c, Style: stSmall}}, f.Width()/2) {
-			text := ""
-			for _, r := range line {
-				text += r.Text
+	contactLines := make([][]placed, len(contact))
+	for i, group := range contact {
+		for _, c := range group {
+			for _, line := range pdf.Lines([]pdf.Run{{Text: c, Style: stSmall}}, f.Width()/2) {
+				text := ""
+				for _, r := range line {
+					text += r.Text
+				}
+				rightY += pdf.LineHeight(stSmall)
+				contactLines[i] = append(contactLines[i],
+					placed{f.Right() - pdf.Width(text, stSmall), rightY - pdf.LineHeight(stSmall)*0.25, text})
 			}
-			rightY += pdf.LineHeight(stSmall)
-			p.Text(f.Right()-pdf.Width(text, stSmall), rightY-pdf.LineHeight(stSmall)*0.25, stSmall, text)
 		}
 	}
 	left, photoY := f.Left(), top
+	var photoW, photoH float64
 	if photo != nil {
 		maxW, maxH := pdf.MM(40), pdf.MM(30)
 		w, h := maxW, maxW*float64(photo.Height)/float64(photo.Width)
 		if h > maxH {
 			h, w = maxH, maxH*float64(photo.Width)/float64(photo.Height)
 		}
-		p.Image(photo, left, top, w, h)
+		photoW, photoH = w, h
 		left += w + pdf.MM(5)
 		photoY = top + h
 	}
@@ -808,27 +844,62 @@ func drawHeader(f *pdf.Flow, d Document, logo, photo *pdf.Image) {
 	leftWidth := f.Right() - left - right - pdf.MM(6)
 	y := top
 	for _, item := range []struct {
-		text string
-		st   pdf.Style
-	}{{strings.ToUpper(d.Kicker), stKicker}, {d.Title, stTitle}, {d.Generated, stSmall}} {
+		text, role string
+		st         pdf.Style
+	}{{strings.ToUpper(d.Kicker), "P", stKicker}, {d.Title, "H1", stTitle}, {d.Generated, "P", stSmall}} {
+		e := parent.Add(item.role)
 		for _, line := range pdf.Lines([]pdf.Run{{Text: item.text, Style: item.st}}, leftWidth) {
 			text := ""
 			for _, r := range line {
 				text += r.Text
 			}
 			y += pdf.LineHeight(item.st)
-			p.Text(left, y-pdf.LineHeight(item.st)*0.25, item.st, text)
+			p.Tag(e, func() { p.Text(left, y-pdf.LineHeight(item.st)*0.25, item.st, text) })
+		}
+	}
+	if photo != nil {
+		fig := parent.Add("Figure")
+		fig.SetAlt(d.PhotoAlt)
+		p.Tag(fig, func() { p.Image(photo, f.Left(), top, photoW, photoH) })
+	}
+	if logo != nil {
+		fig := parent.Add("Figure")
+		fig.SetAlt(d.LogoAlt)
+		p.Tag(fig, func() { p.Image(logo, logoX, top, logoW, logoH) })
+	}
+	for _, lines := range contactLines {
+		if len(lines) == 0 {
+			continue
+		}
+		e := parent.Add("P")
+		for _, l := range lines {
+			p.Tag(e, func() { p.Text(l.x, l.y, stSmall, l.text) })
 		}
 	}
 	f.SetY(max(y, rightY, photoY) + 4)
 	f.Rule(pdf.Black, 6)
 }
 
+// drawEntry draws an entry as a Div in the current section: its title row
+// as H3, then paragraphs and lists.
 func drawEntry(f *pdf.Flow, e Entry) {
+	sect := f.Parent()
+	f.SetParent(sect.Add("Div"))
+	defer f.SetParent(sect)
+	bullets := func(items []string) {
+		if len(items) == 0 {
+			return
+		}
+		f.List(func() {
+			for _, b := range items {
+				f.Bullet([]pdf.Run{{Text: b, Style: stBody}}, pdf.MM(5))
+			}
+		})
+	}
 	f.Space(4)
 	// Keep the title with the entry's first line.
 	f.Need(pdf.LineHeight(stStrong) + pdf.LineHeight(stBody))
-	f.Row([]pdf.Run{{Text: e.Title, Style: stStrong}}, pdf.Run{Text: e.Amount, Style: stStrong})
+	f.Row([]pdf.Run{{Text: e.Title, Style: stStrong}}, pdf.Run{Text: e.Amount, Style: stStrong}, "H3")
 	if e.Codes != "" {
 		f.Paragraph([]pdf.Run{{Text: e.Codes, Style: stBody}}, 0)
 	}
@@ -838,9 +909,7 @@ func drawEntry(f *pdf.Flow, e Entry) {
 	for _, l := range e.Lines {
 		f.Paragraph([]pdf.Run{{Text: l, Style: stBody}}, 0)
 	}
-	for _, b := range e.Bullets {
-		f.Bullet([]pdf.Run{{Text: b, Style: stBody}}, pdf.MM(5))
-	}
+	bullets(e.Bullets)
 	if e.Notes != "" {
 		f.Paragraph([]pdf.Run{{Text: e.Notes, Style: stMuted}}, 0)
 	}
@@ -848,9 +917,7 @@ func drawEntry(f *pdf.Flow, e Entry) {
 		if e.WorkLogLabel != "" {
 			f.Paragraph([]pdf.Run{{Text: e.WorkLogLabel + ":", Style: stMuted}}, 0)
 		}
-		for _, w := range e.WorkLog {
-			f.Bullet([]pdf.Run{{Text: w, Style: stBody}}, pdf.MM(5))
-		}
+		bullets(e.WorkLog)
 	}
 	if e.Attachments != "" {
 		f.Paragraph([]pdf.Run{{Text: e.Attachments, Style: stMuted}}, 0)

@@ -27,6 +27,9 @@ a goal, not a claim of conformance. Barriers are treated as bugs.
   button as an alternative, not a requirement.
 - **No time limits** on tasks other than the session itself, and nothing flashes. Spinners are the only
   animation.
+- **The history PDF is tagged** (aimed at PDF/UA): screen readers get its headings, lists and tables in reading
+  order, the document's language and title, and a text alternative for the vehicle photo and the logo. Page
+  footers and rules are marked as decoration and skipped.
 
 ## Known gaps
 
@@ -36,9 +39,6 @@ a goal, not a claim of conformance. Barriers are treated as bugs.
   normal text.
 - **No screen reader test yet** with NVDA, JAWS, VoiceOver or TalkBack, and no automated accessibility scan in
   the tests. Problems found that way are likely.
-- **The history PDF is not tagged**, so screen readers read it as plain text without headings or table
-  structure. The same history is available as an accessible page in the app (the vehicle's **History** tab and
-  its print view) and as CSV.
 - The iPhone app is a separate project ([torq-ios](https://github.com/app-torq/torq-ios)) and isn't covered here.
 
 ## Reporting a barrier

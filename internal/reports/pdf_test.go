@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf16"
 
 	"github.com/app-torq/torq/internal/i18n"
 	"github.com/app-torq/torq/internal/pdf"
@@ -547,5 +548,132 @@ func TestLayoutTyreSetWheelsCost(t *testing.T) {
 	h.TyreSets[0].PurchaseCostCents, h.TyreSets[0].TotalCents = nil, p(int64(50000))
 	if text := Layout(input(h)).Text(); !strings.Contains(text, "Wheels €500.00") || strings.Contains(text, "Tyres €") {
 		t.Errorf("wheels-only cost line wrong in\n%s", text)
+	}
+}
+
+// TestRenderPDFTagged checks the structure tree of the history PDF (#171):
+// header in reading order with text alternatives for the images, a section
+// per heading, the profile as a table, an H3 per entry and lists for
+// service items and the work log. With TORQ_PDF_SAMPLE set, it writes the
+// German PDF next to that path as "-tagged.pdf" for a veraPDF check.
+func TestRenderPDFTagged(t *testing.T) {
+	h := sampleHistory()
+	h.Repairs[0].WorkLog = []HistoryWorkLogEntry{
+		{LoggedOn: "2026-06-10", DurationMinutes: p(int64(90)), Note: "Removed intake manifold"},
+		{LoggedOn: "2026-06-11", Note: "Installed new plug"},
+	}
+	logo, err := pdf.NewImage(logoPNG(t, 1800, 600))
+	if err != nil {
+		t.Fatal(err)
+	}
+	photo, err := pdf.NewPhoto(logoPNG(t, 1200, 900))
+	if err != nil {
+		t.Fatal(err)
+	}
+	de := i18n.Locale{Lang: "de", DateFormat: "DD.MM.YYYY", NumberFormat: "comma", CurrencyCode: "EUR"}
+	for _, tc := range []struct {
+		locale                         i18n.Locale
+		lang, title, photoAlt, logoAlt string
+		sections                       []string
+	}{
+		{en, "en", "BMW 320d Touring · Vehicle history report", "Photo of the vehicle: BMW 320d Touring (2016)", "Logo: Garage Müller",
+			[]string{"Vehicle", "Specifications", "Service history", "Completed repairs", "Accessories"}},
+		{de, "de", "BMW 320d Touring · Fahrzeughistorie", "Foto des Fahrzeugs: BMW 320d Touring (2016)", "Logo: Garage Müller",
+			[]string{"Fahrzeug", "Technische Daten", "Wartungshistorie", "Abgeschlossene Reparaturen", "Zubehör"}},
+	} {
+		t.Run(tc.lang, func(t *testing.T) {
+			in := input(h)
+			in.Locale = tc.locale
+			in.Logo, in.Photo = logo, photo
+			b, err := RenderPDF(in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := pdf.CheckStructure(b, bytes.Count(b, []byte("/Type /Page "))); err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Contains(b, []byte("/Lang ("+tc.lang+")")) {
+				t.Errorf("catalog lacks /Lang (%s)", tc.lang)
+			}
+			text, err := pdf.ExtractText(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// The title is in the Info dictionary, as UTF-16BE hex, and in the XMP.
+			var info strings.Builder
+			for _, u := range utf16.Encode([]rune(tc.title)) {
+				fmt.Fprintf(&info, "%04X", u)
+			}
+			if !bytes.Contains(b, []byte("/Title <FEFF"+info.String()+">")) ||
+				!bytes.Contains(b, []byte("<rdf:li xml:lang=\"x-default\">"+tc.title+"</rdf:li>")) {
+				t.Errorf("document title is not %q", tc.title)
+			}
+			outline, err := pdf.StructOutline(b)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lines := strings.Split(outline, "\n")
+			// Each want is found after the previous one, at the given depth.
+			pos := 0
+			expect := func(depth int, prefix string) {
+				t.Helper()
+				want := strings.Repeat("  ", depth) + prefix
+				for ; pos < len(lines); pos++ {
+					if strings.HasPrefix(lines[pos], want) {
+						pos++
+						return
+					}
+				}
+				t.Fatalf("outline lacks %q (in order):\n%s", want, outline)
+			}
+			expect(0, "Document")
+			expect(1, `P "GARAGE MÜLLER`)
+			expect(1, `H1 "BMW 320d Touring"`)
+			expect(1, "P ")
+			expect(1, `Figure alt="`+tc.photoAlt+`"`)
+			expect(1, `Figure alt="`+tc.logoAlt+`"`)
+			expect(1, `P "Hauptstr. 1 80331 München"`)
+			expect(1, `P "+49 89 123"`)
+			expect(1, "Sect")
+			expect(2, `H2 "`+tc.sections[0]+`"`)
+			expect(2, "Table")
+			expect(3, "TR")
+			expect(4, "TH ")
+			expect(4, `TD "F31"`)
+			expect(1, "Sect")
+			expect(2, `H2 "`+tc.sections[1]+`"`)
+			expect(1, "Sect")
+			expect(2, `H2 "`+tc.sections[2]+`"`)
+			expect(2, "Div")
+			expect(3, "H3 ")
+			expect(3, "L")
+			expect(4, "LI")
+			expect(5, `Lbl "•"`)
+			expect(5, "LBody")
+			expect(6, `P "Engine Oil & Filter`)
+			expect(1, "Sect")
+			expect(2, `H2 "`+tc.sections[3]+`"`)
+			expect(2, "Div")
+			expect(3, "H3 ")
+			expect(3, "L")
+			expect(6, `P "1 × Glow plug`)
+			expect(3, "L")
+			expect(6, `P "`)
+			expect(4, "LI")
+			expect(6, `P "`)
+			expect(1, "Sect")
+			expect(2, `H2 "`+tc.sections[4]+`"`)
+			expect(2, "Div")
+			expect(3, `H3 "Tow bar`)
+
+			// The page text reads header first, then the sections.
+			title, first := strings.Index(text, "BMW 320d Touring"), strings.Index(text, tc.sections[0])
+			if title < 0 || first < 0 || title > first || strings.Index(text, "GARAGE MÜLLER") > title {
+				t.Errorf("header out of reading order:\n%s", text)
+			}
+			if out := os.Getenv("TORQ_PDF_SAMPLE"); out != "" && tc.lang == "de" {
+				_ = os.WriteFile(strings.TrimSuffix(out, ".pdf")+"-tagged.pdf", b, 0o644)
+			}
+		})
 	}
 }
