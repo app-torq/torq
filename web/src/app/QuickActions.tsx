@@ -10,13 +10,13 @@ import { inputClass } from '../components/Field'
 import { useVehicles } from '../features/vehicles/hooks'
 import { VehicleReadingUpdate } from '../features/vehicles/VehicleReadingUpdate'
 import { currentReading } from '../features/vehicles/readings'
-import { useGarageSearch } from '../features/search/hooks'
+import { DEFAULT_SEARCH_KINDS, unfilteredSearchKinds, useGarageSearch } from '../features/search/hooks'
 import { HighlightExcerpt, searchHitPath } from '../features/search/highlight'
 import { quickActions, type QuickActionDef } from './paletteActions'
 import { useSession } from './session'
 import { canOn, garagePermissions, useIsAdmin, userCan } from '../lib/permissions'
 
-const SEARCH_KINDS: SearchKind[] = ['vehicle', 'service', 'project', 'accessory', 'spec']
+const SEARCH_KINDS: SearchKind[] = [...DEFAULT_SEARCH_KINDS, 'library']
 
 /** Opens the palette on Ctrl/⌘+K. */
 export function useQuickActionsHotkey(open: () => void) {
@@ -66,7 +66,8 @@ type PaletteItem =
   | { kind: 'showAll'; key: string; label: string; run: () => void }
 
 function Palette({ onClose, mode }: { onClose: () => void; mode: QuickActionsMode }) {
-  const { t } = useTranslation(['common', 'search'])
+  const { t } = useTranslation(['common', 'search', 'library'])
+  const { user } = useSession()
   const fmt = useFormat()
   const navigate = useNavigate()
   const { allVehicles, allowed, allowedFor } = useAllowedQuickActions()
@@ -85,7 +86,7 @@ function Palette({ onClose, mode }: { onClose: () => void; mode: QuickActionsMod
   const trimmedQuery = query.trim()
   const debouncedQuery = useDebouncedValue(query, 200)
   const searching = mode === 'all' && step.kind === 'actions'
-  const search = useGarageSearch(debouncedQuery, { limit: 5, enabled: searching })
+  const search = useGarageSearch(debouncedQuery, { kinds: unfilteredSearchKinds(user), limit: 5, enabled: searching })
   const showSearch = searching && trimmedQuery.length >= 2
   const hits = useMemo(() => (showSearch ? (search.data?.items ?? []) : []), [showSearch, search.data])
 
@@ -270,8 +271,9 @@ function Palette({ onClose, mode }: { onClose: () => void; mode: QuickActionsMod
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="truncate font-medium text-zinc-100">{hit.title}</span>
                           <span className="shrink-0 text-xs text-zinc-400">
-                            {hit.vehicle.name}
+                            {hit.vehicle ? hit.vehicle.name : t('library:allVehicles')}
                             {hit.date ? ` · ${fmt.date(hit.date)}` : ''}
+                            {hit.page !== undefined ? ` · ${t('library:search.page', { page: hit.page })}` : ''}
                           </span>
                         </div>
                         <div className="truncate text-xs text-zinc-400">

@@ -6,19 +6,22 @@ export interface HighlightRange {
   end: number
 }
 
-/** Returns the app route for a search hit. */
+/** Returns the app route for a search hit; library hits open the viewer on their page. */
 export function searchHitPath(hit: SearchHit): string {
+  if (hit.kind === 'library') {
+    return `/library/${String(hit.id)}${hit.page !== undefined ? `?page=${String(hit.page)}` : ''}`
+  }
+  if (hit.kind === 'service') return `/service/${String(hit.id)}`
+  if (hit.kind === 'project') return `/repairs/${String(hit.id)}`
+  // The remaining kinds always name their vehicle.
+  if (!hit.vehicle) return '/search'
   switch (hit.kind) {
     case 'vehicle':
-      return `/vehicles/${hit.vehicle.id}`
-    case 'service':
-      return `/service/${hit.id}`
-    case 'project':
-      return `/repairs/${hit.id}`
+      return `/vehicles/${String(hit.vehicle.id)}`
     case 'accessory':
-      return `/vehicles/${hit.vehicle.id}/accessories/${hit.id}`
+      return `/vehicles/${String(hit.vehicle.id)}/accessories/${String(hit.id)}`
     case 'spec':
-      return `/vehicles/${hit.vehicle.id}/specs`
+      return `/vehicles/${String(hit.vehicle.id)}/specs`
   }
 }
 

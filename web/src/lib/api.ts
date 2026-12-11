@@ -148,3 +148,8 @@ export function previewVehicleImport(vehicleId: number, body: BatchImportRequest
 export function commitVehicleImport(vehicleId: number, body: BatchImportRequest): Promise<ImportResult> {
   return api.post<ImportResult>(`/vehicles/${vehicleId}/import`, body)
 }
+
+/** The URL of a library document's PDF; download asks the browser to save it instead of showing it. */
+export function libraryFileUrl(id: number, download = false): string {
+  return `${API_BASE}/library/documents/${String(id)}/file${download ? '?download=1' : ''}`
+}

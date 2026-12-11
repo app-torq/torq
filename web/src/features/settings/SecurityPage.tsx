@@ -16,12 +16,13 @@ import { ConfirmDialog, Dialog } from '../../components/Dialog'
 import { QrCode } from '../../components/QrCode'
 import { Badge, Card, ErrorBanner, Loading, Notice, PageHeader } from '../../components/ui'
 import { PasswordCard } from '../auth/ChangePasswordPage'
+import { WebdavCard } from './WebdavCard'
 
 export function useMfaStatus() {
   return useQuery({ queryKey: queryKeys.mfa, queryFn: () => api.get<MfaStatus>('/me/mfa') })
 }
 
-/** Settings → Sign-in & security: password, authenticator app, recovery codes and passkeys. */
+/** Settings → Sign-in & security: password, authenticator app, recovery codes, passkeys and the WebDAV account. */
 export function SecurityPage() {
   const { t } = useTranslation('settings')
   const errorText = useErrorText()
@@ -50,6 +51,7 @@ export function SecurityPage() {
       )}
       {(instance.oidc ?? user.oidc) && <SignInMethodsCard />}
       {!user.mfa_setup_required && user.has_password && localAllowed && <PasswordCard />}
+      {instance.webdav && !instance.demo_mode && <WebdavCard label={instance.webdav.label} />}
     </div>
   )
 }

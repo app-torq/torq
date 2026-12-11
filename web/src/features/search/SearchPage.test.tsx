@@ -134,7 +134,7 @@ describe('SearchPage', () => {
       expect(getSpy).toHaveBeenCalledWith('/search', {
         q: 'brake',
         vehicle_id: undefined,
-        kinds: undefined,
+        kinds: 'vehicle,service,project,accessory,spec,library',
         limit: 50,
       })
       expect(screen.getByTestId('search-url')).toHaveTextContent('/search?q=brake')
@@ -217,5 +217,80 @@ describe('SearchPage', () => {
     expect(screen.queryByRole('button', { name: 'Accessories' })).toBeNull()
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
+  })
+
+  it('asks for library hits only with library.view', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation((path) => {
+      if (path === '/vehicles') return Promise.resolve({ items: vehicles, total: 2 })
+      if (path === '/search') return Promise.resolve({ query: 'oil', items: [], truncated: false } satisfies SearchResponse)
+      return Promise.resolve({})
+    })
+    const noLibrary = {
+      ...testSession,
+      user: { ...testSession.user, role: 'member' as const, permissions: ['service_logs.view' as const] },
+    }
+
+    renderSearch('/search?q=oil', noLibrary)
+
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledWith('/search', { q: 'oil', vehicle_id: undefined, kinds: undefined, limit: 50 })
+    })
+    expect(screen.queryByRole('button', { name: 'Library' })).toBeNull()
+  })
+
+  it('shows library hits with their page, caption match and general documents', async () => {
+    const user = userEvent.setup()
+    const getSpy = vi.spyOn(api, 'get').mockImplementation((path) => {
+      if (path === '/vehicles') return Promise.resolve({ items: vehicles, total: 2 })
+      if (path === '/search') {
+        return Promise.resolve({
+          query: 'trailer',
+          items: [
+            {
+              kind: 'library',
+              id: 3,
+              vehicle: null,
+              date: null,
+              title: 'Wiring diagrams',
+              matched_field: 'caption',
+              excerpt: 'rear light wiring, trailer socket',
+              page: 88,
+            },
+            {
+              kind: 'library',
+              id: 4,
+              vehicle: { id: 7, name: 'VW Golf' },
+              date: null,
+              title: 'Golf workshop manual',
+              matched_field: 'text',
+              excerpt: 'trailer hitch torque 120 Nm',
+              page: 412,
+            },
+          ],
+          truncated: false,
+        } satisfies SearchResponse)
+      }
+      return Promise.resolve({})
+    })
+
+    renderSearch('/search?q=trailer')
+
+    const general = await screen.findByRole('link', { name: /Wiring diagrams/ })
+    expect(general).toHaveAttribute('href', '/library/3?page=88')
+    expect(within(general).getByText('Library')).toBeInTheDocument()
+    expect(within(general).getByText('Page 88')).toBeInTheDocument()
+    expect(within(general).getByText('Caption')).toBeInTheDocument()
+    expect(within(general).getByText('All vehicles')).toBeInTheDocument()
+
+    const manual = screen.getByRole('link', { name: /Golf workshop manual/ })
+    expect(manual).toHaveAttribute('href', '/library/4?page=412')
+    expect(within(manual).getByText('Page 412')).toBeInTheDocument()
+    expect(within(manual).queryByText('Caption')).toBeNull()
+    expect(within(manual).getByText('VW Golf')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Library' }))
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledWith('/search', { q: 'trailer', vehicle_id: undefined, kinds: 'library', limit: 50 })
+    })
   })
 })

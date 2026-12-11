@@ -780,6 +780,70 @@ corrected or deleted.
   otherwise it is still `409 email.reset_unavailable`.
 - Addresses an administrator enters for another user count as confirmed, as before.
 
+### Reference library (API level 34)
+
+- **Documents (#170):** PDFs such as workshop manuals and wiring diagrams, each belonging to one vehicle or, with
+  `vehicle_id: null`, to all vehicles (a general document). `GET /library/documents` lists the documents of the
+  vehicles the caller sees plus the general ones as `{items}`, by title; `vehicle_id` narrows it to one vehicle
+  (plus the general documents), `general=true` to the general documents. `GET`/`PATCH`/`DELETE
+  /library/documents/{id}` read, change (`title`, `note`, `vehicle_id`; `null` moves the document to the general
+  ones) and delete one; `GET /library/documents/{id}/file` serves the PDF inline (or as a download with
+  `download=1`) with Range support and `Cache-Control: private, no-store`.
+- **Upload:** `POST /library/documents` takes a multipart form with `title`, `note` and `vehicle_id` **before** the
+  `file` part. Only PDFs are accepted (`415 library.not_pdf`), up to `instance.library_max_upload_mb`
+  (`413 library.too_large` with `params.max_mb`). The answer (`201`) is `{document}` with `status: "queued"`.
+- **Response shapes:** like the rest of the API, single resources are wrapped: upload, `GET`/`PATCH` of a
+  document and reindex answer `{document: LibraryDocument}`, `GET /library/documents/{id}/pages/{page}` answers
+  `{page: {page, has_text, text_source, caption, text}}`. Lists are `{items}`, the search `{items, truncated}`.
+- **Indexing:** the server extracts each page's text in the background: `status` goes `queued` → `indexing` →
+  (`ocr` →) `ready`, or `failed` with `failure` set to `library.unreadable`, `library.encrypted`, `library.timeout`
+  or `library.file_missing`. `page_count` and `pages_without_text` are set by indexing. `POST
+  /library/documents/{id}/reindex` (`202`) queues a ready or failed document again. `GET
+  /library/documents/{id}/pages` lists `{page, has_text, text_source, caption}` (`text_source`: `pdf`, `ocr` or
+  `none`); `GET /library/documents/{id}/pages/{page}` adds the page's `text`.
+- **Search:** `GET /library/search?q=&vehicle_id=&limit=` searches page texts and captions with the rules of
+  `GET /search` (prefix matching, all words must match, quoted phrases) and answers `{items, truncated}`; each hit
+  has `document_id`, `document_title`, `vehicle_id`, `page`, a plain-text `excerpt` and `match` (`text` or
+  `caption`). `limit` is 1–100, default 20.
+- **Captions and bookmarks:** `PUT /library/documents/{id}/pages/{page}/caption` with `{caption}` (at most 500
+  characters; empty clears it) answers `{page}` without the text; the caption is searchable at once. Before the
+  document has been indexed it answers `409 library.not_indexed`, for a page beyond `page_count` `404`. `GET
+  /library/documents/{id}/bookmarks` lists `{items: [{id, page, label, created_at}]}` by page; `POST` on it with
+  `{page, label?}` answers `201 {bookmark}`, `PATCH /library/bookmarks/{id}` (`{page?, label?}`) `{bookmark}` and
+  `DELETE /library/bookmarks/{id}` `204`. Labels have at most 200 characters; `page` must be at least 1 and, once
+  the document has been indexed, at most its `page_count`. Changing captions and bookmarks needs the same right as
+  changing the document; `bookmark_count` on the document counts its bookmarks.
+- **Garage search:** `GET /search` has a new kind `library` (a matching page of a document) that it returns **only
+  when `kinds` names it**, so older clients never receive it; without `library.view` it is left out like other
+  hidden kinds. A library hit has the document's `id` and `title`, `date: null`, `matched_field` `text` or
+  `caption`, the new field `page`, and `vehicle` set to the document's vehicle or **`null` for a general
+  document** (`vehicle` is never null for the other kinds). With `vehicle_id` it searches that vehicle's documents
+  and the general ones.
+- **Permissions:** `library.view` (see the library), `library.write` and `library.delete` (per vehicle: a vehicle's
+  documents) and `library.manage` (garage-wide: the general documents). Existing roles got them from
+  `attachments.view`, `repairs.write`, `repairs.delete` and `repair_lists.manage`. Without `library.view` every
+  library route answers `403 auth.forbidden`; a document of a vehicle the caller can't see answers `404`. Each
+  document says whether the caller may change it (`can_edit`) and delete it (`can_delete`); `created_by_id` is
+  the user who added it.
+- **Instance:** `instance.library_max_upload_mb` (0 in the demo), `instance.ocr` (pages without text get text
+  recognition) and `instance.webdav` (`null`, or `{label}` when the WebDAV import is set up).
+- **WebDAV import:** when `instance.webdav` is set, each user stores their own account for the configured server
+  (Nextcloud, ownCloud or any WebDAV share). `GET /me/webdav` answers `{configured: false}` or `{configured: true,
+  username, verified_at}`, never the password; `PUT /me/webdav` `{username, password}` checks them with the server
+  first and stores them only if it accepts them (`422 webdav.credentials_invalid`, `502 webdav.unreachable`;
+  repeated failures `429 auth.throttled`); `DELETE /me/webdav` (`204`) removes them, also while the integration is
+  off. `GET
+  /library/webdav/files?path=` lists the folders and PDFs in a folder as `{path, items: [{name, path, type, size_bytes?,
+  modified_at?}]}` (`type`: `folder` or `file`; `path` is relative to the account's root, empty for the root).
+  `POST /library/webdav/import` `{path, title?, vehicle_id?}` downloads one file and adds it like an upload (same
+  permissions, `library.not_pdf`, `library.too_large`): `201 {document}` with `source: "webdav"` and `source_path`.
+  Errors: `404 webdav.disabled` when the integration is off (all routes but `DELETE /me/webdav`), `409 webdav.not_configured` without
+  stored credentials (also when they must be entered again), `422 webdav.path_invalid`, `404 not_found`, `502
+  webdav.listing_too_large`. These routes need a session or a full API token. The password is stored encrypted with
+  the key in the data directory and only ever sent to the configured server.
+- Uploads, imports, changes, deletes and reindexing answer `403 demo.uploads_locked` in demo mode. Deleting a vehicle
+  deletes its documents and their files; general documents stay.
+
 Errors are JSON with a dotted code and never prose, so each client translates them:
 
 ```json

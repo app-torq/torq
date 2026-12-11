@@ -18,7 +18,8 @@
     "service": "Wartungseinträge",
     "project": "Reparaturprojekte",
     "accessory": "Zubehör",
-    "spec": "Technische Daten"
+    "spec": "Technische Daten",
+    "library": "Bibliothek"
   },
   "fields": {
     "vehicle": "Fahrzeug",
@@ -60,6 +61,8 @@
     "tire_size_rear": "Reifengröße hinten",
     "chain_size": "Kettengröße",
     "final_drive": "Sekundärantrieb",
-    "custom_spec": "Eigener Eintrag"
+    "custom_spec": "Eigener Eintrag",
+    "text": "Seitentext",
+    "caption": "Beschriftung"
   }
 }

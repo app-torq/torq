@@ -18,7 +18,8 @@
     "service": "Service entries",
     "project": "Repair projects",
     "accessory": "Accessories",
-    "spec": "Spec sheets"
+    "spec": "Spec sheets",
+    "library": "Library"
   },
   "fields": {
     "vehicle": "Vehicle",
@@ -60,6 +61,8 @@
     "tire_size_rear": "Rear tire size",
     "chain_size": "Chain size",
     "final_drive": "Final drive",
-    "custom_spec": "Custom spec"
+    "custom_spec": "Custom spec",
+    "text": "Page text",
+    "caption": "Caption"
   }
 }

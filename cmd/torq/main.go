@@ -21,6 +21,7 @@ import (
 	"github.com/app-torq/torq/internal/config"
 	"github.com/app-torq/torq/internal/db"
 	"github.com/app-torq/torq/internal/httpapi"
+	"github.com/app-torq/torq/internal/library"
 	"github.com/app-torq/torq/internal/scheduler"
 	"github.com/app-torq/torq/internal/store"
 	"github.com/app-torq/torq/web"
@@ -40,6 +41,12 @@ func main() {
 		case "seed-demo":
 			if err := seedDemo(os.Args[2:]); err != nil {
 				fmt.Fprintln(os.Stderr, "torq seed-demo:", err)
+				os.Exit(1)
+			}
+			return
+		case library.ExtractCommand:
+			// Internal: the library indexer runs this in a child process.
+			if len(os.Args) != 3 || library.RunExtract(os.Args[2], os.Stdout) != nil {
 				os.Exit(1)
 			}
 			return
@@ -133,6 +140,7 @@ func run() error {
 	}
 	go sched.Run(ctx)
 	go server.Notify().Run(ctx)
+	go server.Library().Indexer.Run(ctx)
 
 	srv := &http.Server{
 		Addr:              cfg.ListenAddr,

@@ -19,11 +19,11 @@ export type LegacyRole = 'admin' | 'member'
 export type Permission =
   | 'vehicles.edit' | 'vehicles.delete' | 'specs.edit' | 'service_logs.write' | 'service_logs.delete'
   | 'reminders.write' | 'repairs.write' | 'repairs.delete' | 'accessories.write' | 'accessories.delete'
-  | 'tyres.write' | 'tyres.delete'
+  | 'tyres.write' | 'tyres.delete' | 'library.write' | 'library.delete'
   | 'shares.manage' | 'vehicle_access.share' | 'history.export'
-  | 'vehicles.create' | 'categories.manage' | 'repair_lists.manage' | 'catalog.update'
+  | 'vehicles.create' | 'categories.manage' | 'repair_lists.manage' | 'library.manage' | 'catalog.update'
   | 'costs.view' | 'service_logs.view' | 'repairs.view' | 'accessories.view' | 'tyres.view' | 'reminders.view' | 'reports.view'
-  | 'attachments.view' | 'notes.view' | 'vehicle_ids.view'
+  | 'attachments.view' | 'library.view' | 'notes.view' | 'vehicle_ids.view'
 
 export type RoleBuiltinKey = 'admin' | 'member' | 'viewer'
 
@@ -214,6 +214,12 @@ export interface InstanceInfo {
   local_sign_in: boolean
   /** Notes and long text fields render basic Markdown (TORQ_MARKDOWN, #147); they are stored raw either way. */
   markdown: boolean
+  /** Upload limit per reference library PDF in MB; 0 when library uploads are off (#170, API level 34). */
+  library_max_upload_mb: number
+  /** Pages without text in library documents get text recognition (OCR) on this server (API level 34). */
+  ocr: boolean
+  /** The library's WebDAV import, null when off; label names the service (API level 34). */
+  webdav: { label: string } | null
 }
 
 /** One extra footer link, label as entered. */
@@ -1499,7 +1505,8 @@ export interface MyEmail {
   confirmed?: boolean
 }
 
-export type SearchKind = 'vehicle' | 'service' | 'project' | 'accessory' | 'spec'
+/** library (API level 34) is returned only when requested in `kinds`. */
+export type SearchKind = 'vehicle' | 'service' | 'project' | 'accessory' | 'spec' | 'library'
 
 export interface SearchVehicleRef {
   id: number
@@ -1508,12 +1515,17 @@ export interface SearchVehicleRef {
 
 export interface SearchHit {
   kind: SearchKind
+  /** For library hits, the document ID. */
   id: number
-  vehicle: SearchVehicleRef
+  /** null only for library hits of general documents. */
+  vehicle: SearchVehicleRef | null
   date: string | null
   title: string
+  /** For library hits, text or caption. */
   matched_field: string
   excerpt: string
+  /** The matching page; library hits only. */
+  page?: number
 }
 
 export interface SearchResponse {
@@ -1649,4 +1661,94 @@ export interface ImportResult {
   vehicle_id: number
   created: CreatedCounts
   odometer_updated_to_km: number | null
+}
+
+/** Indexing state of a library document; the server may add values (listed in openapi.yaml). */
+export type LibraryStatus = 'queued' | 'indexing' | 'ocr' | 'ready' | 'failed'
+
+/** A PDF in the reference library (#170, API level 34). */
+export interface LibraryDocument {
+  id: number
+  /** null: a general document for all vehicles. */
+  vehicle_id: number | null
+  title: string
+  note: string
+  file_name: string
+  size_bytes: number
+  /** Pages found by indexing; 0 before. */
+  page_count: number
+  pages_without_text: number
+  /** upload or webdav. */
+  source: string
+  source_path: string
+  status: LibraryStatus
+  /** An error code (library.unreadable, …) when status is failed; '' otherwise. */
+  failure: string
+  bookmark_count: number
+  created_by_id: number | null
+  created_at: string
+  updated_at: string
+  indexed_at: string | null
+  can_edit: boolean
+  can_delete: boolean
+}
+
+/** One page of a library document, without its text. */
+export interface LibraryPage {
+  page: number
+  has_text: boolean
+  /** pdf, ocr or none. */
+  text_source: string
+  caption: string
+}
+
+/** A bookmarked page of a library document, shared by everyone who sees it. */
+export interface LibraryBookmark {
+  id: number
+  page: number
+  /** Empty when none. */
+  label: string
+  created_at: string
+}
+
+/** A page that matched a library search. */
+export interface LibrarySearchHit {
+  document_id: number
+  document_title: string
+  vehicle_id: number | null
+  page: number
+  excerpt: string
+  /** text or caption. */
+  match: string
+}
+
+export interface LibrarySearchResponse {
+  items: LibrarySearchHit[]
+  truncated: boolean
+}
+
+/** The caller's account on the library's WebDAV server; the password is never returned (API level 34). */
+export interface WebdavCredentials {
+  configured: boolean
+  /** Present when configured. */
+  username?: string
+  /** When the server last accepted the credentials; present when configured. */
+  verified_at?: string
+}
+
+/** A folder or PDF on the WebDAV server. */
+export interface WebdavEntry {
+  name: string
+  /** Relative to the account's root, without leading slash. */
+  path: string
+  /** folder or file (files are PDFs). */
+  type: string
+  size_bytes?: number
+  modified_at?: string
+}
+
+export interface WebdavListing {
+  /** The listed folder; '' for the root. */
+  path: string
+  items: WebdavEntry[]
 }

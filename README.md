@@ -97,6 +97,9 @@ All settings are optional environment variables. The most common ones:
 | `TORQ_TRUSTED_PROXIES` | *(empty)* | CIDRs of your reverse proxy, so login throttling sees real client IPs and `X-Forwarded-Proto` is trusted |
 | `TORQ_ANDROID_APK_FINGERPRINTS` | *(empty)* | SHA-256 signing certificates of other builds of the Android app (F-Droid, self-built) whose passkeys torq accepts, comma-separated. They add to the GitHub release build, which always works |
 | `TORQ_MAX_UPLOAD_MB` | `25` | Per-file upload limit (JPEG, PNG, WebP, HEIC, PDF) |
+| `TORQ_LIBRARY_MAX_UPLOAD_MB` | `200` | Per-file upload limit for PDFs in the reference library |
+| `TORQ_OCR`, `TORQ_OCR_LANGUAGES` | `false`, `eng+deu` | Recognise text on scanned library pages; needs the `-ocr` image variant |
+| `TORQ_WEBDAV_INTEGRATION`, `TORQ_WEBDAV_ENDPOINT`, `TORQ_WEBDAV_LABEL` | `false`, *(empty)*, `Nextcloud / WebDAV` | Import library PDFs from one WebDAV server; the endpoint may contain `{user}`, e.g. `https://cloud.example.com/remote.php/dav/files/{user}/` |
 | `TORQ_MARKDOWN` | `false` | Show notes and long text fields with basic Markdown (bold, italic, strikethrough, lists, code) |
 | `TORQ_BACKUP_INTERVAL`, `TORQ_BACKUP_KEEP` | *(empty)*, `7` | Write a backup archive to `/data/backups` this often (e.g. `24h`, at least `1h`) and keep the newest 7 there |
 | `TAVILY_API_KEY`, `GEMINI_API_KEY` | *(empty)* | Both together enable the optional spec-sheet auto-fill |

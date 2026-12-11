@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -18,6 +19,10 @@ type garageFixture struct {
 	odoReading, hourReading int64
 	// sharee is a user the vehicle can be shared with (set by accessUsers).
 	sharee int64
+	// libraryDoc is an indexed reference library document of the vehicle.
+	libraryDoc int64
+	// libraryBookmark is a bookmark on libraryDoc.
+	libraryBookmark int64
 }
 
 // buildVehicle creates a vehicle whose records all carry name, so tests can
@@ -143,6 +148,22 @@ func buildVehicle(t *testing.T, c *client, name string, category int64) garageFi
 	f.repairFile = upload("/repairs/" + itoa(f.repair) + "/attachments")
 	f.entryFile = upload("/spec-entries/" + itoa(f.entry) + "/attachments")
 	f.accessoryFile = upload("/accessories/" + itoa(f.accessory) + "/attachments")
+
+	rec := c.uploadFields("/library/documents", name+" manual.pdf", testPDF, map[string]string{"title": name + " manual", "vehicle_id": itoa(f.vehicle)})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("library upload: %d %s", rec.Code, rec.Body)
+	}
+	var doc libraryDocResp
+	if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	f.libraryDoc = doc.ID
+	c.e.indexLibrary(name + " torque table")
+	var bm struct {
+		Bookmark libraryBookmarkJSON `json:"bookmark"`
+	}
+	c.call(http.MethodPost, "/library/documents/"+itoa(f.libraryDoc)+"/bookmarks", map[string]any{"page": 1, "label": name + " table"}, http.StatusCreated, &bm)
+	f.libraryBookmark = bm.Bookmark.ID
 	return f
 }
 
@@ -154,6 +175,22 @@ type accessRoute struct {
 	// list marks member routes whose responses must contain nothing of a
 	// hidden vehicle; other member routes are the caller's own account.
 	list bool
+	// form, when set, sends a multipart upload of testPDF with these fields
+	// instead of a JSON body.
+	form func(f garageFixture) map[string]string
+}
+
+// send calls the route as c with fixture f's path and body.
+func (r accessRoute) send(c *client, f garageFixture) *httptest.ResponseRecorder {
+	method, _, _ := strings.Cut(r.pattern, " ")
+	if r.form != nil {
+		return c.uploadFields(r.path(f), "upload.pdf", testPDF, r.form(f))
+	}
+	var body any
+	if r.body != nil {
+		body = r.body(f)
+	}
+	return c.do(method, r.path(f), body)
 }
 
 func id(base string, field func(f garageFixture) int64, suffix string) func(f garageFixture) string {
@@ -176,6 +213,8 @@ var (
 	tyreSetOf   = func(f garageFixture) int64 { return f.tyreSet }
 	tyreSwapOf  = func(f garageFixture) int64 { return f.tyreSwap }
 	tyreTreadOf = func(f garageFixture) int64 { return f.tyreTread }
+	libraryOf   = func(f garageFixture) int64 { return f.libraryDoc }
+	bookmarkOf  = func(f garageFixture) int64 { return f.libraryBookmark }
 )
 
 func odoReadingPath(f garageFixture) string {
@@ -196,6 +235,7 @@ var accessRoutes = []accessRoute{
 	{pattern: "PATCH /me/preferences"}, {pattern: "GET /me/sessions"}, {pattern: "DELETE /me/sessions/{id}"},
 	{pattern: "DELETE /me/sessions"}, {pattern: "POST /me/device-link"}, {pattern: "POST /auth/device-link/claim"},
 	{pattern: "GET /me/api-tokens"}, {pattern: "POST /me/api-tokens"}, {pattern: "DELETE /me/api-tokens/{id}"},
+	{pattern: "GET /me/webdav"}, {pattern: "PUT /me/webdav"}, {pattern: "DELETE /me/webdav"},
 	{pattern: "GET /me/email"}, {pattern: "PUT /me/email"}, {pattern: "POST /me/email/test"}, {pattern: "POST /me/email/confirmation"},
 	{pattern: "POST /auth/password-reset"}, {pattern: "POST /auth/password-reset/complete"}, {pattern: "POST /auth/email/confirm"},
 	{pattern: "POST /auth/invitation"}, {pattern: "POST /auth/invitation/username"}, {pattern: "POST /auth/invitation/accept"},
@@ -328,6 +368,25 @@ var accessRoutes = []accessRoute{
 	}},
 	{pattern: "GET /attachments/{id}", path: id("/attachments/", logFileOf, "")},
 	{pattern: "PATCH /attachments/{id}", path: id("/attachments/", logFileOf, ""), body: func(garageFixture) any { return map[string]any{"caption": "receipt"} }},
+	{pattern: "GET /library/documents", path: fixed("/library/documents"), list: true},
+	{pattern: "GET /library/search", path: fixed("/library/search?q=torque"), list: true},
+	{pattern: "GET /library/webdav/files", path: fixed("/library/webdav/files")},
+	{pattern: "POST /library/webdav/import", path: fixed("/library/webdav/import"), body: func(f garageFixture) any {
+		return map[string]any{"path": "manual.pdf", "vehicle_id": f.vehicle}
+	}},
+	{pattern: "POST /library/documents", path: fixed("/library/documents"), form: func(f garageFixture) map[string]string {
+		return map[string]string{"title": "Wiring diagram", "vehicle_id": itoa(f.vehicle)}
+	}},
+	{pattern: "GET /library/documents/{id}", path: id("/library/documents/", libraryOf, "")},
+	{pattern: "PATCH /library/documents/{id}", path: id("/library/documents/", libraryOf, ""), body: func(garageFixture) any { return map[string]any{"note": "workshop copy"} }},
+	{pattern: "GET /library/documents/{id}/file", path: id("/library/documents/", libraryOf, "/file")},
+	{pattern: "GET /library/documents/{id}/pages", path: id("/library/documents/", libraryOf, "/pages")},
+	{pattern: "GET /library/documents/{id}/pages/{page}", path: id("/library/documents/", libraryOf, "/pages/1")},
+	{pattern: "PUT /library/documents/{id}/pages/{page}/caption", path: id("/library/documents/", libraryOf, "/pages/1/caption"), body: func(garageFixture) any { return map[string]any{"caption": "Wheel bolts"} }},
+	{pattern: "GET /library/documents/{id}/bookmarks", path: id("/library/documents/", libraryOf, "/bookmarks")},
+	{pattern: "POST /library/documents/{id}/bookmarks", path: id("/library/documents/", libraryOf, "/bookmarks"), body: func(garageFixture) any { return map[string]any{"page": 1} }},
+	{pattern: "PATCH /library/bookmarks/{id}", path: id("/library/bookmarks/", bookmarkOf, ""), body: func(garageFixture) any { return map[string]any{"label": "Torque"} }},
+	{pattern: "POST /library/documents/{id}/reindex", path: id("/library/documents/", libraryOf, "/reindex")},
 	{pattern: "GET /webhooks"}, {pattern: "POST /webhooks"}, {pattern: "GET /webhooks/{id}"}, {pattern: "PATCH /webhooks/{id}"},
 	{pattern: "DELETE /webhooks/{id}"}, {pattern: "POST /webhooks/{id}/test"}, {pattern: "GET /webhooks/{id}/deliveries"},
 	{pattern: "GET /settings/email"}, {pattern: "PUT /settings/email"}, {pattern: "POST /settings/email/test"},
@@ -348,6 +407,8 @@ var accessRoutes = []accessRoute{
 	}},
 	// Deletes: children first, the vehicle last.
 	{pattern: "DELETE /attachments/{id}", path: id("/attachments/", logFileOf, "")},
+	{pattern: "DELETE /library/bookmarks/{id}", path: id("/library/bookmarks/", bookmarkOf, "")},
+	{pattern: "DELETE /library/documents/{id}", path: id("/library/documents/", libraryOf, "")},
 	{pattern: "DELETE /vehicles/{id}/avatar", path: id("/vehicles/", vehicleOf, "/avatar")},
 	{pattern: "DELETE /repair-parts/{id}", path: id("/repair-parts/", partOf, "")},
 	{pattern: "DELETE /repair-work-log/{id}", path: id("/repair-work-log/", workLogOf, "")},
@@ -438,13 +499,6 @@ func TestEveryRouteChecksAccess(t *testing.T) {
 		}
 	}
 
-	request := func(r accessRoute, f garageFixture) (method, path string, body any) {
-		method, _, _ = strings.Cut(r.pattern, " ")
-		if r.body != nil {
-			body = r.body(f)
-		}
-		return method, r.path(f), body
-	}
 	for _, r := range accessRoutes {
 		acc := e.srv.routeAccess[strings.Replace(r.pattern, " ", " /api/v1", 1)]
 		method, _, _ := strings.Cut(r.pattern, " ")
@@ -459,17 +513,15 @@ func TestEveryRouteChecksAccess(t *testing.T) {
 				}
 			}
 		case acc.vehicle:
-			m, path, body := request(r, b)
-			if rec := scoped.do(m, path, body); rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "Bravo") {
+			if rec := r.send(scoped, b); rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "Bravo") {
 				t.Errorf("%s on a hidden vehicle: %d %s, want 404", r.pattern, rec.Code, rec.Body)
 			}
-			m, path, body = request(r, a)
 			for name, c := range map[string]*client{"viewOnly": viewOnly, "viewer": viewer} {
-				rec := c.do(m, path, body)
+				rec := r.send(c, a)
 				switch {
 				case acc.perm != "" && rec.Code != http.StatusForbidden:
 					t.Errorf("%s as %s: %d, want 403", r.pattern, name, rec.Code)
-				case acc.perm == "" && m == http.MethodGet && rec.Code != http.StatusOK:
+				case acc.perm == "" && method == http.MethodGet && rec.Code != http.StatusOK:
 					t.Errorf("%s as %s: %d, want 200; %s", r.pattern, name, rec.Code, rec.Body)
 				}
 			}
@@ -489,10 +541,14 @@ func TestEveryRouteChecksAccess(t *testing.T) {
 		if !acc.vehicle {
 			continue
 		}
-		m, path, body := request(r, a)
-		if rec := scoped.do(m, path, body); rec.Code == http.StatusForbidden || rec.Code == http.StatusNotFound {
+		if rec := r.send(scoped, a); rec.Code == http.StatusForbidden || rec.Code == http.StatusNotFound {
 			if (r.pattern == "POST /vehicles/{id}/autofill-specs" || r.pattern == "POST /vehicles/{id}/autofill-service-plan") &&
 				strings.Contains(rec.Body.String(), "specs.autofill_disabled") {
+				continue
+			}
+			// The WebDAV import is off here; its handler checks the vehicle
+			// first (see TestWebDAVImport for an enabled one).
+			if r.pattern == "POST /library/webdav/import" && strings.Contains(rec.Body.String(), "webdav.disabled") {
 				continue
 			}
 			t.Errorf("%s on the editable vehicle: %d %s", r.pattern, rec.Code, rec.Body)

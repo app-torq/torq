@@ -484,6 +484,9 @@ func TestInstance(t *testing.T) {
 		"email_confirmation": false,
 		"local_sign_in":      true,
 		"markdown":           false,
+		// Reference library (#170): default limit, no OCR.
+		"library_max_upload_mb": float64(200),
+		"ocr":                   false,
 	}
 	for k, v := range want {
 		if info[k] != v {
@@ -497,7 +500,10 @@ func TestInstance(t *testing.T) {
 	if v, ok := info["oidc"]; !ok || v != nil {
 		t.Errorf("oidc = %v, want null", v)
 	}
-	if len(info) != len(want)+4 { // branding (above), public_links (shares_test.go), legal (legal_test.go), oidc (oidc_test.go)
+	if v, ok := info["webdav"]; !ok || v != nil {
+		t.Errorf("webdav = %v, want null", v)
+	}
+	if len(info) != len(want)+5 { // branding (above), webdav (above), public_links (shares_test.go), legal (legal_test.go), oidc (oidc_test.go)
 		t.Errorf("unexpected fields: %v", info)
 	}
 
@@ -524,7 +530,7 @@ func TestInstanceInDemoMode(t *testing.T) {
 	e := newEnvWithConfig(t, cfg)
 	var info map[string]any
 	e.client().call(http.MethodGet, "/instance", nil, http.StatusOK, &info)
-	if info["demo_mode"] != true || info["max_upload_mb"] != float64(0) {
+	if info["demo_mode"] != true || info["max_upload_mb"] != float64(0) || info["library_max_upload_mb"] != float64(0) {
 		t.Fatalf("instance %v", info)
 	}
 }

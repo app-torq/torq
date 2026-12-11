@@ -12,9 +12,9 @@ import { vehicleName, type SearchKind } from '../../lib/types'
 import { useFormat } from '../../lib/useFormat'
 import { useVehicles } from '../vehicles/hooks'
 import { HighlightExcerpt, searchHitPath } from './highlight'
-import { useGarageSearch } from './hooks'
+import { DEFAULT_SEARCH_KINDS, unfilteredSearchKinds, useGarageSearch } from './hooks'
 
-const ALL_KINDS: SearchKind[] = ['vehicle', 'service', 'project', 'accessory', 'spec']
+const ALL_KINDS: SearchKind[] = [...DEFAULT_SEARCH_KINDS, 'library']
 
 const kindTone: Record<SearchKind, Tone> = {
   vehicle: 'sky',
@@ -22,6 +22,7 @@ const kindTone: Record<SearchKind, Tone> = {
   project: 'amber',
   accessory: 'zinc',
   spec: 'zinc',
+  library: 'zinc',
 }
 
 function parseVehicleId(raw: string | null): number | undefined {
@@ -31,7 +32,7 @@ function parseVehicleId(raw: string | null): number | undefined {
 }
 
 export function SearchPage() {
-  const { t } = useTranslation(['search', 'common'])
+  const { t } = useTranslation(['search', 'common', 'library'])
   const { user } = useSession()
   const fmt = useFormat()
   const errorText = useErrorText()
@@ -93,6 +94,7 @@ export function SearchPage() {
         if (kind === 'service') return userCan(user, 'service_logs.view')
         if (kind === 'project') return userCan(user, 'repairs.view')
         if (kind === 'accessory') return userCan(user, 'accessories.view')
+        if (kind === 'library') return userCan(user, 'library.view')
         return true
       }),
     [user],
@@ -165,7 +167,7 @@ export function SearchPage() {
   const effectiveQ = hasMinChars ? committedQ : ''
   const search = useGarageSearch(effectiveQ, {
     vehicleId,
-    kinds: selectedKinds,
+    kinds: selectedKinds.length > 0 ? selectedKinds : unfilteredSearchKinds(user),
     limit: 50,
   })
 
@@ -281,17 +283,27 @@ export function SearchPage() {
                     <div className="flex min-w-0 items-center gap-2">
                       <Badge tone={kindTone[hit.kind]}>{t(`search:kinds.${hit.kind}`)}</Badge>
                       <span className="truncate font-medium text-zinc-100">{hit.title}</span>
+                      {hit.kind === 'library' && hit.page !== undefined && (
+                        <Badge tone="sky">{t('library:search.page', { page: hit.page })}</Badge>
+                      )}
+                      {hit.kind === 'library' && hit.matched_field === 'caption' && (
+                        <Badge tone="amber">{t('library:search.inCaption')}</Badge>
+                      )}
                     </div>
                     <div className="flex shrink-0 items-center gap-2 text-xs text-zinc-400">
-                      <span>{hit.vehicle.name}</span>
+                      <span>{hit.vehicle ? hit.vehicle.name : t('library:allVehicles')}</span>
                       {hit.date && <span className="tabular-nums">{fmt.date(hit.date)}</span>}
                     </div>
                   </div>
                   <div className="mt-1.5 text-sm text-zinc-300">
-                    <span className="text-xs text-zinc-400">
-                      {t(`search:fields.${hit.matched_field}`, { defaultValue: hit.matched_field })}
-                    </span>
-                    {' · '}
+                    {hit.kind !== 'library' && (
+                      <>
+                        <span className="text-xs text-zinc-400">
+                          {t(`search:fields.${hit.matched_field}`, { defaultValue: hit.matched_field })}
+                        </span>
+                        {' · '}
+                      </>
+                    )}
                     <HighlightExcerpt text={hit.excerpt} query={effectiveQ} />
                   </div>
                 </Link>

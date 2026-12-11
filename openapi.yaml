@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "33"
+  version: "34"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -1446,6 +1446,71 @@ paths:
       responses:
         "204":
           description: "Done; no body."
+        default:
+          $ref: "#/components/responses/Error"
+  /me/webdav:
+    get:
+      operationId: getMyWebDAV
+      summary: Your account on the WebDAV server for library imports
+      description: "Whether you stored credentials for the WebDAV import of the reference library, with the user name and when they were last verified. The password is never returned. 404 webdav.disabled when the integration is off (instance.webdav is null). API level 34."
+      x-torq-access: member
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      x-torq-error-codes:
+        - webdav.disabled
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebDAVCredentials"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putMyWebDAV
+      summary: Store your WebDAV credentials
+      description: "Checks the credentials with the configured WebDAV server first and stores them only when it accepts them; the password is stored encrypted. Rejected credentials answer 422 webdav.credentials_invalid, a server that can't be reached (network error, timeout, redirect, server error) 502 webdav.unreachable. Repeated failed checks answer 429 auth.throttled with params.retry_after_s. API level 34."
+      x-torq-access: member
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebDAVCredentialsInput"
+      x-torq-error-codes:
+        - auth.throttled
+        - demo.accounts_locked
+        - validation.failed
+        - webdav.credentials_invalid
+        - webdav.disabled
+        - webdav.unreachable
+      responses:
+        "200":
+          description: Stored; the same answer as GET.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebDAVCredentials"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteMyWebDAV
+      summary: Remove your WebDAV credentials
+      description: "Idempotent: 204 whether or not credentials were stored. Works also while the integration is off, so stored credentials can always be removed. API level 34."
+      x-torq-access: member
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      x-torq-error-codes:
+        - demo.accounts_locked
+      responses:
+        "204":
+          description: Removed; no body.
         default:
           $ref: "#/components/responses/Error"
   /me/email:
@@ -4242,7 +4307,7 @@ paths:
     get:
       operationId: searchGarage
       summary: Search across visible vehicles and their records
-      description: "Searches vehicles, service logs, repair projects, accessories and vehicle specifications visible to the caller, excluding fields the caller's role cannot see (costs, notes, VIN/license plate). API level 24."
+      description: "Searches vehicles, service logs, repair projects, accessories and vehicle specifications visible to the caller, excluding fields the caller's role cannot see (costs, notes, VIN/license plate). Since API level 34 it also searches the pages of reference library documents (kind library), but only when `kinds` names it. API level 24."
       x-torq-access: member
       security:
         - cookieAuth: []
@@ -4258,12 +4323,12 @@ paths:
             maxLength: 200
         - name: vehicle_id
           in: query
-          description: Restrict search to this visible vehicle.
+          description: Restrict search to this visible vehicle. Library hits then come from this vehicle's documents and the general ones.
           schema:
             type: integer
         - name: kinds
           in: query
-          description: "Comma-separated subset of vehicle, service, project, accessory, spec. Omitted searches all allowed kinds."
+          description: "Comma-separated subset of vehicle, service, project, accessory, spec, library. Omitted searches all allowed kinds except library, which is searched only when named here (API level 34) and needs library.view; like other kinds the caller may not see, it is then left out silently."
           schema:
             type: string
         - name: limit
@@ -6012,6 +6077,582 @@ paths:
       responses:
         "204":
           description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
+  /library/documents:
+    get:
+      operationId: listLibraryDocuments
+      summary: Documents of the reference library
+      description: "The PDFs of the vehicles the caller sees plus the general documents (for all vehicles), sorted by title (case-insensitive), then ID. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: vehicle_id
+          in: query
+          description: "Only this vehicle's documents, plus the general ones. A vehicle the caller can't see leaves only the general documents."
+          schema:
+            type: integer
+        - name: general
+          in: query
+          description: "true returns only the general documents (and wins over vehicle_id)."
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryDocumentList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: uploadLibraryDocument
+      summary: Upload a PDF to the reference library
+      description: "Multipart form. The fields title, note and vehicle_id must come before the file part; parts after the file are ignored. A document of a vehicle needs library.write on it; a general document (no vehicle_id) needs library.manage. The file is checked for the PDF header (otherwise 415 library.not_pdf) and may be at most library_max_upload_mb (otherwise 413 library.too_large with params.max_mb). The document starts with status queued; its pages are indexed in the background. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      x-torq-permission: library.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                title:
+                  type: string
+                  description: "1–200 characters after trimming; defaults to the file name without .pdf."
+                note:
+                  type: string
+                  description: At most 2000 characters.
+                vehicle_id:
+                  type: string
+                  description: "The vehicle's ID; empty or omitted for a general document."
+                file:
+                  type: string
+                  description: "A PDF; at most library_max_upload_mb."
+                  contentMediaType: application/pdf
+      x-torq-error-codes:
+        - auth.forbidden
+        - demo.uploads_locked
+        - library.not_pdf
+        - library.too_large
+        - validation.failed
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - document
+                properties:
+                  document:
+                    $ref: "#/components/schemas/LibraryDocument"
+        default:
+          $ref: "#/components/responses/Error"
+  "/library/documents/{id}":
+    get:
+      operationId: getLibraryDocument
+      summary: A document of the reference library
+      description: "General documents need only library.view; a vehicle's documents also need the vehicle to be visible. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - document
+                properties:
+                  document:
+                    $ref: "#/components/schemas/LibraryDocument"
+        default:
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateLibraryDocument
+      summary: Change a document's title, note or vehicle
+      description: "Omitted fields stay as they are. vehicle_id moves the document to another vehicle, or with null to the general documents; moving needs the right to change documents on both sides (library.write on a vehicle, library.manage for general documents). Changing a general document needs library.manage. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      x-torq-permission: library.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  description: 1–200 characters after trimming.
+                note:
+                  type: string
+                  description: At most 2000 characters.
+                vehicle_id:
+                  type:
+                    - integer
+                    - "null"
+                  description: "The new vehicle; null moves the document to the general documents."
+              additionalProperties: false
+      x-torq-error-codes:
+        - auth.forbidden
+        - demo.uploads_locked
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - document
+                properties:
+                  document:
+                    $ref: "#/components/schemas/LibraryDocument"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteLibraryDocument
+      summary: Delete a document with its pages, bookmarks and file
+      description: "Needs library.delete on the vehicle, or library.manage for a general document. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      x-torq-permission: library.delete
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - auth.forbidden
+        - demo.uploads_locked
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
+  "/library/documents/{id}/file":
+    get:
+      operationId: getLibraryFile
+      summary: The document's PDF
+      description: "Served inline (Content-Disposition: inline with the original file name) unless download=1. Supports Range requests (206), so viewers can load large files in parts. Cache-Control: private, no-store. 404 not_found when the file is missing from the data directory. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - name: download
+          in: query
+          description: "1 serves the file as a download (Content-Disposition: attachment)."
+          schema:
+            type: string
+            enum:
+              - "1"
+      responses:
+        "200":
+          description: The PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/pdf
+        "206":
+          description: The requested range of the PDF.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                contentMediaType: application/pdf
+        default:
+          $ref: "#/components/responses/Error"
+  "/library/documents/{id}/reindex":
+    post:
+      operationId: reindexLibraryDocument
+      summary: Index a document's pages again
+      description: "Puts a ready or failed document back into the queue (status queued): its text is extracted again and, where available, pages without text are recognised (OCR). Captions are kept. A document that is queued or being indexed is returned unchanged. Needs library.write on the vehicle, or library.manage for a general document. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      x-torq-permission: library.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - auth.forbidden
+        - demo.uploads_locked
+      responses:
+        "202":
+          description: Accepted; the document as queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - document
+                properties:
+                  document:
+                    $ref: "#/components/schemas/LibraryDocument"
+        default:
+          $ref: "#/components/responses/Error"
+  "/library/documents/{id}/pages":
+    get:
+      operationId: listLibraryPages
+      summary: The pages of a document, without their text
+      description: "Empty until the document has been indexed. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryPageList"
+        default:
+          $ref: "#/components/responses/Error"
+  "/library/documents/{id}/pages/{page}":
+    get:
+      operationId: getLibraryPage
+      summary: One page of a document with its text
+      description: "404 not_found for a page the index doesn't have (beyond page_count, or before indexing). API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - name: page
+          in: path
+          required: true
+          description: Page number, from 1.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - page
+                properties:
+                  page:
+                    $ref: "#/components/schemas/LibraryPageText"
+        default:
+          $ref: "#/components/responses/Error"
+  "/library/documents/{id}/pages/{page}/caption":
+    put:
+      operationId: putLibraryPageCaption
+      summary: Set or clear a page's caption
+      description: "An empty caption clears it. The caption is searchable at once (GET /library/search, match caption). The page must be within the document's page_count: 404 not_found otherwise, 409 library.not_indexed while the document hasn't been indexed yet (page_count 0). Needs library.write on the vehicle, or library.manage for a general document. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      x-torq-permission: library.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - name: page
+          in: path
+          required: true
+          description: Page number, from 1.
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryCaptionInput"
+      x-torq-error-codes:
+        - auth.forbidden
+        - demo.uploads_locked
+        - library.not_indexed
+        - validation.failed
+      responses:
+        "200":
+          description: The page without its text.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - page
+                properties:
+                  page:
+                    $ref: "#/components/schemas/LibraryPage"
+        default:
+          $ref: "#/components/responses/Error"
+  "/library/documents/{id}/bookmarks":
+    get:
+      operationId: listLibraryBookmarks
+      summary: The bookmarks of a document
+      description: "Sorted by page, then id. Bookmarks are shared by everyone who sees the document. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibraryBookmarkList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createLibraryBookmark
+      summary: Bookmark a page of a document
+      description: "Needs library.write on the vehicle, or library.manage for a general document. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      x-torq-permission: library.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/LibraryBookmarkInput"
+                - required:
+                    - page
+      x-torq-error-codes:
+        - auth.forbidden
+        - demo.uploads_locked
+        - validation.failed
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - bookmark
+                properties:
+                  bookmark:
+                    $ref: "#/components/schemas/LibraryBookmark"
+        default:
+          $ref: "#/components/responses/Error"
+  "/library/bookmarks/{id}":
+    patch:
+      operationId: updateLibraryBookmark
+      summary: Change a bookmark's page or label
+      description: "Omitted fields stay as they are. Needs library.write on the document's vehicle, or library.manage for a general document. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      x-torq-permission: library.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LibraryBookmarkInput"
+      x-torq-error-codes:
+        - auth.forbidden
+        - demo.uploads_locked
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - bookmark
+                properties:
+                  bookmark:
+                    $ref: "#/components/schemas/LibraryBookmark"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteLibraryBookmark
+      summary: Delete a bookmark
+      description: "Needs library.write on the document's vehicle, or library.manage for a general document. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      x-torq-permission: library.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - auth.forbidden
+        - demo.uploads_locked
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
+  /library/search:
+    get:
+      operationId: searchLibrary
+      summary: Search the pages of the reference library
+      description: "Searches page texts and captions of the documents of the vehicles the caller sees and of the general documents, with the query rules of GET /search: words are matched as prefixes, all must match, a quoted phrase matches its words in order; case and accents are ignored. Best matches first; captions weigh double. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Search text (2–200 characters after trimming).
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 200
+        - name: vehicle_id
+          in: query
+          description: "Only this vehicle's documents, plus the general ones. A vehicle the caller can't see leaves only the general documents."
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          description: Result cap (1–100, default 20).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LibrarySearchResponse"
+        default:
+          $ref: "#/components/responses/Error"
+  /library/webdav/files:
+    get:
+      operationId: listWebDAVFiles
+      summary: Browse your WebDAV account for PDFs to import
+      description: "Lists the folders and PDFs (by name or content type) directly inside path, folders first, then by name, using the caller's stored credentials. Errors: 404 webdav.disabled (integration off), 409 webdav.not_configured (no stored credentials, or they must be entered again), 422 webdav.credentials_invalid (the server rejects them), 422 webdav.path_invalid, 404 not_found (no such folder), 502 webdav.unreachable and 502 webdav.listing_too_large. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: path
+          in: query
+          description: "Folder relative to the account's root, without leading slash; empty or omitted for the root."
+          schema:
+            type: string
+      x-torq-error-codes:
+        - webdav.credentials_invalid
+        - webdav.disabled
+        - webdav.listing_too_large
+        - webdav.not_configured
+        - webdav.path_invalid
+        - webdav.unreachable
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebDAVListing"
+        default:
+          $ref: "#/components/responses/Error"
+  /library/webdav/import:
+    post:
+      operationId: importWebDAVFile
+      summary: Import a PDF from your WebDAV account into the library
+      description: "Downloads one file with the caller's stored credentials and adds it like an upload: a document of a vehicle needs library.write on it, a general document (no vehicle_id) library.manage. The file is checked for the PDF header (otherwise 415 library.not_pdf) and may be at most library_max_upload_mb (otherwise 413 library.too_large with params.max_mb). The document has source webdav and source_path set to path, and starts with status queued. Other errors as for GET /library/webdav/files. API level 34."
+      x-torq-access: member
+      x-torq-see: library.view
+      x-torq-permission: library.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebDAVImportInput"
+      x-torq-error-codes:
+        - auth.forbidden
+        - demo.uploads_locked
+        - library.not_pdf
+        - library.too_large
+        - validation.failed
+        - webdav.credentials_invalid
+        - webdav.disabled
+        - webdav.not_configured
+        - webdav.path_invalid
+        - webdav.unreachable
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - document
+                properties:
+                  document:
+                    $ref: "#/components/schemas/LibraryDocument"
         default:
           $ref: "#/components/responses/Error"
   /webhooks:
@@ -9338,6 +9979,22 @@ components:
         spec_autofill:
           type: boolean
           description: The optional spec-sheet auto-fill is configured on this server.
+        library_max_upload_mb:
+          type: integer
+          description: "Upload limit per reference library PDF in MB (TORQ_LIBRARY_MAX_UPLOAD_MB); 0 when uploads are off. API level 34."
+        ocr:
+          type: boolean
+          description: "Pages without text in reference library documents get text recognition (OCR) on this server. API level 34."
+        webdav:
+          description: "The WebDAV import of the reference library, or null when it is off. label names the service for the import button. API level 34."
+          oneOf:
+            - type: object
+              required:
+                - label
+              properties:
+                label:
+                  type: string
+            - type: "null"
         token_auth:
           type: boolean
           description: Sign-in can return a bearer token.
@@ -9449,6 +10106,301 @@ components:
           maxItems: 5
           items:
             $ref: "#/components/schemas/LegalLink"
+    LibraryBookmark:
+      type: object
+      description: A bookmarked page of a library document (API level 34).
+      required:
+        - id
+        - page
+        - label
+        - created_at
+      properties:
+        id:
+          type: integer
+        page:
+          type: integer
+          minimum: 1
+        label:
+          type: string
+          description: "Empty when none."
+        created_at:
+          type: string
+          format: date-time
+    LibraryBookmarkInput:
+      type: object
+      properties:
+        page:
+          type: integer
+          description: "Page number, from 1; at most the document's page_count once it has been indexed."
+        label:
+          type: string
+          description: At most 200 characters after trimming.
+      additionalProperties: false
+    LibraryBookmarkList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LibraryBookmark"
+    LibraryCaptionInput:
+      type: object
+      required:
+        - caption
+      properties:
+        caption:
+          type: string
+          description: At most 500 characters after trimming; empty clears the caption.
+      additionalProperties: false
+    LibraryDocument:
+      type: object
+      description: "A PDF in the reference library (API level 34)."
+      required:
+        - id
+        - vehicle_id
+        - title
+        - note
+        - file_name
+        - size_bytes
+        - page_count
+        - pages_without_text
+        - source
+        - source_path
+        - status
+        - failure
+        - bookmark_count
+        - created_by_id
+        - created_at
+        - updated_at
+        - indexed_at
+        - can_edit
+        - can_delete
+      properties:
+        id:
+          type: integer
+        vehicle_id:
+          type:
+            - integer
+            - "null"
+          description: "The vehicle the document belongs to; null for a general document (all vehicles)."
+        title:
+          type: string
+        note:
+          type: string
+        file_name:
+          type: string
+          description: The original file name.
+        size_bytes:
+          type: integer
+        page_count:
+          type: integer
+          description: "Pages found by indexing; 0 before."
+        pages_without_text:
+          type: integer
+          description: "Pages without extractable or recognised text (scans without OCR)."
+        source:
+          type: string
+          description: "Where the file came from: upload or webdav."
+        source_path:
+          type: string
+          description: "The path on the WebDAV server for imported files; empty for uploads."
+        status:
+          type: string
+          description: "Indexing state: queued, indexing, ocr (text recognition running), ready or failed."
+        failure:
+          type: string
+          description: "Why indexing failed, an error code (library.unreadable, library.encrypted, library.timeout, library.file_missing); empty otherwise."
+        bookmark_count:
+          type: integer
+        created_by_id:
+          type:
+            - integer
+            - "null"
+          description: "The user who added the document; null when unknown or deleted."
+        created_at:
+          type: string
+        updated_at:
+          type: string
+        indexed_at:
+          type:
+            - string
+            - "null"
+          description: When the document last became ready.
+        can_edit:
+          type: boolean
+          description: "The caller may change the document (library.write on its vehicle, library.manage for a general document)."
+        can_delete:
+          type: boolean
+          description: "The caller may delete the document (library.delete on its vehicle, library.manage for a general document)."
+    LibraryDocumentList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LibraryDocument"
+    LibraryPage:
+      type: object
+      required:
+        - page
+        - has_text
+        - text_source
+        - caption
+      properties:
+        page:
+          type: integer
+          description: Page number, from 1.
+        has_text:
+          type: boolean
+        text_source:
+          type: string
+          description: "Where the text came from: pdf (in the file), ocr (recognised) or none (page without text)."
+        caption:
+          type: string
+          description: "A caption users gave the page; empty when none."
+    LibraryPageList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LibraryPage"
+    LibraryPageText:
+      allOf:
+        - $ref: "#/components/schemas/LibraryPage"
+        - type: object
+          required:
+            - text
+          properties:
+            text:
+              type: string
+              description: "The page's normalised text (whitespace collapsed); empty for a page without text."
+    LibrarySearchHit:
+      type: object
+      required:
+        - document_id
+        - document_title
+        - vehicle_id
+        - page
+        - excerpt
+        - match
+      properties:
+        document_id:
+          type: integer
+        document_title:
+          type: string
+        vehicle_id:
+          type:
+            - integer
+            - "null"
+          description: The document's vehicle; null for a general document.
+        page:
+          type: integer
+        excerpt:
+          type: string
+          description: "Plain text around the match from the page text or caption, like the excerpts of GET /search; … marks cut text."
+        match:
+          type: string
+          description: "Which part matched: text or caption."
+    LibrarySearchResponse:
+      type: object
+      required:
+        - items
+        - truncated
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LibrarySearchHit"
+        truncated:
+          type: boolean
+          description: There were more matches than the limit.
+    WebDAVCredentials:
+      type: object
+      description: "The caller's WebDAV account. username and verified_at are present only when configured is true; the password is never returned. API level 34."
+      required:
+        - configured
+      additionalProperties: false
+      properties:
+        configured:
+          type: boolean
+        username:
+          type: string
+        verified_at:
+          type: string
+          format: date-time
+          description: When the WebDAV server last accepted the credentials.
+    WebDAVCredentialsInput:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          description: "1–200 characters after trimming."
+        password:
+          type: string
+          description: "1–1000 characters; an app password where the server offers them."
+    WebDAVEntry:
+      type: object
+      required:
+        - name
+        - path
+        - type
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+          description: "Relative to the account's root, without leading slash; pass it as path to list a folder or import a file."
+        type:
+          type: string
+          description: "folder or file (files are PDFs)."
+        size_bytes:
+          type: integer
+          description: Files only.
+        modified_at:
+          type: string
+          format: date-time
+          description: Present when the server reports it.
+    WebDAVListing:
+      type: object
+      required:
+        - path
+        - items
+      additionalProperties: false
+      properties:
+        path:
+          type: string
+          description: The listed folder, cleaned; empty for the root.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebDAVEntry"
+    WebDAVImportInput:
+      type: object
+      required:
+        - path
+      properties:
+        path:
+          type: string
+          description: "The file, relative to the account's root (as in WebDAVEntry.path)."
+        title:
+          type: string
+          description: "1–200 characters after trimming; defaults to the file name without .pdf."
+        vehicle_id:
+          type:
+            - integer
+            - "null"
+          description: "The vehicle's ID; null or omitted for a general document."
     KbaVariant:
       type: object
       required:
@@ -11304,11 +12256,14 @@ components:
       properties:
         kind:
           type: string
-          description: "Record kind: vehicle, service, project, accessory or spec."
+          description: "Record kind: vehicle, service, project, accessory, spec or library. library (API level 34) is a page of a reference library document and is returned only when requested in `kinds`; its id is the document id and its title the document title."
         id:
           type: integer
         vehicle:
-          $ref: "#/components/schemas/SearchVehicleRef"
+          description: null only for kind library (general documents).
+          oneOf:
+            - $ref: "#/components/schemas/SearchVehicleRef"
+            - type: "null"
         date:
           type:
             - string
@@ -11318,8 +12273,13 @@ components:
           type: string
         matched_field:
           type: string
+          description: "The field that matched; for kind library text or caption."
         excerpt:
           type: string
+        page:
+          type: integer
+          minimum: 1
+          description: Page number of the matching page; library hits only (API level 34).
     SearchResponse:
       type: object
       description: Whole-garage search results (API level 24).

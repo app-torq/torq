@@ -224,6 +224,19 @@ type instanceInfo struct {
 	// Markdown tells clients to render notes and long text fields as basic
 	// Markdown (TORQ_MARKDOWN, #147); the API always returns the raw text.
 	Markdown bool `json:"markdown"`
+	// LibraryMaxUploadMB is the reference library's upload limit
+	// (TORQ_LIBRARY_MAX_UPLOAD_MB, #170); 0 in the demo, where uploads are off.
+	LibraryMaxUploadMB int `json:"library_max_upload_mb"`
+	// OCR tells clients whether pages without text get text recognition.
+	OCR bool `json:"ocr"`
+	// WebDAV describes the WebDAV import, null when it is off.
+	WebDAV *webdavInfoJSON `json:"webdav"`
+}
+
+// webdavInfoJSON names the WebDAV import for the web app's button; the
+// endpoint is never sent.
+type webdavInfoJSON struct {
+	Label string `json:"label"`
 }
 
 // instanceInfo includes the contact details only for signed-in users.
@@ -245,8 +258,24 @@ func (s *Server) instanceInfo(ctx context.Context, signedIn bool) (instanceInfo,
 		Invitations:       !s.Config.DemoMode && s.notify.InvitationsAvailableFrom(c),
 		EmailConfirmation: s.notify.EmailConfirmAvailableFrom(c),
 		OIDC:              s.oidcInfo(), LocalSignIn: !s.Config.LocalSignInAdminsOnly,
-		Markdown: s.Config.Markdown,
+		Markdown:           s.Config.Markdown,
+		LibraryMaxUploadMB: s.libraryMaxUploadMB(), OCR: s.library.Indexer != nil && s.library.Indexer.OCR != nil,
+		WebDAV: s.webdavInfo(),
 	}, nil
+}
+
+func (s *Server) libraryMaxUploadMB() int {
+	if s.Config.DemoMode {
+		return 0
+	}
+	return s.Config.LibraryMaxUploadMB
+}
+
+func (s *Server) webdavInfo() *webdavInfoJSON {
+	if !s.Config.WebDAVEnabled {
+		return nil
+	}
+	return &webdavInfoJSON{Label: s.Config.WebDAVLabel}
 }
 
 // instance lets a client check a server before signing in (research M6).

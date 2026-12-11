@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -73,6 +74,22 @@ type Config struct {
 	// of the Android app builds that may use this server's passkeys: the
 	// release build's first, then TORQ_ANDROID_APK_FINGERPRINTS.
 	AndroidAPKFingerprints [][32]byte
+	// LibraryMaxUploadMB is the per-file upload limit of the reference
+	// library (#170), separate from MaxUploadMB because manuals are large.
+	LibraryMaxUploadMB int
+	// OCR asks for text recognition of library pages without text; it only
+	// runs where the image provides pdftoppm and tesseract.
+	OCR bool
+	// OCRLanguages are tesseract language codes joined by "+".
+	OCRLanguages string
+	// WebDAVEnabled is set when TORQ_WEBDAV_INTEGRATION=true and
+	// TORQ_WEBDAV_ENDPOINT is a valid URL; never in demo mode.
+	WebDAVEnabled bool
+	// WebDAVEndpoint is the absolute http(s) URL imports read from; it may
+	// contain the placeholder {user} for the stored user name.
+	WebDAVEndpoint string
+	// WebDAVLabel names the WebDAV service in the web app.
+	WebDAVLabel string
 }
 
 // releaseAPKFingerprint is the SHA-256 fingerprint of the signing certificate
@@ -166,6 +183,10 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	cfg.MaxUploadMB = mb
 
+	if err := loadLibrary(&cfg, get); err != nil {
+		return Config{}, err
+	}
+
 	if raw := get("TORQ_BACKUP_INTERVAL", "0"); raw != "0" {
 		d, err := time.ParseDuration(raw)
 		if err != nil || (d != 0 && d < time.Hour) {
@@ -206,6 +227,7 @@ func Load(getenv func(string) string) (Config, error) {
 			cfg.MaxUploadMB = 0
 			cfg.CatalogOnlineUpdates = false
 			cfg.GeminiAPIKey, cfg.TavilyAPIKey = "", ""
+			cfg.WebDAVEnabled = false
 		}
 	default:
 		return Config{}, fmt.Errorf("TORQ_DEMO_MODE must be true or false, got %q", v)
@@ -232,6 +254,46 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("TORQ_LOG_FORMAT must be json or text, got %q", cfg.LogFormat)
 	}
 	return cfg, nil
+}
+
+// ocrLanguages matches tesseract language codes joined by "+" (eng+deu).
+var ocrLanguages = regexp.MustCompile(`^[a-z_]+(\+[a-z_]+)*$`)
+
+// loadLibrary reads the reference library settings (#170): upload limit, OCR
+// and the WebDAV import.
+func loadLibrary(cfg *Config, get func(key, def string) string) error {
+	mb, err := strconv.Atoi(get("TORQ_LIBRARY_MAX_UPLOAD_MB", "200"))
+	if err != nil || mb < 1 || mb > 2048 {
+		return fmt.Errorf("TORQ_LIBRARY_MAX_UPLOAD_MB must be an integer from 1 to 2048")
+	}
+	cfg.LibraryMaxUploadMB = mb
+
+	if cfg.OCR, err = boolEnv(get, "TORQ_OCR", "false"); err != nil {
+		return err
+	}
+	cfg.OCRLanguages = get("TORQ_OCR_LANGUAGES", "eng+deu")
+	if !ocrLanguages.MatchString(cfg.OCRLanguages) {
+		return fmt.Errorf("TORQ_OCR_LANGUAGES must be tesseract language codes joined by + (e.g. eng+deu), got %q", cfg.OCRLanguages)
+	}
+
+	webdav, err := boolEnv(get, "TORQ_WEBDAV_INTEGRATION", "false")
+	if err != nil {
+		return err
+	}
+	cfg.WebDAVLabel = get("TORQ_WEBDAV_LABEL", "Nextcloud / WebDAV")
+	endpoint := get("TORQ_WEBDAV_ENDPOINT", "")
+	if !webdav {
+		return nil
+	}
+	if endpoint == "" {
+		return fmt.Errorf("TORQ_WEBDAV_INTEGRATION=true needs TORQ_WEBDAV_ENDPOINT")
+	}
+	u, err := url.Parse(strings.ReplaceAll(endpoint, "{user}", "x"))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("TORQ_WEBDAV_ENDPOINT must be an absolute http(s) URL, got %q", endpoint)
+	}
+	cfg.WebDAVEnabled, cfg.WebDAVEndpoint = true, endpoint
+	return nil
 }
 
 // envNames maps mail.Config validation fields to their variables.

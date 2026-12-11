@@ -24,6 +24,8 @@ import (
 	"github.com/app-torq/torq/internal/config"
 	"github.com/app-torq/torq/internal/db"
 	"github.com/app-torq/torq/internal/importer"
+	"github.com/app-torq/torq/internal/library"
+	"github.com/app-torq/torq/internal/library/webdav"
 	"github.com/app-torq/torq/internal/notify"
 	"github.com/app-torq/torq/internal/reminders"
 	"github.com/app-torq/torq/internal/repairs"
@@ -109,7 +111,7 @@ func onVehicle(p auth.Permission) access { return access{level: levelMember, per
 // info.version in openapi.yaml. Within /api/v1 changes are additive only, and
 // every release that adds operations, fields or capabilities raises it by one
 // so clients can detect features (research M7).
-const APIVersion = 33
+const APIVersion = 34
 
 // Server holds the handler dependencies, domain services and the route table.
 type Server struct {
@@ -169,10 +171,20 @@ type Server struct {
 	accessories *accessories.Service
 	tyres       *tyres.Service
 	files       *attachments.Store
-	notify      *notify.Service
-	reports     *reports.Service
-	importer    *importer.Service
-	search      *search.Service
+	library     *library.Service
+	// webdav imports library PDFs from the configured WebDAV server; nil
+	// unless TORQ_WEBDAV_INTEGRATION is on. webdavThrottle slows down a user
+	// whose credential checks keep failing; webdavGate runs one check per
+	// user at a time.
+	webdav         *webdav.Client
+	webdavThrottle *auth.Throttle
+	webdavGate     *auth.Gate
+	// box seals authenticator secrets and stored WebDAV passwords.
+	box      *mfa.Box
+	notify   *notify.Service
+	reports  *reports.Service
+	importer *importer.Service
+	search   *search.Service
 	// catalogUpdate runs admin-triggered online catalog updates.
 	catalogUpdate *catalogUpdater
 	// specfill looks up spec sheets on the web; nil unless GEMINI_API_KEY and
@@ -205,6 +217,7 @@ func NewServer(d Deps) *Server {
 	if err != nil {
 		d.Log.Error("passkeys unavailable", "err", err)
 	}
+	s.box = box
 	s.mfa = mfa.New(d.DB, d.Clock, box, passkeys)
 	s.password = &local.Provider{DB: d.DB, Clock: d.Clock}
 	s.throttle = auth.NewThrottle(d.Clock.Now, 5)
@@ -238,8 +251,23 @@ func NewServer(d Deps) *Server {
 		DB: d.DB, Clock: d.Clock, Dir: filepath.Join(d.Config.DataDir, "attachments"),
 		MaxBytes: d.Config.MaxUploadBytes(), MaxMB: d.Config.MaxUploadMB, Log: d.Log,
 	}
-	s.vehicles.BeforeDelete = s.files.KeysForVehicle
-	s.vehicles.AfterCommitDelete = s.files.RemoveFiles
+	libraryDir := filepath.Join(d.Config.DataDir, "library")
+	s.library = &library.Service{
+		DB: d.DB, Clock: d.Clock, Dir: libraryDir, TmpDir: filepath.Join(d.Config.DataDir, "tmp"),
+		MaxBytes: int64(d.Config.LibraryMaxUploadMB) << 20, Log: d.Log,
+		Indexer: library.NewIndexer(d.DB, d.Clock, libraryDir, library.ExtractPages, d.Log),
+	}
+	if d.Config.WebDAVEnabled {
+		s.webdav = webdav.New(d.Config.WebDAVEndpoint, int64(d.Config.LibraryMaxUploadMB)<<20)
+		s.webdav.UserAgent = "torq/" + d.Version
+	}
+	s.webdavThrottle = auth.NewThrottle(d.Clock.Now, webdavFreeFailures)
+	s.webdavGate = auth.NewGate(1)
+	if library.OCRAvailable(d.Config.OCR, d.Log) {
+		s.library.Indexer.OCR = library.NewOCR(s.library.TmpDir, d.Config.OCRLanguages)
+	}
+	s.vehicles.BeforeDelete = s.vehicleFiles
+	s.vehicles.AfterCommitDelete = s.removeVehicleFiles
 	s.servicelog = &servicelog.Service{
 		DB: d.DB, Clock: d.Clock, Vehicles: s.vehicles,
 		CollectFiles: s.files.KeysForServiceLog, RemoveFiles: s.files.RemoveFiles,
@@ -259,6 +287,7 @@ func NewServer(d Deps) *Server {
 	s.reports = &reports.Service{DB: d.DB, Vehicles: s.vehicles, ServiceLog: s.servicelog, Repairs: s.repairs, Accessories: s.accessories, Tyres: s.tyres}
 	s.importer = &importer.Service{DB: d.DB, Clock: d.Clock}
 	s.search = search.New(store.New(d.DB.Reader))
+	s.search.Library = s.searchLibraryForGarage
 	fetcher := catalogsync.NewFetcher("torq/" + d.Version + " (+https://github.com/app-torq/torq)")
 	if d.Config.GeminiAPIKey != "" && d.Config.TavilyAPIKey != "" {
 		s.specfill = specfill.New(d.Config.GeminiAPIKey, d.Config.TavilyAPIKey, d.Config.GeminiModel)
@@ -297,6 +326,9 @@ func (s *Server) Notify() *notify.Service { return s.notify }
 
 // Files exposes the attachment store for the orphan sweep.
 func (s *Server) Files() *attachments.Store { return s.files }
+
+// Library exposes the reference library; main runs its indexer.
+func (s *Server) Library() *library.Service { return s.library }
 
 // Reminders exposes reminder evaluation for the scheduler.
 func (s *Server) Reminders() *reminders.Service { return s.reminders }

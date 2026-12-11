@@ -33,6 +33,7 @@ export const namespaces = [
   'share',
   'search',
   'importer',
+  'library',
 ] as const
 
 void i18n.use(initReactI18next).init({

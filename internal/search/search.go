@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,6 +26,10 @@ const (
 	KindProject   Kind = "project"
 	KindAccessory Kind = "accessory"
 	KindSpec      Kind = "spec"
+	// KindLibrary is a page of a reference library document (#170). It is
+	// searched only when requested, so clients that don't know it never
+	// receive it.
+	KindLibrary Kind = "library"
 )
 
 const (
@@ -33,12 +38,23 @@ const (
 	maxExcerptRunes = 160
 )
 
+// defaultKinds are searched when a request names no kinds.
+var defaultKinds = []Kind{
+	KindVehicle,
+	KindService,
+	KindProject,
+	KindAccessory,
+	KindSpec,
+}
+
+// allKinds are the kinds a request may name.
 var allKinds = []Kind{
 	KindVehicle,
 	KindService,
 	KindProject,
 	KindAccessory,
 	KindSpec,
+	KindLibrary,
 }
 
 // ParseKinds parses a comma-separated list of search kinds, trimming spaces
@@ -77,6 +93,7 @@ type Visibility struct {
 	Accessories bool
 	Notes       bool
 	VehicleIDs  bool
+	Library     bool
 }
 
 // Request configures a garage-wide search.
@@ -97,16 +114,21 @@ type VehicleRef struct {
 
 // Hit is one matching record returned by Service.Search.
 type Hit struct {
-	Kind         Kind
-	ID           int64
-	Vehicle      VehicleRef
+	Kind Kind
+	ID   int64
+	// Vehicle is nil only for library hits of general documents.
+	Vehicle      *VehicleRef
 	Date         *string
 	Title        string
 	MatchedField string
 	Excerpt      string
+	// Page is the page number of a library hit, nil for other kinds.
+	Page *int64
 
 	rank     int
 	sortDate string
+	// seq keeps the order the library search returned its hits in.
+	seq int
 }
 
 // Result holds ranked search hits across all requested and visible kinds.
@@ -116,9 +138,38 @@ type Result struct {
 	Truncated bool
 }
 
+// LibraryQuery is what Service.Search asks the reference library for.
+type LibraryQuery struct {
+	// Terms are the parsed terms (Term.Raw).
+	Terms []string
+	// VehicleID 0 = every visible vehicle; general documents always count.
+	VehicleID int64
+	// Visible are the visible vehicle IDs; nil = every vehicle.
+	Visible []int64
+	Limit   int
+}
+
+// LibraryHit is a matching page of a library document.
+type LibraryHit struct {
+	DocumentID    int64
+	DocumentTitle string
+	VehicleID     *int64 // nil = general document
+	Page          int64
+	Excerpt       string
+	Match         string // "text" or "caption"
+}
+
+// LibrarySearch searches the reference library's pages, best match first,
+// and reports whether there were more than q.Limit.
+type LibrarySearch func(ctx context.Context, q LibraryQuery) ([]LibraryHit, bool, error)
+
 // Service executes read-only searches across the garage.
 type Service struct {
 	q *store.Queries
+	// Library searches the reference library for KindLibrary; nil leaves
+	// the kind without hits. It is a function so this package stays free of
+	// the library's internals.
+	Library LibrarySearch
 }
 
 // New constructs a search Service backed by q.
@@ -144,13 +195,17 @@ func (s *Service) Search(ctx context.Context, req Request) (Result, error) {
 	}
 
 	effectiveIDs, empty := resolveVehicleScope(req.VehicleID, req.VehicleIDs)
-	if empty {
+	if empty && req.VehicleID != nil {
 		return Result{Query: parsed.Trimmed, Items: []Hit{}}, nil
 	}
 
 	kinds, err := resolveKinds(req.Kinds, req.Visibility)
 	if err != nil {
 		return Result{}, err
+	}
+	if empty {
+		// Without visible vehicles only general library documents remain.
+		kinds = slices.DeleteFunc(kinds, func(k Kind) bool { return k != KindLibrary })
 	}
 	if len(kinds) == 0 {
 		return Result{Query: parsed.Trimmed, Items: []Hit{}}, nil
@@ -182,6 +237,10 @@ func (s *Service) Search(ctx context.Context, req Request) (Result, error) {
 			hits, err = s.searchAccessories(ctx, parsed, scope, skipNotes, req.Visibility)
 		case KindSpec:
 			hits, err = s.searchSpecs(ctx, parsed, scope)
+		case KindLibrary:
+			var more bool
+			hits, more, err = s.searchLibrary(ctx, parsed, req, limit)
+			truncated = truncated || more
 		}
 		if err != nil {
 			return Result{}, err
@@ -222,7 +281,7 @@ func resolveVehicleScope(vehicleID *int64, visible []int64) (effective []int64, 
 func resolveKinds(requested []Kind, vis Visibility) ([]Kind, error) {
 	candidates := requested
 	if len(candidates) == 0 {
-		candidates = allKinds
+		candidates = defaultKinds
 	}
 	out := make([]Kind, 0, len(candidates))
 	seen := make(map[Kind]bool, len(allKinds))
@@ -249,6 +308,10 @@ func resolveKinds(requested []Kind, vis Visibility) ([]Kind, error) {
 			if !vis.Accessories {
 				continue
 			}
+		case KindLibrary:
+			if !vis.Library {
+				continue
+			}
 		case KindVehicle, KindSpec:
 		}
 		out = append(out, k)
@@ -268,8 +331,10 @@ func kindOrder(k Kind) int {
 		return 3
 	case KindSpec:
 		return 4
-	default:
+	case KindLibrary:
 		return 5
+	default:
+		return 6
 	}
 }
 
@@ -277,6 +342,7 @@ func comparePerKind(a, b Hit) int {
 	return cmp.Or(
 		cmp.Compare(a.rank, b.rank),
 		cmp.Compare(b.sortDate, a.sortDate),
+		cmp.Compare(a.seq, b.seq),
 		cmp.Compare(b.ID, a.ID),
 	)
 }
@@ -286,6 +352,7 @@ func compareFinal(a, b Hit) int {
 		cmp.Compare(a.rank, b.rank),
 		cmp.Compare(b.sortDate, a.sortDate),
 		cmp.Compare(kindOrder(a.Kind), kindOrder(b.Kind)),
+		cmp.Compare(a.seq, b.seq),
 		cmp.Compare(b.ID, a.ID),
 	)
 }
@@ -324,7 +391,7 @@ func (s *Service) searchVehicles(ctx context.Context, parsed ParsedQuery, scope 
 		hits = append(hits, Hit{
 			Kind:         KindVehicle,
 			ID:           v.ID,
-			Vehicle:      VehicleRef{ID: v.ID, Name: vName},
+			Vehicle:      &VehicleRef{ID: v.ID, Name: vName},
 			Date:         nil,
 			Title:        vName,
 			MatchedField: win.code,
@@ -399,7 +466,7 @@ func (s *Service) searchServiceLogs(ctx context.Context, parsed ParsedQuery, sco
 		hits = append(hits, Hit{
 			Kind:         KindService,
 			ID:           sl.ID,
-			Vehicle:      VehicleRef{ID: sl.VehicleID, Name: vName},
+			Vehicle:      &VehicleRef{ID: sl.VehicleID, Name: vName},
 			Date:         &d,
 			Title:        title,
 			MatchedField: win.code,
@@ -518,7 +585,7 @@ func (s *Service) searchProjects(ctx context.Context, parsed ParsedQuery, scope 
 		hits = append(hits, Hit{
 			Kind:         KindProject,
 			ID:           rl.ID,
-			Vehicle:      VehicleRef{ID: rl.VehicleID, Name: vName},
+			Vehicle:      &VehicleRef{ID: rl.VehicleID, Name: vName},
 			Date:         &d,
 			Title:        rl.Title,
 			MatchedField: win.code,
@@ -560,7 +627,7 @@ func (s *Service) searchAccessories(ctx context.Context, parsed ParsedQuery, sco
 		hits = append(hits, Hit{
 			Kind:         KindAccessory,
 			ID:           a.ID,
-			Vehicle:      VehicleRef{ID: a.VehicleID, Name: vName},
+			Vehicle:      &VehicleRef{ID: a.VehicleID, Name: vName},
 			Date:         &d,
 			Title:        a.Name,
 			MatchedField: win.code,
@@ -638,7 +705,7 @@ func (s *Service) searchSpecs(ctx context.Context, parsed ParsedQuery, scope sql
 		hits = append(hits, Hit{
 			Kind:         KindSpec,
 			ID:           vs.VehicleID,
-			Vehicle:      VehicleRef{ID: vs.VehicleID, Name: vName},
+			Vehicle:      &VehicleRef{ID: vs.VehicleID, Name: vName},
 			Date:         nil,
 			Title:        title,
 			MatchedField: win.code,
@@ -648,6 +715,59 @@ func (s *Service) searchSpecs(ctx context.Context, parsed ParsedQuery, scope sql
 		})
 	}
 	return hits, nil
+}
+
+// searchLibrary asks the reference library for matching pages. Its hits
+// keep the library's ranking (best match first) and rank after the other
+// kinds' text matches.
+func (s *Service) searchLibrary(ctx context.Context, parsed ParsedQuery, req Request, limit int) ([]Hit, bool, error) {
+	if s.Library == nil {
+		return nil, false, nil
+	}
+	q := LibraryQuery{Visible: req.VehicleIDs, Limit: limit}
+	if req.VehicleID != nil {
+		q.VehicleID = *req.VehicleID
+	}
+	for _, t := range parsed.Terms {
+		q.Terms = append(q.Terms, t.Raw)
+	}
+	found, more, err := s.Library(ctx, q)
+	if err != nil {
+		return nil, false, err
+	}
+	names := map[int64]string{}
+	hits := make([]Hit, 0, len(found))
+	for i, h := range found {
+		var ref *VehicleRef
+		if h.VehicleID != nil {
+			name, ok := names[*h.VehicleID]
+			if !ok {
+				v, err := s.q.GetVehicle(ctx, *h.VehicleID)
+				if errors.Is(err, sql.ErrNoRows) {
+					continue // deleted meanwhile
+				}
+				if err != nil {
+					return nil, false, err
+				}
+				name = vehicleName(v.Make, v.Model)
+				names[*h.VehicleID] = name
+			}
+			ref = &VehicleRef{ID: *h.VehicleID, Name: name}
+		}
+		page := h.Page
+		hits = append(hits, Hit{
+			Kind:         KindLibrary,
+			ID:           h.DocumentID,
+			Vehicle:      ref,
+			Title:        h.DocumentTitle,
+			MatchedField: h.Match,
+			Excerpt:      h.Excerpt,
+			Page:         &page,
+			rank:         3,
+			seq:          i,
+		})
+	}
+	return hits, more, nil
 }
 
 type fieldSpec struct {

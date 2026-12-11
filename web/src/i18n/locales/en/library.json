@@ -1,0 +1,130 @@
+{
+  "title": "Library",
+  "intro": "Workshop manuals, wiring diagrams and service bulletins, searchable page by page.",
+  "empty": "Keep the PDFs you work from here: workshop manuals, wiring diagrams, service bulletins, owner's manuals. Their pages become searchable, so the torque spec for that caliper bolt is one search away.",
+  "emptyFiltered": "No documents for this selection.",
+  "allVehicles": "All vehicles",
+  "filter": {
+    "label": "Documents",
+    "all": "All documents",
+    "general": "Only for all vehicles"
+  },
+  "search": {
+    "label": "Search the library",
+    "placeholder": "Search page text and captions…",
+    "minChars": "Type at least 2 characters to search.",
+    "noResults": "No pages match.",
+    "page": "Page {{page}}",
+    "inCaption": "Caption",
+    "truncated": "Showing the best matches. Refine the search to see others.",
+    "clear": "Clear search"
+  },
+  "document": {
+    "pages_one": "{{formatted}} page",
+    "pages_other": "{{formatted}} pages",
+    "withoutText": "{{count}} of {{total}} pages have no text",
+    "addedOn": "Added {{date}}"
+  },
+  "source": {
+    "upload": "Uploaded",
+    "webdav": "Imported via WebDAV"
+  },
+  "status": {
+    "queued": "Waiting for indexing",
+    "indexing": "Indexing…",
+    "ocr": "Recognising text…",
+    "ready": "Ready",
+    "failed": "Could not be read"
+  },
+  "actions": {
+    "upload": "Upload PDF",
+    "download": "Download",
+    "edit": "Edit",
+    "delete": "Delete",
+    "reindex": "Index again"
+  },
+  "form": {
+    "file": "PDF file",
+    "title": "Title",
+    "note": "Note",
+    "vehicle": "Vehicle",
+    "maxSize": "Up to {{max_mb}} MB.",
+    "progress": "Upload progress"
+  },
+  "upload": {
+    "title": "Upload a PDF",
+    "submit": "Upload",
+    "noFile": "Choose a PDF file."
+  },
+  "edit": {
+    "title": "Edit document",
+    "submit": "Save"
+  },
+  "delete": {
+    "title": "Delete document?",
+    "body": "“{{title}}” is deleted with its page index, captions and bookmarks.",
+    "confirm": "Delete"
+  },
+  "ocr": {
+    "available": "Text recognition is available on this server: use “Index again” to recognise pages without text.",
+    "unavailable": "Text recognition isn't available on this server. Run scans through a tool such as OCRmyPDF before uploading, so their pages can be found."
+  },
+  "viewer": {
+    "loading": "Loading the document…",
+    "loadFailed": "The PDF couldn't be shown.",
+    "pages": "Pages",
+    "togglePages": "Show or hide the page list",
+    "prev": "Previous page",
+    "next": "Next page",
+    "pageNumber": "Page number",
+    "of": "of {{total}}",
+    "pageLabel": "Page {{page}}",
+    "noText": "No text",
+    "noTextHint": "This page has no text, so the search can't find it.",
+    "bookmarked": "Bookmarked",
+    "hasCaption": "Has a caption"
+  },
+  "panel": {
+    "label": "Caption and bookmarks"
+  },
+  "caption": {
+    "title": "Caption for page {{page}}",
+    "label": "Caption",
+    "placeholder": "What does this page show? For example: rear light wiring, trailer socket",
+    "none": "No caption.",
+    "hint": "Captions are searchable, so diagrams without text can be found too.",
+    "count": "{{count}} / {{max}}",
+    "notIndexed": "Captions can be added once the document has been indexed."
+  },
+  "bookmarks": {
+    "title": "Bookmarks",
+    "empty": "No bookmarks yet.",
+    "add": "Bookmark this page",
+    "remove": "Remove bookmark",
+    "label": "Bookmark label",
+    "labelPlaceholder": "Label (optional)",
+    "save": "Add bookmark",
+    "labelFor": "Label of the bookmark on page {{page}}",
+    "edit": "Edit the bookmark on page {{page}}",
+    "delete": "Delete the bookmark on page {{page}}"
+  },
+  "webdav": {
+    "open": "Import from {{name}}",
+    "title": "Import from {{name}}",
+    "notConfigured": "Connect your {{name}} account first, under Settings → Sign-in & security.",
+    "openSettings": "Open settings",
+    "breadcrumb": "Folder",
+    "up": "Up",
+    "emptyFolder": "No folders or PDFs here.",
+    "import_one": "Import {{count}} file",
+    "import_other": "Import {{count}} files",
+    "results": "Import results",
+    "summary_one": "{{done}} of {{count}} file imported.",
+    "summary_other": "{{done}} of {{count}} files imported.",
+    "state": {
+      "pending": "Waiting",
+      "importing": "Importing…",
+      "done": "Imported"
+    }
+  }
+}
