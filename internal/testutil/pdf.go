@@ -10,6 +10,22 @@ import (
 // empty entry gives a page with an empty content stream. encrypt adds an
 // /Encrypt dictionary with a filter no reader supports.
 func MakePDF(pages []string, encrypt bool) []byte {
+	streams := make([]string, len(pages))
+	for i, text := range pages {
+		if text != "" {
+			streams[i] = fmt.Sprintf("BT /F1 12 Tf 72 720 Td (%s) Tj ET", text)
+		}
+	}
+	return makePDF(streams, encrypt)
+}
+
+// MakePDFContent builds a minimal PDF 1.4 with one page per content stream,
+// for tests that position text themselves (font /F1 is Helvetica).
+func MakePDFContent(streams []string) []byte {
+	return makePDF(streams, false)
+}
+
+func makePDF(pages []string, encrypt bool) []byte {
 	var objs []string
 	// 1: catalog, 2: pages, 3: font, then per page a page and a content object.
 	kids := make([]string, len(pages))
@@ -21,11 +37,7 @@ func MakePDF(pages []string, encrypt bool) []byte {
 		fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", strings.Join(kids, " "), len(pages)),
 		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
 	)
-	for i, text := range pages {
-		content := ""
-		if text != "" {
-			content = fmt.Sprintf("BT /F1 12 Tf 72 720 Td (%s) Tj ET", text)
-		}
+	for i, content := range pages {
 		objs = append(objs,
 			fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents %d 0 R >>", 5+2*i),
 			fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(content)+1, content),

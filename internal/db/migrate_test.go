@@ -2054,3 +2054,43 @@ func TestLibraryMigration(t *testing.T) {
 		}
 	}
 }
+
+// TestLibraryReindexMigration covers migration 00047 (#180): indexed and
+// failed documents go back into the queue once; others keep their status.
+func TestLibraryReindexMigration(t *testing.T) {
+	ctx := context.Background()
+	d, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 46); err != nil {
+		t.Fatal(err)
+	}
+	for id, st := range []struct{ status, failure string }{
+		{"ready", ""}, {"failed", "library.unreadable"}, {"queued", ""}, {"indexing", ""}, {"ocr", ""},
+	} {
+		if _, err := d.Writer.ExecContext(ctx, `INSERT INTO library_documents (id, title, file_name, storage_key, size_bytes, sha256, source, status, failure, created_at, updated_at)
+			VALUES (?, 'Manual', 'm.pdf', ?, 1, 'x', 'upload', ?, ?, 'x', 'x')`, id+1, "k"+strconv.Itoa(id), st.status, st.failure); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(status || ':' || failure, ',') FROM (SELECT status, failure FROM library_documents ORDER BY id)`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if want := "queued:,queued:,queued:,indexing:,ocr:"; got != want {
+		t.Fatalf("documents = %q, want %q", got, want)
+	}
+}

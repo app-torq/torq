@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/app-torq/torq/internal/store"
+	"github.com/app-torq/torq/internal/testutil"
 )
 
 // fakeExtract returns fixed page texts, or err.
@@ -204,4 +205,34 @@ func TestIndexerRunRequeuesAndWakes(t *testing.T) {
 	waitReady(doc.ID)
 	// Store wakes the running indexer.
 	waitReady(storeDoc(t, s).ID)
+}
+
+func TestIndexerSearchPositionedWords(t *testing.T) {
+	s, vehicle := newService(t, 1<<20)
+	ctx := context.Background()
+	s.Indexer.Extract = func(_ context.Context, path string) ([]string, error) {
+		var out bytes.Buffer
+		if err := RunExtract(path, &out); err != nil {
+			return nil, err
+		}
+		return parseExtract(&out)
+	}
+	// \250 is the diaeresis in WinAnsiEncoding, drawn over the letter
+	// before it as LaTeX does.
+	content := testutil.MakePDFContent([]string{"BT /F1 12 Tf 72 700 Td (Front) Tj 40 0 Td (brake) Tj 40 0 Td (caliper) Tj -80 -14 Td (bolt) Tj " +
+		"40 0 Td (O) Tj 2 2 Td (\\250) Tj 4 -2 Td (zgu) Tj 16 2 Td (\\250) Tj 2 -2 Td (r) Tj ET"})
+	doc, err := s.Store(ctx, bytes.NewReader(content), NewDocument{FileName: "m.pdf", Source: SourceUpload, VehicleID: &vehicle})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Indexer.drain(ctx)
+	for _, term := range []string{"brake", "caliper", "bolt", "ozgur", "özgür"} {
+		hits, _, err := s.Search(ctx, Query{Terms: []string{term}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(hits) != 1 || hits[0].DocumentID != doc.ID || hits[0].Page != 1 {
+			t.Errorf("%s: hits = %+v", term, hits)
+		}
+	}
 }
