@@ -11,6 +11,7 @@ import {
   ratePer,
   toSeriesPoints,
   trend,
+  weekStart,
 } from './readingSeries'
 
 const r = (reading_date: string, value: number, extra: { id?: number; deleted_at?: string } = {}) => ({ reading_date, value, ...extra })
@@ -46,9 +47,13 @@ describe('toSeriesPoints', () => {
 })
 
 describe('autoGranularity', () => {
-  it('picks day, month or year from the period length', () => {
+  it('picks day, week, month or year from the period length', () => {
     expect(autoGranularity('2024-01-01', '2024-01-31')).toBe('day')
-    expect(autoGranularity('2024-01-01', '2024-03-31')).toBe('day')
+    expect(autoGranularity('2024-01-01', '2024-02-01')).toBe('day')
+    expect(autoGranularity('2024-01-01', '2024-02-02')).toBe('week')
+    expect(autoGranularity('2024-01-01', '2024-03-31')).toBe('week')
+    expect(autoGranularity('2024-01-01', '2024-07-02')).toBe('week')
+    expect(autoGranularity('2024-01-01', '2024-07-03')).toBe('month')
     expect(autoGranularity('2024-01-01', '2024-12-31')).toBe('month')
     expect(autoGranularity('2022-01-01', '2024-12-31')).toBe('month')
     expect(autoGranularity('2020-01-01', '2024-12-31')).toBe('year')
@@ -73,6 +78,24 @@ describe('buckets', () => {
       ['2023', '2023-01-01', '2023-12-31'],
       ['2024', '2024-01-01', '2024-02-15'],
     ])
+  })
+
+  it('aligns weeks to Monday across a year boundary and clips the first and last', () => {
+    // 2026-12-30 is a Wednesday, 2027-01-12 a Tuesday.
+    const b = buckets('2026-12-30', '2027-01-12', 'week')
+    expect(b.map((x) => [x.key, x.start, x.end])).toEqual([
+      ['2026-12-28', '2026-12-30', '2027-01-03'],
+      ['2027-01-04', '2027-01-04', '2027-01-10'],
+      ['2027-01-11', '2027-01-11', '2027-01-12'],
+    ])
+    expect(b.map((x) => x.endDay - x.startDay)).toEqual([5, 7, 2])
+  })
+
+  it('finds the Monday of a week', () => {
+    expect(dayDate(weekStart(dayNumber('2027-01-03')))).toBe('2026-12-28') // Sunday
+    expect(dayDate(weekStart(dayNumber('2027-01-04')))).toBe('2027-01-04') // Monday
+    expect(dayDate(weekStart(dayNumber('1970-01-01')))).toBe('1969-12-29') // Thursday, day 0
+    expect(dayDate(weekStart(dayNumber('1969-12-31')))).toBe('1969-12-29') // before day 0
   })
 
   it('makes one bucket per day', () => {
@@ -128,10 +151,11 @@ describe('trend', () => {
     expect(trend(toSeriesPoints([r('2024-01-01', 100), r('2024-01-01', 200)]))).toBeNull()
   })
 
-  it('gives the average rate per day, month and year', () => {
+  it('gives the average rate per day, week, month and year', () => {
     const t = trend(toSeriesPoints([r('2024-01-01', 0), r('2024-01-11', 50), r('2024-01-21', 200)]))
     expect(t?.perDay).toBe(10)
     expect(ratePer(10, 'day')).toBe(10)
+    expect(ratePer(10, 'week')).toBe(70)
     expect(ratePer(10, 'month')).toBeCloseTo(304.375)
     expect(ratePer(10, 'year')).toBeCloseTo(3652.5)
   })

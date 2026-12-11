@@ -4,13 +4,13 @@
 // as UTC day numbers, so the local time zone never shifts a reading.
 
 /** Bucket size of the per-period bars and the axis ticks. */
-export type Granularity = 'day' | 'month' | 'year'
+export type Granularity = 'day' | 'week' | 'month' | 'year'
 
 /** Maximum number of readings a reading list endpoint returns (newest first). */
 export const READING_LIMIT = 500
 
 /** Average days per granularity, used to express a trend rate. */
-const DAYS_PER: Record<Granularity, number> = { day: 1, month: 365.25 / 12, year: 365.25 }
+const DAYS_PER: Record<Granularity, number> = { day: 1, week: 7, month: 365.25 / 12, year: 365.25 }
 
 /** A reading as the series needs it: an odometer (km) or hour meter (h) value. */
 export interface ReadingInput {
@@ -80,15 +80,21 @@ export function periodSpan(from: string, to: string, seriesList: SeriesPoint[][]
   return { from: start, to: end }
 }
 
-/** Day buckets up to about three months, month buckets up to about three years, year buckets beyond. */
+/** Day buckets up to a month, week buckets up to half a year, month buckets up to about three years, year buckets beyond. */
 export function autoGranularity(from: string, to: string): Granularity {
   const days = dayNumber(to) - dayNumber(from)
-  if (days <= 92) return 'day'
+  if (days <= 31) return 'day'
+  if (days <= 183) return 'week'
   if (days <= 3 * 366) return 'month'
   return 'year'
 }
 
-/** Calendar-aligned buckets covering the period; the first and last are clipped to it. */
+/** Day number of the Monday of the ISO week containing the day (1970-01-01 was a Thursday). */
+export function weekStart(day: number): number {
+  return day - ((day + 3) % 7 + 7) % 7
+}
+
+/** Calendar-aligned buckets covering the period (weeks start on Monday); the first and last are clipped to it. */
 export function buckets(from: string, to: string, granularity: Granularity): Bucket[] {
   const startDay = dayNumber(from)
   const endDay = dayNumber(to) + 1
@@ -103,6 +109,10 @@ export function buckets(from: string, to: string, granularity: Granularity): Buc
     if (granularity === 'day') {
       next = day + 1
       key = dayDate(day)
+    } else if (granularity === 'week') {
+      const monday = weekStart(day)
+      next = monday + 7
+      key = dayDate(monday)
     } else if (granularity === 'month') {
       next = Date.UTC(y, m + 1, 1) / 86_400_000
       key = dayDate(day).slice(0, 7)
@@ -167,7 +177,7 @@ export function trend(points: SeriesPoint[]): { perDay: number } | null {
   return { perDay: (last.value - first.value) / days }
 }
 
-/** A per-day rate expressed per day, average month or average year. */
+/** A per-day rate expressed per day, week, average month or average year. */
 export function ratePer(perDay: number, granularity: Granularity): number {
   return perDay * DAYS_PER[granularity]
 }

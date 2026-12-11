@@ -27,4 +27,16 @@ test('V47: distance chart on the Reports page', async ({ page }) => {
   await main.getByRole('button', { name: 'Per period' }).click()
   await expect(chart.locator('rect[data-bar]').first()).toBeVisible()
   await expect(main.getByLabel('Trend line')).toHaveCount(0)
+
+  // The section folds away and unfolds again, remembering the state across a reload.
+  const toggle = main.getByRole('button', { name: 'Distance and operating hours over time' })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(chart).toHaveCount(0)
+  await page.reload()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(main.getByRole('group', { name: 'Distance chart' })).toBeVisible()
 })

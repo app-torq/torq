@@ -46,7 +46,10 @@ const report: CostReport = {
   }],
 }
 
-afterEach(() => { vi.restoreAllMocks() })
+afterEach(() => {
+  vi.restoreAllMocks()
+  localStorage.clear()
+})
 
 describe('ReportsPage', () => {
   it('shows tyres_cents in the breakdown and vehicle table', async () => {
@@ -145,6 +148,57 @@ describe('ReportsPage reading charts', () => {
     expect(screen.queryByLabelText('Trend line')).not.toBeInTheDocument()
     fireEvent.keyDown(chart, { key: 'Home' })
     expect(liveRegion()).toHaveTextContent(/Volkswagen Golf: \d/)
+  })
+
+  it('labels a week bar with its first day', async () => {
+    mockApi({ odometer: readings })
+    renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    await screen.findByRole('group', { name: 'Distance chart' })
+    fireEvent.change(screen.getByLabelText('Interval'), { target: { value: 'week' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Per period' }))
+    const chart = screen.getByRole('group', { name: 'Distance chart' })
+    // This year starts on its 1 January, the first bucket's clipped start.
+    fireEvent.keyDown(chart, { key: 'Home' })
+    expect(liveRegion()).toHaveTextContent(`Week of ${String(year)}-01-01:`)
+    fireEvent.keyDown(chart, { key: 'ArrowRight' })
+    expect(liveRegion()).toHaveTextContent(/Week of \d{4}-01-\d{2}:/)
+  })
+
+  it('places the charts after the cost breakdown', async () => {
+    mockApi({ odometer: readings })
+    renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    const charts = await screen.findByRole('region', { name: 'Distance and operating hours over time' })
+    const table = await screen.findByText('By vehicle')
+    expect(table.compareDocumentPosition(charts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('collapses the charts and remembers it', async () => {
+    mockApi({ odometer: readings })
+    const view = renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    await screen.findByRole('group', { name: 'Distance chart' })
+    const toggle = screen.getByRole('button', { name: 'Distance and operating hours over time' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('group', { name: 'Distance chart' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Interval')).not.toBeInTheDocument()
+
+    view.unmount()
+    renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    const again = await screen.findByRole('button', { name: 'Distance and operating hours over time' })
+    expect(again).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(again)
+    expect(await screen.findByRole('group', { name: 'Distance chart' })).toBeInTheDocument()
+  })
+
+  it('requests no readings while the charts are collapsed', async () => {
+    localStorage.setItem('torq.readingCharts.collapsed', '1')
+    const fetch = mockApi({ odometer: readings })
+    renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Distance and operating hours over time' })).toHaveAttribute('aria-expanded', 'false')
+    await screen.findByText('By vehicle')
+    const urls = fetch.mock.calls.map(([input]) => (typeof input === 'string' ? input : input instanceof URL ? input.href : input.url))
+    expect(urls.some((u) => u.includes('/odometer-readings'))).toBe(false)
   })
 
   it('shows an empty chart without readings', async () => {
