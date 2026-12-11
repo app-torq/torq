@@ -42,6 +42,9 @@ var (
 type Info struct {
 	Title   string
 	Created time.Time
+	// Lang is the document language ("en", "de"), written for tagged
+	// documents.
+	Lang string
 }
 
 // Doc is a PDF document under construction.
@@ -50,6 +53,7 @@ type Doc struct {
 	pages  []*Page
 	used   [2]map[uint16]rune // glyphs used per font style, with a rune for ToUnicode
 	images []*Image
+	root   *Elem // structure tree; nil for an untagged document
 }
 
 // New starts an empty document.
@@ -69,8 +73,12 @@ func (d *Doc) Pages() int { return len(d.pages) }
 
 // Page is one page's content stream.
 type Page struct {
-	doc *Doc
-	ops bytes.Buffer
+	doc   *Doc
+	ops   bytes.Buffer
+	mcids []*Elem // owner of each marked-content ID, by ID
+	cur   *Elem   // element being tagged by Tag
+	open  bool    // inside Tag or Artifact
+	ref   int     // object number while writing
 }
 
 func num(f float64) string {
@@ -133,6 +141,7 @@ func (p *Page) Image(img *Image, x, y, w, h float64) {
 		idx = len(p.doc.images) - 1
 	}
 	fmt.Fprintf(&p.ops, "q %s 0 0 %s %s %s cm /Im%d Do Q\n", fix(w), fix(h), fix(x), fix(PageHeight-y-h), idx+1)
+	p.figureBox(x, PageHeight-y-h, x+w, PageHeight-y)
 }
 
 // writer assembles numbered objects and the cross-reference table.
@@ -190,6 +199,7 @@ func (d *Doc) Bytes() ([]byte, error) {
 	w := &writer{}
 	w.buf.WriteString("%PDF-1.7\n%\xE2\xE3\xCF\xD3\n")
 	catalog, pages, info := w.alloc(), w.alloc(), w.alloc()
+	st := d.allocStructure(w)
 
 	var resources strings.Builder
 	resources.WriteString("<< /Font <<")
@@ -214,15 +224,30 @@ func (d *Doc) Bytes() ([]byte, error) {
 	resources.WriteString(" >>")
 
 	kids := make([]string, 0, len(d.pages))
-	for _, p := range d.pages {
+	for i, p := range d.pages {
 		content, page := w.alloc(), w.alloc()
+		p.ref = page
 		w.stream(content, "/Filter /FlateDecode", deflate(p.ops.Bytes()))
-		w.obj(page, fmt.Sprintf("<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %s %s] /Resources %s /Contents %d 0 R >>",
-			pages, num(PageWidth), num(PageHeight), resources.String(), content))
+		tags := ""
+		if st != nil {
+			tags = fmt.Sprintf(" /StructParents %d /Tabs /S", i)
+		}
+		w.obj(page, fmt.Sprintf("<< /Type /Page /Parent %d 0 R /MediaBox [0 0 %s %s] /Resources %s /Contents %d 0 R%s >>",
+			pages, num(PageWidth), num(PageHeight), resources.String(), content, tags))
 		kids = append(kids, fmt.Sprintf("%d 0 R", page))
 	}
 	w.obj(pages, fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", strings.Join(kids, " "), len(kids)))
-	w.obj(catalog, fmt.Sprintf("<< /Type /Catalog /Pages %d 0 R >>", pages))
+	if st == nil {
+		w.obj(catalog, fmt.Sprintf("<< /Type /Catalog /Pages %d 0 R >>", pages))
+	} else {
+		d.writeStructure(w, st)
+		lang := ""
+		if d.info.Lang != "" {
+			lang = " /Lang " + literal(d.info.Lang)
+		}
+		w.obj(catalog, fmt.Sprintf("<< /Type /Catalog /Pages %d 0 R /MarkInfo << /Marked true >> /StructTreeRoot %d 0 R%s /ViewerPreferences << /DisplayDocTitle true >> /Metadata %d 0 R >>",
+			pages, st.root, lang, st.metadata))
+	}
 	w.obj(info, fmt.Sprintf("<< /Title %s /Producer (torq) /CreationDate %s >>", textString(d.info.Title), pdfDate(d.info.Created)))
 
 	xref := w.buf.Len()
