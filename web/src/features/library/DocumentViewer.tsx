@@ -5,7 +5,7 @@ import { Bookmark, ChevronLeft, ChevronRight, Download, FileX, ListOrdered, Mess
 import { useSession } from '../../app/session'
 import { BackLink } from '../../components/BackLink'
 import { Button, IconButton } from '../../components/Button'
-import { inputClass } from '../../components/Field'
+import { inputBaseClass } from '../../components/Field'
 import { ErrorBanner, Loading, Notice } from '../../components/ui'
 import { libraryFileUrl } from '../../lib/api'
 import { useErrorText } from '../../lib/errors'
@@ -52,9 +52,16 @@ export function DocumentViewer() {
   const ready = doc !== undefined
   useEffect(() => {
     if (!ready) return
+    // A cancelled job (StrictMode, switching documents) must not touch the state.
+    let active = true
     const job = openPdf(libraryFileUrl(id))
-    job.promise.then(setPdf, () => { setPdfError(true) })
+    job.promise.then((h) => { if (active) setPdf(h) }, (err: unknown) => {
+      if (!active) return
+      console.warn('torq: PDF failed to load', err)
+      setPdfError(true)
+    })
     return () => {
+      active = false
       job.cancel()
       setPdf(null)
       setPdfError(false)
@@ -99,9 +106,14 @@ export function DocumentViewer() {
     const canvas = canvasRef.current
     if (!pdf || !canvas || width <= 0) return
     setRenderError(false)
+    let active = true
     const job = renderPage(pdf, page, canvas, width)
-    job.promise.catch(() => { setRenderError(true) })
-    return () => { job.cancel() }
+    job.promise.catch((err: unknown) => {
+      if (!active) return
+      console.warn(`torq: page ${String(page)} failed to render`, err)
+      setRenderError(true)
+    })
+    return () => { active = false; job.cancel() }
   }, [pdf, page, width])
 
   // ← and → flip pages unless the user is typing.
@@ -170,16 +182,16 @@ export function DocumentViewer() {
         <IconButton aria-label={t('viewer.prev')} disabled={page <= 1} onClick={() => { goTo(page - 1) }}>
           <ChevronLeft size={18} />
         </IconButton>
-        <form onSubmit={(e) => { e.preventDefault(); commitPage() }} className="flex items-center gap-2 text-sm text-zinc-400">
+        <form onSubmit={(e) => { e.preventDefault(); commitPage() }} className="flex shrink-0 items-center gap-2 text-sm text-zinc-400">
           <input
             aria-label={t('viewer.pageNumber')}
             inputMode="numeric"
-            className={`${inputClass} w-20 text-center`}
+            className={`${inputBaseClass} h-10 w-20 text-center`}
             value={typed ?? String(page)}
             onChange={(e) => { setTyped(e.target.value) }}
             onBlur={commitPage}
           />
-          {total > 0 && <span>{t('viewer.of', { total })}</span>}
+          {total > 0 && <span className="whitespace-nowrap">{t('viewer.of', { total })}</span>}
         </form>
         <IconButton aria-label={t('viewer.next')} disabled={total === 0 || page >= total} onClick={() => { goTo(page + 1) }}>
           <ChevronRight size={18} />

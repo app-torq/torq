@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -47,21 +47,33 @@ export function LibraryPage() {
   const filter = readFilter(params.get('vehicle'))
   const list = useLibraryDocuments(filter)
 
-  const [input, setInput] = useState(params.get('q') ?? '')
+  const urlQ = params.get('q') ?? ''
+  const [input, setInput] = useState(urlQ)
   const q = useDebouncedValue(input.trim(), 250)
   const searchVehicle = filter === 'all' || filter === 'general' ? undefined : Number(filter)
   const search = useLibrarySearch(q, searchVehicle)
 
+  // The query last synced between box and URL; tells our own writes from outside changes.
+  const syncedQ = useRef(urlQ)
+
+  // A change from outside (the nav link to /library) replaces the box's text.
+  useEffect(() => {
+    if (urlQ === syncedQ.current) return
+    syncedQ.current = urlQ
+    setInput(urlQ)
+  }, [urlQ])
+
   // Keep the query in the URL, so going back from the viewer shows the same hits.
   useEffect(() => {
-    if ((params.get('q') ?? '') === q) return
+    if (q === syncedQ.current) return
+    syncedQ.current = q
     setParams((prev) => {
       const next = new URLSearchParams(prev)
       if (q) next.set('q', q)
       else next.delete('q')
       return next
     }, { replace: true })
-  }, [q, params, setParams])
+  }, [q, setParams])
 
   const setFilter = (value: string) => {
     setParams((prev) => {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import type { LibraryDocument, LibraryPage, Permission, Vehicle } from '../../lib/types'
 import { renderWithApp, testSession } from '../../test/render'
 import { LibraryPage as LibraryListPage } from './LibraryPage'
@@ -112,6 +112,34 @@ describe('LibraryPage', () => {
     expect(searchCall).toContain('vehicle_id=4')
   })
 
+  it('clears the search when the URL drops ?q= (the Library nav link)', async () => {
+    mockApi({
+      '/vehicles': vehicles,
+      '/library/documents': { items: [doc({})] },
+      '/library/search': {
+        items: [{ document_id: 1, document_title: 'Golf workshop manual', vehicle_id: 4, page: 12, excerpt: 'blinker relay', match: 'text' }],
+        truncated: false,
+      },
+    })
+    renderWithApp(
+      <MemoryRouter initialEntries={['/library?q=blinker']}>
+        <Link to="/library">Library</Link>
+        <LibraryListPage />
+        <Location />
+      </MemoryRouter>,
+    )
+    const box = screen.getByRole('searchbox', { name: 'Search the library' })
+    expect(box).toHaveValue('blinker')
+    expect(await screen.findByTestId('library-hit')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('link', { name: 'Library' }))
+    expect(box).toHaveValue('')
+    expect(await screen.findByTestId('library-document')).toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 400))
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/library$/)
+    expect(box).toHaveValue('')
+  })
+
   it('offers only allowed targets and checks the size before uploading', async () => {
     mockApi({ '/vehicles': vehicles, '/library/documents': { items: [] } })
     const session = {
@@ -190,6 +218,36 @@ describe('DocumentViewer', () => {
     await userEvent.type(input, '3{Enter}')
     expect(screen.getByTestId('location')).toHaveTextContent('/library/7?page=3')
     expect(renderPage).not.toHaveBeenCalledWith(expect.anything(), 4, expect.anything(), expect.anything())
+  })
+
+  it('ignores a failure from a cancelled PDF load', async () => {
+    // The first load never settles until cancelled, then rejects; switching documents cancels it.
+    vi.mocked(openPdf).mockImplementationOnce(() => {
+      let reject: (e: unknown) => void = () => undefined
+      const promise = new Promise<never>((_, rej) => { reject = rej })
+      return { promise, cancel: vi.fn(() => { reject(new Error('cancelled')) }) }
+    })
+    mockApi({
+      '/vehicles': vehicles,
+      '/library/documents/7': { document: doc({ id: 7, page_count: 3 }) },
+      '/library/documents/7/pages': { items: pages },
+      '/library/documents/7/bookmarks': { items: [] },
+      '/library/documents/8': { document: doc({ id: 8, title: 'Fuse box diagram', page_count: 3 }) },
+      '/library/documents/8/pages': { items: pages },
+      '/library/documents/8/bookmarks': { items: [] },
+    })
+    renderWithApp(
+      <MemoryRouter initialEntries={['/library/7']}>
+        <Link to="/library/8">Other</Link>
+        <Routes><Route path="/library/:id" element={<DocumentViewer />} /></Routes>
+      </MemoryRouter>,
+    )
+    await waitFor(() => { expect(openPdf).toHaveBeenCalledWith('/api/v1/library/documents/7/file') })
+    await userEvent.click(screen.getByRole('link', { name: 'Other' }))
+    expect(await screen.findByRole('heading', { name: 'Fuse box diagram' })).toBeInTheDocument()
+    await waitFor(() => { expect(openPdf).toHaveBeenCalledWith('/api/v1/library/documents/8/file') })
+    await waitFor(() => { expect(screen.queryByText('Loading the document…')).toBeNull() })
+    expect(screen.queryByText("The PDF couldn't be shown.")).toBeNull()
   })
 
   it('marks pages without text and explains that OCR is not available', async () => {
