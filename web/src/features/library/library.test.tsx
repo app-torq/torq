@@ -141,6 +141,94 @@ describe('LibraryPage', () => {
     expect(box).toHaveValue('')
   })
 
+  describe('document filter', () => {
+    const docs = [
+      doc({ id: 3, title: 'Owner\'s manual' }),
+      doc({ id: 7, title: 'MBUX manual' }),
+      doc({ id: 9, vehicle_id: null, title: 'Fuse box diagram' }),
+    ]
+    const searchCalls = (fetch: ReturnType<typeof mockApi>) =>
+      fetch.mock.calls.map(([u]) => (typeof u === 'string' ? u : '')).filter((u) => u.includes('/library/search'))
+
+    it('limits the search to the chosen documents and keeps them in the URL', async () => {
+      const fetch = mockApi({
+        '/vehicles': vehicles,
+        '/library/documents': { items: docs },
+        '/library/search': { items: [{ document_id: 7, document_title: 'MBUX manual', vehicle_id: 4, page: 3, excerpt: 'blinker', match: 'text' }], truncated: false },
+      })
+      renderWithApp(<MemoryRouter initialEntries={['/library']}><LibraryListPage /><Location /></MemoryRouter>)
+      await screen.findAllByTestId('library-document')
+      await userEvent.click(screen.getByRole('button', { name: 'All documents' }))
+      const dialog = screen.getByRole('dialog')
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Owner\'s manual' }))
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: 'MBUX manual' }))
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }))
+      expect(screen.getByTestId('location')).toHaveTextContent('/library?doc=3&doc=7')
+      expect(screen.getByRole('button', { name: '2 documents' })).toBeInTheDocument()
+
+      await userEvent.type(screen.getByRole('searchbox', { name: 'Search the library' }), 'blinker')
+      await screen.findByTestId('library-hit')
+      const call = searchCalls(fetch).at(-1) ?? ''
+      expect(new URL(call, 'http://torq.test').searchParams.getAll('document_id')).toEqual(['3', '7'])
+      expect(call).not.toContain('general=')
+    })
+
+    it('shows chosen documents as chips that can be removed', async () => {
+      const fetch = mockApi({ '/vehicles': vehicles, '/library/documents': { items: docs }, '/library/search': { items: [], truncated: false } })
+      renderWithApp(<MemoryRouter initialEntries={['/library?q=blinker&doc=3&doc=7']}><LibraryListPage /><Location /></MemoryRouter>)
+      const chips = await screen.findByRole('list', { name: 'Searched documents' })
+      expect(within(chips).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Owner\'s manual', 'MBUX manual'])
+      await userEvent.click(screen.getByRole('button', { name: 'Remove Owner\'s manual from the search' }))
+      expect(screen.getByTestId('location')).toHaveTextContent('/library?q=blinker&doc=7')
+      await waitFor(() => {
+        expect(new URL(searchCalls(fetch).at(-1) ?? '', 'http://torq.test').searchParams.getAll('document_id')).toEqual(['7'])
+      })
+    })
+
+    it('drops chosen documents when the vehicle filter changes', async () => {
+      mockApi({ '/vehicles': vehicles, '/library/documents': { items: docs } })
+      renderWithApp(<MemoryRouter initialEntries={['/library?doc=3']}><LibraryListPage /><Location /></MemoryRouter>)
+      await screen.findByRole('list', { name: 'Searched documents' })
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Vehicle' }), '5')
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/library\?vehicle=5$/)
+    })
+
+    it('asks the server for general documents and shows its hits as they are', async () => {
+      const fetch = mockApi({
+        '/vehicles': vehicles,
+        '/library/documents': { items: [docs[2]] },
+        '/library/search': {
+          items: [
+            { document_id: 9, document_title: 'Fuse box diagram', vehicle_id: null, page: 1, excerpt: 'blinker fuse', match: 'text' },
+            { document_id: 3, document_title: 'Owner\'s manual', vehicle_id: 4, page: 2, excerpt: 'blinker', match: 'text' },
+          ],
+          truncated: false,
+        },
+      })
+      renderWithApp(<MemoryRouter initialEntries={['/library?vehicle=general&q=blinker']}><LibraryListPage /></MemoryRouter>)
+      await waitFor(() => { expect(screen.getAllByTestId('library-hit')).toHaveLength(2) })
+      expect(searchCalls(fetch).at(-1)).toContain('general=true')
+    })
+
+    it('clears documents and query when the Library link is followed', async () => {
+      mockApi({ '/vehicles': vehicles, '/library/documents': { items: docs }, '/library/search': { items: [], truncated: false } })
+      renderWithApp(
+        <MemoryRouter initialEntries={['/library?q=blinker&doc=3']}>
+          <Link to="/library">Library</Link>
+          <LibraryListPage />
+          <Location />
+        </MemoryRouter>,
+      )
+      await screen.findByRole('list', { name: 'Searched documents' })
+      await userEvent.click(screen.getByRole('link', { name: 'Library' }))
+      expect(screen.queryByRole('list', { name: 'Searched documents' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'All documents' })).toBeInTheDocument()
+      expect(screen.getByRole('searchbox', { name: 'Search the library' })).toHaveValue('')
+      await new Promise((r) => setTimeout(r, 400))
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/library$/)
+    })
+  })
+
   it('offers only allowed targets and checks the size before uploading', async () => {
     mockApi({ '/vehicles': vehicles, '/library/documents': { items: [] } })
     const session = {

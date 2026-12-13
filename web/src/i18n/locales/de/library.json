@@ -5,9 +5,22 @@
   "emptyFiltered": "Keine Dokumente für diese Auswahl.",
   "allVehicles": "Alle Fahrzeuge",
   "filter": {
-    "label": "Dokumente",
-    "all": "Alle Dokumente",
+    "label": "Fahrzeug",
+    "all": "Alle Fahrzeuge",
     "general": "Nur für alle Fahrzeuge"
+  },
+  "docFilter": {
+    "title": "In Dokumenten suchen",
+    "hint": "Durchsucht nur die angehakten Dokumente. Ist keins angehakt, werden alle durchsucht.",
+    "all": "Alle Dokumente",
+    "some_one": "{{count}} Dokument",
+    "some_other": "{{count}} Dokumente",
+    "chosen": "Durchsuchte Dokumente",
+    "remove": "{{title}} aus der Suche entfernen",
+    "find": "Dokument finden",
+    "noMatch": "Kein Dokument passt.",
+    "clear": "Leeren",
+    "done": "Fertig"
   },
   "search": {
     "label": "Bibliothek durchsuchen",

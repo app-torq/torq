@@ -523,6 +523,9 @@ func (s *Server) deleteLibraryBookmark(w http.ResponseWriter, r *http.Request) e
 	return nil
 }
 
+// maxSearchDocuments caps the document_id values of a library search.
+const maxSearchDocuments = 50
+
 // searchLibrary finds pages in the documents the caller sees, with the
 // garage search's query rules.
 func (s *Server) searchLibrary(w http.ResponseWriter, r *http.Request) error {
@@ -536,6 +539,27 @@ func (s *Server) searchLibrary(w http.ResponseWriter, r *http.Request) error {
 		} else {
 			vehicleID = id
 		}
+	}
+	var documentIDs []int64
+	if raws := q["document_id"]; len(raws) > maxSearchDocuments {
+		v.Add("document_id", "validation.range")
+	} else {
+		for _, raw := range raws {
+			id, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil || id <= 0 {
+				v.Add("document_id", "validation.positive")
+				break
+			}
+			documentIDs = append(documentIDs, id)
+		}
+	}
+	var generalOnly bool
+	switch q.Get("general") {
+	case "", "false", "0":
+	case "true", "1":
+		generalOnly = true
+	default:
+		v.Add("general", "validation.invalid_choice")
 	}
 	limit := library.DefaultSearchLimit
 	if raw := q.Get("limit"); raw != "" {
@@ -565,6 +589,7 @@ func (s *Server) searchLibrary(w http.ResponseWriter, r *http.Request) error {
 	}
 	hits, truncated, err := s.library.Search(r.Context(), library.Query{
 		Terms: terms, VehicleID: vehicleID, Visible: visibleVehicles(r), Limit: limit,
+		DocumentIDs: documentIDs, GeneralOnly: generalOnly,
 	})
 	if err != nil {
 		return err

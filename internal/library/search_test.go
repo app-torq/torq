@@ -125,6 +125,36 @@ func TestSearch(t *testing.T) {
 		t.Errorf("hidden vehicle filter: %v", got)
 	}
 
+	// The document filter narrows to the listed documents; an empty list is
+	// no filter, an unknown ID matches nothing.
+	if got := docs(search(Query{Terms: []string{"calip"}, DocumentIDs: []int64{golfID}})); !slices.Equal(got, []int64{golfID}) {
+		t.Errorf("document filter: %v", got)
+	}
+	if got := docs(search(Query{Terms: []string{"calip"}, DocumentIDs: []int64{}})); !slices.Equal(got, []int64{manualID, golfID}) {
+		t.Errorf("empty document filter: %v", got)
+	}
+	if got := docs(search(Query{Terms: []string{"calip"}, DocumentIDs: []int64{generalID + 100}})); len(got) != 0 {
+		t.Errorf("unknown document: %v", got)
+	}
+	// A hidden document stays hidden when listed.
+	if got := docs(search(Query{Terms: []string{"bolt"}, DocumentIDs: []int64{golfID, generalID}, Visible: []int64{vehicle}})); !slices.Equal(got, []int64{generalID}) {
+		t.Errorf("hidden document filter: %v", got)
+	}
+	// General only drops vehicle documents, also with the other filters.
+	if got := docs(search(Query{Terms: []string{"bolt"}, GeneralOnly: true})); !slices.Equal(got, []int64{generalID}) {
+		t.Errorf("general only: %v", got)
+	}
+	if got := docs(search(Query{Terms: []string{"bolt"}, GeneralOnly: true, VehicleID: vehicle})); !slices.Equal(got, []int64{generalID}) {
+		t.Errorf("general only with vehicle: %v", got)
+	}
+	if got := docs(search(Query{Terms: []string{"bolt"}, GeneralOnly: true, DocumentIDs: []int64{manualID}})); len(got) != 0 {
+		t.Errorf("general only with a vehicle document: %v", got)
+	}
+	// Vehicle and document filters combine.
+	if got := docs(search(Query{Terms: []string{"bolt"}, VehicleID: vehicle, DocumentIDs: []int64{manualID, golfID, generalID}})); !slices.Equal(got, []int64{manualID, generalID}) {
+		t.Errorf("vehicle and document filter: %v", got)
+	}
+
 	// Caption hits say so and show the caption.
 	hits := search(Query{Terms: []string{"alignment"}})
 	if len(hits) != 1 || hits[0].Match != MatchCaption || hits[0].Excerpt != "Wheel alignment specs" || hits[0].Page != 2 ||

@@ -473,6 +473,53 @@ func TestLibrarySearch(t *testing.T) {
 	if len(res.Items) != 1 || !res.Truncated {
 		t.Errorf("limit %+v", res)
 	}
+	// Document filter: only the listed documents; a hidden one stays hidden.
+	adm.call(http.MethodGet, "/library/search?q=torque&document_id="+itoa(b.libraryDoc)+"&document_id="+itoa(b.libraryDoc), nil, http.StatusOK, &res)
+	if len(res.Items) != 1 || res.Items[0].DocumentID != b.libraryDoc {
+		t.Errorf("document filter %+v", res.Items)
+	}
+	scoped.call(http.MethodGet, "/library/search?q=torque&document_id="+itoa(b.libraryDoc), nil, http.StatusOK, &res)
+	if len(res.Items) != 0 {
+		t.Errorf("hidden document filter %+v", res.Items)
+	}
+	scoped.call(http.MethodGet, "/library/search?q=torque&document_id="+itoa(a.libraryDoc)+"&document_id="+itoa(b.libraryDoc), nil, http.StatusOK, &res)
+	if len(res.Items) != 1 || res.Items[0].DocumentID != a.libraryDoc {
+		t.Errorf("partly hidden document filter %+v", res.Items)
+	}
+	// general=true keeps only general documents.
+	adm.call(http.MethodGet, "/library/search?q=torque&general=true", nil, http.StatusOK, &res)
+	if len(res.Items) != 1 || res.Items[0].VehicleID != nil || res.Items[0].DocumentTitle != "Torque table" {
+		t.Errorf("general only %+v", res.Items)
+	}
+	adm.call(http.MethodGet, "/library/search?q=torque&general=false", nil, http.StatusOK, &res)
+	if len(res.Items) != 3 {
+		t.Errorf("general=false %+v", res.Items)
+	}
+	adm.call(http.MethodGet, "/library/search?q=torque&general=1&document_id="+itoa(a.libraryDoc), nil, http.StatusOK, &res)
+	if len(res.Items) != 0 {
+		t.Errorf("general with a vehicle document %+v", res.Items)
+	}
+	tooMany := "q=torque"
+	for i := 1; i <= 51; i++ {
+		tooMany += "&document_id=" + itoa(int64(i))
+	}
+	for q, field := range map[string]string{
+		"q=torque&document_id=0":   "document_id",
+		"q=torque&document_id=abc": "document_id",
+		tooMany:                    "document_id",
+		"q=torque&general=maybe":   "general",
+	} {
+		var bad struct {
+			Error struct {
+				Code   string            `json:"code"`
+				Fields map[string]string `json:"fields"`
+			} `json:"error"`
+		}
+		adm.call(http.MethodGet, "/library/search?"+q, nil, http.StatusUnprocessableEntity, &bad)
+		if bad.Error.Code != "validation.failed" || bad.Error.Fields[field] == "" {
+			t.Errorf("%.40q: %+v", q, bad.Error)
+		}
+	}
 	for _, q := range []string{"", "q=", "q=x", "q=torque&limit=0", "q=torque&limit=101", "q=torque&vehicle_id=-1"} {
 		if code := adm.errorCode(http.MethodGet, "/library/search?"+q, nil, http.StatusUnprocessableEntity); code != "validation.failed" {
 			t.Errorf("%q: %s", q, code)

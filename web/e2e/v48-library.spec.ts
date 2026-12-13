@@ -31,7 +31,12 @@ test('V48: reference library upload, page search, captions, bookmarks and garage
   await expect(row.getByText('Ready', { exact: true })).toBeVisible({ timeout: 30_000 })
   await expect(row).toContainText('3 pages')
 
-  // 2. The library search finds the page and opens the viewer on it.
+  // 2. The library search, limited to this document (#192), finds the page and opens the viewer on it.
+  await main.getByRole('button', { name: 'All documents' }).click()
+  const docFilter = page.getByRole('dialog').filter({ hasText: 'Search in documents' })
+  await docFilter.getByRole('checkbox', { name: 'W203 workshop manual V48' }).check()
+  await docFilter.getByRole('button', { name: 'Done' }).click()
+  await expect(main.getByRole('list', { name: 'Searched documents' })).toContainText('W203 workshop manual V48')
   await main.getByRole('searchbox', { name: 'Search the library' }).fill('caliper')
   const hit = main.getByTestId('library-hit').filter({ hasText: 'W203 workshop manual V48' })
   await expect(hit).toContainText('Page 1')

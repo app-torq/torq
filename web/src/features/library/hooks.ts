@@ -46,8 +46,17 @@ export function useLibraryPages(id: number, status: LibraryStatus | undefined) {
   })
 }
 
-export function useLibrarySearch(q: string, vehicleId: number | undefined) {
-  const params = { q, vehicle_id: vehicleId }
+/**
+ * Searches page text and captions. documentIds limits the search to those
+ * documents (empty: all); generalOnly to documents without a vehicle.
+ */
+export function useLibrarySearch(q: string, vehicleId: number | undefined, documentIds: readonly number[] = [], generalOnly = false) {
+  const params = {
+    q,
+    vehicle_id: vehicleId,
+    document_id: documentIds.length > 0 ? documentIds : undefined,
+    general: generalOnly ? true : undefined,
+  }
   return useQuery({
     queryKey: queryKeys.librarySearch(params),
     queryFn: () => api.get<LibrarySearchResponse>('/library/search', params),

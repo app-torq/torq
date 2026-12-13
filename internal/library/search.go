@@ -36,7 +36,12 @@ type Query struct {
 	VehicleID int64
 	// Visible are the visible vehicle IDs; nil = every vehicle.
 	Visible []int64
-	Limit   int // 0 = DefaultSearchLimit
+	// DocumentIDs limits the search to these documents; nil or empty = every
+	// document. IDs of documents the caller can't see match nothing.
+	DocumentIDs []int64
+	// GeneralOnly leaves out vehicle documents.
+	GeneralOnly bool
+	Limit       int // 0 = DefaultSearchLimit
 }
 
 // Hit is one matching page.
@@ -71,6 +76,8 @@ WHERE library_pages_fts MATCH ?
   AND (d.vehicle_id IS NULL
        OR ((? = 0 OR d.vehicle_id = ?)
            AND (? IS NULL OR d.vehicle_id IN (SELECT value FROM json_each(?)))))
+  AND (? IS NULL OR d.id IN (SELECT value FROM json_each(?)))
+  AND (? = 0 OR d.vehicle_id IS NULL)
 ORDER BY bm25(library_pages_fts, 1.0, 2.0), d.id, p.page
 LIMIT ?`
 
@@ -102,9 +109,15 @@ func (s *Service) Search(ctx context.Context, q Query) ([]Hit, bool, error) {
 		return []Hit{}, false, nil
 	}
 	scope := db.Scope(q.Visible)
+	// Unlike Visible, an empty document list means no filter.
+	var documents sql.NullString
+	if len(q.DocumentIDs) > 0 {
+		documents = db.Scope(q.DocumentIDs)
+	}
 	rows, err := s.DB.Reader.QueryContext(ctx, searchSQL,
 		snippetTokens, markOpen, markClose, snippetTokens,
-		expr, q.VehicleID, q.VehicleID, scope, scope, limit+1)
+		expr, q.VehicleID, q.VehicleID, scope, scope,
+		documents, documents, q.GeneralOnly, limit+1)
 	if err != nil {
 		return nil, false, err
 	}

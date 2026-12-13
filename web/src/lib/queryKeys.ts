@@ -69,7 +69,7 @@ export const queryKeys = {
   libraryDocument: (id: number) => ['library', 'document', id] as const,
   libraryPages: (id: number) => ['library', 'pages', id] as const,
   libraryBookmarks: (id: number) => ['library', 'bookmarks', id] as const,
-  librarySearch: (params: { q: string; vehicle_id?: number | undefined }) => ['library', 'search', params] as const,
+  librarySearch: (params: { q: string; vehicle_id?: number | undefined; document_id?: readonly number[] | undefined; general?: boolean | undefined }) => ['library', 'search', params] as const,
   webdav: ['webdav'] as const,
   webdavCredentials: ['webdav', 'me'] as const,
   /** path: the folder relative to the account's root, '' for the root. */

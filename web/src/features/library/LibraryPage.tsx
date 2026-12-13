@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CloudDownload, Download, FileText, Pencil, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react'
+import { CloudDownload, Download, FileText, Files, Pencil, RefreshCw, Search, Trash2, Upload, X } from 'lucide-react'
 import { useSession } from '../../app/session'
 import { Button, IconButton } from '../../components/Button'
-import { ConfirmDialog } from '../../components/Dialog'
-import { inputClass } from '../../components/Field'
+import { ConfirmDialog, Dialog } from '../../components/Dialog'
+import { Checkbox, inputClass } from '../../components/Field'
 import { Badge, EmptyState, ErrorBanner, Loading, Notice, PageHeader } from '../../components/ui'
 import { api, libraryFileUrl } from '../../lib/api'
 import { useErrorText } from '../../lib/errors'
@@ -31,6 +31,15 @@ function readFilter(raw: string | null): string {
   return 'all'
 }
 
+/** Most documents one search can be limited to (the API's limit). */
+const maxSearchDocs = 50
+
+/** The URL's chosen documents (repeated ?doc=): positive IDs, each once. */
+function readDocIds(raw: string[]): number[] {
+  const ids = raw.filter((v) => /^\d+$/.test(v)).map(Number).filter((n) => n > 0)
+  return [...new Set(ids)].slice(0, maxSearchDocs)
+}
+
 /** The reference library (#170): manuals and diagrams, searchable by page. */
 export function LibraryPage() {
   const { t } = useTranslation(['library', 'common'])
@@ -43,15 +52,22 @@ export function LibraryPage() {
   const [importing, setImporting] = useState(false)
   const [editing, setEditing] = useState<LibraryDocument | null>(null)
   const [deleting, setDeleting] = useState<LibraryDocument | null>(null)
+  const [choosingDocs, setChoosingDocs] = useState(false)
 
   const filter = readFilter(params.get('vehicle'))
   const list = useLibraryDocuments(filter)
+  const docs = list.data?.items ?? []
+  const docById = new Map(docs.map((d) => [d.id, d]))
+
+  // Chosen documents that are gone (deleted, or not in the list) are not sent once the list is known.
+  const urlDocIds = readDocIds(params.getAll('doc'))
+  const chosenDocIds = list.data ? urlDocIds.filter((id) => docById.has(id)) : urlDocIds
 
   const urlQ = params.get('q') ?? ''
   const [input, setInput] = useState(urlQ)
   const q = useDebouncedValue(input.trim(), 250)
   const searchVehicle = filter === 'all' || filter === 'general' ? undefined : Number(filter)
-  const search = useLibrarySearch(q, searchVehicle)
+  const search = useLibrarySearch(q, searchVehicle, chosenDocIds, filter === 'general')
 
   // The query last synced between box and URL; tells our own writes from outside changes.
   const syncedQ = useRef(urlQ)
@@ -80,6 +96,17 @@ export function LibraryPage() {
       const next = new URLSearchParams(prev)
       if (value === 'all') next.delete('vehicle')
       else next.set('vehicle', value)
+      // The chosen documents belonged to the previous selection.
+      next.delete('doc')
+      return next
+    }, { replace: true })
+  }
+
+  const setDocIds = (ids: number[]) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.delete('doc')
+      for (const id of ids.slice(0, maxSearchDocs)) next.append('doc', String(id))
       return next
     }, { replace: true })
   }
@@ -116,17 +143,21 @@ export function LibraryPage() {
   )
 
   const searching = q.length >= 2
-  const docs = list.data?.items ?? []
+  const chosenDocs = chosenDocIds.map((id) => docById.get(id)).filter((d): d is LibraryDocument => d !== undefined)
 
   return (
     <div>
       <PageHeader title={t('title')} subtitle={t('intro')} actions={actions} />
-      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,16rem)_auto_minmax(0,1fr)]">
         <select aria-label={t('filter.label')} className={inputClass} value={filter} onChange={(e) => { setFilter(e.target.value) }}>
           <option value="all">{t('filter.all')}</option>
           <option value="general">{t('filter.general')}</option>
           {vehicles.data?.items.map((v) => <option key={v.id} value={v.id}>{vehicleName(v)}</option>)}
         </select>
+        <Button aria-haspopup="dialog" className="justify-start sm:justify-center" onClick={() => { setChoosingDocs(true) }}>
+          <Files size={16} aria-hidden />
+          {chosenDocIds.length === 0 ? t('docFilter.all') : t('docFilter.some', { count: chosenDocIds.length })}
+        </Button>
         <div className="relative">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" aria-hidden />
           <input
@@ -146,11 +177,28 @@ export function LibraryPage() {
         </div>
       </div>
 
+      {chosenDocs.length > 0 && (
+        <ul className="mb-4 flex flex-wrap gap-2" aria-label={t('docFilter.chosen')}>
+          {chosenDocs.map((d) => (
+            <li key={d.id} className="inline-flex max-w-full items-center gap-1 rounded-full border border-zinc-700 bg-zinc-900 py-0.5 pl-3 pr-1 text-sm text-zinc-200">
+              <span className="min-w-0 truncate">{d.title}</span>
+              <IconButton
+                aria-label={t('docFilter.remove', { title: d.title })}
+                className="h-6 w-6 shrink-0 rounded-full"
+                onClick={() => { setDocIds(chosenDocIds.filter((id) => id !== d.id)) }}
+              >
+                <X size={14} />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {input.trim().length === 1 && <p className="mb-4 text-sm text-zinc-400">{t('search.minChars')}</p>}
 
       {searching ? (
         <SearchResults
-          hits={(search.data?.items ?? []).filter((h) => filter !== 'general' || h.vehicle_id === null)}
+          hits={search.data?.items ?? []}
           query={q}
           truncated={search.data?.truncated ?? false}
           pending={search.isPending}
@@ -179,6 +227,13 @@ export function LibraryPage() {
         </>
       )}
 
+      <DocumentFilterDialog
+        open={choosingDocs}
+        onClose={() => { setChoosingDocs(false) }}
+        docs={docs}
+        chosen={chosenDocIds}
+        onChange={setDocIds}
+      />
       <UploadDialog open={uploading} onClose={() => { setUploading(false) }} initialTarget={filter === 'general' ? '' : filter} />
       {webdav && <WebdavImportDialog open={importing} onClose={() => { setImporting(false) }} initialTarget={filter === 'general' ? '' : filter} />}
       <EditDocumentDialog doc={editing} onClose={() => { setEditing(null) }} />
@@ -194,6 +249,82 @@ export function LibraryPage() {
         onClose={() => { setDeleting(null) }}
       />
     </div>
+  )
+}
+
+/** Lists from this many documents on get a text filter. */
+const docFilterSearchFrom = 8
+
+interface DocumentFilterDialogProps {
+  open: boolean
+  onClose: () => void
+  docs: LibraryDocument[]
+  chosen: number[]
+  onChange: (ids: number[]) => void
+}
+
+/** Picks the documents the search is limited to; changes apply right away. */
+function DocumentFilterDialog({ open, onClose, docs, chosen, onChange }: DocumentFilterDialogProps) {
+  const { t } = useTranslation(['library', 'common'])
+  const [text, setText] = useState('')
+  // The URL update runs in a transition, so a box bound to the URL alone would
+  // flip back until it lands; the dialog keeps its own copy, synced from the URL.
+  const [ticked, setTicked] = useState(chosen)
+  const chosenKey = chosen.join(',')
+  const [syncedKey, setSyncedKey] = useState(chosenKey)
+  if (syncedKey !== chosenKey) {
+    setSyncedKey(chosenKey)
+    setTicked(chosen)
+  }
+  const needle = text.trim().toLowerCase()
+  const shown = needle ? docs.filter((d) => d.title.toLowerCase().includes(needle)) : docs
+  const full = ticked.length >= maxSearchDocs
+  const update = (ids: number[]) => {
+    setTicked(ids)
+    onChange(ids)
+  }
+  const toggle = (id: number, on: boolean) => {
+    update(on ? [...ticked, id] : ticked.filter((c) => c !== id))
+  }
+  const close = () => { setText(''); onClose() }
+  return (
+    <Dialog
+      open={open}
+      onClose={close}
+      title={t('docFilter.title')}
+      footer={
+        <>
+          <Button disabled={ticked.length === 0} onClick={() => { update([]) }}>{t('docFilter.clear')}</Button>
+          <Button variant="primary" onClick={close}>{t('docFilter.done')}</Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-sm text-zinc-400">{t('docFilter.hint')}</p>
+        {docs.length >= docFilterSearchFrom && (
+          <input
+            type="search"
+            aria-label={t('docFilter.find')}
+            placeholder={t('docFilter.find')}
+            className={inputClass}
+            value={text}
+            onChange={(e) => { setText(e.target.value) }}
+          />
+        )}
+        {docs.length === 0 && <p className="text-sm text-zinc-400">{t('emptyFiltered')}</p>}
+        {docs.length > 0 && shown.length === 0 && <p className="text-sm text-zinc-400">{t('docFilter.noMatch')}</p>}
+        <ul className="space-y-2">
+          {shown.map((d) => {
+            const on = ticked.includes(d.id)
+            return (
+              <li key={d.id} className="[overflow-wrap:anywhere]">
+                <Checkbox label={d.title} checked={on} disabled={!on && full} onChange={(v) => { toggle(d.id, v) }} />
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </Dialog>
   )
 }
 
