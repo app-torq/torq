@@ -873,6 +873,38 @@ corrected or deleted.
   included in `total_cents`, the cost per distance and `by_cost_type.other_cents`. Fill-ups count whether or not
   fuel logging is on, and only for roles with `fuel.view`.
 
+### Tool inventory (API level 36)
+
+- **Storage (#185):** three levels, garage-wide rather than per vehicle. Locations: `POST /tool-locations`,
+  `GET`/`PATCH`/`DELETE /tool-locations/{id}`, order with `PUT /tool-locations/order` (`{"ids": [...]}`, every
+  location exactly once). Units: `POST /tool-units`, `GET`/`PATCH`/`DELETE /tool-units/{id}`, order within a
+  location with `PUT /tool-locations/{id}/units/order`; a unit has `kind` (`toolbox`, `cabinet`, `shelving`, `wall`,
+  `other`) and a grid of `columns` × `rows` (1 to 50). Compartments: `POST /tool-compartments`,
+  `GET`/`PATCH`/`DELETE /tool-compartments/{id}`; a compartment has `kind` (`drawer`, `shelf`, `bin`, `other`) and
+  covers `col_span` × `row_span` cells from its 0-based `col`/`row`. It must lie within the grid
+  (`validation.out_of_bounds`) and not overlap another one (`tools.cells_taken`); shrinking a unit's grid below its
+  compartments answers `409 tools.layout_too_small` with `params.compartments`. `GET /tool-storage` returns the
+  whole tree with tool counts and `unstored_count`.
+- **Moving and deleting:** `PATCH` with a new `location_id` (unit) or `unit_id` (compartment) moves it with
+  everything inside. Deleting a level deletes the levels below; their tools are kept without a place.
+- **Tools:** `GET`/`POST /tools`, `GET`/`PUT`/`DELETE /tools/{id}`. A tool has `name`, `category` (free text;
+  suggestions from `GET /tool-categories`), `power_source` (`manual`, `battery`, `corded`, `air`, `hydraulic` or
+  empty), `size_mm` and `standard` (`metric`, `sae` or empty; SAE sizes are shown in inches but stored in mm),
+  `brand`, `model_number`, `voltage_v`, `material`, `notes`, and its place: `compartment_id`, `unit_id` (directly on
+  the unit) or neither. `place` resolves the location, unit and compartment names. `status` is `available`, `lent`,
+  `borrowed` or `missing`; `status_person` is required for `lent` and `borrowed`, `status_date` is optional. `PUT`
+  replaces the whole tool. `GET /tools` takes `q` (name, category, brand, model number, material, notes, or a size
+  such as `10 mm` or `3/8`), `status` and `stored=false`, and returns at most 500 tools.
+- **Repair projects:** repairs carry `tools`, the inventory tools the project needs, set in order with `PUT
+  /repairs/{id}/tools` (`{"tool_ids": [...]}`). That needs `repairs.write` on the vehicle and `tools.view`; without
+  `tools.view` the field is empty. `GET /tools/{id}` lists the projects that need the tool (`repairs`, empty without
+  `repairs.view`). Deleting a tool removes it from those projects.
+- **QR labels:** storage labels encode the web app's address of the level (`/tools/locations/{id}`,
+  `/tools/units/{id}`, `/tools/compartments/{id}`); there is no label endpoint.
+- **Permissions:** `tools.view`, `tools.write` and `tools.delete`, garage-wide. Existing roles with `repairs.write`
+  got `tools.view` and `tools.write`, those with `repairs.delete` got `tools.delete`, and the built-in Viewer got
+  `tools.view`.
+
 ### Condition reports and inspections (API level 37)
 
 - **Condition reports (#186):** `GET`/`POST /vehicles/{id}/condition-reports`, `GET`/`PUT`/`DELETE
