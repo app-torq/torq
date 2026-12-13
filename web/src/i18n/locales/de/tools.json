@@ -1,0 +1,171 @@
+{
+  "title": "Werkzeuge",
+  "intro": "Wo jedes Werkzeug liegt: Orte, Werkzeugkästen und Schubladen.",
+  "breadcrumb": "Pfad",
+  "notStored": "Ohne Platz",
+  "notStoredIntro": "Werkzeuge ohne Platz an einem Ort, in einer Einheit oder einem Fach.",
+  "notStoredCount_one": "{{count}} Werkzeug ohne Platz",
+  "notStoredCount_other": "{{count}} Werkzeuge ohne Platz",
+  "toolCount_one": "{{count}} Werkzeug",
+  "toolCount_other": "{{count}} Werkzeuge",
+  "unitCount_one": "{{count}} Einheit",
+  "unitCount_other": "{{count}} Einheiten",
+  "compartmentCount_one": "{{count}} Fach",
+  "compartmentCount_other": "{{count}} Fächer",
+  "layout": "{{columns}} × {{rows}}",
+  "empty": "Noch keine Werkzeuge und keine Aufbewahrung. Beginne mit einem Ort wie deiner Garage.",
+  "emptyReadOnly": "Das Werkzeuginventar ist leer.",
+  "noTools": "Hier liegen noch keine Werkzeuge.",
+  "noUnits": "An diesem Ort gibt es noch keine Einheiten.",
+  "notFound": {
+    "title": "Diese Aufbewahrung gibt es nicht mehr",
+    "body": "Sie wurde vielleicht gelöscht. Ihre Werkzeuge bleiben als „Ohne Platz“ erhalten.",
+    "toolTitle": "Dieses Werkzeug gibt es nicht mehr",
+    "back": "Zu den Werkzeugen"
+  },
+  "search": {
+    "label": "Werkzeuge suchen",
+    "placeholder": "Nach Name, Kategorie, Marke, Größe suchen…",
+    "clear": "Suche leeren",
+    "none": "Keine Werkzeuge gefunden.",
+    "results_one": "{{count}} Werkzeug",
+    "results_other": "{{count}} Werkzeuge"
+  },
+  "filter": {
+    "label": "Nach Status filtern",
+    "all": "Alle",
+    "lent": "Verliehen",
+    "borrowed": "Geliehen",
+    "missing": "Vermisst"
+  },
+  "actions": {
+    "addLocation": "Ort hinzufügen",
+    "addUnit": "Einheit hinzufügen",
+    "addCompartment": "Fach hinzufügen",
+    "addTool": "Werkzeug hinzufügen",
+    "addToolHere": "Werkzeug hier ablegen",
+    "editLocation": "Ort bearbeiten",
+    "editUnit": "Einheit bearbeiten",
+    "editCompartment": "Fach bearbeiten",
+    "editTool": "Werkzeug bearbeiten",
+    "moveUp": "{{name}} nach oben",
+    "moveDown": "{{name}} nach unten",
+    "addCompartmentAt": "Fach in Spalte {{col}}, Zeile {{row}} hinzufügen",
+    "printLabel": "Etikett drucken",
+    "printLabels": "Etiketten drucken"
+  },
+  "delete": {
+    "location": "Ort löschen?",
+    "unit": "Einheit löschen?",
+    "compartment": "Fach löschen?",
+    "tool": "Werkzeug löschen?",
+    "locationBody": "„{{name}}“ wird mit allen Einheiten und Fächern darin gelöscht.",
+    "unitBody": "„{{name}}“ wird mit ihren Fächern gelöscht.",
+    "compartmentBody": "„{{name}}“ wird gelöscht.",
+    "keptTools_one": "{{count}} Werkzeug darin bleibt als „Ohne Platz“ erhalten.",
+    "keptTools_other": "{{count}} Werkzeuge darin bleiben als „Ohne Platz“ erhalten.",
+    "toolBody": "„{{name}}“ wird gelöscht und aus allen Reparaturprojekten entfernt, die es brauchen."
+  },
+  "unitKinds": {
+    "toolbox": "Werkzeugkasten",
+    "cabinet": "Schrank",
+    "shelving": "Regal",
+    "wall": "Wand / Lochwand",
+    "other": "Sonstiges"
+  },
+  "compartmentKinds": {
+    "drawer": "Schublade",
+    "shelf": "Regalboden",
+    "bin": "Kiste",
+    "other": "Sonstiges"
+  },
+  "powerSources": {
+    "none": "Keine",
+    "manual": "Handbetrieben",
+    "battery": "Akku",
+    "corded": "Netzbetrieben",
+    "air": "Druckluft",
+    "hydraulic": "Hydraulisch"
+  },
+  "standards": {
+    "none": "Keiner",
+    "metric": "Metrisch",
+    "sae": "SAE (Zoll)"
+  },
+  "statuses": {
+    "available": "Verfügbar",
+    "lent": "Verliehen",
+    "borrowed": "Geliehen",
+    "missing": "Vermisst"
+  },
+  "status": {
+    "lentTo": "Verliehen an {{person}}",
+    "borrowedFrom": "Geliehen von {{person}}",
+    "since": "seit {{date}}"
+  },
+  "fields": {
+    "name": "Name",
+    "notes": "Notizen",
+    "kind": "Art",
+    "columns": "Spalten",
+    "rows": "Zeilen",
+    "layoutHint": "Das Raster der Einheit, je Richtung 1 bis 50 Zellen.",
+    "location": "Ort",
+    "unit": "Einheit",
+    "compartment": "Fach",
+    "column": "Spalte",
+    "row": "Zeile",
+    "width": "Breite (Zellen)",
+    "height": "Höhe (Zellen)",
+    "positionHint": "Spalten zählen von links, Zeilen von oben.",
+    "category": "Kategorie",
+    "powerSource": "Antrieb",
+    "standard": "Maßsystem",
+    "size": "Größe",
+    "sizeUnit": "Größeneinheit",
+    "sizeHint": "Zoll auch als Bruch, z. B. 3/8 oder 1 1/4.",
+    "brand": "Marke",
+    "modelNumber": "Modellnummer",
+    "voltage": "Spannung",
+    "material": "Material",
+    "place": "Platz",
+    "status": "Status",
+    "statusPerson": "Person",
+    "statusDate": "Datum",
+    "chooseUnit": "Einheit wählen",
+    "onUnit": "Direkt in der Einheit",
+    "notStored": "Ohne Platz"
+  },
+  "units": {
+    "volt": "V"
+  },
+  "sections": {
+    "details": "Details",
+    "grid": "Aufteilung",
+    "onUnit": "Werkzeuge direkt in der Einheit",
+    "tools": "Werkzeuge",
+    "repairs": "Reparaturprojekte"
+  },
+  "repairsIntro": "Projekte, die dieses Werkzeug brauchen.",
+  "labels": {
+    "titleOne": "Etikett drucken",
+    "titleSheet": "Etiketten drucken",
+    "back": "Zurück",
+    "print": "Drucken",
+    "size": "Etikettengröße",
+    "sizes": {
+      "small": "Klein (2,5 cm)",
+      "medium": "Mittel (4 cm)",
+      "large": "Groß (7 cm)"
+    },
+    "paper": "Papier",
+    "papers": {
+      "a4": "A4",
+      "letter": "Letter"
+    },
+    "include": "Zu druckende Etiketten",
+    "none": "Keine Etiketten ausgewählt.",
+    "sheet": "Etiketten",
+    "qr": "QR-Code für {{name}}"
+  }
+}

@@ -91,7 +91,10 @@ type repairJSON struct {
 	Parts          []partJSON         `json:"parts"`
 	WorkLog        []workLogEntryJSON `json:"work_log"`
 	Attachments    []attachmentJSON   `json:"attachments"`
-	CreatedAt      string             `json:"created_at"`
+	// Tools are the inventory tools the project needs (#185), empty for
+	// callers without tools.view.
+	Tools     []toolSummaryJSON `json:"tools"`
+	CreatedAt string            `json:"created_at"`
 }
 
 func toRepairSummary(r repairs.Repair) repairSummaryJSON {
@@ -126,6 +129,9 @@ func (s *Server) toRepairJSON(ctx context.Context, r repairs.Repair) (repairJSON
 		out.WorkLog = append(out.WorkLog, toWorkLogEntryJSON(e))
 	}
 	var err error
+	if out.Tools, err = s.repairToolsFor(ctx, r.ID); err != nil {
+		return out, err
+	}
 	out.Attachments, err = s.repairAttachments(ctx, r.ID)
 	visibilityOf(ctx).repair(&out)
 	return out, err

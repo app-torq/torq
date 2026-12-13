@@ -446,6 +446,8 @@
       "categories.manage": "Servicekategorien verwalten",
       "repair_lists.manage": "Projektprioritäten und Tags verwalten",
       "library.manage": "Bibliotheksdokumente für alle Fahrzeuge verwalten",
+      "tools.write": "Werkzeuge und ihre Aufbewahrung anlegen und bearbeiten",
+      "tools.delete": "Werkzeuge und Aufbewahrung löschen",
       "catalog.update": "Fahrzeugkatalog online aktualisieren",
       "service_logs.view": "Wartungsheft sehen",
       "repairs.view": "Reparaturprojekte sehen",
@@ -458,6 +460,7 @@
       "notes.view": "Notizen sehen",
       "attachments.view": "Anhänge sehen",
       "library.view": "Bibliothek sehen",
+      "tools.view": "Werkzeuginventar sehen",
       "vehicle_ids.view": "FIN und Kennzeichen sehen"
     },
     "needsView": "Braucht „{{permission}}“",

@@ -370,6 +370,12 @@ type RepairLogTag struct {
 	TagID       int64
 }
 
+type RepairLogTool struct {
+	RepairLogID int64
+	ToolID      int64
+	Position    int64
+}
+
 type RepairPart struct {
 	ID                    int64
 	RepairLogID           int64
@@ -511,6 +517,64 @@ type Session struct {
 	Ip         string
 	DeviceName string
 	IdentityID sql.NullInt64
+}
+
+type Tool struct {
+	ID            int64
+	Name          string
+	Category      string
+	PowerSource   string
+	SizeMm        sql.NullFloat64
+	Standard      string
+	Brand         string
+	ModelNumber   string
+	Material      string
+	VoltageV      sql.NullFloat64
+	Notes         string
+	UnitID        sql.NullInt64
+	CompartmentID sql.NullInt64
+	Status        string
+	StatusPerson  string
+	StatusDate    sql.NullString
+	CreatedBy     sql.NullInt64
+	CreatedAt     string
+	UpdatedAt     string
+}
+
+type ToolCompartment struct {
+	ID        int64
+	UnitID    int64
+	Kind      string
+	Name      string
+	Notes     string
+	Col       int64
+	Row       int64
+	ColSpan   int64
+	RowSpan   int64
+	CreatedAt string
+	UpdatedAt string
+}
+
+type ToolLocation struct {
+	ID        int64
+	Name      string
+	Notes     string
+	Position  int64
+	CreatedAt string
+	UpdatedAt string
+}
+
+type ToolUnit struct {
+	ID         int64
+	LocationID int64
+	Kind       string
+	Name       string
+	Notes      string
+	Columns    int64
+	Rows       int64
+	Position   int64
+	CreatedAt  string
+	UpdatedAt  string
 }
 
 type TyreSet struct {

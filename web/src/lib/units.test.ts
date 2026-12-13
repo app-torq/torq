@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { distanceField, metricField, metricToInput, parseDistance, readDistance, readMetricField } from './format'
-import { DISPLACEMENT, DISTANCE, FUEL_VOLUME, LENGTH, POWER, PRESSURE, QUANTITY, TORQUE, UNIT_PRESETS, economyIn, fromMetric, fuelPriceSpec, fuelVolumeUnit, kmIn, presetOf, toMetric } from './units'
+import { createFormatter, defaultPrefs, distanceField, metricField, metricToInput, parseDistance, readDistance, readMetricField } from './format'
+import { DISPLACEMENT, DISTANCE, FUEL_VOLUME, LENGTH, POWER, PRESSURE, QUANTITY, TORQUE, UNIT_PRESETS, economyIn, formatToolSize, fromMetric, fuelPriceSpec, fuelVolumeUnit, kmIn, parseToolSize, presetOf, toMetric, toolSizeInput, toolSizeUnitFor, toolSizeUnits, type UnitKey } from './units'
 
 describe('unit conversion', () => {
   it('round-trips whole numbers in the larger unit through integer storage', () => {
@@ -98,5 +98,80 @@ describe('fuel (#184)', () => {
     expect(economyIn(500, 35_000, 'mpg_uk')).toBeCloseTo(40.3549, 3)
     expect(economyIn(0, 35_000, 'l_per_100km')).toBeNull()
     expect(economyIn(500, 0, 'mpg_us')).toBeNull()
+  })
+})
+
+describe('tool sizes', () => {
+  const fmtFor = (numberFormat: 'point' | 'comma') => {
+    const f = createFormatter({ ...defaultPrefs, numberFormat }, (u) => u)
+    return { number: f.number, unit: (u: UnitKey) => u as string }
+  }
+  const point = fmtFor('point')
+  const comma = fmtFor('comma')
+
+  it('shows SAE sizes as reduced fractions of an inch', () => {
+    expect(formatToolSize(9.525, 'sae', point)).toBe('3/8″')
+    expect(formatToolSize(12.7, 'sae', point)).toBe('1/2″')
+    expect(formatToolSize(31.75, 'sae', point)).toBe('1 1/4″')
+    expect(formatToolSize(0.396875, 'sae', point)).toBe('1/64″')
+    expect(formatToolSize(25.4, 'sae', point)).toBe('1″')
+    // Within 0.01 mm of 3/8″.
+    expect(formatToolSize(9.53, 'sae', point)).toBe('3/8″')
+  })
+
+  it('shows SAE sizes off the 1/64″ steps as decimal inches and whole feet in ft', () => {
+    expect(formatToolSize(10, 'sae', point)).toBe('0.39″')
+    expect(formatToolSize(10, 'sae', comma)).toBe('0,39″')
+    expect(formatToolSize(304.8, 'sae', point)).toBe('1 ft')
+    expect(formatToolSize(609.6, 'sae', point)).toBe('2 ft')
+    expect(formatToolSize(457.2, 'sae', point)).toBe('18″')
+  })
+
+  it('shows metric sizes and sizes without a standard in mm, from 1000 mm in m', () => {
+    expect(formatToolSize(10, 'metric', point)).toBe('10 mm')
+    expect(formatToolSize(12.5, '', point)).toBe('12.5 mm')
+    expect(formatToolSize(12.5, '', comma)).toBe('12,5 mm')
+    expect(formatToolSize(5.555, 'metric', point)).toBe('5.56 mm')
+    expect(formatToolSize(1000, 'metric', point)).toBe('1 m')
+    expect(formatToolSize(1250, '', comma)).toBe('1,25 m')
+  })
+
+  it('parses decimals in any unit, with either decimal separator', () => {
+    expect(parseToolSize('10', 'mm')).toBe(10)
+    expect(parseToolSize('12,5', 'mm')).toBe(12.5)
+    expect(parseToolSize('1.5', 'cm')).toBe(15)
+    expect(parseToolSize('1,2', 'm')).toBe(1200)
+    expect(parseToolSize('0.375', 'in')).toBe(9.525)
+    expect(parseToolSize('2', 'ft')).toBe(609.6)
+    expect(parseToolSize('', 'mm')).toBeNull()
+    expect(parseToolSize('  ', 'in')).toBeNull()
+    expect(parseToolSize('abc', 'mm')).toBeUndefined()
+    expect(parseToolSize('0', 'mm')).toBeUndefined()
+    expect(parseToolSize('-3', 'mm')).toBeUndefined()
+    expect(parseToolSize('3/8', 'mm')).toBeUndefined()
+  })
+
+  it('parses inch fractions', () => {
+    expect(parseToolSize('3/8', 'in')).toBe(9.525)
+    expect(parseToolSize('1 1/4', 'in')).toBe(31.75)
+    expect(parseToolSize('1-1/4', 'in')).toBe(31.75)
+    expect(parseToolSize('3/8″', 'in')).toBe(9.525)
+    expect(parseToolSize('1/2"', 'in')).toBe(12.7)
+    expect(parseToolSize('1/0', 'in')).toBeUndefined()
+  })
+
+  it('edits a stored size in the unit it is shown in', () => {
+    expect(toolSizeUnitFor(9.525, 'sae')).toBe('in')
+    expect(toolSizeUnitFor(609.6, 'sae')).toBe('ft')
+    expect(toolSizeUnitFor(null, 'sae')).toBe('in')
+    expect(toolSizeUnitFor(10, 'metric')).toBe('mm')
+    expect(toolSizeUnitFor(1500, '')).toBe('m')
+    expect(toolSizeInput(31.75, 'in')).toBe('1 1/4')
+    expect(toolSizeInput(10, 'in')).toBe('0.3937')
+    expect(toolSizeInput(12.5, 'mm', ',')).toBe('12,5')
+    expect(toolSizeInput(1500, 'm')).toBe('1.5')
+    expect(toolSizeInput(null, 'mm')).toBe('')
+    expect(toolSizeUnits('sae')).toEqual(['in', 'ft'])
+    expect(toolSizeUnits('')).toEqual(['mm', 'cm', 'm'])
   })
 })

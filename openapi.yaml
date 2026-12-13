@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "35"
+  version: "36"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -4683,6 +4683,51 @@ paths:
                       $ref: "#/components/schemas/RepairPart"
         default:
           $ref: "#/components/responses/Error"
+  "/repairs/{id}/tools":
+    put:
+      operationId: putRepairTools
+      summary: Set the inventory tools a repair project needs
+      description: "Replaces the list, in the given order; duplicates are dropped. Needs tools.view besides repairs.write on the vehicle (otherwise 403 auth.forbidden). An unknown tool id is validation.invalid_choice on tool_ids. API level 36."
+      x-torq-access: member
+      x-torq-see: repairs.view
+      x-torq-permission: repairs.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - tool_ids
+              properties:
+                tool_ids:
+                  type: array
+                  items:
+                    type: integer
+              additionalProperties: false
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - tools
+                properties:
+                  tools:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ToolSummary"
+        default:
+          $ref: "#/components/responses/Error"
   "/repairs/{id}/work-log":
     post:
       operationId: createWorkLogEntry
@@ -6250,6 +6295,635 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FuelLoggingResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /tool-storage:
+    get:
+      operationId: getToolStorage
+      summary: The tool inventory's storage tree
+      description: "Every storage location in order with its units (in order) and their compartments (by row, then column), each with its tool_count, and the number of tools without a place. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ToolStorage"
+        default:
+          $ref: "#/components/responses/Error"
+  /tool-locations:
+    post:
+      operationId: createToolLocation
+      summary: Add a tool storage location
+      description: "The new location goes last. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      x-torq-permission: tools.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ToolLocationInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - location
+                properties:
+                  location:
+                    $ref: "#/components/schemas/ToolLocation"
+        default:
+          $ref: "#/components/responses/Error"
+  /tool-locations/order:
+    put:
+      operationId: reorderToolLocations
+      summary: Reorder the tool storage locations
+      description: "ids must list every location exactly once; otherwise validation.failed with validation.invalid_choice on ids. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      x-torq-permission: tools.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - ids
+              properties:
+                ids:
+                  type: array
+                  items:
+                    type: integer
+              additionalProperties: false
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "204":
+          description: Done.
+        default:
+          $ref: "#/components/responses/Error"
+  "/tool-locations/{id}":
+    get:
+      operationId: getToolLocation
+      summary: Get a tool storage location with its units
+      description: "Units in order. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - location
+                  - units
+                properties:
+                  location:
+                    $ref: "#/components/schemas/ToolLocation"
+                  units:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ToolUnit"
+        default:
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateToolLocation
+      summary: Rename or describe a tool storage location
+      description: "Omitted fields stay as they are. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      x-torq-permission: tools.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ToolLocationPatch"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - location
+                properties:
+                  location:
+                    $ref: "#/components/schemas/ToolLocation"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteToolLocation
+      summary: Delete a tool storage location
+      description: "Deletes its units and compartments too; the tools stored there are kept without a place (GET /tools?stored=false). API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      x-torq-permission: tools.delete
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
+  "/tool-locations/{id}/units/order":
+    put:
+      operationId: reorderToolUnits
+      summary: Reorder the units of a tool storage location
+      description: "ids must list every unit of the location exactly once; otherwise validation.failed with validation.invalid_choice on ids. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      x-torq-permission: tools.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - ids
+              properties:
+                ids:
+                  type: array
+                  items:
+                    type: integer
+              additionalProperties: false
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "204":
+          description: Done.
+        default:
+          $ref: "#/components/responses/Error"
+  /tool-units:
+    post:
+      operationId: createToolUnit
+      summary: Add a storage unit to a location
+      description: "The new unit goes last in its location. An unknown location_id is validation.invalid_choice on location_id. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      x-torq-permission: tools.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ToolUnitInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - unit
+                properties:
+                  unit:
+                    $ref: "#/components/schemas/ToolUnit"
+        default:
+          $ref: "#/components/responses/Error"
+  "/tool-units/{id}":
+    get:
+      operationId: getToolUnit
+      summary: Get a storage unit with its compartments and tools
+      description: "tools lists only the tools stored directly on the unit, not those in its compartments, by name. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - unit
+                  - location
+                  - compartments
+                  - tools
+                properties:
+                  unit:
+                    $ref: "#/components/schemas/ToolUnit"
+                  location:
+                    $ref: "#/components/schemas/ToolRef"
+                  compartments:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ToolCompartment"
+                  tools:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ToolSummary"
+        default:
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateToolUnit
+      summary: Change or move a storage unit
+      description: "Omitted fields stay as they are. A new location_id moves the unit with its compartments and tools, last in the new location. A grid too small for the unit's compartments answers 409 tools.layout_too_small with params.compartments listing the names of the compartments in the way. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      x-torq-permission: tools.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ToolUnitPatch"
+      x-torq-error-codes:
+        - validation.failed
+        - tools.layout_too_small
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - unit
+                properties:
+                  unit:
+                    $ref: "#/components/schemas/ToolUnit"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteToolUnit
+      summary: Delete a storage unit
+      description: "Deletes its compartments too; the tools stored there are kept without a place. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      x-torq-permission: tools.delete
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
+  /tool-compartments:
+    post:
+      operationId: createToolCompartment
+      summary: Add a compartment to a unit's grid
+      description: "The compartment must lie within the unit's grid (otherwise validation.out_of_bounds on col or row) and must not overlap another compartment of the unit (otherwise tools.cells_taken on col). An unknown unit_id is validation.invalid_choice on unit_id. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      x-torq-permission: tools.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ToolCompartmentInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - compartment
+                properties:
+                  compartment:
+                    $ref: "#/components/schemas/ToolCompartment"
+        default:
+          $ref: "#/components/responses/Error"
+  "/tool-compartments/{id}":
+    get:
+      operationId: getToolCompartment
+      summary: Get a compartment with its tools
+      description: "Tools by name. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - compartment
+                  - location
+                  - unit
+                  - tools
+                properties:
+                  compartment:
+                    $ref: "#/components/schemas/ToolCompartment"
+                  location:
+                    $ref: "#/components/schemas/ToolRef"
+                  unit:
+                    $ref: "#/components/schemas/ToolKindRef"
+                  tools:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ToolSummary"
+        default:
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateToolCompartment
+      summary: Change or move a compartment
+      description: "Omitted fields stay as they are. A new unit_id moves the compartment with its tools. Bounds and overlaps are checked as on create. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      x-torq-permission: tools.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ToolCompartmentPatch"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - compartment
+                properties:
+                  compartment:
+                    $ref: "#/components/schemas/ToolCompartment"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteToolCompartment
+      summary: Delete a compartment
+      description: "Its tools are kept without a place. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      x-torq-permission: tools.delete
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
+  /tools:
+    get:
+      operationId: listTools
+      summary: Search the tool inventory
+      description: "By name, then ID; at most 500 tools. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          description: "Matches name, category, brand, model_number, material and notes (case-insensitive), or the size when q reads as one: 10mm, 10 mm, 1.5 cm, 3/8, 3/8\", 3/8 in, 0.375in (within 0.05 mm)."
+          schema:
+            type: string
+        - name: status
+          in: query
+          description: "available, lent, borrowed or missing; other values answer validation.failed."
+          schema:
+            type: string
+        - name: stored
+          in: query
+          description: "false lists only the tools without a place."
+          schema:
+            type: string
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - tools
+                properties:
+                  tools:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Tool"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createTool
+      summary: Add a tool to the inventory
+      description: "API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      x-torq-permission: tools.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ToolInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - tool
+                properties:
+                  tool:
+                    $ref: "#/components/schemas/Tool"
+        default:
+          $ref: "#/components/responses/Error"
+  "/tools/{id}":
+    get:
+      operationId: getTool
+      summary: Get a tool with the repair projects that need it
+      description: "repairs lists the projects of the vehicles the caller sees, most recently updated first; it is empty without repairs.view. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - tool
+                  - repairs
+                properties:
+                  tool:
+                    $ref: "#/components/schemas/Tool"
+                  repairs:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ToolRepair"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: replaceTool
+      summary: Replace a tool
+      description: "The full tool as on create; omitted optional fields are cleared. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      x-torq-permission: tools.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ToolInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - tool
+                properties:
+                  tool:
+                    $ref: "#/components/schemas/Tool"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteTool
+      summary: Delete a tool
+      description: "Also removes it from the repair projects that need it. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      x-torq-permission: tools.delete
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
+  /tool-categories:
+    get:
+      operationId: listToolCategories
+      summary: The tool categories in use
+      description: "Distinct, sorted ignoring case; for suggestions when entering a tool. API level 36."
+      x-torq-access: member
+      x-torq-see: tools.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - categories
+                properties:
+                  categories:
+                    type: array
+                    items:
+                      type: string
         default:
           $ref: "#/components/responses/Error"
   /library/documents:
@@ -8535,6 +9209,535 @@ components:
         fuel_logging:
           type: boolean
           description: API level 35. The vehicle's switch after the change.
+    ToolRef:
+      type: object
+      description: A tool storage location by name (API level 36).
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    ToolKindRef:
+      type: object
+      description: A storage unit or compartment by name and kind (API level 36).
+      required:
+        - id
+        - kind
+        - name
+      properties:
+        id:
+          type: integer
+        kind:
+          type: string
+          description: "For a unit toolbox, cabinet, shelving, wall or other; for a compartment drawer, shelf, bin or other."
+        name:
+          type: string
+    ToolPlace:
+      type: object
+      description: "Where a tool is stored (API level 36): all null for a tool without a place; compartment null for a tool stored directly on a unit."
+      required:
+        - location
+        - unit
+        - compartment
+      properties:
+        location:
+          oneOf:
+            - $ref: "#/components/schemas/ToolRef"
+            - type: "null"
+        unit:
+          oneOf:
+            - $ref: "#/components/schemas/ToolKindRef"
+            - type: "null"
+        compartment:
+          oneOf:
+            - $ref: "#/components/schemas/ToolKindRef"
+            - type: "null"
+    ToolLocation:
+      type: object
+      description: "A place tools are stored, such as a garage or a shed (API level 36)."
+      required:
+        - id
+        - name
+        - notes
+        - position
+        - unit_count
+        - tool_count
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        notes:
+          type: string
+        position:
+          type: integer
+          description: Sort order among the locations.
+        unit_count:
+          type: integer
+        tool_count:
+          type: integer
+          description: The tools stored anywhere in the location.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ToolLocationInput:
+      type: object
+      description: API level 36.
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: "1 to 200 characters."
+        notes:
+          type: string
+          description: Up to 2000 characters.
+      additionalProperties: false
+    ToolLocationPatch:
+      type: object
+      description: API level 36. Omitted fields stay as they are.
+      properties:
+        name:
+          type: string
+          description: "1 to 200 characters."
+        notes:
+          type: string
+          description: Up to 2000 characters.
+      additionalProperties: false
+    ToolUnit:
+      type: object
+      description: "A storage unit in a location, such as a toolbox or a cabinet, with a grid of columns × rows cells for its compartments (API level 36)."
+      required:
+        - id
+        - location_id
+        - kind
+        - name
+        - notes
+        - columns
+        - rows
+        - position
+        - compartment_count
+        - tool_count
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+        location_id:
+          type: integer
+        kind:
+          type: string
+          description: "toolbox, cabinet, shelving, wall or other."
+        name:
+          type: string
+        notes:
+          type: string
+        columns:
+          type: integer
+          description: 1 to 50.
+        rows:
+          type: integer
+          description: 1 to 50.
+        position:
+          type: integer
+          description: Sort order within the location.
+        compartment_count:
+          type: integer
+        tool_count:
+          type: integer
+          description: The tools stored on the unit or in its compartments.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ToolUnitWithCompartments:
+      description: A unit with its compartments, by row and column (API level 36).
+      allOf:
+        - $ref: "#/components/schemas/ToolUnit"
+        - type: object
+          required:
+            - compartments
+          properties:
+            compartments:
+              type: array
+              items:
+                $ref: "#/components/schemas/ToolCompartment"
+    ToolLocationTree:
+      description: A location with its units in order (API level 36).
+      allOf:
+        - $ref: "#/components/schemas/ToolLocation"
+        - type: object
+          required:
+            - units
+          properties:
+            units:
+              type: array
+              items:
+                $ref: "#/components/schemas/ToolUnitWithCompartments"
+    ToolStorage:
+      type: object
+      description: The whole storage tree of the tool inventory (API level 36).
+      required:
+        - locations
+        - unstored_count
+      properties:
+        locations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolLocationTree"
+        unstored_count:
+          type: integer
+          description: The tools without a place.
+    ToolUnitInput:
+      type: object
+      description: API level 36.
+      required:
+        - location_id
+        - kind
+        - name
+        - columns
+        - rows
+      properties:
+        location_id:
+          type: integer
+        kind:
+          type: string
+          description: "toolbox, cabinet, shelving, wall or other."
+        name:
+          type: string
+          description: "1 to 200 characters."
+        notes:
+          type: string
+          description: Up to 2000 characters.
+        columns:
+          type: integer
+          description: "1 to 50, otherwise validation.range."
+        rows:
+          type: integer
+          description: "1 to 50, otherwise validation.range."
+      additionalProperties: false
+    ToolUnitPatch:
+      type: object
+      description: API level 36. Omitted fields stay as they are; see ToolUnitInput.
+      properties:
+        location_id:
+          type: integer
+          description: Moves the unit, last in its new location.
+        kind:
+          type: string
+          description: "toolbox, cabinet, shelving, wall or other."
+        name:
+          type: string
+        notes:
+          type: string
+        columns:
+          type: integer
+        rows:
+          type: integer
+      additionalProperties: false
+    ToolCompartment:
+      type: object
+      description: "A drawer, shelf or bin of a unit, covering col_span × row_span cells of the unit's grid from (col, row), 0-based (API level 36)."
+      required:
+        - id
+        - unit_id
+        - kind
+        - name
+        - notes
+        - col
+        - row
+        - col_span
+        - row_span
+        - tool_count
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+        unit_id:
+          type: integer
+        kind:
+          type: string
+          description: "drawer, shelf, bin or other."
+        name:
+          type: string
+        notes:
+          type: string
+        col:
+          type: integer
+        row:
+          type: integer
+        col_span:
+          type: integer
+        row_span:
+          type: integer
+        tool_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ToolCompartmentInput:
+      type: object
+      description: API level 36.
+      required:
+        - unit_id
+        - kind
+        - name
+        - col
+        - row
+      properties:
+        unit_id:
+          type: integer
+        kind:
+          type: string
+          description: "drawer, shelf, bin or other."
+        name:
+          type: string
+          description: "1 to 200 characters."
+        notes:
+          type: string
+          description: Up to 2000 characters.
+        col:
+          type: integer
+          description: "0-based column of the top-left cell."
+        row:
+          type: integer
+          description: "0-based row of the top-left cell."
+        col_span:
+          type: integer
+          description: "Columns covered, default 1."
+        row_span:
+          type: integer
+          description: "Rows covered, default 1."
+      additionalProperties: false
+    ToolCompartmentPatch:
+      type: object
+      description: API level 36. Omitted fields stay as they are; see ToolCompartmentInput.
+      properties:
+        unit_id:
+          type: integer
+          description: Moves the compartment with its tools.
+        kind:
+          type: string
+          description: "drawer, shelf, bin or other."
+        name:
+          type: string
+        notes:
+          type: string
+        col:
+          type: integer
+        row:
+          type: integer
+        col_span:
+          type: integer
+        row_span:
+          type: integer
+      additionalProperties: false
+    Tool:
+      type: object
+      description: "A tool of the garage's inventory (API level 36). Sizes are in mm and voltages in V; standard says how to show the size."
+      required:
+        - id
+        - name
+        - category
+        - power_source
+        - size_mm
+        - standard
+        - brand
+        - model_number
+        - voltage_v
+        - material
+        - notes
+        - unit_id
+        - compartment_id
+        - place
+        - status
+        - status_person
+        - status_date
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        category:
+          type: string
+          description: "Free text, e.g. socket; see GET /tool-categories."
+        power_source:
+          type: string
+          description: "manual, battery, corded, air, hydraulic, or empty when not set."
+        size_mm:
+          type:
+            - number
+            - "null"
+        standard:
+          type: string
+          description: "metric, sae, or empty when not set. An sae tool's size is shown in inches."
+        brand:
+          type: string
+        model_number:
+          type: string
+        voltage_v:
+          type:
+            - number
+            - "null"
+        material:
+          type: string
+        notes:
+          type: string
+        unit_id:
+          type:
+            - integer
+            - "null"
+          description: The unit the tool is stored on directly.
+        compartment_id:
+          type:
+            - integer
+            - "null"
+          description: The compartment the tool is stored in.
+        place:
+          $ref: "#/components/schemas/ToolPlace"
+        status:
+          type: string
+          description: "available, lent, borrowed or missing."
+        status_person:
+          type: string
+          description: "Who the tool is lent to or borrowed from; empty for available and missing."
+        status_date:
+          type:
+            - string
+            - "null"
+          format: date
+          description: "Since when it is lent or borrowed; null for available and missing."
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ToolInput:
+      type: object
+      description: "A complete tool (API level 36). At most one of unit_id and compartment_id (both: validation.invalid_choice on compartment_id); neither leaves the tool without a place. Unknown ids are validation.invalid_choice on the field."
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          description: "1 to 200 characters."
+        category:
+          type: string
+          description: Up to 100 characters.
+        power_source:
+          type: string
+          description: "manual, battery, corded, air, hydraulic, or empty."
+        size_mm:
+          type:
+            - number
+            - "null"
+          description: "Greater than 0, at most 100000."
+        standard:
+          type: string
+          description: "metric, sae, or empty."
+        brand:
+          type: string
+        model_number:
+          type: string
+        voltage_v:
+          type:
+            - number
+            - "null"
+          description: "Greater than 0, at most 1000."
+        material:
+          type: string
+        notes:
+          type: string
+          description: Up to 2000 characters.
+        unit_id:
+          type:
+            - integer
+            - "null"
+        compartment_id:
+          type:
+            - integer
+            - "null"
+        status:
+          type: string
+          description: "available (default), lent, borrowed or missing."
+        status_person:
+          type: string
+          description: "Required for lent and borrowed (validation.required), cleared otherwise."
+        status_date:
+          type:
+            - string
+            - "null"
+          format: date
+          description: "Optional for lent and borrowed, cleared otherwise."
+      additionalProperties: false
+    ToolSummary:
+      type: object
+      description: A tool in the lists of storage pages and repair projects (API level 36).
+      required:
+        - id
+        - name
+        - category
+        - size_mm
+        - standard
+        - status
+        - status_person
+        - place
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        category:
+          type: string
+        size_mm:
+          type:
+            - number
+            - "null"
+        standard:
+          type: string
+          description: "metric, sae, or empty."
+        status:
+          type: string
+          description: "available, lent, borrowed or missing."
+        status_person:
+          type: string
+        place:
+          $ref: "#/components/schemas/ToolPlace"
+    ToolRepair:
+      type: object
+      description: A repair project that needs a tool (API level 36).
+      required:
+        - id
+        - title
+        - status
+        - vehicle_id
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        status:
+          type: string
+          description: "planned, in_progress, waiting_on_parts or completed."
+        vehicle_id:
+          type: integer
     Attachment:
       type: object
       required:
@@ -11968,6 +13171,7 @@ components:
         - tags
         - symptom
         - title
+        - tools
         - torque_specs
         - total_minutes
         - updated_at
@@ -12039,6 +13243,11 @@ components:
             type: string
         title:
           type: string
+        tools:
+          type: array
+          description: "API level 36. The inventory tools the project needs, in order (set with PUT /repairs/{id}/tools); empty without tools.view."
+          items:
+            $ref: "#/components/schemas/ToolSummary"
         torque_specs:
           type: array
           items:

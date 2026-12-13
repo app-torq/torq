@@ -329,6 +329,7 @@ var accessRoutes = []accessRoute{
 	{pattern: "POST /repairs/{id}/status", path: id("/repairs/", repairOf, "/status"), body: func(garageFixture) any { return map[string]any{"status": "in_progress"} }},
 	{pattern: "POST /repairs/{id}/parts", path: id("/repairs/", repairOf, "/parts"), body: func(garageFixture) any { return map[string]any{"name": "Pads"} }},
 	{pattern: "PUT /repairs/{id}/parts/order", path: id("/repairs/", repairOf, "/parts/order"), body: func(f garageFixture) any { return map[string]any{"ids": []int64{f.part}} }},
+	{pattern: "PUT /repairs/{id}/tools", path: id("/repairs/", repairOf, "/tools"), body: func(garageFixture) any { return map[string]any{"tool_ids": []int64{}} }},
 	{pattern: "POST /repairs/{id}/work-log", path: id("/repairs/", repairOf, "/work-log"), body: func(garageFixture) any {
 		return map[string]any{"logged_on": "2026-10-02", "note": "Replaced seal"}
 	}},
@@ -340,6 +341,14 @@ var accessRoutes = []accessRoute{
 	{pattern: "POST /repair-priorities"}, {pattern: "PUT /repair-priorities/order"}, {pattern: "PATCH /repair-priorities/{id}"},
 	{pattern: "DELETE /repair-priorities/{id}"},
 	{pattern: "GET /repair-tags", path: fixed("/repair-tags"), list: true},
+	// Tool inventory (#185): garage-wide, no vehicle data.
+	{pattern: "GET /tool-storage"}, {pattern: "GET /tool-categories"}, {pattern: "GET /tools"}, {pattern: "GET /tools/{id}"},
+	{pattern: "GET /tool-locations/{id}"}, {pattern: "GET /tool-units/{id}"}, {pattern: "GET /tool-compartments/{id}"},
+	{pattern: "POST /tool-locations"}, {pattern: "PUT /tool-locations/order"}, {pattern: "PATCH /tool-locations/{id}"},
+	{pattern: "DELETE /tool-locations/{id}"}, {pattern: "PUT /tool-locations/{id}/units/order"},
+	{pattern: "POST /tool-units"}, {pattern: "PATCH /tool-units/{id}"}, {pattern: "DELETE /tool-units/{id}"},
+	{pattern: "POST /tool-compartments"}, {pattern: "PATCH /tool-compartments/{id}"}, {pattern: "DELETE /tool-compartments/{id}"},
+	{pattern: "POST /tools"}, {pattern: "PUT /tools/{id}"}, {pattern: "DELETE /tools/{id}"},
 	{pattern: "PATCH /repair-tags/{id}"}, {pattern: "DELETE /repair-tags/{id}"},
 	{pattern: "POST /service-logs/{id}/attachments", path: id("/service-logs/", logOf, "/attachments")},
 	{pattern: "POST /repairs/{id}/attachments", path: id("/repairs/", repairOf, "/attachments")},

@@ -75,6 +75,15 @@ export const queryKeys = {
   webdavCredentials: ['webdav', 'me'] as const,
   /** path: the folder relative to the account's root, '' for the root. */
   webdavFiles: (path: string) => ['webdav', 'files', path] as const,
+  /** Prefix of every tool inventory query: an inventory write refreshes all of them. */
+  tools: ['tools'] as const,
+  toolStorage: ['tools', 'storage'] as const,
+  toolLocation: (id: number) => ['tools', 'location', id] as const,
+  toolUnit: (id: number) => ['tools', 'unit', id] as const,
+  toolCompartment: (id: number) => ['tools', 'compartment', id] as const,
+  toolList: (params: { q?: string | undefined; status?: string | undefined; stored?: string | undefined }) => ['tools', 'list', params] as const,
+  tool: (id: number) => ['tools', 'detail', id] as const,
+  toolCategories: ['tools', 'categories'] as const,
   /** Prefix of every garage search query. */
   searchAll: ['search'] as const,
   search: (params: { q: string; vehicle_id?: number | undefined; kinds?: string | undefined; limit?: number | undefined }) => ['search', params] as const,

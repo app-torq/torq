@@ -76,7 +76,7 @@ func TestChangeNeedsView(t *testing.T) {
 	if !a.CanOn(PermRepairsWrite, 1) {
 		t.Error("can't change projects it sees")
 	}
-	if len(ViewPermissions()) != 12 {
+	if len(ViewPermissions()) != 13 {
 		t.Errorf("view permissions %v", ViewPermissions())
 	}
 }

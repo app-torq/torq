@@ -1,0 +1,171 @@
+{
+  "title": "Tools",
+  "intro": "Where each tool lives: locations, toolboxes and drawers.",
+  "breadcrumb": "Breadcrumb",
+  "notStored": "Not stored",
+  "notStoredIntro": "Tools without a place in a location, unit or compartment.",
+  "notStoredCount_one": "{{count}} tool not stored",
+  "notStoredCount_other": "{{count}} tools not stored",
+  "toolCount_one": "{{count}} tool",
+  "toolCount_other": "{{count}} tools",
+  "unitCount_one": "{{count}} unit",
+  "unitCount_other": "{{count}} units",
+  "compartmentCount_one": "{{count}} compartment",
+  "compartmentCount_other": "{{count}} compartments",
+  "layout": "{{columns}} × {{rows}}",
+  "empty": "No tools or storage yet. Start with a location such as your garage.",
+  "emptyReadOnly": "The tool inventory is empty.",
+  "noTools": "No tools here yet.",
+  "noUnits": "No units in this location yet.",
+  "notFound": {
+    "title": "This storage no longer exists",
+    "body": "It may have been deleted. Its tools are kept as “Not stored”.",
+    "toolTitle": "This tool no longer exists",
+    "back": "Go to Tools"
+  },
+  "search": {
+    "label": "Search tools",
+    "placeholder": "Search by name, category, brand, size…",
+    "clear": "Clear search",
+    "none": "No tools match.",
+    "results_one": "{{count}} tool",
+    "results_other": "{{count}} tools"
+  },
+  "filter": {
+    "label": "Filter by status",
+    "all": "All",
+    "lent": "Lent",
+    "borrowed": "Borrowed",
+    "missing": "Missing"
+  },
+  "actions": {
+    "addLocation": "Add location",
+    "addUnit": "Add unit",
+    "addCompartment": "Add compartment",
+    "addTool": "Add tool",
+    "addToolHere": "Add tool here",
+    "editLocation": "Edit location",
+    "editUnit": "Edit unit",
+    "editCompartment": "Edit compartment",
+    "editTool": "Edit tool",
+    "moveUp": "Move {{name}} up",
+    "moveDown": "Move {{name}} down",
+    "addCompartmentAt": "Add compartment at column {{col}}, row {{row}}",
+    "printLabel": "Print label",
+    "printLabels": "Print labels"
+  },
+  "delete": {
+    "location": "Delete location?",
+    "unit": "Delete unit?",
+    "compartment": "Delete compartment?",
+    "tool": "Delete tool?",
+    "locationBody": "“{{name}}” and every unit and compartment in it will be deleted.",
+    "unitBody": "“{{name}}” and its compartments will be deleted.",
+    "compartmentBody": "“{{name}}” will be deleted.",
+    "keptTools_one": "{{count}} tool inside will be kept as Not stored.",
+    "keptTools_other": "{{count}} tools inside will be kept as Not stored.",
+    "toolBody": "“{{name}}” will be deleted and removed from any repair project that needs it."
+  },
+  "unitKinds": {
+    "toolbox": "Toolbox",
+    "cabinet": "Cabinet",
+    "shelving": "Shelving",
+    "wall": "Wall / pegboard",
+    "other": "Other"
+  },
+  "compartmentKinds": {
+    "drawer": "Drawer",
+    "shelf": "Shelf",
+    "bin": "Bin",
+    "other": "Other"
+  },
+  "powerSources": {
+    "none": "None",
+    "manual": "Manual",
+    "battery": "Battery",
+    "corded": "Corded",
+    "air": "Air",
+    "hydraulic": "Hydraulic"
+  },
+  "standards": {
+    "none": "None",
+    "metric": "Metric",
+    "sae": "SAE (inch)"
+  },
+  "statuses": {
+    "available": "Available",
+    "lent": "Lent",
+    "borrowed": "Borrowed",
+    "missing": "Missing"
+  },
+  "status": {
+    "lentTo": "Lent to {{person}}",
+    "borrowedFrom": "Borrowed from {{person}}",
+    "since": "since {{date}}"
+  },
+  "fields": {
+    "name": "Name",
+    "notes": "Notes",
+    "kind": "Kind",
+    "columns": "Columns",
+    "rows": "Rows",
+    "layoutHint": "The unit's grid, 1 to 50 cells each way.",
+    "location": "Location",
+    "unit": "Unit",
+    "compartment": "Compartment",
+    "column": "Column",
+    "row": "Row",
+    "width": "Width (cells)",
+    "height": "Height (cells)",
+    "positionHint": "Columns count from the left, rows from the top.",
+    "category": "Category",
+    "powerSource": "Power source",
+    "standard": "Standard",
+    "size": "Size",
+    "sizeUnit": "Size unit",
+    "sizeHint": "Inches also as fractions, e.g. 3/8 or 1 1/4.",
+    "brand": "Brand",
+    "modelNumber": "Model number",
+    "voltage": "Voltage",
+    "material": "Material",
+    "place": "Place",
+    "status": "Status",
+    "statusPerson": "Person",
+    "statusDate": "Date",
+    "chooseUnit": "Choose a unit",
+    "onUnit": "On the unit itself",
+    "notStored": "Not stored"
+  },
+  "units": {
+    "volt": "V"
+  },
+  "sections": {
+    "details": "Details",
+    "grid": "Layout",
+    "onUnit": "Tools on the unit",
+    "tools": "Tools",
+    "repairs": "Repair projects"
+  },
+  "repairsIntro": "Projects that need this tool.",
+  "labels": {
+    "titleOne": "Print label",
+    "titleSheet": "Print labels",
+    "back": "Back",
+    "print": "Print",
+    "size": "Label size",
+    "sizes": {
+      "small": "Small (2.5 cm)",
+      "medium": "Medium (4 cm)",
+      "large": "Large (7 cm)"
+    },
+    "paper": "Paper",
+    "papers": {
+      "a4": "A4",
+      "letter": "Letter"
+    },
+    "include": "Labels to print",
+    "none": "No labels selected.",
+    "sheet": "Labels",
+    "qr": "QR code for {{name}}"
+  }
+}

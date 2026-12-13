@@ -185,5 +185,14 @@
     "noteHidden": "Notiz durch deine Rolle ausgeblendet.",
     "entryCount_one": "{{count}} Eintrag",
     "entryCount_other": "{{count}} Einträge"
+  },
+  "inventoryTools": {
+    "title": "Aus deinem Werkzeugbestand",
+    "add": "Aus dem Bestand hinzufügen",
+    "addTool": "{{name}} hinzufügen",
+    "searchPlaceholder": "Nach Name oder Größe suchen",
+    "noMatches": "Keine passenden Werkzeuge.",
+    "remove": "{{name}} entfernen",
+    "owned": "Hast du schon"
   }
 }

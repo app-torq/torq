@@ -170,6 +170,8 @@ func (s *Server) routes() {
 	s.route("POST /repairs/{id}/status", onVehicle(auth.PermRepairsWrite).seeing(auth.PermRepairsView), s.setRepairStatus)
 	s.route("POST /repairs/{id}/parts", onVehicle(auth.PermRepairsWrite).seeing(auth.PermRepairsView), s.createPart)
 	s.route("PUT /repairs/{id}/parts/order", onVehicle(auth.PermRepairsWrite).seeing(auth.PermRepairsView), s.reorderParts)
+	// Inventory tools the project needs (#185); also needs tools.view (see putRepairTools).
+	s.route("PUT /repairs/{id}/tools", onVehicle(auth.PermRepairsWrite).seeing(auth.PermRepairsView), s.putRepairTools)
 	s.route("POST /repairs/{id}/work-log", onVehicle(auth.PermRepairsWrite).seeing(auth.PermRepairsView), s.createWorkLogEntry)
 	s.route("PATCH /repair-parts/{id}", onVehicle(auth.PermRepairsWrite).seeing(auth.PermRepairsView), s.updatePart)
 	s.route("PATCH /repair-work-log/{id}", onVehicle(auth.PermRepairsWrite).seeing(auth.PermRepairsView), s.updateWorkLogEntry)
@@ -214,6 +216,29 @@ func (s *Server) routes() {
 	s.route("PUT /fill-ups/{id}", onVehicle(auth.PermFuelWrite).seeing(auth.PermFuelView), s.replaceFillUp)
 	s.route("DELETE /fill-ups/{id}", onVehicle(auth.PermFuelDelete).seeing(auth.PermFuelView), s.deleteFillUp)
 	s.route("PUT /vehicles/{id}/fuel-logging", onVehicle(auth.PermFuelLoggingManage), s.setFuelLogging)
+
+	// Tool inventory (#185): garage-wide, not per vehicle.
+	s.route("GET /tool-storage", member.seeing(auth.PermToolsView), s.getToolStorage)
+	s.route("POST /tool-locations", garage(auth.PermToolsWrite).seeing(auth.PermToolsView), s.createToolLocation)
+	s.route("PUT /tool-locations/order", garage(auth.PermToolsWrite).seeing(auth.PermToolsView), s.reorderToolLocations)
+	s.route("GET /tool-locations/{id}", member.seeing(auth.PermToolsView), s.getToolLocation)
+	s.route("PATCH /tool-locations/{id}", garage(auth.PermToolsWrite).seeing(auth.PermToolsView), s.updateToolLocation)
+	s.route("DELETE /tool-locations/{id}", garage(auth.PermToolsDelete).seeing(auth.PermToolsView), s.deleteToolLocation)
+	s.route("PUT /tool-locations/{id}/units/order", garage(auth.PermToolsWrite).seeing(auth.PermToolsView), s.reorderToolUnits)
+	s.route("POST /tool-units", garage(auth.PermToolsWrite).seeing(auth.PermToolsView), s.createToolUnit)
+	s.route("GET /tool-units/{id}", member.seeing(auth.PermToolsView), s.getToolUnit)
+	s.route("PATCH /tool-units/{id}", garage(auth.PermToolsWrite).seeing(auth.PermToolsView), s.updateToolUnit)
+	s.route("DELETE /tool-units/{id}", garage(auth.PermToolsDelete).seeing(auth.PermToolsView), s.deleteToolUnit)
+	s.route("POST /tool-compartments", garage(auth.PermToolsWrite).seeing(auth.PermToolsView), s.createToolCompartment)
+	s.route("GET /tool-compartments/{id}", member.seeing(auth.PermToolsView), s.getToolCompartment)
+	s.route("PATCH /tool-compartments/{id}", garage(auth.PermToolsWrite).seeing(auth.PermToolsView), s.updateToolCompartment)
+	s.route("DELETE /tool-compartments/{id}", garage(auth.PermToolsDelete).seeing(auth.PermToolsView), s.deleteToolCompartment)
+	s.route("GET /tools", member.seeing(auth.PermToolsView), s.listTools)
+	s.route("POST /tools", garage(auth.PermToolsWrite).seeing(auth.PermToolsView), s.createTool)
+	s.route("GET /tools/{id}", member.seeing(auth.PermToolsView), s.getTool)
+	s.route("PUT /tools/{id}", garage(auth.PermToolsWrite).seeing(auth.PermToolsView), s.replaceTool)
+	s.route("DELETE /tools/{id}", garage(auth.PermToolsDelete).seeing(auth.PermToolsView), s.deleteTool)
+	s.route("GET /tool-categories", member.seeing(auth.PermToolsView), s.listToolCategories)
 
 	// Attachments
 	s.route("POST /service-logs/{id}/attachments", onVehicle(auth.PermServiceLogsWrite).seeing(auth.PermServiceLogsView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{ServiceLogID: id} })))

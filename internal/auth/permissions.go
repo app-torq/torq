@@ -42,6 +42,9 @@ const (
 	PermRepairListsManage  Permission = "repair_lists.manage"
 	// PermLibraryManage changes the library's documents for all vehicles.
 	PermLibraryManage Permission = "library.manage"
+	// The garage's tool inventory (#185).
+	PermToolsWrite    Permission = "tools.write"
+	PermToolsDelete   Permission = "tools.delete"
 	PermCatalogUpdate Permission = "catalog.update"
 
 	// What a role sees within the vehicles it sees (#49). Administrators
@@ -56,6 +59,7 @@ const (
 	PermReportsView     Permission = "reports.view"
 	PermAttachmentsView Permission = "attachments.view"
 	PermLibraryView     Permission = "library.view"
+	PermToolsView       Permission = "tools.view"
 	PermNotesView       Permission = "notes.view"
 	PermVehicleIDsView  Permission = "vehicle_ids.view"
 )
@@ -102,6 +106,8 @@ var Permissions = []PermissionInfo{
 	{PermCategoriesManage, ScopeGarage},
 	{PermRepairListsManage, ScopeGarage},
 	{PermLibraryManage, ScopeGarage},
+	{PermToolsWrite, ScopeGarage},
+	{PermToolsDelete, ScopeGarage},
 	{PermCatalogUpdate, ScopeGarage},
 	{PermCostsView, ScopeView},
 	{PermServiceLogsView, ScopeView},
@@ -113,6 +119,7 @@ var Permissions = []PermissionInfo{
 	{PermReportsView, ScopeView},
 	{PermAttachmentsView, ScopeView},
 	{PermLibraryView, ScopeView},
+	{PermToolsView, ScopeView},
 	{PermNotesView, ScopeView},
 	{PermVehicleIDsView, ScopeView},
 }
@@ -133,6 +140,8 @@ var needsView = map[Permission]Permission{
 	PermFuelDelete:        PermFuelView,
 	PermLibraryWrite:      PermLibraryView,
 	PermLibraryDelete:     PermLibraryView,
+	PermToolsWrite:        PermToolsView,
+	PermToolsDelete:       PermToolsView,
 }
 
 // ViewPermissions returns the "see" permissions; new roles start with them.

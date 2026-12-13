@@ -6,6 +6,7 @@
     "repairs": "Self-Repair Projects",
     "accessories": "Accessories",
     "library": "Library",
+    "tools": "Tools",
     "reminders": "Reminders",
     "reports": "Reports",
     "settings": "Settings",
@@ -72,7 +73,10 @@
     "ps": "PS",
     "hp": "hp",
     "mm": "mm",
+    "cm": "cm",
+    "m": "m",
     "in": "in",
+    "ft": "ft",
     "l_per_100km": "L/100 km",
     "km_per_l": "km/L",
     "mpg": "mpg"

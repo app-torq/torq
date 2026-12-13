@@ -185,5 +185,14 @@
     "noteHidden": "Note hidden by your role.",
     "entryCount_one": "{{count}} entry",
     "entryCount_other": "{{count}} entries"
+  },
+  "inventoryTools": {
+    "title": "From your tool inventory",
+    "add": "Add from inventory",
+    "addTool": "Add {{name}}",
+    "searchPlaceholder": "Search by name or size",
+    "noMatches": "No matching tools.",
+    "remove": "Remove {{name}}",
+    "owned": "You already own this"
   }
 }

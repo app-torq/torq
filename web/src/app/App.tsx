@@ -42,6 +42,12 @@ import { AccountLinkPage, isAccountLinkPath } from '../features/auth/AccountLink
 import { SearchPage } from '../features/search/SearchPage'
 import { ImportPage } from '../features/importer/ImportPage'
 import { Loading } from '../components/ui'
+import { ToolsPage } from '../features/tools/ToolsPage'
+import { LocationPage as ToolLocationPage } from '../features/tools/LocationPage'
+import { UnitPage as ToolUnitPage } from '../features/tools/UnitPage'
+import { CompartmentPage as ToolCompartmentPage } from '../features/tools/CompartmentPage'
+import { ToolDetailPage } from '../features/tools/ToolDetailPage'
+import { LabelPrintPage as ToolLabelPrintPage } from '../features/tools/LabelPrintPage'
 
 // The library loads on first use; the viewer brings pdf.js, which loads only when a document is opened.
 const LibraryPage = lazy(() => import('../features/library/LibraryPage').then((m) => ({ default: m.LibraryPage })))
@@ -54,9 +60,10 @@ const queryClient = new QueryClient({
 })
 
 const router = createBrowserRouter([
-  // The printable history and QR label render without the app chrome.
+  // The printable history and QR labels render without the app chrome.
   { path: '/vehicles/:id/history/print', element: <HistoryPrintPage /> },
   { path: '/vehicles/:id/qr/print', element: <VehicleQrPrintPage /> },
+  { path: '/tools/labels', element: <RequirePermission permission="tools.view"><ToolLabelPrintPage /></RequirePermission> },
   {
     path: '/',
     element: <Layout />,
@@ -83,6 +90,11 @@ const router = createBrowserRouter([
       { path: 'reports', element: <RequirePermission permission="reports.view"><RequirePermission permission="costs.view"><ReportsPage /></RequirePermission></RequirePermission> },
       { path: 'library', element: <RequirePermission permission="library.view"><Suspense fallback={<Loading />}><LibraryPage /></Suspense></RequirePermission> },
       { path: 'library/:id', element: <RequirePermission permission="library.view"><Suspense fallback={<Loading />}><DocumentViewer /></Suspense></RequirePermission> },
+      { path: 'tools', element: <RequirePermission permission="tools.view"><ToolsPage /></RequirePermission> },
+      { path: 'tools/locations/:id', element: <RequirePermission permission="tools.view"><ToolLocationPage /></RequirePermission> },
+      { path: 'tools/units/:id', element: <RequirePermission permission="tools.view"><ToolUnitPage /></RequirePermission> },
+      { path: 'tools/compartments/:id', element: <RequirePermission permission="tools.view"><ToolCompartmentPage /></RequirePermission> },
+      { path: 'tools/items/:id', element: <RequirePermission permission="tools.view"><ToolDetailPage /></RequirePermission> },
       { path: 'search', element: <SearchPage /> },
       {
         path: 'settings',

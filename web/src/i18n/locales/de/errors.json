@@ -80,7 +80,8 @@
     "duplicate": "Doppelter Eintrag.",
     "header_value": "Header-Werte dürfen keine Zeilenumbrüche enthalten.",
     "email": "Gib eine E-Mail-Adresse wie name@example.com ein (ohne Namen, ohne Sonderzeichen).",
-    "requires_tls": "Eine Anmeldung braucht SSL/TLS oder STARTTLS."
+    "requires_tls": "Eine Anmeldung braucht SSL/TLS oder STARTTLS.",
+    "out_of_bounds": "Liegt außerhalb des Rasters der Einheit."
   },
   "vehicle": {
     "confirm_name_mismatch": "Der Name stimmt nicht überein.",
@@ -225,6 +226,10 @@
   },
   "fuel": {
     "logging_off": "Die Kraftstofferfassung ist für dieses Fahrzeug ausgeschaltet. Schalte sie unter „Fahrzeug bearbeiten“ ein, um Tankvorgänge zu ändern."
+  },
+  "tools": {
+    "cells_taken": "Diese Felder belegt schon ein anderes Fach.",
+    "layout_too_small": "Einige Fächer passen dann nicht mehr: {{compartments}}. Verschiebe sie oder ändere zuerst ihre Größe."
   },
   "library": {
     "not_pdf": "Zur Bibliothek können nur PDF-Dateien hinzugefügt werden.",

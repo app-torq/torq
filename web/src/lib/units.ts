@@ -21,7 +21,7 @@ export const FUEL_ECONOMY_UNITS: readonly FuelEconomyUnit[] = ['l_per_100km', 'k
 export type FuelVolumeUnit = 'l' | 'gal'
 
 /** Keys under common:units. */
-export type UnitKey = 'km' | 'mi' | 'l' | 'ml' | 'qt' | 'gal' | 'fl_oz' | 'nm' | 'lbft' | 'bar' | 'psi' | 'kpa' | 'cc' | 'ci' | 'kw' | 'ps' | 'hp' | 'h' | 'min' | 'mm' | 'in' | 'l_per_100km' | 'km_per_l' | 'mpg'
+export type UnitKey = 'km' | 'mi' | 'l' | 'ml' | 'qt' | 'gal' | 'fl_oz' | 'nm' | 'lbft' | 'bar' | 'psi' | 'kpa' | 'cc' | 'ci' | 'kw' | 'ps' | 'hp' | 'h' | 'min' | 'mm' | 'cm' | 'm' | 'in' | 'ft' | 'l_per_100km' | 'km_per_l' | 'mpg'
 
 /** A display unit: how many stored metric units one of it is, and its decimals. */
 export interface UnitSpec {
@@ -161,6 +161,119 @@ export function fromMetric(value: number, spec: UnitSpec): number {
 export function toMetric(value: number, spec: UnitSpec, integer: boolean): number {
   const v = value * spec.factor
   return integer ? Math.round(v) : Math.round(v * 10_000) / 10_000
+}
+
+// --- Tool sizes (#185) ---
+
+/**
+ * Units a tool size is typed in. Sizes are stored in mm and shown in the
+ * tool's own standard: an SAE socket is a 3/8″ socket whatever the user's
+ * preferences say.
+ */
+export type ToolSizeUnit = 'mm' | 'cm' | 'm' | 'in' | 'ft'
+
+/** mm per unit. */
+export const TOOL_SIZE_FACTOR: Record<ToolSizeUnit, number> = { mm: 1, cm: 10, m: 1000, in: 25.4, ft: 304.8 }
+
+/** The units offered for a standard: inch and feet for SAE, metric otherwise. */
+export function toolSizeUnits(standard: string): ToolSizeUnit[] {
+  return standard === 'sae' ? ['in', 'ft'] : ['mm', 'cm', 'm']
+}
+
+/** How close a size must be to a 1/64″ step (or whole feet) to show as one, in mm. */
+const FRACTION_TOLERANCE_MM = 0.01
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b)
+}
+
+/** A size in mm as whole feet, or null when it isn't a whole number of feet. */
+function wholeFeet(sizeMm: number): number | null {
+  const ft = Math.round(sizeMm / TOOL_SIZE_FACTOR.ft)
+  return ft >= 1 && Math.abs(ft * TOOL_SIZE_FACTOR.ft - sizeMm) <= FRACTION_TOLERANCE_MM ? ft : null
+}
+
+/** A size in mm as reduced inch fraction parts, or null when it isn't near a 1/64″ step. */
+function inchFraction(sizeMm: number): { whole: number; num: number; den: number } | null {
+  const n64 = Math.round((sizeMm / TOOL_SIZE_FACTOR.in) * 64)
+  if (n64 <= 0 || Math.abs((n64 / 64) * TOOL_SIZE_FACTOR.in - sizeMm) > FRACTION_TOLERANCE_MM) return null
+  const whole = Math.floor(n64 / 64)
+  const rem = n64 % 64
+  if (rem === 0) return { whole, num: 0, den: 1 }
+  const g = gcd(rem, 64)
+  return { whole, num: rem / g, den: 64 / g }
+}
+
+function fractionText(f: { whole: number; num: number; den: number }, whole: (n: number) => string): string {
+  if (f.num === 0) return whole(f.whole)
+  const frac = `${String(f.num)}/${String(f.den)}`
+  return f.whole === 0 ? frac : `${whole(f.whole)} ${frac}`
+}
+
+/** What formatToolSize needs from a Formatter, plus the unit labels (common:units). */
+export interface ToolSizeFormat {
+  number: (n: number, opts?: { decimals?: number; maxDecimals?: number }) => string
+  unit: (u: UnitKey) => string
+}
+
+/**
+ * A tool size in mm as shown in its standard: SAE as the nearest 1/64″
+ * fraction ("3/8″", "1 1/4″") when within 0.01 mm, otherwise decimal inches,
+ * and whole feet from 1 ft ("2 ft"); metric or no standard in mm below
+ * 1000 mm ("10 mm", "12.5 mm") and m from there.
+ */
+export function formatToolSize(sizeMm: number, standard: string, fmt: ToolSizeFormat): string {
+  if (standard === 'sae') {
+    const ft = wholeFeet(sizeMm)
+    if (ft !== null) return `${fmt.number(ft)} ${fmt.unit('ft')}`
+    const f = inchFraction(sizeMm)
+    if (f !== null) return `${fractionText(f, (n) => fmt.number(n))}″`
+    return `${fmt.number(sizeMm / TOOL_SIZE_FACTOR.in, { decimals: 2 })}″`
+  }
+  if (sizeMm >= 1000) return `${fmt.number(sizeMm / 1000, { maxDecimals: 3 })} ${fmt.unit('m')}`
+  return `${fmt.number(sizeMm, { maxDecimals: 2 })} ${fmt.unit('mm')}`
+}
+
+/** The unit a stored size is edited in: the one formatToolSize shows it in. */
+export function toolSizeUnitFor(sizeMm: number | null, standard: string): ToolSizeUnit {
+  if (standard === 'sae') return sizeMm !== null && wholeFeet(sizeMm) !== null ? 'ft' : 'in'
+  return sizeMm !== null && sizeMm >= 1000 ? 'm' : 'mm'
+}
+
+/** Input text for a size in mm in unit: inches as a fraction when the size is one ("3/8", "1 1/4"). */
+export function toolSizeInput(sizeMm: number | null, unit: ToolSizeUnit, decimalSeparator: '.' | ',' = '.'): string {
+  if (sizeMm === null) return ''
+  if (unit === 'in') {
+    const f = inchFraction(sizeMm)
+    if (f !== null) return fractionText(f, String)
+  }
+  const s = String(Number((sizeMm / TOOL_SIZE_FACTOR[unit]).toFixed(4)))
+  return decimalSeparator === ',' ? s.replace('.', ',') : s
+}
+
+/**
+ * Parses a typed size in unit into mm (four decimals): null for empty text,
+ * undefined when it doesn't parse or isn't positive. Accepts "." or "," as
+ * the decimal separator (sizes need no grouping), and for inches fractions
+ * like "3/8", "1 1/4" or "1-1/4" and a trailing ″ or ".
+ */
+export function parseToolSize(text: string, unit: ToolSizeUnit): number | null | undefined {
+  let s = text.trim()
+  if (s === '') return null
+  if (unit === 'in') s = s.replace(/\s*(″|"|in)$/i, '')
+  let value: number | undefined
+  const fraction = unit === 'in' ? /^(?:(\d+)(?:\s+|-))?(\d+)\/(\d+)$/.exec(s) : null
+  if (fraction) {
+    const den = Number(fraction[3])
+    if (den === 0) return undefined
+    value = Number(fraction[1] ?? 0) + Number(fraction[2]) / den
+  } else {
+    const normalized = s.replace(',', '.')
+    if (!/^\d+(\.\d+)?$|^\.\d+$/.test(normalized)) return undefined
+    value = Number(normalized)
+  }
+  if (!(value > 0) || !Number.isFinite(value)) return undefined
+  return Math.round(value * TOOL_SIZE_FACTOR[unit] * 10_000) / 10_000
 }
 
 /** Unit choices of the presets offered in the preferences and at setup. */

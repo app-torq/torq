@@ -29,6 +29,7 @@ import { TagInput } from './TagInput'
 import { TagList } from './tags'
 import { PartsTable } from './PartsTable'
 import { WorkLogSection } from './WorkLogSection'
+import { InventoryTools } from './InventoryTools'
 import { BackLink } from '../../components/BackLink'
 import { canOn, useCan } from '../../lib/permissions'
 import { entryReading } from '../vehicles/readings'
@@ -166,6 +167,7 @@ export function RepairDetailPage() {
                 ))}
               </div>
             </div>
+            <InventoryTools repair={r} canEdit={canEdit} />
           </div>
         </Card>
       </div>

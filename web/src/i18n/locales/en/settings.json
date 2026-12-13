@@ -446,6 +446,8 @@
       "categories.manage": "Manage service categories",
       "repair_lists.manage": "Manage project priorities and tags",
       "library.manage": "Manage library documents for all vehicles",
+      "tools.write": "Add and edit tools and their storage",
+      "tools.delete": "Delete tools and storage",
       "catalog.update": "Update the vehicle catalog online",
       "service_logs.view": "See the Service Logbook",
       "repairs.view": "See self-repair projects",
@@ -458,6 +460,7 @@
       "notes.view": "See notes",
       "attachments.view": "See attachments",
       "library.view": "See the library",
+      "tools.view": "See the tool inventory",
       "vehicle_ids.view": "See VIN and license plate"
     },
     "needsView": "Needs “{{permission}}”",

@@ -35,6 +35,7 @@ export const namespaces = [
   'search',
   'importer',
   'library',
+  'tools',
 ] as const
 
 void i18n.use(initReactI18next).init({

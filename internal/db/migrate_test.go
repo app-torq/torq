@@ -660,8 +660,9 @@ func TestRolesMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 13 from this migration plus accessories.write/.delete (00026), tyres.write/.delete (00040)
-	// library.write/.delete/.manage (00046) and fuel.write/.delete, fuel_logging.manage (00048).
-	if member != 23 || viewer != 0 || admin != 0 || access != 0 {
+	// library.write/.delete/.manage (00046), fuel.write/.delete, fuel_logging.manage (00048)
+	// and tools.write/.delete (00049).
+	if member != 25 || viewer != 0 || admin != 0 || access != 0 {
 		t.Fatalf("permissions: member %d, viewer %d, admin %d; access rows %d", member, viewer, admin, access)
 	}
 
@@ -803,8 +804,8 @@ func TestViewPermissionsMigration(t *testing.T) {
 	}
 	defer rows.Close()
 	// Eight from this migration plus accessories.view (00026), tyres.view (00040), library.view (00046)
-	// and fuel.view (00048).
-	want := map[string]int{"admin": 0, "member": 12, "viewer": 12, "Customer": 12}
+	// and fuel.view (00048); members (from repairs.write) and the Viewer got tools.view (00049).
+	want := map[string]int{"admin": 0, "member": 13, "viewer": 13, "Customer": 12}
 	for rows.Next() {
 		var name string
 		var n int
@@ -2269,5 +2270,141 @@ func TestFuelLoggingMigration(t *testing.T) {
 	var left int
 	if err := d.Reader.QueryRowContext(ctx, `SELECT count(*) FROM fuel_fill_ups`).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("fill-ups survived their vehicle: %d %v", left, err)
+	}
+}
+
+// TestToolInventoryMigration covers migration 00049 (#185): roles get the
+// tool permissions from their repair permissions; the inventory tables check
+// their values, keep tools when their place is deleted and drop repair links
+// with either side.
+func TestToolInventoryMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 48); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) error {
+		_, err := d.Writer.ExecContext(ctx, q)
+		return err
+	}
+	for _, stmt := range []string{
+		`INSERT INTO roles (id, custom_name, all_vehicles, created_at, updated_at) VALUES (10, 'Writer', 0, 'x', 'x')`,
+		`INSERT INTO role_permissions (role_id, permission) VALUES (10, 'repairs.view'), (10, 'repairs.write')`,
+		`INSERT INTO roles (id, custom_name, all_vehicles, created_at, updated_at) VALUES (11, 'Cleaner', 0, 'x', 'x')`,
+		`INSERT INTO role_permissions (role_id, permission) VALUES (11, 'repairs.delete')`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	perms := func(role string) string {
+		var out string
+		if err := d.Reader.QueryRowContext(ctx, `SELECT COALESCE(group_concat(permission, ','), '') FROM (
+			SELECT permission FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
+			WHERE COALESCE(r.builtin_key, r.custom_name) = ? AND permission LIKE 'tools.%' ORDER BY permission)`, role).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for role, want := range map[string]string{
+		"admin":   "",
+		"member":  "tools.delete,tools.view,tools.write",
+		"viewer":  "tools.view",
+		"Writer":  "tools.view,tools.write",
+		"Cleaner": "tools.delete",
+	} {
+		if got := perms(role); got != want {
+			t.Errorf("%s: %q, want %q", role, got, want)
+		}
+	}
+
+	for _, stmt := range []string{
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (1, 'VW', 'Golf', 1000, 'x', 'x')`,
+		`INSERT INTO repair_logs (id, vehicle_id, title, created_at, updated_at) VALUES (8, 1, 'Clutch', 'x', 'x')`,
+		`INSERT INTO tool_locations (id, name, position, created_at, updated_at) VALUES (1, 'Garage', 1, 'x', 'x')`,
+		`INSERT INTO tool_units (id, location_id, kind, name, columns, rows, position, created_at, updated_at) VALUES (2, 1, 'toolbox', 'Box', 4, 3, 1, 'x', 'x')`,
+		`INSERT INTO tool_compartments (id, unit_id, kind, name, col, row, created_at, updated_at) VALUES (3, 2, 'drawer', 'Top', 0, 0, 'x', 'x')`,
+		`INSERT INTO tools (id, name, compartment_id, created_at, updated_at) VALUES (4, 'Socket', 3, 'x', 'x')`,
+		`INSERT INTO tools (id, name, unit_id, size_mm, voltage_v, created_at, updated_at) VALUES (5, 'Drill', 2, 10, 18, 'x', 'x')`,
+		`INSERT INTO tools (id, name, status, status_person, status_date, created_at, updated_at) VALUES (6, 'Puller', 'lent', 'Anna', '2026-12-01', 'x', 'x')`,
+		`INSERT INTO repair_log_tools (repair_log_id, tool_id, position) VALUES (8, 4, 1), (8, 6, 2)`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	for _, bad := range []string{
+		`INSERT INTO tool_locations (name, position, created_at, updated_at) VALUES (' ', 1, 'x', 'x')`,
+		`INSERT INTO tool_units (location_id, kind, name, columns, rows, position, created_at, updated_at) VALUES (1, 'crate', 'B', 1, 1, 1, 'x', 'x')`,
+		`INSERT INTO tool_units (location_id, kind, name, columns, rows, position, created_at, updated_at) VALUES (1, 'wall', 'B', 0, 1, 1, 'x', 'x')`,
+		`INSERT INTO tool_units (location_id, kind, name, columns, rows, position, created_at, updated_at) VALUES (1, 'wall', 'B', 1, 51, 1, 'x', 'x')`,
+		`INSERT INTO tool_units (location_id, kind, name, columns, rows, position, created_at, updated_at) VALUES (99, 'wall', 'B', 1, 1, 1, 'x', 'x')`,
+		`INSERT INTO tool_compartments (unit_id, kind, name, col, row, created_at, updated_at) VALUES (2, 'tray', 'C', 0, 1, 'x', 'x')`,
+		`INSERT INTO tool_compartments (unit_id, kind, name, col, row, created_at, updated_at) VALUES (2, 'bin', 'C', -1, 1, 'x', 'x')`,
+		`INSERT INTO tool_compartments (unit_id, kind, name, col, row, col_span, created_at, updated_at) VALUES (2, 'bin', 'C', 0, 1, 0, 'x', 'x')`,
+		`INSERT INTO tools (name, unit_id, compartment_id, created_at, updated_at) VALUES ('T', 2, 3, 'x', 'x')`,
+		`INSERT INTO tools (name, size_mm, created_at, updated_at) VALUES ('T', 0, 'x', 'x')`,
+		`INSERT INTO tools (name, size_mm, created_at, updated_at) VALUES ('T', 100001, 'x', 'x')`,
+		`INSERT INTO tools (name, voltage_v, created_at, updated_at) VALUES ('T', 1001, 'x', 'x')`,
+		`INSERT INTO tools (name, power_source, created_at, updated_at) VALUES ('T', 'steam', 'x', 'x')`,
+		`INSERT INTO tools (name, standard, created_at, updated_at) VALUES ('T', 'imperial', 'x', 'x')`,
+		`INSERT INTO tools (name, status, created_at, updated_at) VALUES ('T', 'lent', 'x', 'x')`,
+		`INSERT INTO tools (name, status_person, created_at, updated_at) VALUES ('T', 'Anna', 'x', 'x')`,
+		`INSERT INTO tools (name, status_date, created_at, updated_at) VALUES ('T', '2026-12-01', 'x', 'x')`,
+		`INSERT INTO tools (name, compartment_id, created_at, updated_at) VALUES ('T', 99, 'x', 'x')`,
+		`INSERT INTO repair_log_tools (repair_log_id, tool_id, position) VALUES (8, 4, 3)`,
+	} {
+		if exec(bad) == nil {
+			t.Errorf("accepted invalid change: %s", bad)
+		}
+	}
+
+	// Deleting the location takes units and compartments along and leaves
+	// the tools without a place.
+	if err := exec(`DELETE FROM tool_locations WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(r, '|') FROM (SELECT id || ',' || COALESCE(unit_id, '') || ',' || COALESCE(compartment_id, '') AS r FROM tools ORDER BY id)`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got != "4,,|5,,|6,," {
+		t.Fatalf("tools after location delete: %q", got)
+	}
+	var units, comps int
+	if err := d.Reader.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM tool_units), (SELECT count(*) FROM tool_compartments)`).Scan(&units, &comps); err != nil || units != 0 || comps != 0 {
+		t.Fatalf("units %d, compartments %d survived their location: %v", units, comps, err)
+	}
+
+	// Links go with their tool or their project.
+	if err := exec(`DELETE FROM tools WHERE id = 4`); err != nil {
+		t.Fatal(err)
+	}
+	var links int
+	if err := d.Reader.QueryRowContext(ctx, `SELECT count(*) FROM repair_log_tools`).Scan(&links); err != nil || links != 1 {
+		t.Fatalf("links after tool delete: %d %v", links, err)
+	}
+	if err := exec(`DELETE FROM repair_logs WHERE id = 8`); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Reader.QueryRowContext(ctx, `SELECT count(*) FROM repair_log_tools`).Scan(&links); err != nil || links != 0 {
+		t.Fatalf("links after project delete: %d %v", links, err)
 	}
 }

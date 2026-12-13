@@ -10,12 +10,12 @@ export const vehiclePermissions: Permission[] = [
 ]
 
 /** Garage-wide permissions. */
-export const garagePermissions: Permission[] = ['vehicles.create', 'categories.manage', 'repair_lists.manage', 'library.manage', 'catalog.update']
+export const garagePermissions: Permission[] = ['vehicles.create', 'categories.manage', 'repair_lists.manage', 'library.manage', 'tools.write', 'tools.delete', 'catalog.update']
 
 /** What a role sees; areas first, then fields. */
 export const viewPermissions: Permission[] = [
   'service_logs.view', 'repairs.view', 'accessories.view', 'tyres.view', 'fuel.view', 'reminders.view', 'reports.view',
-  'costs.view', 'notes.view', 'attachments.view', 'library.view', 'vehicle_ids.view',
+  'costs.view', 'notes.view', 'attachments.view', 'library.view', 'tools.view', 'vehicle_ids.view',
 ]
 
 /** The "see" permission a change needs: a role can't change an area it doesn't see. */
@@ -33,6 +33,8 @@ export const needsView: Partial<Record<Permission, Permission>> = {
   'fuel.delete': 'fuel.view',
   'library.write': 'library.view',
   'library.delete': 'library.view',
+  'tools.write': 'tools.view',
+  'tools.delete': 'tools.view',
 }
 
 /** Whether the user holds a permission; administrators hold every one. */

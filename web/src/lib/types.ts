@@ -21,9 +21,9 @@ export type Permission =
   | 'reminders.write' | 'repairs.write' | 'repairs.delete' | 'accessories.write' | 'accessories.delete'
   | 'tyres.write' | 'tyres.delete' | 'fuel.write' | 'fuel.delete' | 'fuel_logging.manage' | 'library.write' | 'library.delete'
   | 'shares.manage' | 'vehicle_access.share' | 'history.export'
-  | 'vehicles.create' | 'categories.manage' | 'repair_lists.manage' | 'library.manage' | 'catalog.update'
+  | 'vehicles.create' | 'categories.manage' | 'repair_lists.manage' | 'library.manage' | 'tools.write' | 'tools.delete' | 'catalog.update'
   | 'costs.view' | 'service_logs.view' | 'repairs.view' | 'accessories.view' | 'tyres.view' | 'fuel.view' | 'reminders.view' | 'reports.view'
-  | 'attachments.view' | 'library.view' | 'notes.view' | 'vehicle_ids.view'
+  | 'attachments.view' | 'library.view' | 'tools.view' | 'notes.view' | 'vehicle_ids.view'
 
 export type RoleBuiltinKey = 'admin' | 'member' | 'viewer'
 
@@ -1039,6 +1039,8 @@ export interface Repair extends RepairSummary {
   parts: RepairPart[]
   work_log: RepairWorkLogEntry[]
   attachments: Attachment[]
+  /** Inventory tools the project needs (API level 36); empty without tools.view. */
+  tools: ToolSummary[]
   created_at: string
 }
 
@@ -1813,4 +1815,158 @@ export interface FillUpSummary {
 export interface FillUpList {
   items: FillUp[]
   summary: FillUpSummary
+}
+
+// --- Tool inventory (API level 36, #185) ---
+
+export type ToolUnitKind = 'toolbox' | 'cabinet' | 'shelving' | 'wall' | 'other'
+export type ToolCompartmentKind = 'drawer' | 'shelf' | 'bin' | 'other'
+/** '' means not set. */
+export type ToolPowerSource = '' | 'manual' | 'battery' | 'corded' | 'air' | 'hydraulic'
+/** The standard a tool's size is shown in; '' shows it metric. */
+export type ToolStandard = '' | 'metric' | 'sae'
+export type ToolStatus = 'available' | 'lent' | 'borrowed' | 'missing'
+
+export interface ToolRef {
+  id: number
+  name: string
+}
+
+export interface ToolUnitRef extends ToolRef {
+  kind: ToolUnitKind
+}
+
+export interface ToolCompartmentRef extends ToolRef {
+  kind: ToolCompartmentKind
+}
+
+/** Where a tool is: all null when it isn't stored; compartment null for a tool stored on a unit. */
+export interface ToolPlace {
+  location: ToolRef | null
+  unit: ToolUnitRef | null
+  compartment: ToolCompartmentRef | null
+}
+
+export interface ToolLocation {
+  id: number
+  name: string
+  notes: string
+  position: number
+  unit_count: number
+  /** The tools stored anywhere in the location. */
+  tool_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface ToolUnit {
+  id: number
+  location_id: number
+  kind: ToolUnitKind
+  name: string
+  notes: string
+  columns: number
+  rows: number
+  position: number
+  compartment_count: number
+  /** The tools on the unit or in its compartments. */
+  tool_count: number
+  created_at: string
+  updated_at: string
+}
+
+/** A rectangle of cells in its unit's grid; col and row are 0-based. */
+export interface ToolCompartment {
+  id: number
+  unit_id: number
+  kind: ToolCompartmentKind
+  name: string
+  notes: string
+  col: number
+  row: number
+  col_span: number
+  row_span: number
+  tool_count: number
+  created_at: string
+  updated_at: string
+}
+
+/** A tool; size in mm and voltage in V. */
+export interface Tool {
+  id: number
+  name: string
+  category: string
+  power_source: ToolPowerSource
+  size_mm: number | null
+  standard: ToolStandard
+  brand: string
+  model_number: string
+  voltage_v: number | null
+  material: string
+  notes: string
+  unit_id: number | null
+  compartment_id: number | null
+  place: ToolPlace
+  status: ToolStatus
+  /** Set for lent and borrowed. */
+  status_person: string
+  status_date: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** A tool in lists of other records (storage pages, repair projects). */
+export type ToolSummary = Pick<Tool, 'id' | 'name' | 'category' | 'size_mm' | 'standard' | 'status' | 'status_person' | 'place'>
+
+/** Body of POST /tools and PUT /tools/{id}: at most one of unit_id and compartment_id. */
+export type ToolInput = Omit<Tool, 'id' | 'place' | 'created_at' | 'updated_at'>
+
+export interface ToolUnitWithCompartments extends ToolUnit {
+  compartments: ToolCompartment[]
+}
+
+export interface ToolLocationTree extends ToolLocation {
+  units: ToolUnitWithCompartments[]
+}
+
+/** GET /tool-storage. */
+export interface ToolStorage {
+  locations: ToolLocationTree[]
+  unstored_count: number
+}
+
+/** GET /tool-locations/{id}. */
+export interface ToolLocationDetail {
+  location: ToolLocation
+  units: ToolUnit[]
+}
+
+/** GET /tool-units/{id}: tools are those stored on the unit itself. */
+export interface ToolUnitDetail {
+  unit: ToolUnit
+  location: ToolRef
+  compartments: ToolCompartment[]
+  tools: ToolSummary[]
+}
+
+/** GET /tool-compartments/{id}. */
+export interface ToolCompartmentDetail {
+  compartment: ToolCompartment
+  location: ToolRef
+  unit: ToolUnitRef
+  tools: ToolSummary[]
+}
+
+/** A repair project that needs a tool. */
+export interface ToolRepair {
+  id: number
+  title: string
+  status: RepairStatus
+  vehicle_id: number
+}
+
+/** GET /tools/{id}: repairs are those the user may see. */
+export interface ToolDetail {
+  tool: Tool
+  repairs: ToolRepair[]
 }

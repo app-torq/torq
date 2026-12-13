@@ -80,7 +80,8 @@
     "duplicate": "Duplicate entry.",
     "header_value": "Header values must not contain line breaks.",
     "email": "Enter an email address like name@example.com (no name, no special characters).",
-    "requires_tls": "Signing in needs SSL/TLS or STARTTLS."
+    "requires_tls": "Signing in needs SSL/TLS or STARTTLS.",
+    "out_of_bounds": "Outside the unit's grid."
   },
   "vehicle": {
     "confirm_name_mismatch": "The name does not match.",
@@ -225,6 +226,10 @@
   },
   "fuel": {
     "logging_off": "Fuel logging is switched off for this vehicle. Switch it on in Edit vehicle to change fill-ups."
+  },
+  "tools": {
+    "cells_taken": "Another compartment already uses these cells.",
+    "layout_too_small": "Some compartments no longer fit: {{compartments}}. Move or resize them first."
   },
   "library": {
     "not_pdf": "Only PDF files can be added to the library.",
