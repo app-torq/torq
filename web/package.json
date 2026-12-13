@@ -14,9 +14,9 @@
     "icons": "node --experimental-strip-types scripts/render-icons.ts"
   },
   "dependencies": {
-    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-query": "^5.108.7",
     "i18next": "^26.7.2",
-    "lucide-react": "^1.86.0",
+    "lucide-react": "^1.89.0",
     "pdfjs-dist": "6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -42,8 +42,8 @@
     "jsdom": "^29.1.1",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.74.0",
-    "vite": "^8.4.1",
+    "typescript-eslint": "^8.75.0",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "overrides": {
