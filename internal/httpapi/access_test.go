@@ -15,6 +15,8 @@ type garageFixture struct {
 	vehicle, meter, entry, entryFile, log, logFile, reminder, repair, part, workLog, repairFile int64
 	accessory, accessoryFile                                                                    int64
 	tyreSet, tyreSwap, tyreTread                                                                int64
+	// fillUp is a fuel fill-up; fuel logging is on for the vehicle.
+	fillUp int64
 	// odoReading and hourReading are the initial readings (#80).
 	odoReading, hourReading int64
 	// sharee is a user the vehicle can be shared with (set by accessUsers).
@@ -129,6 +131,15 @@ func buildVehicle(t *testing.T, c *client, name string, category int64) garageFi
 	}, http.StatusCreated, &tm)
 	f.tyreTread = tm.Measurement.ID
 
+	c.call(http.MethodPut, base+"/fuel-logging", map[string]any{"enabled": true}, http.StatusOK, nil)
+	var fu struct {
+		FillUp fillUpJSON `json:"fill_up"`
+	}
+	c.call(http.MethodPost, base+"/fill-ups", map[string]any{
+		"fill_date": "2026-10-01", "odometer_km": 1000, "volume_ml": 40000, "total_cost_cents": 43219, "notes": name + " notes",
+	}, http.StatusCreated, &fu)
+	f.fillUp = fu.FillUp.ID
+
 	c.call(http.MethodPut, base+"/share", map[string]any{}, http.StatusCreated, nil)
 
 	upload := func(path string) int64 {
@@ -213,6 +224,7 @@ var (
 	tyreSetOf   = func(f garageFixture) int64 { return f.tyreSet }
 	tyreSwapOf  = func(f garageFixture) int64 { return f.tyreSwap }
 	tyreTreadOf = func(f garageFixture) int64 { return f.tyreTread }
+	fillUpOf    = func(f garageFixture) int64 { return f.fillUp }
 	libraryOf   = func(f garageFixture) int64 { return f.libraryDoc }
 	bookmarkOf  = func(f garageFixture) int64 { return f.libraryBookmark }
 )
@@ -366,6 +378,15 @@ var accessRoutes = []accessRoute{
 	{pattern: "PUT /tyre-tread/{id}", path: id("/tyre-tread/", tyreTreadOf, ""), body: func(garageFixture) any {
 		return map[string]any{"measured_on": "2026-09-01", "front_left_mm": 7.0}
 	}},
+	{pattern: "PUT /vehicles/{id}/fuel-logging", path: id("/vehicles/", vehicleOf, "/fuel-logging"), body: func(garageFixture) any { return map[string]any{"enabled": true} }},
+	{pattern: "GET /vehicles/{id}/fill-ups", path: id("/vehicles/", vehicleOf, "/fill-ups")},
+	{pattern: "POST /vehicles/{id}/fill-ups", path: id("/vehicles/", vehicleOf, "/fill-ups"), body: func(garageFixture) any {
+		return map[string]any{"fill_date": "2026-10-02", "volume_ml": 30000}
+	}},
+	{pattern: "GET /fill-ups/{id}", path: id("/fill-ups/", fillUpOf, "")},
+	{pattern: "PUT /fill-ups/{id}", path: id("/fill-ups/", fillUpOf, ""), body: func(garageFixture) any {
+		return map[string]any{"fill_date": "2026-10-01", "odometer_km": 1000, "volume_ml": 41000}
+	}},
 	{pattern: "GET /attachments/{id}", path: id("/attachments/", logFileOf, "")},
 	{pattern: "PATCH /attachments/{id}", path: id("/attachments/", logFileOf, ""), body: func(garageFixture) any { return map[string]any{"caption": "receipt"} }},
 	{pattern: "GET /library/documents", path: fixed("/library/documents"), list: true},
@@ -418,6 +439,7 @@ var accessRoutes = []accessRoute{
 	{pattern: "DELETE /service-logs/{id}", path: id("/service-logs/", logOf, "")},
 	{pattern: "DELETE /repairs/{id}", path: id("/repairs/", repairOf, "")},
 	{pattern: "DELETE /accessories/{id}", path: id("/accessories/", accOf, "")},
+	{pattern: "DELETE /fill-ups/{id}", path: id("/fill-ups/", fillUpOf, "")},
 	{pattern: "DELETE /tyre-tread/{id}", path: id("/tyre-tread/", tyreTreadOf, "")},
 	{pattern: "DELETE /tyre-swaps/{id}", path: id("/tyre-swaps/", tyreSwapOf, "")},
 	{pattern: "DELETE /tyre-sets/{id}", path: id("/tyre-sets/", tyreSetOf, "")},
@@ -588,11 +610,12 @@ func TestListsCoverVisibleVehicles(t *testing.T) {
 		} `json:"by_vehicle"`
 	}
 	scoped.call(http.MethodGet, "/reports/costs?from=2026-01-01&to=2026-12-31", nil, http.StatusOK, &costs)
-	if costs.TotalCents != 43219+45000 || len(costs.ByVehicle) != 1 || costs.ByVehicle[0].VehicleID != a.vehicle {
+	if costs.TotalCents != 2*43219+45000 || // service + fill-up + accessory
+		len(costs.ByVehicle) != 1 || costs.ByVehicle[0].VehicleID != a.vehicle {
 		t.Fatalf("costs %+v", costs)
 	}
 	adm.call(http.MethodGet, "/reports/costs?from=2026-01-01&to=2026-12-31", nil, http.StatusOK, &costs)
-	if costs.TotalCents != 2*(43219+45000) {
+	if costs.TotalCents != 2*(2*43219+45000) {
 		t.Fatalf("admin costs %+v", costs)
 	}
 }

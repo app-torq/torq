@@ -107,6 +107,7 @@ export function ReportsPage() {
                     { label: t('breakdown.repairs'), value: r.by_source.self_repair_cents, color: 'bg-emerald-400' },
                     { label: t('breakdown.accessories'), value: r.by_source.accessories_cents ?? 0, color: 'bg-violet-400' },
                     { label: t('breakdown.tyres'), value: r.by_source.tyres_cents ?? 0, color: 'bg-amber-400' },
+                    ...(r.by_source.fuel_cents !== undefined ? [{ label: t('breakdown.fuel'), value: r.by_source.fuel_cents, color: 'bg-rose-400' }] : []),
                   ]}
                 />
                 {(r.accessory_refunds_cents ?? 0) > 0 && (

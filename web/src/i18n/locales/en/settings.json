@@ -97,7 +97,16 @@
     },
     "cardTagLimit": "Tags on project cards",
     "cardTagLimitAll": "All",
-    "cardTagLimitHint": "More tags are shown as “+ n more”."
+    "cardTagLimitHint": "More tags are shown as “+ n more”.",
+    "fuel_economy_unit": {
+      "label": "Fuel economy",
+      "options": {
+        "l_per_100km": "L/100 km",
+        "km_per_l": "km/L",
+        "mpg_us": "mpg (US)",
+        "mpg_uk": "mpg (UK)"
+      }
+    }
   },
   "users": {
     "title": "Users",
@@ -425,6 +434,9 @@
       "accessories.delete": "Delete accessories",
       "tyres.write": "Add and edit tyre sets",
       "tyres.delete": "Delete tyre sets",
+      "fuel.write": "Log and edit fill-ups",
+      "fuel.delete": "Delete fill-ups",
+      "fuel_logging.manage": "Switch fuel logging on and off",
       "library.write": "Add and edit library documents, page captions and bookmarks",
       "library.delete": "Delete library documents",
       "shares.manage": "Manage public links",
@@ -439,6 +451,7 @@
       "repairs.view": "See self-repair projects",
       "accessories.view": "See accessories",
       "tyres.view": "See tyre sets",
+      "fuel.view": "See fill-ups and fuel economy",
       "reminders.view": "See reminders",
       "reports.view": "See reports and the vehicle history",
       "costs.view": "See costs",

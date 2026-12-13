@@ -42,6 +42,9 @@ type vehicleJSON struct {
 	AvatarURL         *string         `json:"avatar_url"`
 	Archived          bool            `json:"archived"`
 	ReminderCounts    reminderCounts  `json:"reminder_counts"`
+	// FuelLogging is read-only here; PUT /vehicles/{id}/fuel-logging
+	// switches it (API level 35).
+	FuelLogging bool `json:"fuel_logging"`
 	// Permissions are the caller's per-vehicle permissions on it.
 	Permissions []auth.Permission `json:"permissions"`
 	// SharedBy names who shared the vehicle with the caller, if another user
@@ -74,6 +77,7 @@ func (s *Server) toVehicleJSON(v store.Vehicle, x vehicleExtras) vehicleJSON {
 		PowerW: intPtr(v.PowerW), FuelType: strPtr(v.FuelType), CurrentOdometerKm: v.CurrentOdometerKm,
 		HasOdometer: v.HasOdometer == 1, HourMeters: toHourMetersJSON(x.meters[v.ID]),
 		OdometerUnit: v.OdometerUnit, DisplacementUnit: strPtr(v.DisplacementUnit), PowerUnit: strPtr(v.PowerUnit), Archived: v.ArchivedAt.Valid,
+		FuelLogging:    v.FuelLogging == 1,
 		ReminderCounts: x.counts[v.ID], Permissions: x.access.VehiclePermissions(v.ID), CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
 	}
 	if url, ok := x.avatar[v.ID]; ok {
@@ -431,6 +435,7 @@ func (s *Server) listOdometerReadings(w http.ResponseWriter, r *http.Request) er
 	for _, row := range rows {
 		it := readingJSON{ID: row.ID, ReadingDate: row.ReadingDate, OdometerKm: row.OdometerKm, Source: row.Source, Note: shownNote(r, row.Note),
 			readingLinks: linksOf(row.ServiceLogID, row.RepairLogID)}
+		it.FuelFillUpID = intPtr(row.FuelFillUpID)
 		if mark {
 			it.OriginalOdometerKm = intPtr(row.OriginalOdometerKm)
 			it.readingTrail = trailOf(row.OriginalReadingDate, row.CorrectedAt, row.DeletedAt)

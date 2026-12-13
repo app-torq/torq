@@ -14,7 +14,7 @@ import { Button, IconButton } from '../../components/Button'
 import { ConfirmDialog } from '../../components/Dialog'
 import { Checkbox, SelectField, TextAreaField, TextField } from '../../components/Field'
 import { Badge, Card, DefinitionList, ErrorBanner, Loading, Notice, PageHeader, Table } from '../../components/ui'
-import { FormatFields, UnitFields, unitChoices } from './FormatFields'
+import { FormatFields, FuelEconomyField, UnitFields, unitChoices } from './FormatFields'
 
 /** Must match maxLogoBytes in internal/httpapi/branding.go. */
 const MAX_LOGO_MB = 2
@@ -80,6 +80,9 @@ function InstanceForm({ settings }: { settings: InstanceSettings }) {
             <FormatFields value={defaults} onChange={patchDefaults} errors={defaultsErrors} errorPrefix="default_" />
           </div>
           <UnitFields value={unitChoices(defaults)} onChange={patchDefaults} errors={defaultsErrors} errorPrefix="default_" />
+          <div className="form-grid grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FuelEconomyField value={defaults.fuel_economy_unit} onChange={(v) => { patchDefaults({ fuel_economy_unit: v }) }} error={defaultsErrors.default_fuel_economy_unit} />
+          </div>
           <Button variant="primary" onClick={() => { saveDefaults.mutate() }} disabled={saveDefaults.isPending}>{t('common:actions.save')}</Button>
         </div>
       </Card>

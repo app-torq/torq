@@ -44,6 +44,9 @@ type Formats struct {
 	DisplacementUnit string
 	// LengthUnit shows small lengths (valve clearance, plug gap, sag).
 	LengthUnit string
+	// FuelEconomyUnit shows fuel consumption (#184): l_per_100km, km_per_l,
+	// mpg_us or mpg_uk.
+	FuelEconomyUnit string
 }
 
 // User is the authenticated, provider-agnostic user.
@@ -145,6 +148,7 @@ func FromStore(u store.User) User {
 				CurrencyCode: u.CurrencyCode, PowerUnit: u.PowerUnit, DistanceUnit: u.DistanceUnit,
 				VolumeUnit: u.VolumeUnit, TorqueUnit: u.TorqueUnit, PressureUnit: u.PressureUnit,
 				DisplacementUnit: u.DisplacementUnit, LengthUnit: u.LengthUnit,
+				FuelEconomyUnit: u.FuelEconomyUnit,
 			},
 		},
 	}

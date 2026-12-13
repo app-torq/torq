@@ -14,6 +14,7 @@ import { AccessoryFormPage } from '../features/accessories/AccessoryFormPage'
 import { TyresTab } from '../features/tyres/TyresTab'
 import { TyreSetDetailPage } from '../features/tyres/TyreSetDetailPage'
 import { TyreSetFormPage } from '../features/tyres/TyreSetFormPage'
+import { FuelPage } from '../features/fuel/FuelPage'
 
 function VehicleServiceTab() {
   return <ServiceLogListPage vehicleId={useVehicleContext().id} />
@@ -32,6 +33,7 @@ export const vehicleChildRoutes: RouteObject[] = [
   { index: true, element: <VehicleOverview /> },
   { path: 'specs', element: <SpecSheetPage /> },
   { path: 'service', element: <RequirePermission permission="service_logs.view"><VehicleServiceTab /></RequirePermission> },
+  { path: 'fuel', element: <RequirePermission permission="fuel.view"><FuelPage /></RequirePermission> },
   { path: 'reminders', element: <RequirePermission permission="reminders.view"><VehicleRemindersTab /></RequirePermission> },
   { path: 'reminders/plan', element: <RequirePermission permission="reminders.view"><ServicePlanPage /></RequirePermission> },
   { path: 'repairs', element: <RequirePermission permission="repairs.view"><VehicleRepairsTab /></RequirePermission> },

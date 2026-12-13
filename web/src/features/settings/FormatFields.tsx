@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { DateFormat, Formats, NumberFormat, TimeFormat } from '../../lib/types'
-import { UNIT_PRESETS, presetOf, type UnitChoices, type UnitPreset } from '../../lib/units'
+import { FUEL_ECONOMY_UNITS, UNIT_PRESETS, presetOf, type FuelEconomyUnit, type UnitChoices, type UnitPreset } from '../../lib/units'
 import { SelectField } from '../../components/Field'
 
 const currencies = ['EUR', 'USD', 'GBP', 'CHF'] as const
@@ -102,5 +102,19 @@ export function UnitFields({ value, onChange, errors = {}, errorPrefix = '' }: {
         ))}
       </div>
     </div>
+  )
+}
+
+/** The fuel economy unit select (#184); older servers send no value, shown as L/100 km. */
+export function FuelEconomyField({ value, onChange, error }: { value: FuelEconomyUnit | undefined; onChange: (v: FuelEconomyUnit) => void; error?: string | undefined }) {
+  const { t } = useTranslation('settings')
+  return (
+    <SelectField
+      label={t('preferences.fuel_economy_unit.label')}
+      value={value ?? 'l_per_100km'}
+      onChange={(v) => { onChange(v as FuelEconomyUnit) }}
+      options={FUEL_ECONOMY_UNITS.map((u) => ({ value: u, label: t(`preferences.fuel_economy_unit.options.${u}`) }))}
+      error={error}
+    />
   )
 }

@@ -125,6 +125,7 @@ func OverlayFormats(base, f Formats) Formats {
 		{&base.CurrencyCode, f.CurrencyCode}, {&base.PowerUnit, f.PowerUnit}, {&base.DistanceUnit, f.DistanceUnit},
 		{&base.VolumeUnit, f.VolumeUnit}, {&base.TorqueUnit, f.TorqueUnit}, {&base.PressureUnit, f.PressureUnit},
 		{&base.DisplacementUnit, f.DisplacementUnit}, {&base.LengthUnit, f.LengthUnit},
+		{&base.FuelEconomyUnit, f.FuelEconomyUnit},
 	} {
 		if p.src != "" {
 			*p.dst = p.src
@@ -175,7 +176,7 @@ func (u *Users) create(ctx context.Context, tx *sql.Tx, in NewUser) (User, error
 		DateFormat: f.DateFormat, NumberFormat: f.NumberFormat, TimeFormat: f.TimeFormat, CurrencyCode: f.CurrencyCode,
 		PowerUnit: f.PowerUnit, DistanceUnit: f.DistanceUnit, VolumeUnit: f.VolumeUnit, TorqueUnit: f.TorqueUnit,
 		PressureUnit: f.PressureUnit, DisplacementUnit: f.DisplacementUnit, LengthUnit: f.LengthUnit,
-		CreatedAt: now, UpdatedAt: now,
+		FuelEconomyUnit: f.FuelEconomyUnit, CreatedAt: now, UpdatedAt: now,
 	})
 	if err != nil {
 		return User{}, err
@@ -474,8 +475,8 @@ func preferencesParams(u store.User) store.UpdateUserPreferencesParams {
 		TimeFormat: u.TimeFormat, CurrencyCode: u.CurrencyCode, CurrencySymbol: u.CurrencySymbol,
 		PowerUnit: u.PowerUnit, DistanceUnit: u.DistanceUnit, VolumeUnit: u.VolumeUnit, TorqueUnit: u.TorqueUnit,
 		PressureUnit: u.PressureUnit, DisplacementUnit: u.DisplacementUnit, LengthUnit: u.LengthUnit,
-		PriorityDisplay: u.PriorityDisplay,
-		CardTagLimit:    u.CardTagLimit, ID: u.ID,
+		FuelEconomyUnit: u.FuelEconomyUnit, PriorityDisplay: u.PriorityDisplay,
+		CardTagLimit: u.CardTagLimit, ID: u.ID,
 	}
 }
 
@@ -517,7 +518,7 @@ func (u *Users) UpdatePreferences(ctx context.Context, userID int64, p Preferenc
 	next.DateFormat, next.NumberFormat, next.TimeFormat, next.CurrencyCode = f.DateFormat, f.NumberFormat, f.TimeFormat, f.CurrencyCode
 	next.PowerUnit, next.DistanceUnit, next.VolumeUnit = f.PowerUnit, f.DistanceUnit, f.VolumeUnit
 	next.TorqueUnit, next.PressureUnit, next.DisplacementUnit = f.TorqueUnit, f.PressureUnit, f.DisplacementUnit
-	next.LengthUnit = f.LengthUnit
+	next.LengthUnit, next.FuelEconomyUnit = f.LengthUnit, f.FuelEconomyUnit
 	row, err := store.New(u.DB.Writer).UpdateUserPreferences(ctx, next)
 	if err != nil {
 		return User{}, err

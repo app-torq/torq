@@ -1,0 +1,56 @@
+{
+  "title": "Kraftstoff",
+  "intro": "Tankvorgänge, Kraftstoffkosten und Verbrauch zwischen Volltankungen.",
+  "add": "Tankvorgang erfassen",
+  "edit": "Tankvorgang bearbeiten",
+  "empty": "Noch keine Tankvorgänge. Erfasse einen an der Zapfsäule, damit der Kilometerstand aktuell bleibt und du deinen Verbrauch siehst.",
+  "deleteTitle": "Diesen Tankvorgang löschen?",
+  "deleteBody": "Damit werden der Tankvorgang vom {{date}} und der dabei erfasste Kilometerstand gelöscht.",
+  "summary": {
+    "label": "Kraftstoff-Übersicht",
+    "economy": "Durchschnittsverbrauch",
+    "cost": "Kraftstoffkosten",
+    "volume": "Getankt",
+    "distance": "Gemessene Strecke",
+    "count_one": "{{count}} Tankvorgang",
+    "count_other": "{{count}} Tankvorgänge",
+    "needsTwoFull": "Für den Verbrauch braucht es zwei Volltankungen mit Kilometerstand."
+  },
+  "chart": {
+    "title": "Verbrauch im Zeitverlauf",
+    "label": "Verbrauch je Tankfüllung",
+    "keyboardHint": "Mit den Pfeiltasten links und rechts gehst du durch die Tankvorgänge.",
+    "announce": "{{date}}: {{value}}"
+  },
+  "list": {
+    "label": "Tankvorgänge",
+    "date": "Datum",
+    "odometer": "Kilometerstand",
+    "volume": "Menge",
+    "price": "Preis",
+    "total": "Gesamt",
+    "economy": "Verbrauch",
+    "notes": "Notizen",
+    "actions": "Aktionen",
+    "none": "—"
+  },
+  "markers": {
+    "partial": "Teilfüllung",
+    "missedPrevious": "Vorherige Tankfüllung nicht erfasst"
+  },
+  "fields": {
+    "date": "Datum",
+    "odometer": "Kilometerstand",
+    "odometerHint": "Aktueller Kilometerstand: {{value}}",
+    "volume": "Menge",
+    "price": "Preis pro {{unit}}",
+    "total": "Gesamtbetrag",
+    "totalHint": "Wird aus Preis und Menge berechnet. Gib stattdessen den Gesamtbetrag ein, wenn du nur weißt, was du bezahlt hast.",
+    "fullTank": "Volltank",
+    "fullTankHint": "Der Verbrauch wird von einer Volltankung zur nächsten gemessen.",
+    "missedPrevious": "Vorherige Tankfüllung nicht erfasst",
+    "missedPreviousHint": "Über die Lücke hinweg wird kein Verbrauch berechnet.",
+    "notes": "Notizen",
+    "notesPlaceholder": "z. B. Tankstelle, Sorte, Fahrt"
+  }
+}

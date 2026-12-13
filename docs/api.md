@@ -844,6 +844,35 @@ corrected or deleted.
 - Uploads, imports, changes, deletes and reindexing answer `403 demo.uploads_locked` in demo mode. Deleting a vehicle
   deletes its documents and their files; general documents stay.
 
+### Fuel logging (API level 35)
+
+- **Switch (#184):** fuel logging is off for every vehicle until it is switched on. Vehicles carry a read-only
+  `fuel_logging` boolean; `PUT /vehicles/{id}/fuel-logging` with `{"enabled": bool}` switches it and answers
+  `{"fuel_logging": bool}`. It needs the per-vehicle permission `fuel_logging.manage`; vehicle `PATCH`/`PUT` don't
+  change it.
+- **Fill-ups:** `GET`/`POST /vehicles/{id}/fill-ups` and `GET`/`PUT`/`DELETE /fill-ups/{id}`. A fill-up has
+  `fill_date`, optional `odometer_km`, `volume_ml`, optional `price_per_l_cents` (a number, may have decimals) and
+  `total_cost_cents`, `full_tank` (default `true`), `missed_previous` (default `false`) and `notes`. Given only one
+  of price and total, the server derives the other. Single fill-ups are wrapped (`{fill_up}`); the list is
+  `{items, summary}`, newest first, with `summary` holding `count`, `total_volume_ml`, `total_cost_cents`,
+  `measured_distance_km` and `measured_volume_ml`. A fill-up with an odometer records an odometer reading with
+  `source: "fuel_fill_up"` and `fuel_fill_up_id`, like a service entry does.
+- **Economy:** a full fill-up that closes a measured segment carries `economy_distance_km` and `economy_volume_ml`
+  (otherwise `null`); the average over all segments is `measured_volume_ml` over `measured_distance_km`. Both are
+  metric: clients compute L/100 km, km/L or mpg themselves.
+- **While off:** creating, replacing and deleting fill-ups answers `409 fuel.logging_off`; listing still works and
+  the fill-ups are kept.
+- **Permissions:** `fuel.view` (see), `fuel.write` and `fuel.delete` (per vehicle), copied from
+  `service_logs.view/write/delete` for existing roles; `fuel_logging.manage` (per vehicle) was granted to every
+  role with `vehicles.edit`. Price, total and notes follow `costs.view` and `notes.view` like elsewhere.
+- **Economy unit:** users have `fuel_economy_unit` (`l_per_100km`, `km_per_l`, `mpg_us` or `mpg_uk`) next to the
+  other unit preferences, settable with `PATCH /me/preferences` and in setup; the instance default is
+  `defaults.fuel_economy_unit` in the instance settings, copied to new users. Omitted in a request, the stored value
+  stays. It only decides how clients show economy; values are still sent metric.
+- **Cost report:** `by_source.fuel_cents` is the fill-ups' total cost by fill date, per vehicle and for the garage,
+  included in `total_cents`, the cost per distance and `by_cost_type.other_cents`. Fill-ups count whether or not
+  fuel logging is on, and only for roles with `fuel.view`.
+
 Errors are JSON with a dotted code and never prose, so each client translates them:
 
 ```json

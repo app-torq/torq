@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "34"
+  version: "35"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -193,6 +193,9 @@ paths:
                 length_unit:
                   type: string
                   description: "API level 22. mm or in: the unit valve clearance, spark plug gap and sag are shown and typed in. They are always sent in mm."
+                fuel_economy_unit:
+                  type: string
+                  description: "API level 35. l_per_100km, km_per_l, mpg_us or mpg_uk: the unit fuel economy is shown in (#184). Economy values are always sent as metric distance and volume."
                 distance_unit:
                   type: string
                   description: "km or mi. Used for new vehicles and distances not tied to a vehicle; a vehicle's distances use its odometer_unit. Distances are always sent in km."
@@ -1211,6 +1214,11 @@ paths:
                     - string
                     - "null"
                   description: "API level 22. mm or in: the unit valve clearance, spark plug gap and sag are shown and typed in. They are always sent in mm."
+                fuel_economy_unit:
+                  type:
+                    - string
+                    - "null"
+                  description: "API level 35. l_per_100km, km_per_l, mpg_us or mpg_uk: the unit fuel economy is shown in (#184). Economy values are always sent as metric distance and volume."
                 display_name:
                   type:
                     - string
@@ -6079,6 +6087,171 @@ paths:
           description: Deleted.
         default:
           $ref: "#/components/responses/Error"
+  "/vehicles/{id}/fill-ups":
+    get:
+      operationId: listFillUps
+      summary: List a vehicle's fuel fill-ups
+      description: "Newest first (fill_date, then id, descending), with the summary over all of them. Works also while the vehicle's fuel_logging is off. API level 35."
+      x-torq-access: member
+      x-torq-see: fuel.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FillUpList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createFillUp
+      summary: Record a fuel fill-up
+      description: "A fill-up with an odometer value records an odometer reading (source fuel_fill_up) and raises the vehicle's odometer when it is higher. 409 fuel.logging_off while the vehicle's fuel_logging is off. Vehicles without an odometer ignore odometer_km. API level 35."
+      x-torq-access: member
+      x-torq-see: fuel.view
+      x-torq-permission: fuel.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FillUpInput"
+      x-torq-error-codes:
+        - validation.failed
+        - fuel.logging_off
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - fill_up
+                properties:
+                  fill_up:
+                    $ref: "#/components/schemas/FillUp"
+        default:
+          $ref: "#/components/responses/Error"
+  "/fill-ups/{id}":
+    get:
+      operationId: getFillUp
+      summary: Get a fuel fill-up
+      description: "The economy fields are filled as in the list. API level 35."
+      x-torq-access: member
+      x-torq-see: fuel.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - fill_up
+                properties:
+                  fill_up:
+                    $ref: "#/components/schemas/FillUp"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: replaceFillUp
+      summary: Replace a fuel fill-up
+      description: "Replaces its odometer reading. Price, total and notes that the caller's role doesn't see keep their stored values. 409 fuel.logging_off while the vehicle's fuel_logging is off. API level 35."
+      x-torq-access: member
+      x-torq-see: fuel.view
+      x-torq-permission: fuel.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FillUpInput"
+      x-torq-error-codes:
+        - validation.failed
+        - fuel.logging_off
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - fill_up
+                properties:
+                  fill_up:
+                    $ref: "#/components/schemas/FillUp"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteFillUp
+      summary: Delete a fuel fill-up
+      description: "Deletes its odometer reading too; the vehicle's current odometer is not lowered. 409 fuel.logging_off while the vehicle's fuel_logging is off. API level 35."
+      x-torq-access: member
+      x-torq-see: fuel.view
+      x-torq-permission: fuel.delete
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - fuel.logging_off
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/fuel-logging":
+    put:
+      operationId: setFuelLogging
+      summary: Switch fuel logging for a vehicle
+      description: "Fuel logging is off for every vehicle until it is switched on. Switching it off keeps the fill-ups: they are still listed and counted, but can't be added, changed or deleted until it is switched on again. API level 35."
+      x-torq-access: member
+      x-torq-permission: fuel_logging.manage
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FuelLoggingInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FuelLoggingResult"
+        default:
+          $ref: "#/components/responses/Error"
   /library/documents:
     get:
       operationId: listLibraryDocuments
@@ -8202,6 +8375,166 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TyreTreadMeasurement"
+    FillUp:
+      type: object
+      description: "A fuel fill-up of a vehicle (API level 35). Amounts are in mL, distances in km and money in minor currency units."
+      required:
+        - id
+        - vehicle_id
+        - fill_date
+        - odometer_km
+        - volume_ml
+        - price_per_l_cents
+        - total_cost_cents
+        - full_tank
+        - missed_previous
+        - notes
+        - economy_distance_km
+        - economy_volume_ml
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+        vehicle_id:
+          type: integer
+        fill_date:
+          type: string
+          format: date
+        odometer_km:
+          type:
+            - integer
+            - "null"
+          description: "Odometer at the fill-up; null when not given and for vehicles without an odometer."
+        volume_ml:
+          type: integer
+          description: Amount filled in mL.
+        price_per_l_cents:
+          type:
+            - number
+            - "null"
+          description: "Price per litre in minor currency units, may have decimals; null when not given or without costs.view."
+        total_cost_cents:
+          type:
+            - integer
+            - "null"
+          description: "Amount paid in minor currency units; null when not given or without costs.view."
+        full_tank:
+          type: boolean
+          description: The tank was filled up completely.
+        missed_previous:
+          type: boolean
+          description: "A fill-up before this one wasn't recorded, so no economy is measured up to this one."
+        notes:
+          type: string
+          description: Empty without notes.view.
+        economy_distance_km:
+          type:
+            - integer
+            - "null"
+          description: "Set only on a full fill-up that closes a measured segment: the distance in km since the previous full fill-up. Economy is economy_volume_ml over this distance; clients convert it to their unit."
+        economy_volume_ml:
+          type:
+            - integer
+            - "null"
+          description: "Set together with economy_distance_km: the fuel in mL used over that distance."
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    FillUpInput:
+      type: object
+      description: "API level 35. Given only one of price_per_l_cents and total_cost_cents, the server derives the other; given both, both are stored as sent."
+      required:
+        - fill_date
+        - volume_ml
+      properties:
+        fill_date:
+          type: string
+          format: date
+          description: "Not in the future (validation.required, validation.date, validation.future_date)."
+        odometer_km:
+          type:
+            - integer
+            - "null"
+          description: "0 or more (validation.non_negative). Ignored for vehicles without an odometer."
+        volume_ml:
+          type: integer
+          description: "In mL, 1 to 2000000 (validation.positive, validation.range)."
+        price_per_l_cents:
+          type:
+            - number
+            - "null"
+          description: "Price per litre in minor currency units, 0 to 100000, decimals allowed (validation.non_negative, validation.range); kept as stored on PUT without costs.view."
+        total_cost_cents:
+          type:
+            - integer
+            - "null"
+          description: "0 to 100000000 (validation.non_negative, validation.range); kept as stored on PUT without costs.view."
+        full_tank:
+          type: boolean
+          description: Defaults to true.
+        missed_previous:
+          type: boolean
+          description: Defaults to false.
+        notes:
+          type: string
+          description: "Up to 2000 characters (validation.length); kept as stored on PUT without notes.view."
+      additionalProperties: false
+    FillUpSummary:
+      type: object
+      description: "Totals over all of a vehicle's fill-ups (API level 35). The average economy is measured_volume_ml over measured_distance_km."
+      required:
+        - count
+        - total_volume_ml
+        - total_cost_cents
+        - measured_distance_km
+        - measured_volume_ml
+      properties:
+        count:
+          type: integer
+        total_volume_ml:
+          type: integer
+        total_cost_cents:
+          type: integer
+          description: "Sum of the totals that are set; 0 without costs.view."
+        measured_distance_km:
+          type: integer
+          description: "Sum of economy_distance_km over the fill-ups; 0 for vehicles without an odometer."
+        measured_volume_ml:
+          type: integer
+          description: "Sum of economy_volume_ml over the fill-ups."
+    FillUpList:
+      type: object
+      required:
+        - items
+        - summary
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FillUp"
+        summary:
+          $ref: "#/components/schemas/FillUpSummary"
+    FuelLoggingInput:
+      type: object
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+          description: "API level 35. Missing: validation.failed with validation.required."
+      additionalProperties: false
+    FuelLoggingResult:
+      type: object
+      required:
+        - fuel_logging
+      properties:
+        fuel_logging:
+          type: boolean
+          description: API level 35. The vehicle's switch after the change.
     Attachment:
       type: object
       required:
@@ -8672,7 +9005,7 @@ components:
             type: integer
         by_source:
           type: object
-          description: "routine_service_cents, self_repair_cents, since API level 15 accessories_cents (since API level 21 less accessory_refunds_cents), and since API level 27 tyres_cents."
+          description: "routine_service_cents, self_repair_cents, since API level 15 accessories_cents (since API level 21 less accessory_refunds_cents), since API level 27 tyres_cents, and since API level 35 fuel_cents (fill-ups' total cost, also counted in by_cost_type.other_cents)."
           additionalProperties:
             type: integer
         by_vehicle:
@@ -9484,6 +9817,7 @@ components:
         - date_format
         - displacement_unit
         - length_unit
+        - fuel_economy_unit
         - distance_unit
         - number_format
         - power_unit
@@ -9503,6 +9837,9 @@ components:
         length_unit:
           type: string
           description: "API level 22. mm or in: the unit valve clearance, spark plug gap and sag are shown and typed in. They are always sent in mm."
+        fuel_economy_unit:
+          type: string
+          description: "API level 35. l_per_100km, km_per_l, mpg_us or mpg_uk: the unit fuel economy is shown in (#184). Economy values are always sent as metric distance and volume."
         distance_unit:
           type: string
           description: "km or mi. Used for new vehicles and distances not tied to a vehicle; a vehicle's distances use its odometer_unit. Distances are always sent in km."
@@ -9539,6 +9876,9 @@ components:
         length_unit:
           type: string
           description: "API level 22. mm or in: the unit valve clearance, spark plug gap and sag are shown and typed in. They are always sent in mm."
+        fuel_economy_unit:
+          type: string
+          description: "API level 35. l_per_100km, km_per_l, mpg_us or mpg_uk: the unit fuel economy is shown in (#184). Economy values are always sent as metric distance and volume."
         distance_unit:
           type: string
           description: "km or mi. Used for new vehicles and distances not tied to a vehicle; a vehicle's distances use its odometer_unit. Distances are always sent in km."
@@ -10778,7 +11118,7 @@ components:
           type: string
         source:
           type: string
-          description: initial, quick_update, service_log, reminder_done or repair_completion.
+          description: "initial, quick_update, service_log, reminder_done, repair_completion or (API level 35) fuel_fill_up."
         note:
           type: string
           description: "API level 21. Note on the reading; left out when empty or without notes.view."
@@ -10800,6 +11140,9 @@ components:
         deleted_at:
           type: string
           description: "API level 21. Set on deleted readings, which are listed only while mark_reading_corrections is on."
+        fuel_fill_up_id:
+          type: integer
+          description: "API level 35. The fuel fill-up this reading belongs to; correct it there."
     PublicReading:
       type: object
       required:
@@ -13273,6 +13616,7 @@ components:
         - disabled
         - displacement_unit
         - length_unit
+        - fuel_economy_unit
         - display_name
         - distance_unit
         - email
@@ -13311,6 +13655,9 @@ components:
         length_unit:
           type: string
           description: "API level 22. mm or in: the unit valve clearance, spark plug gap and sag are shown and typed in. They are always sent in mm."
+        fuel_economy_unit:
+          type: string
+          description: "API level 35. l_per_100km, km_per_l, mpg_us or mpg_uk: the unit fuel economy is shown in (#184). Economy values are always sent as metric distance and volume."
         display_name:
           type: string
         distance_unit:
@@ -13520,6 +13867,9 @@ components:
         reminder_counts:
           $ref: "#/components/schemas/ReminderCounts"
           description: "Zero for viewers who may not see reminders and for API tokens without reminders:read."
+        fuel_logging:
+          type: boolean
+          description: "API level 35. Whether fuel logging is on for the vehicle. Read-only here: switch it with PUT /vehicles/{id}/fuel-logging."
         tsn:
           type:
             - string

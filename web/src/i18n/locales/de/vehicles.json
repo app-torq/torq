@@ -50,6 +50,7 @@
     "overview": "Übersicht",
     "specs": "Datenblatt",
     "service": "Wartung",
+    "fuel": "Kraftstoff",
     "reminders": "Erinnerungen",
     "repairs": "Reparaturen",
     "accessories": "Zubehör",
@@ -81,7 +82,8 @@
       "quick_update": "Manuell",
       "service_log": "Wartungseintrag",
       "repair_completion": "Reparatur abgeschlossen",
-      "reminder_done": "Prüfung erledigt"
+      "reminder_done": "Prüfung erledigt",
+      "fuel_fill_up": "Tankvorgang"
     }
   },
   "switcher": {
@@ -280,6 +282,12 @@
     "belowPrevious": "{{value}} liegt unter dem Stand davor, {{previous}} am {{date}}. Wenn das stimmt, etwa nach dem Tausch des Kombiinstruments, des Zählers oder des Motors, füge eine Notiz hinzu, damit die Historie es erklärt.",
     "note": "Notiz",
     "notePlaceholder": "z. B. Kombiinstrument getauscht",
-    "belowPreviousTitle": "Niedriger als der Stand davor?"
+    "belowPreviousTitle": "Niedriger als der Stand davor?",
+    "openFillUp": "Tankvorgang im Tab Kraftstoff öffnen, um diese Ablesung zu ändern"
+  },
+  "fuelLogging": {
+    "label": "Kraftstofferfassung",
+    "hint": "Tankvorgänge erfassen und den Verbrauch sehen. Lass sie aus für Geräte, die du nicht selbst betankst.",
+    "noPermission": "Deine Rolle darf die Kraftstofferfassung für dieses Fahrzeug nicht umschalten."
   }
 }

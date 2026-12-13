@@ -660,8 +660,8 @@ func TestRolesMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 13 from this migration plus accessories.write/.delete (00026), tyres.write/.delete (00040)
-	// and library.write/.delete/.manage (00046).
-	if member != 20 || viewer != 0 || admin != 0 || access != 0 {
+	// library.write/.delete/.manage (00046) and fuel.write/.delete, fuel_logging.manage (00048).
+	if member != 23 || viewer != 0 || admin != 0 || access != 0 {
 		t.Fatalf("permissions: member %d, viewer %d, admin %d; access rows %d", member, viewer, admin, access)
 	}
 
@@ -802,8 +802,9 @@ func TestViewPermissionsMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	// Eight from this migration plus accessories.view (00026), tyres.view (00040) and library.view (00046).
-	want := map[string]int{"admin": 0, "member": 11, "viewer": 11, "Customer": 11}
+	// Eight from this migration plus accessories.view (00026), tyres.view (00040), library.view (00046)
+	// and fuel.view (00048).
+	want := map[string]int{"admin": 0, "member": 12, "viewer": 12, "Customer": 12}
 	for rows.Next() {
 		var name string
 		var n int
@@ -2092,5 +2093,181 @@ func TestLibraryReindexMigration(t *testing.T) {
 	}
 	if want := "queued:,queued:,queued:,indexing:,ocr:"; got != want {
 		t.Fatalf("documents = %q, want %q", got, want)
+	}
+}
+
+// TestFuelLoggingMigration covers migration 00048 (#184): odometer_readings is
+// rebuilt with every column and index, accepts fill-up readings and loses
+// them with their fill-up; roles get the fuel permissions from their service
+// log and vehicle permissions; the new switches and units have their
+// defaults and checks.
+func TestFuelLoggingMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 47); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) error {
+		_, err := d.Writer.ExecContext(ctx, q)
+		return err
+	}
+	for _, stmt := range []string{
+		`INSERT INTO users (id, username, display_name, role, created_at, updated_at) VALUES (5, 'mech', 'Mech', 'member', 'x', 'x')`,
+		`INSERT INTO roles (id, custom_name, all_vehicles, created_at, updated_at) VALUES (10, 'Logger', 0, 'x', 'x')`,
+		`INSERT INTO role_permissions (role_id, permission) VALUES (10, 'service_logs.view'), (10, 'service_logs.write')`,
+		`INSERT INTO roles (id, custom_name, all_vehicles, created_at, updated_at) VALUES (11, 'Editor', 0, 'x', 'x')`,
+		`INSERT INTO role_permissions (role_id, permission) VALUES (11, 'vehicles.edit')`,
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (1, 'VW', 'Golf', 100000, 'x', 'x')`,
+		`INSERT INTO service_logs (id, vehicle_id, service_date, odometer_km, created_at, updated_at) VALUES (7, 1, '2026-10-01', 99000, 'x', 'x')`,
+		`INSERT INTO repair_logs (id, vehicle_id, title, created_at, updated_at) VALUES (8, 1, 'Clutch', 'x', 'x')`,
+		`INSERT INTO odometer_readings (id, vehicle_id, reading_date, odometer_km, source, created_at, note) VALUES (1, 1, '2026-09-01', 98000, 'initial', 'c1', '')`,
+		`INSERT INTO odometer_readings (id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id) VALUES (2, 1, '2026-10-01', 99000, 'service_log', 'c2', 7)`,
+		`INSERT INTO odometer_readings (id, vehicle_id, reading_date, odometer_km, source, created_at, repair_log_id) VALUES (3, 1, '2026-10-05', 99500, 'repair_completion', 'c3', 8)`,
+		`INSERT INTO odometer_readings (id, vehicle_id, reading_date, odometer_km, source, created_at, original_odometer_km, original_reading_date, corrected_at, deleted_at, note)
+			VALUES (4, 1, '2026-10-10', 100000, 'quick_update', 'c4', 10000, '2026-10-09', 'k', 'del', 'typo')`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	var got string
+	if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(r, '|') FROM (SELECT
+		id || ',' || vehicle_id || ',' || reading_date || ',' || odometer_km || ',' || source || ',' || created_at || ',' ||
+		COALESCE(service_log_id, '') || ',' || COALESCE(repair_log_id, '') || ',' || COALESCE(original_odometer_km, '') || ',' ||
+		COALESCE(original_reading_date, '') || ',' || COALESCE(corrected_at, '') || ',' || COALESCE(deleted_at, '') || ',' ||
+		note || ',' || COALESCE(fuel_fill_up_id, '') AS r FROM odometer_readings ORDER BY id)`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	want := "1,1,2026-09-01,98000,initial,c1,,,,,,,,|2,1,2026-10-01,99000,service_log,c2,7,,,,,,,|" +
+		"3,1,2026-10-05,99500,repair_completion,c3,,8,,,,,,|4,1,2026-10-10,100000,quick_update,c4,,,10000,2026-10-09,k,del,typo,"
+	if got != want {
+		t.Fatalf("readings after rebuild:\n%s\nwant\n%s", got, want)
+	}
+	var indexes string
+	if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(name, ',') FROM (
+		SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'odometer_readings' AND name NOT LIKE 'sqlite_%' ORDER BY name)`).Scan(&indexes); err != nil {
+		t.Fatal(err)
+	}
+	if want := "idx_odometer_readings_fuel_fill_up,odometer_readings_vehicle"; indexes != want {
+		t.Fatalf("indexes %q, want %q", indexes, want)
+	}
+
+	perms := func(role string) string {
+		var out string
+		if err := d.Reader.QueryRowContext(ctx, `SELECT COALESCE(group_concat(permission, ','), '') FROM (
+			SELECT permission FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
+			WHERE COALESCE(r.builtin_key, r.custom_name) = ? AND permission LIKE 'fuel%' ORDER BY permission)`, role).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for role, want := range map[string]string{
+		"admin":  "",
+		"member": "fuel.delete,fuel.view,fuel.write,fuel_logging.manage",
+		"viewer": "fuel.view",
+		"Logger": "fuel.view,fuel.write",
+		"Editor": "fuel_logging.manage",
+	} {
+		if got := perms(role); got != want {
+			t.Errorf("%s: %q, want %q", role, got, want)
+		}
+	}
+
+	// Defaults of the new columns.
+	var logging int64
+	var userUnit, defaultUnit string
+	if err := d.Reader.QueryRowContext(ctx, `SELECT v.fuel_logging, u.fuel_economy_unit FROM vehicles v, users u WHERE v.id = 1 AND u.id = 5`).Scan(&logging, &userUnit); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec(`INSERT OR IGNORE INTO instance_settings (id) VALUES (1)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Reader.QueryRowContext(ctx, `SELECT default_fuel_economy_unit FROM instance_settings WHERE id = 1`).Scan(&defaultUnit); err != nil {
+		t.Fatal(err)
+	}
+	if logging != 0 || userUnit != "l_per_100km" || defaultUnit != "l_per_100km" {
+		t.Fatalf("defaults: %d %q %q", logging, userUnit, defaultUnit)
+	}
+
+	for _, stmt := range []string{
+		`UPDATE vehicles SET fuel_logging = 1 WHERE id = 1`,
+		`UPDATE users SET fuel_economy_unit = 'mpg_uk' WHERE id = 5`,
+		`UPDATE instance_settings SET default_fuel_economy_unit = 'km_per_l' WHERE id = 1`,
+		`INSERT INTO fuel_fill_ups (id, vehicle_id, fill_date, odometer_km, volume_ml, price_per_l_cents, total_cost_cents, created_by, created_at, updated_at)
+			VALUES (1, 1, '2026-10-20', 100500, 42150, 179.9, 7583, 5, 'x', 'x')`,
+		`INSERT INTO odometer_readings (id, vehicle_id, reading_date, odometer_km, source, created_at, fuel_fill_up_id) VALUES (5, 1, '2026-10-20', 100500, 'fuel_fill_up', 'x', 1)`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	for _, bad := range []string{
+		`UPDATE vehicles SET fuel_logging = 2 WHERE id = 1`,
+		`UPDATE users SET fuel_economy_unit = 'mpg' WHERE id = 5`,
+		`UPDATE instance_settings SET default_fuel_economy_unit = 'l' WHERE id = 1`,
+		`INSERT INTO odometer_readings (vehicle_id, reading_date, odometer_km, source, created_at) VALUES (1, '2026-10-20', 1, 'fuel', 'x')`,
+		`INSERT INTO odometer_readings (vehicle_id, reading_date, odometer_km, source, created_at, fuel_fill_up_id) VALUES (1, '2026-10-20', 1, 'fuel_fill_up', 'x', 99)`,
+		`INSERT INTO odometer_readings (vehicle_id, reading_date, odometer_km, source, created_at, service_log_id) VALUES (1, '2026-10-20', 1, 'service_log', 'x', 99)`,
+		`INSERT INTO fuel_fill_ups (vehicle_id, fill_date, volume_ml, created_at, updated_at) VALUES (1, '2026-10-20', 0, 'x', 'x')`,
+		`INSERT INTO fuel_fill_ups (vehicle_id, fill_date, volume_ml, created_at, updated_at) VALUES (1, '2026-10-20', 2000001, 'x', 'x')`,
+		`INSERT INTO fuel_fill_ups (vehicle_id, fill_date, volume_ml, odometer_km, created_at, updated_at) VALUES (1, '2026-10-20', 1, -1, 'x', 'x')`,
+		`INSERT INTO fuel_fill_ups (vehicle_id, fill_date, volume_ml, price_per_l_cents, created_at, updated_at) VALUES (1, '2026-10-20', 1, -0.5, 'x', 'x')`,
+		`INSERT INTO fuel_fill_ups (vehicle_id, fill_date, volume_ml, total_cost_cents, created_at, updated_at) VALUES (1, '2026-10-20', 1, 100000001, 'x', 'x')`,
+		`INSERT INTO fuel_fill_ups (vehicle_id, fill_date, volume_ml, full_tank, created_at, updated_at) VALUES (1, '2026-10-20', 1, 2, 'x', 'x')`,
+		`INSERT INTO fuel_fill_ups (vehicle_id, fill_date, volume_ml, created_at, updated_at) VALUES (99, '2026-10-20', 1, 'x', 'x')`,
+	} {
+		if exec(bad) == nil {
+			t.Errorf("accepted invalid change: %s", bad)
+		}
+	}
+
+	// Deleting the service entry and the fill-up takes their readings along;
+	// deleting the user keeps the fill-up.
+	for _, stmt := range []string{`DELETE FROM service_logs WHERE id = 7`, `DELETE FROM users WHERE id = 5`} {
+		if err := exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var by sql.NullInt64
+	if err := d.Reader.QueryRowContext(ctx, `SELECT created_by FROM fuel_fill_ups WHERE id = 1`).Scan(&by); err != nil || by.Valid {
+		t.Fatalf("created_by after user delete: %v %v", by, err)
+	}
+	if err := exec(`DELETE FROM fuel_fill_ups WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(id, ',') FROM (SELECT id FROM odometer_readings ORDER BY id)`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got != "1,3,4" {
+		t.Fatalf("readings after deletes: %q", got)
+	}
+
+	// Deleting the vehicle takes its fill-ups along.
+	if err := exec(`INSERT INTO fuel_fill_ups (id, vehicle_id, fill_date, volume_ml, created_at, updated_at) VALUES (2, 1, '2026-10-21', 1000, 'x', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec(`DELETE FROM vehicles WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := d.Reader.QueryRowContext(ctx, `SELECT count(*) FROM fuel_fill_ups`).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("fill-ups survived their vehicle: %d %v", left, err)
 	}
 }

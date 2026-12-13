@@ -97,7 +97,16 @@
     },
     "cardTagLimit": "Tags auf Projektkarten",
     "cardTagLimitAll": "Alle",
-    "cardTagLimitHint": "Weitere Tags erscheinen als „+ n weitere“."
+    "cardTagLimitHint": "Weitere Tags erscheinen als „+ n weitere“.",
+    "fuel_economy_unit": {
+      "label": "Verbrauch",
+      "options": {
+        "l_per_100km": "l/100 km",
+        "km_per_l": "km/l",
+        "mpg_us": "mpg (US)",
+        "mpg_uk": "mpg (UK)"
+      }
+    }
   },
   "users": {
     "title": "Benutzer",
@@ -425,6 +434,9 @@
       "accessories.delete": "Zubehör löschen",
       "tyres.write": "Reifensätze anlegen und bearbeiten",
       "tyres.delete": "Reifensätze löschen",
+      "fuel.write": "Tankvorgänge erfassen und bearbeiten",
+      "fuel.delete": "Tankvorgänge löschen",
+      "fuel_logging.manage": "Kraftstofferfassung ein- und ausschalten",
       "library.write": "Bibliotheksdokumente, Seitenbeschriftungen und Lesezeichen hinzufügen und bearbeiten",
       "library.delete": "Bibliotheksdokumente löschen",
       "shares.manage": "Öffentliche Links verwalten",
@@ -439,6 +451,7 @@
       "repairs.view": "Reparaturprojekte sehen",
       "accessories.view": "Zubehör sehen",
       "tyres.view": "Reifensätze sehen",
+      "fuel.view": "Tankvorgänge und Verbrauch sehen",
       "reminders.view": "Erinnerungen sehen",
       "reports.view": "Auswertungen und Historie sehen",
       "costs.view": "Kosten sehen",

@@ -24,6 +24,7 @@ export const namespaces = [
   'repairs',
   'accessories',
   'tyres',
+  'fuel',
   'reminders',
   'reports',
   'settings',

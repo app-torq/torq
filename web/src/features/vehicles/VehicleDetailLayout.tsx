@@ -9,7 +9,7 @@ import { vehicleName, type Vehicle } from '../../lib/types'
 import { Badge, ErrorBanner, Loading } from '../../components/ui'
 import { useVehicle } from './hooks'
 import { VehicleAvatar } from './VehicleAvatar'
-import { vehicleTabs } from './tabs'
+import { visibleTabs } from './tabs'
 import { currentReading } from './readings'
 
 export function useVehicleContext(): Vehicle {
@@ -50,7 +50,7 @@ export function VehicleDetailLayout() {
         )}
       </div>
       <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-zinc-800">
-        {vehicleTabs.filter((tab) => !tab.sees || userCan(user, tab.sees)).map((tab) => (
+        {visibleTabs(v, (p) => userCan(user, p)).map((tab) => (
           <NavLink
             key={tab.to}
             to={tab.to === '' ? `/vehicles/${v.id}` : `/vehicles/${v.id}/${tab.to}`}

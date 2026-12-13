@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { distanceField, metricField, metricToInput, parseDistance, readDistance, readMetricField } from './format'
-import { DISPLACEMENT, DISTANCE, LENGTH, POWER, PRESSURE, QUANTITY, TORQUE, UNIT_PRESETS, fromMetric, kmIn, presetOf, toMetric } from './units'
+import { DISPLACEMENT, DISTANCE, FUEL_VOLUME, LENGTH, POWER, PRESSURE, QUANTITY, TORQUE, UNIT_PRESETS, economyIn, fromMetric, fuelPriceSpec, fuelVolumeUnit, kmIn, presetOf, toMetric } from './units'
 
 describe('unit conversion', () => {
   it('round-trips whole numbers in the larger unit through integer storage', () => {
@@ -67,5 +67,36 @@ describe('small lengths (#28)', () => {
     expect(UNIT_PRESETS.us.length_unit).toBe('in')
     expect(UNIT_PRESETS.metric.length_unit).toBe('mm')
     expect(UNIT_PRESETS.uk.length_unit).toBe('mm')
+  })
+})
+
+describe('fuel (#184)', () => {
+  it('shows fuel in litres, or US gallons for quart users', () => {
+    expect(fuelVolumeUnit('l')).toBe('l')
+    expect(fuelVolumeUnit('qt')).toBe('gal')
+    expect(fuelVolumeUnit(undefined)).toBe('l')
+    expect(toMetric(10, FUEL_VOLUME.gal, true)).toBe(37854)
+    expect(metricToInput(42150, FUEL_VOLUME.l, 'comma')).toBe('42,15')
+  })
+
+  it('converts the price per litre to the price per gallon and back', () => {
+    // 179.9 cents per litre is €1.799/L, or 6.81 per US gallon.
+    expect(fromMetric(179.9, fuelPriceSpec('l'))).toBeCloseTo(1.799, 6)
+    expect(fromMetric(179.9, fuelPriceSpec('gal'))).toBeCloseTo(6.8099, 3)
+    expect(toMetric(1.799, fuelPriceSpec('l'), false)).toBe(179.9)
+    expect(toMetric(3.499, fuelPriceSpec('gal'), false)).toBe(92.4338)
+    const field = metricField(92.4337, fuelPriceSpec('gal'), 'point')
+    expect(field.text).toBe('3.499')
+    expect(readMetricField('3.499', field, fuelPriceSpec('gal'), 'point', false)).toBe(92.4337)
+  })
+
+  it('computes fuel economy in every unit', () => {
+    // 35 L over 500 km.
+    expect(economyIn(500, 35_000, 'l_per_100km')).toBeCloseTo(7, 6)
+    expect(economyIn(500, 35_000, 'km_per_l')).toBeCloseTo(14.2857, 3)
+    expect(economyIn(500, 35_000, 'mpg_us')).toBeCloseTo(33.6024, 3)
+    expect(economyIn(500, 35_000, 'mpg_uk')).toBeCloseTo(40.3549, 3)
+    expect(economyIn(0, 35_000, 'l_per_100km')).toBeNull()
+    expect(economyIn(500, 0, 'mpg_us')).toBeNull()
   })
 })

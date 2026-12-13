@@ -3,6 +3,9 @@
 import type {
   BatchImportPreview,
   BatchImportRequest,
+  FillUp,
+  FillUpInput,
+  FillUpList,
   ImportResult,
   TorqImportPreview,
 } from './types'
@@ -152,4 +155,31 @@ export function commitVehicleImport(vehicleId: number, body: BatchImportRequest)
 /** The URL of a library document's PDF; download asks the browser to save it instead of showing it. */
 export function libraryFileUrl(id: number, download = false): string {
   return `${API_BASE}/library/documents/${String(id)}/file${download ? '?download=1' : ''}`
+}
+
+/** A vehicle's fill-ups, newest first, with their totals (API level 35). */
+export function listFillUps(vehicleId: number): Promise<FillUpList> {
+  return api.get<FillUpList>(`/vehicles/${String(vehicleId)}/fill-ups`)
+}
+
+export function getFillUp(id: number): Promise<FillUp> {
+  return api.get<{ fill_up: FillUp }>(`/fill-ups/${String(id)}`).then((r) => r.fill_up)
+}
+
+/** Price, total and notes may be left out: the server keeps what the caller doesn't see. */
+export function createFillUp(vehicleId: number, body: FillUpInput): Promise<FillUp> {
+  return api.post<{ fill_up: FillUp }>(`/vehicles/${String(vehicleId)}/fill-ups`, body).then((r) => r.fill_up)
+}
+
+export function updateFillUp(id: number, body: FillUpInput): Promise<FillUp> {
+  return api.put<{ fill_up: FillUp }>(`/fill-ups/${String(id)}`, body).then((r) => r.fill_up)
+}
+
+export function deleteFillUp(id: number): Promise<void> {
+  return api.del(`/fill-ups/${String(id)}`)
+}
+
+/** Switches fuel logging for a vehicle; needs fuel_logging.manage. */
+export function setFuelLogging(vehicleId: number, enabled: boolean): Promise<{ fuel_logging: boolean }> {
+  return api.put<{ fuel_logging: boolean }>(`/vehicles/${String(vehicleId)}/fuel-logging`, { enabled })
 }

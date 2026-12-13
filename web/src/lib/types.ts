@@ -1,9 +1,9 @@
 // API types mirroring contracts/rest-api.md.
 
 export type Locale = 'en' | 'de'
-import type { DisplacementUnit, DistanceUnit, LengthUnit, PowerUnit, PressureUnit, QuantityUnit, TorqueUnit, VolumeUnit } from './units'
+import type { DisplacementUnit, DistanceUnit, FuelEconomyUnit, LengthUnit, PowerUnit, PressureUnit, QuantityUnit, TorqueUnit, VolumeUnit } from './units'
 
-export type { DisplacementUnit, DistanceUnit, LengthUnit, PowerUnit, PressureUnit, QuantityUnit, TorqueUnit, VolumeUnit }
+export type { DisplacementUnit, DistanceUnit, FuelEconomyUnit, LengthUnit, PowerUnit, PressureUnit, QuantityUnit, TorqueUnit, VolumeUnit }
 export type DateFormat = 'DD.MM.YYYY' | 'YYYY-MM-DD' | 'MM/DD/YYYY'
 export type NumberFormat = 'point' | 'comma'
 export type TimeFormat = '24h' | '12h'
@@ -19,10 +19,10 @@ export type LegacyRole = 'admin' | 'member'
 export type Permission =
   | 'vehicles.edit' | 'vehicles.delete' | 'specs.edit' | 'service_logs.write' | 'service_logs.delete'
   | 'reminders.write' | 'repairs.write' | 'repairs.delete' | 'accessories.write' | 'accessories.delete'
-  | 'tyres.write' | 'tyres.delete' | 'library.write' | 'library.delete'
+  | 'tyres.write' | 'tyres.delete' | 'fuel.write' | 'fuel.delete' | 'fuel_logging.manage' | 'library.write' | 'library.delete'
   | 'shares.manage' | 'vehicle_access.share' | 'history.export'
   | 'vehicles.create' | 'categories.manage' | 'repair_lists.manage' | 'library.manage' | 'catalog.update'
-  | 'costs.view' | 'service_logs.view' | 'repairs.view' | 'accessories.view' | 'tyres.view' | 'reminders.view' | 'reports.view'
+  | 'costs.view' | 'service_logs.view' | 'repairs.view' | 'accessories.view' | 'tyres.view' | 'fuel.view' | 'reminders.view' | 'reports.view'
   | 'attachments.view' | 'library.view' | 'notes.view' | 'vehicle_ids.view'
 
 export type RoleBuiltinKey = 'admin' | 'member' | 'viewer'
@@ -127,6 +127,12 @@ export interface Formats {
   displacement_unit: DisplacementUnit
   /** Valve clearance, spark plug gap and sag; always sent in mm (API level 22). */
   length_unit: LengthUnit
+  /**
+   * How fuel economy is shown; computed from km and mL (API level 35).
+   * Absent from older servers, which means l_per_100km. In the instance
+   * settings this is the default for new users.
+   */
+  fuel_economy_unit?: FuelEconomyUnit
 }
 
 export interface User extends Formats {
@@ -490,6 +496,8 @@ export interface Vehicle {
   permissions: Permission[]
   /** Who shared the vehicle with the signed-in user, if another user did (API level 13). */
   shared_by?: { display_name: string } | null
+  /** Fill-ups are logged for it and the Fuel tab is shown (API level 35); changed via PUT /vehicles/{id}/fuel-logging. */
+  fuel_logging?: boolean
 }
 
 export interface KbaVariant {
@@ -569,12 +577,14 @@ export interface CatalogMeta {
   update: CatalogUpdate
 }
 
-export type ReadingSource = 'initial' | 'quick_update' | 'service_log' | 'repair_completion' | 'reminder_done'
+export type ReadingSource = 'initial' | 'quick_update' | 'service_log' | 'repair_completion' | 'reminder_done' | 'fuel_fill_up'
 
 /** Links and, while corrections are marked (#80), the correction trail of a reading. */
 interface ReadingTrail {
   service_log_id?: number
   repair_log_id?: number
+  /** The fill-up that recorded the reading (API level 35). */
+  fuel_fill_up_id?: number
   original_reading_date?: string
   corrected_at?: string
   deleted_at?: string
@@ -1098,7 +1108,8 @@ export interface InstanceSettings {
 
 export interface Costs {
   total_cents: number
-  by_source: { routine_service_cents: number; self_repair_cents: number; accessories_cents?: number; tyres_cents?: number }
+  /** fuel_cents since API level 35 (#184), only for roles that see fuel. */
+  by_source: { routine_service_cents: number; self_repair_cents: number; accessories_cents?: number; tyres_cents?: number; fuel_cents?: number }
   by_cost_type: { parts_cents: number; fluids_cents: number; other_cents: number }
   /** Received back for removed accessories, already subtracted (API level 21, #79). */
   accessory_refunds_cents?: number
@@ -1751,4 +1762,55 @@ export interface WebdavListing {
   /** The listed folder; '' for the root. */
   path: string
   items: WebdavEntry[]
+}
+
+/** A fuel fill-up (API level 35, #184); amounts in mL, distances in km, money in cents. */
+export interface FillUp {
+  id: number
+  vehicle_id: number
+  fill_date: string
+  odometer_km: number | null
+  volume_ml: number
+  /** Cents per litre, with sub-cent precision; null without costs.view. */
+  price_per_l_cents: number | null
+  /** null without costs.view. */
+  total_cost_cents: number | null
+  full_tank: boolean
+  missed_previous: boolean
+  /** Empty without notes.view. */
+  notes: string
+  /** Set only on a full fill-up closing a measured segment: the distance and fuel since the previous full one. */
+  economy_distance_km: number | null
+  economy_volume_ml: number | null
+  created_at: string
+  updated_at: string
+}
+
+/** Body of POST /vehicles/{id}/fill-ups and PUT /fill-ups/{id}. Given price or total, the server derives the other. */
+export interface FillUpInput {
+  fill_date: string
+  volume_ml: number
+  odometer_km: number | null
+  /** Left out without costs.view; the server keeps the stored values. */
+  price_per_l_cents?: number | null
+  total_cost_cents?: number | null
+  full_tank: boolean
+  missed_previous: boolean
+  /** Left out without notes.view. */
+  notes?: string
+}
+
+/** Totals over a vehicle's fill-ups; average economy is measured_volume_ml over measured_distance_km. */
+export interface FillUpSummary {
+  count: number
+  total_volume_ml: number
+  total_cost_cents: number
+  measured_distance_km: number
+  measured_volume_ml: number
+}
+
+/** GET /vehicles/{id}/fill-ups: newest first. */
+export interface FillUpList {
+  items: FillUp[]
+  summary: FillUpSummary
 }

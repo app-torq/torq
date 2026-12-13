@@ -86,7 +86,7 @@ func TestHiddenFieldsNeverLeave(t *testing.T) {
 // allowed" for every route of them, and no area data on the dashboard.
 func TestHiddenAreasAreRefused(t *testing.T) {
 	e, adm, _, _, _, a, _ := accessUsers(t)
-	c := roleUser(t, e, adm, "ProfileOnly", without(auth.PermServiceLogsView, auth.PermRepairsView, auth.PermRemindersView, auth.PermReportsView, auth.PermAccessoriesView, auth.PermTyresView, auth.PermLibraryView))
+	c := roleUser(t, e, adm, "ProfileOnly", without(auth.PermServiceLogsView, auth.PermRepairsView, auth.PermRemindersView, auth.PermReportsView, auth.PermAccessoriesView, auth.PermTyresView, auth.PermFuelView, auth.PermLibraryView))
 	for _, p := range e.srv.patterns {
 		acc := e.srv.routeAccess[p]
 		if acc.see == "" || acc.see == auth.PermAttachmentsView {
@@ -260,16 +260,20 @@ func TestCostReportOnlySumsVisibleAreas(t *testing.T) {
 		return r
 	}
 	all := get(adm)
-	if all.TotalCents != 2*(43219+45000) {
+	if all.TotalCents != 2*(2*43219+45000) { // service, fill-up, accessory per vehicle
 		t.Fatalf("admin %+v", all)
 	}
 	noAcc := get(roleUser(t, e, adm, "NoAccessories", without(auth.PermAccessoriesView)))
-	if noAcc.TotalCents != 2*43219 || noAcc.BySource["accessories_cents"] != 0 {
+	if noAcc.TotalCents != 4*43219 || noAcc.BySource["accessories_cents"] != 0 {
 		t.Errorf("without accessories.view: %+v", noAcc)
 	}
 	noLogs := get(roleUser(t, e, adm, "NoServices", without(auth.PermServiceLogsView)))
-	if noLogs.TotalCents != 2*45000 || noLogs.BySource["routine_service_cents"] != 0 {
+	if noLogs.TotalCents != 2*(43219+45000) || noLogs.BySource["routine_service_cents"] != 0 {
 		t.Errorf("without service_logs.view: %+v", noLogs)
+	}
+	noFuel := get(roleUser(t, e, adm, "NoFuel", without(auth.PermFuelView)))
+	if noFuel.TotalCents != 2*(43219+45000) || noFuel.BySource["fuel_cents"] != 0 {
+		t.Errorf("without fuel.view: %+v", noFuel)
 	}
 }
 

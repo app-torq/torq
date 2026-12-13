@@ -10,7 +10,7 @@ import { useSession } from '../../app/session'
 import { Button } from '../../components/Button'
 import { SelectField, TextField } from '../../components/Field'
 import { Card, ErrorBanner, Notice, PageHeader } from '../../components/ui'
-import { FormatFields, UnitFields, unitChoices } from './FormatFields'
+import { FormatFields, FuelEconomyField, UnitFields, unitChoices } from './FormatFields'
 
 /** The format and unit fields of a user. */
 function formatsOf(u: User): Formats {
@@ -18,6 +18,7 @@ function formatsOf(u: User): Formats {
     date_format: u.date_format, number_format: u.number_format, time_format: u.time_format, currency_code: u.currency_code,
     power_unit: u.power_unit, distance_unit: u.distance_unit, volume_unit: u.volume_unit, torque_unit: u.torque_unit,
     pressure_unit: u.pressure_unit, displacement_unit: u.displacement_unit, length_unit: u.length_unit,
+    ...(u.fuel_economy_unit ? { fuel_economy_unit: u.fuel_economy_unit } : {}),
   }
 }
 
@@ -116,6 +117,9 @@ export function PreferencesPage() {
             <legend className="text-sm font-semibold text-zinc-200">{t('preferences.units')}</legend>
             <p className="text-xs text-zinc-400">{t('preferences.unitsHint')}</p>
             <UnitFields value={unitChoices(formats)} onChange={patch} errors={fe} />
+            <div className="form-grid grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FuelEconomyField value={formats.fuel_economy_unit} onChange={(v) => { patch({ fuel_economy_unit: v }) }} error={fe.fuel_economy_unit} />
+            </div>
           </fieldset>
           <div className="rounded-md border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm">
             <span className="text-zinc-400">{t('preferences.preview')}: </span>

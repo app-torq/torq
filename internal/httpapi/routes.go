@@ -207,6 +207,14 @@ func (s *Server) routes() {
 	s.route("PUT /tyre-tread/{id}", onVehicle(auth.PermTyresWrite).seeing(auth.PermTyresView), s.replaceTyreTread)
 	s.route("DELETE /tyre-tread/{id}", onVehicle(auth.PermTyresDelete).seeing(auth.PermTyresView), s.deleteTyreTread)
 
+	// Fuel logging (#184): fill-ups, and the per-vehicle switch.
+	s.route("GET /vehicles/{id}/fill-ups", onVehicle("").seeing(auth.PermFuelView), s.listFillUps)
+	s.route("POST /vehicles/{id}/fill-ups", onVehicle(auth.PermFuelWrite).seeing(auth.PermFuelView), s.createFillUp)
+	s.route("GET /fill-ups/{id}", onVehicle("").seeing(auth.PermFuelView), s.getFillUp)
+	s.route("PUT /fill-ups/{id}", onVehicle(auth.PermFuelWrite).seeing(auth.PermFuelView), s.replaceFillUp)
+	s.route("DELETE /fill-ups/{id}", onVehicle(auth.PermFuelDelete).seeing(auth.PermFuelView), s.deleteFillUp)
+	s.route("PUT /vehicles/{id}/fuel-logging", onVehicle(auth.PermFuelLoggingManage), s.setFuelLogging)
+
 	// Attachments
 	s.route("POST /service-logs/{id}/attachments", onVehicle(auth.PermServiceLogsWrite).seeing(auth.PermServiceLogsView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{ServiceLogID: id} })))
 	s.route("POST /repairs/{id}/attachments", onVehicle(auth.PermRepairsWrite).seeing(auth.PermRepairsView), s.demoLocked(uploadsLocked, s.uploadTo(func(id int64) attachments.Owner { return attachments.Owner{RepairLogID: id} })))

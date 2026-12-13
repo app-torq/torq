@@ -50,6 +50,7 @@
     "overview": "Overview",
     "specs": "Spec sheet",
     "service": "Service",
+    "fuel": "Fuel",
     "reminders": "Reminders",
     "repairs": "Repairs",
     "accessories": "Accessories",
@@ -81,7 +82,8 @@
       "quick_update": "Manual update",
       "service_log": "Service entry",
       "repair_completion": "Repair completed",
-      "reminder_done": "Check done"
+      "reminder_done": "Check done",
+      "fuel_fill_up": "Fill-up"
     }
   },
   "switcher": {
@@ -280,6 +282,12 @@
     "belowPrevious": "{{value}} is below the reading before it, {{previous}} on {{date}}. If that is right, for example after replacing the instrument cluster, the meter or the engine, add a note so the history explains it.",
     "note": "Note",
     "notePlaceholder": "e.g. Replaced the instrument cluster",
-    "belowPreviousTitle": "Lower than the reading before?"
+    "belowPreviousTitle": "Lower than the reading before?",
+    "openFillUp": "Open the fill-up in the Fuel tab to change this reading"
+  },
+  "fuelLogging": {
+    "label": "Fuel logging",
+    "hint": "Log fill-ups and see fuel economy. Leave off for equipment you don't refuel by hand.",
+    "noPermission": "Your role can't switch fuel logging for this vehicle."
   }
 }

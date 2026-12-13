@@ -23,6 +23,7 @@ export function useFormat(): Formatter {
           pressureUnit: user.pressure_unit,
           displacementUnit: user.displacement_unit,
           lengthUnit: user.length_unit,
+          ...(user.fuel_economy_unit ? { fuelEconomyUnit: user.fuel_economy_unit } : {}),
         },
         (u: UnitKey) => t(`units.${u}`),
       ),

@@ -6,16 +6,22 @@ import type { DateFormat, NumberFormat, TimeFormat } from './types'
 import {
   DISPLACEMENT,
   DISTANCE,
+  ECONOMY,
+  FUEL_VOLUME,
   LENGTH,
   POWER,
   PRESSURE,
   QUANTITY,
   TORQUE,
   VOLUME,
+  economyIn,
   fromMetric,
+  fuelPriceSpec,
+  fuelVolumeUnit,
   toMetric,
   type DisplacementUnit,
   type DistanceUnit,
+  type FuelEconomyUnit,
   type LengthKind,
   type LengthUnit,
   type PowerUnit,
@@ -43,6 +49,7 @@ export interface FormatPrefs {
   pressureUnit?: PressureUnit
   displacementUnit?: DisplacementUnit
   lengthUnit?: LengthUnit
+  fuelEconomyUnit?: FuelEconomyUnit
 }
 
 export type { UnitKey }
@@ -93,6 +100,12 @@ export interface Formatter {
   duration: (minutes: number) => string
   /** A small length in mm or a range, e.g. "0.10–0.15 mm" or "0.004–0.006 in" (fine), "35 mm" (sag). */
   lengthRange: (lo: number, hi: number | null, kind: LengthKind) => string
+  /** A fuel amount in mL in litres or US gallons (quart users), e.g. "42.15 L". */
+  fuelVolume: (ml: number) => string
+  /** A fuel price in cents per litre per litre or gallon, e.g. "€1.799/L". */
+  fuelPrice: (centsPerL: number) => string
+  /** Fuel economy of volumeMl over distanceKm in the preferred unit, e.g. "7.0 L/100 km"; null without both. */
+  economy: (distanceKm: number, volumeMl: number) => string | null
 }
 
 /** Metric horsepower (PS) from kW. */
@@ -221,6 +234,17 @@ export function createFormatter(prefs: FormatPrefs, unit: UnitLabel): Formatter 
       // Clearances and gaps keep their decimals ("0.10 mm"), like a manual.
       const v = (n: number) => number(fromMetric(n, spec), { decimals: kind === 'fine' ? spec.decimals : 0, maxDecimals: spec.decimals })
       return hi === null || hi === lo ? `${v(lo)} ${unit(spec.label)}` : `${v(lo)}–${v(hi)} ${unit(spec.label)}`
+    },
+    fuelVolume: (ml) => inUnit(ml, FUEL_VOLUME[fuelVolumeUnit(prefs.volumeUnit)]),
+    fuelPrice: (centsPerL) => {
+      const spec = fuelPriceSpec(fuelVolumeUnit(prefs.volumeUnit))
+      return `${formatMoney(currency(spec.decimals), fromMetric(centsPerL, spec))}/${unit(spec.label)}`
+    },
+    economy: (distanceKm, volumeMl) => {
+      const u = prefs.fuelEconomyUnit ?? 'l_per_100km'
+      const value = economyIn(distanceKm, volumeMl, u)
+      if (value === null) return null
+      return `${number(value, { decimals: ECONOMY[u].decimals })} ${unit(ECONOMY[u].label)}`
     },
   }
 }

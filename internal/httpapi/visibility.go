@@ -14,7 +14,7 @@ import (
 // An API token additionally sees only what its scopes cover: reminders need
 // reminders:read, a vehicle's identifiers and technical data vehicles:read.
 type visibility struct {
-	costs, notes, attachments, vehicleIDs, reminders, repairs, serviceLogs, reports, accessories, tyres bool
+	costs, notes, attachments, vehicleIDs, reminders, repairs, serviceLogs, reports, accessories, tyres, fuel bool
 	// vehicleDetails is off for API tokens without vehicles:read.
 	vehicleDetails bool
 }
@@ -25,7 +25,7 @@ type visibility struct {
 func visibilityOf(ctx context.Context) visibility {
 	u, ok := auth.UserFrom(ctx)
 	if !ok {
-		return visibility{true, true, true, true, true, true, true, true, true, true, true}
+		return visibility{true, true, true, true, true, true, true, true, true, true, true, true}
 	}
 	v := visibilityFor(u.Access)
 	v.reminders = v.reminders && tokenAllows(ctx, auth.ScopeRemindersRead)
@@ -40,6 +40,7 @@ func visibilityFor(a auth.Access) visibility {
 		vehicleIDs: a.Can(auth.PermVehicleIDsView), reminders: a.Can(auth.PermRemindersView), repairs: a.Can(auth.PermRepairsView),
 		serviceLogs: a.Can(auth.PermServiceLogsView), reports: a.Can(auth.PermReportsView),
 		accessories: a.Can(auth.PermAccessoriesView), tyres: a.Can(auth.PermTyresView),
+		fuel:           a.Can(auth.PermFuelView),
 		vehicleDetails: true,
 	}
 }

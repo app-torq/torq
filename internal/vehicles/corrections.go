@@ -13,7 +13,7 @@ import (
 )
 
 // Corrections of odometer and hour meter readings (#80). Readings owned by a
-// service entry or project are changed through that record; every other
+// service entry, project or fuel fill-up are changed through that record; every other
 // reading can be corrected or deleted. The first original value is kept and
 // deletes are soft, so an administrator can show the trail.
 
@@ -160,7 +160,7 @@ func (s *Service) changeOdometer(ctx context.Context, vehicleID, readingID int64
 		} else if err != nil {
 			return err
 		}
-		if linked(r.ServiceLogID, r.RepairLogID) {
+		if linked(r.ServiceLogID, r.RepairLogID) || r.FuelFillUpID.Valid {
 			return apperr.Conflict("odometer.reading_linked", nil)
 		}
 		now := clock.Timestamp(s.Clock.Now())

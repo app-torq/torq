@@ -694,3 +694,39 @@ func TestTyreSetWheelsCostAndAttachments(t *testing.T) {
 		t.Fatalf("history leaked costs or attachments: %s", raw)
 	}
 }
+
+// Fill-ups count as fuel in the cost report (#184), also with fuel logging
+// switched off, and not for a role that doesn't see fuel.
+func TestFuelInCostReport(t *testing.T) {
+	f := setup(t)
+	for _, fill := range []struct {
+		date  string
+		cents any
+	}{{"2026-03-01", 7000}, {"2026-04-01", 5500}, {"2026-05-01", nil}, {"2025-12-31", 9999}} {
+		if _, err := f.r.DB.Writer.ExecContext(f.ctx, `INSERT INTO fuel_fill_ups (vehicle_id, fill_date, volume_ml, total_cost_cents, created_at, updated_at)
+			VALUES (?, ?, 40000, ?, 'x', 'x')`, f.vid, fill.date, fill.cents); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rep, err := f.r.CostReport(f.ctx, f.vid, "2026-01-01", "2026-12-31", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.FuelCents != 12500 || rep.TotalCents != 12500 || rep.OtherCents != 12500 {
+		t.Fatalf("cost report with fuel = %+v", rep.Costs)
+	}
+	garage, err := f.r.CostReport(f.ctx, 0, "2026-01-01", "2026-12-31", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if garage.FuelCents != 12500 || len(garage.ByVehicle) != 1 || garage.ByVehicle[0].FuelCents != 12500 {
+		t.Fatalf("garage cost report with fuel = %+v", garage)
+	}
+	noFuel, err := f.r.CostReportFrom(f.ctx, f.vid, "2026-01-01", "2026-12-31", nil, CostSources{Services: true, Repairs: true, Accessories: true, Tyres: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if noFuel.FuelCents != 0 || noFuel.TotalCents != 0 {
+		t.Fatalf("cost report without Fuel source = %+v", noFuel.Costs)
+	}
+}

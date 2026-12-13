@@ -43,7 +43,7 @@ RETURNING id;
 -- name: ListOdometerReadings :many
 -- Deleted readings only with include_deleted (mark_reading_corrections, #80).
 SELECT id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id, repair_log_id,
-       original_odometer_km, original_reading_date, corrected_at, deleted_at, note
+       original_odometer_km, original_reading_date, corrected_at, deleted_at, note, fuel_fill_up_id
 FROM odometer_readings
 WHERE vehicle_id = sqlc.arg(vehicle_id)
   AND (deleted_at IS NULL OR CAST(sqlc.arg(include_deleted) AS INTEGER) = 1)

@@ -136,3 +136,22 @@ describe('parseNumber', () => {
     expect(toInputValue(null, 'point')).toBe('')
   })
 })
+
+describe('fuel formatting (#184)', () => {
+  const labels = (u: string) => ({ l_per_100km: 'L/100 km', km_per_l: 'km/L', mpg: 'mpg' })[u] ?? units(u)
+
+  it('shows amount, price and economy in the preferred units', () => {
+    const f = createFormatter(comma, labels)
+    expect(nbsp(f.fuelVolume(42150))).toBe('42,15 L')
+    expect(nbsp(f.fuelPrice(179.9))).toBe('1,799 €/L')
+    expect(nbsp(f.economy(500, 35000) ?? '')).toBe('7,0 L/100 km')
+    expect(f.economy(0, 35000)).toBeNull()
+  })
+
+  it('shows gallons and mpg for US users', () => {
+    const f = createFormatter({ ...point, volumeUnit: 'qt', fuelEconomyUnit: 'mpg_us' }, labels)
+    expect(nbsp(f.fuelVolume(37854))).toBe('10 gal')
+    expect(nbsp(f.fuelPrice(92.4337))).toBe('$3.499/gal')
+    expect(nbsp(f.economy(500, 35000) ?? '')).toBe('33.6 mpg')
+  })
+})

@@ -62,6 +62,19 @@ describe('ReportsPage', () => {
     expect(await screen.findByText('Service, projects and accessories')).toBeInTheDocument()
     expect(screen.getAllByText('Tyres')).toHaveLength(2)
     expect(screen.getAllByText(/600\.00/)).toHaveLength(2)
+    expect(screen.queryByText('Fuel')).not.toBeInTheDocument()
+  })
+
+  it('shows a fuel line when the report has fuel_cents', async () => {
+    const withFuel: CostReport = { ...report, total_cents: 112345, by_source: { ...report.by_source, fuel_cents: 12345 } }
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      const body = url.includes('/vehicles') ? { items: vehicles, total: 1 } : withFuel
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    })
+    renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    expect(await screen.findByText('Fuel')).toBeInTheDocument()
+    expect(screen.getAllByText(/123\.45/).length).toBeGreaterThan(0)
   })
 })
 

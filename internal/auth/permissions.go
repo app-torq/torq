@@ -25,6 +25,10 @@ const (
 	// Tyre and wheel sets (#104).
 	PermTyresWrite  Permission = "tyres.write"
 	PermTyresDelete Permission = "tyres.delete"
+	// Fuel logging (#184): fill-ups, and switching the feature per vehicle.
+	PermFuelWrite         Permission = "fuel.write"
+	PermFuelDelete        Permission = "fuel.delete"
+	PermFuelLoggingManage Permission = "fuel_logging.manage"
 	// A vehicle's documents in the reference library (#170).
 	PermLibraryWrite  Permission = "library.write"
 	PermLibraryDelete Permission = "library.delete"
@@ -47,6 +51,7 @@ const (
 	PermRepairsView     Permission = "repairs.view"
 	PermAccessoriesView Permission = "accessories.view"
 	PermTyresView       Permission = "tyres.view"
+	PermFuelView        Permission = "fuel.view"
 	PermRemindersView   Permission = "reminders.view"
 	PermReportsView     Permission = "reports.view"
 	PermAttachmentsView Permission = "attachments.view"
@@ -75,6 +80,7 @@ type PermissionInfo struct {
 var Permissions = []PermissionInfo{
 	{PermVehiclesEdit, ScopeVehicle},
 	{PermVehiclesDelete, ScopeVehicle},
+	{PermFuelLoggingManage, ScopeVehicle},
 	{PermSpecsEdit, ScopeVehicle},
 	{PermServiceLogsWrite, ScopeVehicle},
 	{PermServiceLogsDelete, ScopeVehicle},
@@ -85,6 +91,8 @@ var Permissions = []PermissionInfo{
 	{PermAccessoriesDelete, ScopeVehicle},
 	{PermTyresWrite, ScopeVehicle},
 	{PermTyresDelete, ScopeVehicle},
+	{PermFuelWrite, ScopeVehicle},
+	{PermFuelDelete, ScopeVehicle},
 	{PermLibraryWrite, ScopeVehicle},
 	{PermLibraryDelete, ScopeVehicle},
 	{PermSharesManage, ScopeVehicle},
@@ -100,6 +108,7 @@ var Permissions = []PermissionInfo{
 	{PermRepairsView, ScopeView},
 	{PermAccessoriesView, ScopeView},
 	{PermTyresView, ScopeView},
+	{PermFuelView, ScopeView},
 	{PermRemindersView, ScopeView},
 	{PermReportsView, ScopeView},
 	{PermAttachmentsView, ScopeView},
@@ -120,6 +129,8 @@ var needsView = map[Permission]Permission{
 	PermAccessoriesDelete: PermAccessoriesView,
 	PermTyresWrite:        PermTyresView,
 	PermTyresDelete:       PermTyresView,
+	PermFuelWrite:         PermFuelView,
+	PermFuelDelete:        PermFuelView,
 	PermLibraryWrite:      PermLibraryView,
 	PermLibraryDelete:     PermLibraryView,
 }

@@ -23,6 +23,7 @@ import (
 	"github.com/app-torq/torq/internal/clock"
 	"github.com/app-torq/torq/internal/config"
 	"github.com/app-torq/torq/internal/db"
+	"github.com/app-torq/torq/internal/fuel"
 	"github.com/app-torq/torq/internal/importer"
 	"github.com/app-torq/torq/internal/library"
 	"github.com/app-torq/torq/internal/library/webdav"
@@ -111,7 +112,7 @@ func onVehicle(p auth.Permission) access { return access{level: levelMember, per
 // info.version in openapi.yaml. Within /api/v1 changes are additive only, and
 // every release that adds operations, fields or capabilities raises it by one
 // so clients can detect features (research M7).
-const APIVersion = 34
+const APIVersion = 35
 
 // Server holds the handler dependencies, domain services and the route table.
 type Server struct {
@@ -170,6 +171,7 @@ type Server struct {
 	repairs     *repairs.Service
 	accessories *accessories.Service
 	tyres       *tyres.Service
+	fuel        *fuel.Service
 	files       *attachments.Store
 	library     *library.Service
 	// webdav imports library PDFs from the configured WebDAV server; nil
@@ -290,6 +292,7 @@ func NewServer(d Deps) *Server {
 		DB: d.DB, Clock: d.Clock, Vehicles: s.vehicles,
 		CollectFiles: s.files.KeysForTyreSet, RemoveFiles: s.files.RemoveFiles,
 	}
+	s.fuel = &fuel.Service{DB: d.DB, Clock: d.Clock, Vehicles: s.vehicles}
 	s.reports = &reports.Service{DB: d.DB, Vehicles: s.vehicles, ServiceLog: s.servicelog, Repairs: s.repairs, Accessories: s.accessories, Tyres: s.tyres}
 	s.importer = &importer.Service{DB: d.DB, Clock: d.Clock}
 	s.search = search.New(store.New(d.DB.Reader))

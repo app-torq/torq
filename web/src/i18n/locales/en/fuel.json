@@ -1,0 +1,56 @@
+{
+  "title": "Fuel",
+  "intro": "Fill-ups, fuel costs and fuel economy between full tanks.",
+  "add": "Log fill-up",
+  "edit": "Edit fill-up",
+  "empty": "No fill-ups yet. Log one at the pump to keep the odometer current and see your fuel economy.",
+  "deleteTitle": "Delete this fill-up?",
+  "deleteBody": "This deletes the fill-up from {{date}} and the odometer reading it recorded.",
+  "summary": {
+    "label": "Fuel summary",
+    "economy": "Average economy",
+    "cost": "Spent on fuel",
+    "volume": "Fuel added",
+    "distance": "Distance measured",
+    "count_one": "{{count}} fill-up",
+    "count_other": "{{count}} fill-ups",
+    "needsTwoFull": "Fuel economy needs two full fill-ups with odometer readings."
+  },
+  "chart": {
+    "title": "Economy over time",
+    "label": "Fuel economy per fill-up",
+    "keyboardHint": "Use the left and right arrow keys to step through the fill-ups.",
+    "announce": "{{date}}: {{value}}"
+  },
+  "list": {
+    "label": "Fill-ups",
+    "date": "Date",
+    "odometer": "Odometer",
+    "volume": "Amount",
+    "price": "Price",
+    "total": "Total",
+    "economy": "Economy",
+    "notes": "Notes",
+    "actions": "Actions",
+    "none": "—"
+  },
+  "markers": {
+    "partial": "Partial",
+    "missedPrevious": "Previous fill-up not logged"
+  },
+  "fields": {
+    "date": "Date",
+    "odometer": "Odometer",
+    "odometerHint": "Current odometer: {{value}}",
+    "volume": "Amount",
+    "price": "Price per {{unit}}",
+    "total": "Total",
+    "totalHint": "Calculated from price and amount. Type the total instead if you only know what you paid.",
+    "fullTank": "Full tank",
+    "fullTankHint": "Fuel economy is measured from one full tank to the next.",
+    "missedPrevious": "Missed a fill-up before this",
+    "missedPreviousHint": "No economy is calculated across the gap.",
+    "notes": "Notes",
+    "notesPlaceholder": "e.g. station, fuel grade, trip"
+  }
+}

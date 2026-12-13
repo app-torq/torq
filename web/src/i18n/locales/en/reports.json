@@ -39,7 +39,8 @@
     "parts": "Parts",
     "fluids": "Fluids & consumables",
     "other": "Other",
-    "refunds": "Accessories include {{amount}} received back for removed ones."
+    "refunds": "Accessories include {{amount}} received back for removed ones.",
+    "fuel": "Fuel"
   },
   "byVehicle": "By vehicle",
   "empty": "No spending in this period.",

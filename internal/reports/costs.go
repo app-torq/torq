@@ -73,7 +73,10 @@ type Costs struct {
 	AccessoryRefundsCents int64
 	// TyresCents is the purchase cost of tyre and wheel sets (#104): tyres plus
 	// wheels (#146).
-	TyresCents  int64
+	TyresCents int64
+	// FuelCents is the fill-ups' total cost (#184); by cost type it counts
+	// as other.
+	FuelCents   int64
 	PartsCents  int64
 	FluidsCents int64
 	OtherCents  int64
@@ -128,10 +131,12 @@ func (s *Service) CostReport(ctx context.Context, vehicleID int64, from, to stri
 // see e.g. projects doesn't learn their costs from the totals (#49).
 type CostSources struct {
 	Services, Repairs, Accessories, Tyres bool
+	// Fuel adds fill-ups (#184), whether or not fuel logging is on.
+	Fuel bool
 }
 
 // AllSources adds up everything.
-var AllSources = CostSources{Services: true, Repairs: true, Accessories: true, Tyres: true}
+var AllSources = CostSources{Services: true, Repairs: true, Accessories: true, Tyres: true, Fuel: true}
 
 // CostReportFrom is CostReport limited to the areas in src.
 func (s *Service) CostReportFrom(ctx context.Context, vehicleID int64, from, to string, visible []int64, src CostSources) (CostReport, error) {
@@ -224,6 +229,17 @@ func (s *Service) CostReportFrom(ctx context.Context, vehicleID int64, from, to 
 			c.PartsCents += r.PurchaseCents
 		}
 	}
+	if src.Fuel {
+		fuel, err := q.FuelCosts(ctx, store.FuelCostsParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
+		if err != nil {
+			return CostReport{}, err
+		}
+		for _, r := range fuel {
+			c := get(r.VehicleID)
+			c.FuelCents += r.FuelCents
+			c.OtherCents += r.FuelCents
+		}
+	}
 	ranges, err := q.ReadingRange(ctx, store.ReadingRangeParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
 	if err != nil {
 		return CostReport{}, err
@@ -258,13 +274,14 @@ func (s *Service) CostReportFrom(ctx context.Context, vehicleID int64, from, to 
 	hasDistance := false
 	for _, id := range ids {
 		c := per[id]
-		c.TotalCents = c.RoutineServiceCents + c.SelfRepairCents + c.AccessoriesCents + c.TyresCents
+		c.TotalCents = c.RoutineServiceCents + c.SelfRepairCents + c.AccessoriesCents + c.TyresCents + c.FuelCents
 		out.TotalCents += c.TotalCents
 		out.RoutineServiceCents += c.RoutineServiceCents
 		out.SelfRepairCents += c.SelfRepairCents
 		out.AccessoriesCents += c.AccessoriesCents
 		out.AccessoryRefundsCents += c.AccessoryRefundsCents
 		out.TyresCents += c.TyresCents
+		out.FuelCents += c.FuelCents
 		out.PartsCents += c.PartsCents
 		out.FluidsCents += c.FluidsCents
 		out.OtherCents += c.OtherCents

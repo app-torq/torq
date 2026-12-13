@@ -5,7 +5,7 @@ import type { Permission, User, Vehicle } from './types'
 export const vehiclePermissions: Permission[] = [
   'vehicles.edit', 'vehicles.delete', 'specs.edit', 'service_logs.write', 'service_logs.delete',
   'reminders.write', 'repairs.write', 'repairs.delete', 'accessories.write', 'accessories.delete',
-  'tyres.write', 'tyres.delete', 'library.write', 'library.delete',
+  'tyres.write', 'tyres.delete', 'fuel.write', 'fuel.delete', 'fuel_logging.manage', 'library.write', 'library.delete',
   'shares.manage', 'vehicle_access.share', 'history.export',
 ]
 
@@ -14,7 +14,7 @@ export const garagePermissions: Permission[] = ['vehicles.create', 'categories.m
 
 /** What a role sees; areas first, then fields. */
 export const viewPermissions: Permission[] = [
-  'service_logs.view', 'repairs.view', 'accessories.view', 'tyres.view', 'reminders.view', 'reports.view',
+  'service_logs.view', 'repairs.view', 'accessories.view', 'tyres.view', 'fuel.view', 'reminders.view', 'reports.view',
   'costs.view', 'notes.view', 'attachments.view', 'library.view', 'vehicle_ids.view',
 ]
 
@@ -29,6 +29,8 @@ export const needsView: Partial<Record<Permission, Permission>> = {
   'accessories.delete': 'accessories.view',
   'tyres.write': 'tyres.view',
   'tyres.delete': 'tyres.view',
+  'fuel.write': 'fuel.view',
+  'fuel.delete': 'fuel.view',
   'library.write': 'library.view',
   'library.delete': 'library.view',
 }

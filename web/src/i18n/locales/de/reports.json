@@ -39,7 +39,8 @@
     "parts": "Teile",
     "fluids": "Flüssigkeiten & Verbrauchsmaterial",
     "other": "Sonstiges",
-    "refunds": "Beim Zubehör sind {{amount}} abgezogen, die du für ausgebaute Teile zurückerhalten hast."
+    "refunds": "Beim Zubehör sind {{amount}} abgezogen, die du für ausgebaute Teile zurückerhalten hast.",
+    "fuel": "Kraftstoff"
   },
   "byVehicle": "Nach Fahrzeug",
   "empty": "Keine Ausgaben in diesem Zeitraum.",

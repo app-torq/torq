@@ -28,7 +28,7 @@ type costsJSON struct {
 func toCostsJSON(c reports.Costs) costsJSON {
 	return costsJSON{
 		TotalCents: c.TotalCents,
-		BySource:   map[string]int64{"routine_service_cents": c.RoutineServiceCents, "self_repair_cents": c.SelfRepairCents, "accessories_cents": c.AccessoriesCents, "tyres_cents": c.TyresCents},
+		BySource:   map[string]int64{"routine_service_cents": c.RoutineServiceCents, "self_repair_cents": c.SelfRepairCents, "accessories_cents": c.AccessoriesCents, "tyres_cents": c.TyresCents, "fuel_cents": c.FuelCents},
 		ByCostType: map[string]int64{"parts_cents": c.PartsCents, "fluids_cents": c.FluidsCents, "other_cents": c.OtherCents},
 		DistanceKm: c.DistanceKm, CostPerKmCents: c.CostPerKmCents(),
 		Hours: hoursOf(c.HoursTenths), CostPerHourCents: c.CostPerHourCents(),
@@ -50,7 +50,7 @@ func (s *Server) costReport(w http.ResponseWriter, r *http.Request) error {
 		return apperr.Forbidden("auth.forbidden")
 	}
 	q := r.URL.Query()
-	src := reports.CostSources{Services: vis.serviceLogs, Repairs: vis.repairs, Accessories: vis.accessories, Tyres: vis.tyres}
+	src := reports.CostSources{Services: vis.serviceLogs, Repairs: vis.repairs, Accessories: vis.accessories, Tyres: vis.tyres, Fuel: vis.fuel}
 	rep, err := s.reports.CostReportFrom(r.Context(), vehicleID, q.Get("from"), q.Get("to"), visibleVehicles(r), src)
 	if err != nil {
 		return err

@@ -24,6 +24,7 @@ export interface HistoryRow {
   source: ReadingSource
   service_log_id?: number
   repair_log_id?: number
+  fuel_fill_up_id?: number
   original_value?: number | undefined
   note?: string
   original_reading_date?: string
@@ -89,6 +90,8 @@ export function ReadingHistory({ rows, kind, editable }: { rows: HistoryRow[]; k
       return next
     })
   }
+  // Fill-up readings open the vehicle's fuel tab: /vehicles/1/odometer-readings -> /vehicles/1/fuel.
+  const fuelTab = kind.path.replace(/\/[^/]+$/, '/fuel')
   return (
     <>
       <div className="max-h-72 overflow-y-auto">
@@ -96,7 +99,8 @@ export function ReadingHistory({ rows, kind, editable }: { rows: HistoryRow[]; k
           <tbody>
             {rows.map((r) => {
               const deleted = r.deleted_at !== undefined
-              const linkTo = r.service_log_id ? `/service/${r.service_log_id}` : r.repair_log_id ? `/repairs/${r.repair_log_id}` : null
+              const linkTo = r.service_log_id ? `/service/${r.service_log_id}` : r.repair_log_id ? `/repairs/${r.repair_log_id}` : r.fuel_fill_up_id ? fuelTab : null
+              const linkTitle = r.service_log_id ? t('readings.openService') : r.fuel_fill_up_id ? t('readings.openFillUp') : t('readings.openRepair')
               const corrected = r.corrected_at !== undefined
               const expanded = corrected && open.has(r.id)
               const note = r.note ?? ''
@@ -123,10 +127,10 @@ export function ReadingHistory({ rows, kind, editable }: { rows: HistoryRow[]; k
                       <Link
                         to={linkTo}
                         className="inline-flex items-center gap-1 text-xs text-sky-400 hover:underline"
-                        title={r.service_log_id ? t('readings.openService') : t('readings.openRepair')}
+                        title={linkTitle}
                       >
                         <ExternalLink size={13} />
-                        <span className="sr-only">{r.service_log_id ? t('readings.openService') : t('readings.openRepair')}</span>
+                        <span className="sr-only">{linkTitle}</span>
                       </Link>
                     )}
                     {!deleted && !linkTo && editable && (

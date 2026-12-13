@@ -2,7 +2,7 @@ import { useCallback, useState, type SubmitEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api } from '../../lib/api'
+import { api, setFuelLogging } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { metricField, metricToInput, parseDistance, parseHours, powerW, readMetricField } from '../../lib/format'
 import { DISPLACEMENT, POWER, type DisplacementUnit, type DistanceUnit, type PowerUnit, type UnitSpec } from '../../lib/units'
@@ -13,7 +13,7 @@ import { useSession } from '../../app/session'
 import { Forbidden } from '../../app/RequireAdmin'
 import { canOn, useCan } from '../../lib/permissions'
 import { Button } from '../../components/Button'
-import { SelectField, TextField } from '../../components/Field'
+import { Checkbox, SelectField, TextField } from '../../components/Field'
 import { NumberField } from '../../components/NumberField'
 import { Card, ErrorBanner, Loading, PageHeader } from '../../components/ui'
 import { useVehicle } from './hooks'
@@ -170,6 +170,9 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
     power: metricField(vehicle ? powerW(vehicle) : null, powerSpec, nf),
   }))
   const [local, setLocal] = useState<Record<string, string>>({})
+  // Fuel logging has its own endpoint and permission; it is switched after the vehicle is saved.
+  const [fuelLogging, setFuelLoggingOn] = useState(vehicle?.fuel_logging === true)
+  const canSwitchFuel = canOn(vehicle, 'fuel_logging.manage')
   const auto = useAutoFill(values, setValues)
   const { touch, fill } = auto
 
@@ -263,10 +266,12 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
   }
 
   const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) =>
-      vehicle
-        ? api.patch<{ vehicle: Vehicle }>(`/vehicles/${vehicle.id}`, body)
-        : api.post<{ vehicle: Vehicle }>('/vehicles', body),
+    mutationFn: async (body: Record<string, unknown>) => {
+      if (!vehicle) return api.post<{ vehicle: Vehicle }>('/vehicles', body)
+      const res = await api.patch<{ vehicle: Vehicle }>(`/vehicles/${vehicle.id}`, body)
+      if (canSwitchFuel && fuelLogging !== (vehicle.fuel_logging === true)) await setFuelLogging(vehicle.id, fuelLogging)
+      return res
+    },
     onSuccess: async ({ vehicle: saved }) => {
       await qc.invalidateQueries({ queryKey: queryKeys.vehicles })
       await qc.invalidateQueries({ queryKey: queryKeys.dashboard })
@@ -474,6 +479,13 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
             <TextField label={t('fields.vin')} value={values.vin} onChange={set('vin')} error={fe.vin} hint={vinHint} maxLength={32} optional />
             <TextField label={t('fields.licensePlate')} value={values.plate} onChange={set('plate')} error={fe.license_plate} maxLength={16} optional />
             </>}
+            {vehicle && (
+              <div className="sm:col-span-2">
+                <Checkbox label={t('fuelLogging.label')} checked={fuelLogging} onChange={setFuelLoggingOn} disabled={!canSwitchFuel} />
+                <p className="ml-6 text-xs text-zinc-400">{t('fuelLogging.hint')}</p>
+                {!canSwitchFuel && <p className="ml-6 text-xs text-zinc-500">{t('fuelLogging.noPermission')}</p>}
+              </div>
+            )}
           </div>
           <div className="flex gap-2">
             <Button type="submit" variant="primary" disabled={save.isPending}>

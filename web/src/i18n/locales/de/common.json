@@ -72,7 +72,10 @@
     "ps": "PS",
     "hp": "hp",
     "mm": "mm",
-    "in": "in"
+    "in": "in",
+    "l_per_100km": "L/100 km",
+    "km_per_l": "km/L",
+    "mpg": "mpg"
   },
   "state": {
     "loading": "Lädt…",

@@ -4,8 +4,8 @@ SELECT COUNT(*) FROM users;
 -- name: CreateUser :one
 INSERT INTO users (username, display_name, role, role_id, locale, date_format, number_format, time_format, currency_code,
                    power_unit, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, length_unit,
-                   created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   fuel_economy_unit, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetUser :one
@@ -24,7 +24,7 @@ UPDATE users SET username = ?, display_name = ?, updated_at = ? WHERE id = ? RET
 UPDATE users
 SET display_name = ?, locale = ?, date_format = ?, number_format = ?, time_format = ?,
     currency_code = ?, currency_symbol = ?, power_unit = ?, distance_unit = ?, volume_unit = ?,
-    torque_unit = ?, pressure_unit = ?, displacement_unit = ?, length_unit = ?, priority_display = ?,
+    torque_unit = ?, pressure_unit = ?, displacement_unit = ?, length_unit = ?, fuel_economy_unit = ?, priority_display = ?,
     card_tag_limit = ?, updated_at = ?
 WHERE id = ?
 RETURNING *;
@@ -67,8 +67,8 @@ UPDATE user_identities SET last_login_at = ? WHERE id = ?;
 -- An invited user (#61): no identity until the invitation is accepted.
 INSERT INTO users (username, display_name, role, role_id, locale, date_format, number_format, time_format, currency_code,
                    power_unit, distance_unit, volume_unit, torque_unit, pressure_unit, displacement_unit, length_unit,
-                   email, email_confirmed_at, mfa_required, invited_at, invited_by, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   fuel_economy_unit, email, email_confirmed_at, mfa_required, invited_at, invited_by, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: SetUserInvited :one

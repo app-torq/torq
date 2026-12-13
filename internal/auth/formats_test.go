@@ -8,7 +8,8 @@ import (
 
 func TestFormatsLengthUnit(t *testing.T) {
 	base := Formats{DateFormat: "YYYY-MM-DD", NumberFormat: "point", TimeFormat: "24h", CurrencyCode: "EUR", PowerUnit: "kw",
-		DistanceUnit: "km", VolumeUnit: "l", TorqueUnit: "nm", PressureUnit: "bar", DisplacementUnit: "cc"}
+		DistanceUnit: "km", VolumeUnit: "l", TorqueUnit: "nm", PressureUnit: "bar", DisplacementUnit: "cc",
+		FuelEconomyUnit: "l_per_100km"}
 	for unit, ok := range map[string]bool{"mm": true, "in": true, "cm": false, "": false} {
 		f := base
 		f.LengthUnit = unit

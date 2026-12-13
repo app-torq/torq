@@ -154,6 +154,22 @@ type EmailDelivery struct {
 	CompletedAt   sql.NullString
 }
 
+type FuelFillUp struct {
+	ID             int64
+	VehicleID      int64
+	FillDate       string
+	OdometerKm     sql.NullInt64
+	VolumeMl       int64
+	PricePerLCents sql.NullFloat64
+	TotalCostCents sql.NullInt64
+	FullTank       int64
+	MissedPrevious int64
+	Notes          string
+	CreatedBy      sql.NullInt64
+	CreatedAt      string
+	UpdatedAt      string
+}
+
 type HourMeter struct {
 	ID                 int64
 	VehicleID          int64
@@ -226,6 +242,7 @@ type InstanceSetting struct {
 	PasswordResetEnabled    int64
 	MarkReadingCorrections  int64
 	DefaultLengthUnit       string
+	DefaultFuelEconomyUnit  string
 }
 
 type LibraryBookmark struct {
@@ -287,6 +304,7 @@ type OdometerReading struct {
 	CorrectedAt         sql.NullString
 	DeletedAt           sql.NullString
 	Note                string
+	FuelFillUpID        sql.NullInt64
 }
 
 type Reminder struct {
@@ -588,6 +606,7 @@ type User struct {
 	InvitedAt          sql.NullString
 	InvitedBy          sql.NullInt64
 	LengthUnit         string
+	FuelEconomyUnit    string
 }
 
 type UserIdentity struct {
@@ -659,6 +678,7 @@ type Vehicle struct {
 	PowerUnit         sql.NullString
 	HasOdometer       int64
 	VehicleType       string
+	FuelLogging       int64
 }
 
 type VehicleAccess struct {

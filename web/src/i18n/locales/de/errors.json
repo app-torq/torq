@@ -223,6 +223,9 @@
     "cannot_mount_retired": "Ein ausgemusterter Reifensatz kann nicht montiert werden.",
     "already_mounted": "Dieser Reifensatz ist bereits montiert."
   },
+  "fuel": {
+    "logging_off": "Die Kraftstofferfassung ist für dieses Fahrzeug ausgeschaltet. Schalte sie unter „Fahrzeug bearbeiten“ ein, um Tankvorgänge zu ändern."
+  },
   "library": {
     "not_pdf": "Zur Bibliothek können nur PDF-Dateien hinzugefügt werden.",
     "too_large": "Das PDF ist größer als {{max_mb}} MB.",
