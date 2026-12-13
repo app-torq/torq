@@ -160,7 +160,7 @@ func (s *Service) changeOdometer(ctx context.Context, vehicleID, readingID int64
 		} else if err != nil {
 			return err
 		}
-		if linked(r.ServiceLogID, r.RepairLogID) || r.FuelFillUpID.Valid {
+		if linked(r.ServiceLogID, r.RepairLogID) || r.FuelFillUpID.Valid || r.ConditionReportID.Valid || r.InspectionID.Valid {
 			return apperr.Conflict("odometer.reading_linked", nil)
 		}
 		now := clock.Timestamp(s.Clock.Now())

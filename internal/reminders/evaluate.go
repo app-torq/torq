@@ -40,7 +40,46 @@ const (
 	// BaselineUnknown is the start point of a reminder whose last service is
 	// unknown; it is due right away.
 	BaselineUnknown = "unknown"
+	// BaselineInspection is the latest inspection of the reminder's
+	// inspection type (#186).
+	BaselineInspection = "inspection"
 )
+
+// CodeInspectionManaged is returned when an inspection reminder is changed,
+// deleted or marked done: it follows the type's latest inspection.
+const CodeInspectionManaged = "reminders.inspection_managed"
+
+// inspectionPoint is the due point of an inspection reminder: the next due
+// date of its type's latest inspection, whose date and odometer are the
+// baseline.
+type inspectionPoint struct {
+	due  engine.Due
+	base engine.Baseline
+	// km is the inspection's odometer, if it has one.
+	km sql.NullInt64
+}
+
+// inspectionDue returns an inspection reminder's due point. ok is false when
+// the type's latest inspection has no next due date or there is none; the
+// reminder is then left as it is (the inspections service removes it).
+func inspectionDue(ctx context.Context, q *store.Queries, r store.Reminder) (p inspectionPoint, ok bool, err error) {
+	in, err := q.LatestInspectionForType(ctx, r.InspectionTypeID.Int64)
+	if errors.Is(err, sql.ErrNoRows) {
+		return p, false, nil
+	}
+	if err != nil || !in.NextDueDate.Valid {
+		return p, false, err
+	}
+	due, err := engine.ParseDate(in.NextDueDate.String)
+	if err != nil {
+		return p, false, err
+	}
+	done, err := engine.ParseDate(in.InspectionDate)
+	if err != nil {
+		return p, false, err
+	}
+	return inspectionPoint{due: engine.Due{Date: &due}, base: engine.Baseline{Date: done, Km: in.OdometerKm.Int64}, km: in.OdometerKm}, true, nil
+}
 
 func ptr(n sql.NullInt64) *int64 {
 	if !n.Valid {
@@ -140,8 +179,9 @@ func resolveBaseline(ctx context.Context, q *store.Queries, r store.Reminder) (e
 // Notification idempotency (R10): a transition is emitted only when the new
 // state is more urgent than last_notified_state. Returning to upcoming resets
 // last_notified_state so a later re-entry notifies again; a downgrade from
-// overdue to due_soon is recorded silently. Paused reminders and reminders of
-// archived vehicles are evaluated for display but never notify.
+// overdue to due_soon is recorded silently. Paused reminders, reminders of
+// archived vehicles and inspection reminders while the vehicle's inspection
+// tracking is off are evaluated for display but never notify.
 func (s *Service) EvaluateVehicle(ctx context.Context, tx *sql.Tx, vehicleID int64) error {
 	q := store.New(tx)
 	v, err := vehicles.Get(ctx, q, vehicleID)
@@ -159,18 +199,37 @@ func (s *Service) EvaluateVehicle(ctx context.Context, tx *sql.Tx, vehicleID int
 	now := clock.Timestamp(s.Clock.Now())
 	var transitions []Transition
 	for _, r := range rems {
-		base, source, err := resolveBaseline(ctx, q, r)
-		if err != nil {
-			return err
+		var (
+			base   engine.Baseline
+			source string
+			due    engine.Due
+			hours  int64
+			lead   = leadOf(r)
+			insp   inspectionPoint
+		)
+		if r.InspectionTypeID.Valid {
+			var ok bool
+			if insp, ok, err = inspectionDue(ctx, q, r); err != nil {
+				return err
+			}
+			if !ok {
+				continue
+			}
+			due, base, source, lead = insp.due, insp.base, BaselineInspection, engine.Lead{Days: ptr(r.LeadDays)}
+		} else {
+			if base, source, err = resolveBaseline(ctx, q, r); err != nil {
+				return err
+			}
+			if hours, err = currentHours(ctx, q, r); err != nil {
+				return err
+			}
+			due = engine.NextDue(base, intervalOf(r, v.HasOdometer == 1))
 		}
-		hours, err := currentHours(ctx, q, r)
-		if err != nil {
-			return err
-		}
-		due := engine.NextDue(base, intervalOf(r, v.HasOdometer == 1))
-		st := engine.EvaluateWithHours(due, leadOf(r), v.CurrentOdometerKm, hours, today)
+		st := engine.EvaluateWithHours(due, lead, v.CurrentOdometerKm, hours, today)
 
-		active := !r.PausedAt.Valid && !v.ArchivedAt.Valid
+		// Inspection reminders are inactive while the vehicle's inspection
+		// tracking is off: evaluated, but hidden and never notified.
+		active := !r.PausedAt.Valid && !v.ArchivedAt.Valid && (!r.InspectionTypeID.Valid || v.InspectionTracking == 1)
 		notified := r.LastNotifiedState
 		switch {
 		case !active:
@@ -192,6 +251,9 @@ func (s *Service) EvaluateVehicle(ctx context.Context, tx *sql.Tx, vehicleID int
 		if source != BaselineStart && source != BaselineUnknown {
 			lastDate = sql.NullString{String: base.Date.String(), Valid: true}
 			lastKm = sql.NullInt64{Int64: base.Km, Valid: true}
+			if source == BaselineInspection {
+				lastKm = insp.km
+			}
 			if r.HourMeterID.Valid {
 				lastHours = sql.NullInt64{Int64: base.HoursTenths, Valid: true}
 			}

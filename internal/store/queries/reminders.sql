@@ -17,6 +17,8 @@ WHERE (CAST(sqlc.arg(vehicle_id) AS INTEGER) = 0 OR r.vehicle_id = sqlc.arg(vehi
   AND (CAST(sqlc.arg(include_paused) AS INTEGER) = 1 OR r.paused_at IS NULL)
   AND (CAST(sqlc.arg(include_archived) AS INTEGER) = 1 OR v.archived_at IS NULL)
   AND (CAST(sqlc.narg(scope) AS TEXT) IS NULL OR r.vehicle_id IN (SELECT value FROM json_each(CAST(sqlc.narg(scope) AS TEXT))))
+  -- Inspection reminders are hidden while the vehicle's inspection tracking is off (#186).
+  AND (r.inspection_type_id IS NULL OR v.inspection_tracking = 1)
 ORDER BY r.id;
 
 -- name: ListRemindersForVehicle :many
@@ -65,4 +67,24 @@ SELECT r.vehicle_id,
 FROM reminders r
 JOIN vehicles v ON v.id = r.vehicle_id
 WHERE r.paused_at IS NULL AND v.archived_at IS NULL
+  AND (r.inspection_type_id IS NULL OR v.inspection_tracking = 1)
 GROUP BY r.vehicle_id;
+
+-- name: GetReminderForInspectionType :one
+-- The reminder the inspections service keeps for an inspection type (#186).
+SELECT * FROM reminders WHERE inspection_type_id = ?;
+
+-- name: UpsertInspectionReminder :one
+-- Creates or updates the reminder of an inspection type; its due date comes
+-- from the type's latest inspection, interval_months only satisfies the
+-- reminder's interval check.
+INSERT INTO reminders (vehicle_id, inspection_type_id, title, interval_months, lead_days, start_date, start_odometer_km,
+                       state_changed_at, created_by, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (inspection_type_id) WHERE inspection_type_id IS NOT NULL DO UPDATE
+SET title = excluded.title, interval_months = excluded.interval_months, lead_days = excluded.lead_days,
+    start_date = excluded.start_date, start_odometer_km = excluded.start_odometer_km, updated_at = excluded.updated_at
+RETURNING *;
+
+-- name: DeleteReminderForInspectionType :exec
+DELETE FROM reminders WHERE inspection_type_id = ?;

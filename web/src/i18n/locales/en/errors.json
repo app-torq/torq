@@ -67,6 +67,7 @@
     "password_too_long": "Too long.",
     "length": "Too short or too long.",
     "invalid_choice": "Choose one of the options.",
+    "invalid": "Invalid value.",
     "currency_code": "Use a three-letter code such as EUR.",
     "number": "Enter a valid number.",
     "positive": "Must be greater than zero.",
@@ -122,7 +123,8 @@
     "too_large": "The file is larger than {{max_mb}} MB.",
     "type_not_allowed": "Only JPEG, PNG, WebP, HEIC images and PDF files are allowed, and ZIP archives on spec entries.",
     "empty": "The file is empty.",
-    "missing_file": "No file was sent."
+    "missing_file": "No file was sent.",
+    "not_image": "Only JPEG, PNG, WebP and HEIC images are allowed here."
   },
   "repair": {
     "completed_before_started": "Completion cannot be before the start date.",
@@ -226,6 +228,18 @@
   },
   "fuel": {
     "logging_off": "Fuel logging is switched off for this vehicle. Switch it on in Edit vehicle to change fill-ups."
+  },
+  "condition": {
+    "finding_has_repair": "A repair project has already been created from this finding."
+  },
+  "inspections": {
+    "tracking_off": "Inspections are switched off for this vehicle.",
+    "type_name_taken": "An inspection with this name already exists for this vehicle.",
+    "defect_has_repair": "A repair project has already been created from this defect.",
+    "next_due_before_inspection": "The next due date cannot be before the inspection date."
+  },
+  "reminders": {
+    "inspection_managed": "This reminder follows the vehicle's inspections. Record an inspection to update it."
   },
   "tools": {
     "cells_taken": "Another compartment already uses these cells.",

@@ -21,10 +21,12 @@ import (
 	"github.com/app-torq/torq/internal/catalog"
 	"github.com/app-torq/torq/internal/catalog/catalogsync"
 	"github.com/app-torq/torq/internal/clock"
+	"github.com/app-torq/torq/internal/condition"
 	"github.com/app-torq/torq/internal/config"
 	"github.com/app-torq/torq/internal/db"
 	"github.com/app-torq/torq/internal/fuel"
 	"github.com/app-torq/torq/internal/importer"
+	"github.com/app-torq/torq/internal/inspections"
 	"github.com/app-torq/torq/internal/library"
 	"github.com/app-torq/torq/internal/library/webdav"
 	"github.com/app-torq/torq/internal/notify"
@@ -113,7 +115,7 @@ func onVehicle(p auth.Permission) access { return access{level: levelMember, per
 // info.version in openapi.yaml. Within /api/v1 changes are additive only, and
 // every release that adds operations, fields or capabilities raises it by one
 // so clients can detect features (research M7).
-const APIVersion = 36
+const APIVersion = 37
 
 // Server holds the handler dependencies, domain services and the route table.
 type Server struct {
@@ -173,6 +175,8 @@ type Server struct {
 	accessories *accessories.Service
 	tyres       *tyres.Service
 	fuel        *fuel.Service
+	condition   *condition.Service
+	inspections *inspections.Service
 	tools       *tools.Service
 	files       *attachments.Store
 	library     *library.Service
@@ -295,6 +299,16 @@ func NewServer(d Deps) *Server {
 		CollectFiles: s.files.KeysForTyreSet, RemoveFiles: s.files.RemoveFiles,
 	}
 	s.fuel = &fuel.Service{DB: d.DB, Clock: d.Clock, Vehicles: s.vehicles}
+	s.condition = &condition.Service{
+		DB: d.DB, Clock: d.Clock, Vehicles: s.vehicles,
+		CollectReportFiles: s.files.KeysForConditionReport, CollectFindingFiles: s.files.KeysForConditionFinding,
+		RemoveFiles: s.files.RemoveFiles,
+	}
+	s.inspections = &inspections.Service{
+		DB: d.DB, Clock: d.Clock, Vehicles: s.vehicles,
+		CollectInspectionFiles: s.files.KeysForInspection, CollectTypeFiles: s.files.KeysForInspectionType,
+		RemoveFiles: s.files.RemoveFiles,
+	}
 	s.tools = &tools.Service{DB: d.DB, Clock: d.Clock}
 	s.reports = &reports.Service{DB: d.DB, Vehicles: s.vehicles, ServiceLog: s.servicelog, Repairs: s.repairs, Accessories: s.accessories, Tyres: s.tyres}
 	s.importer = &importer.Service{DB: d.DB, Clock: d.Clock}

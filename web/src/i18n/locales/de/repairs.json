@@ -79,6 +79,10 @@
     "submit": "Als abgeschlossen markieren"
   },
   "reopenHint": "Beim Wiedereröffnen verschwindet das Projekt aus Zeitachse und Kostenauswertung, bis es erneut abgeschlossen wird.",
+  "origin": {
+    "conditionFinding": "Aus dem Zustandsbericht vom {{date}} · {{area}}",
+    "inspectionDefect": "Aus der Prüfung {{type}} vom {{date}}"
+  },
   "deleteTitle": "Projekt löschen",
   "deleteBody": "„{{title}}“ mit Stückliste und Anhängen löschen?",
   "filters": {

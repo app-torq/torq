@@ -277,6 +277,9 @@ func (s *Service) Update(ctx context.Context, id int64, in Input) (store.Reminde
 		if err != nil {
 			return err
 		}
+		if cur.InspectionTypeID.Valid {
+			return apperr.Conflict(CodeInspectionManaged, nil)
+		}
 		in.VehicleID = cur.VehicleID
 		if in.StartDate == "" {
 			in.StartDate = cur.StartDate
@@ -331,10 +334,15 @@ func (s *Service) Update(ctx context.Context, id int64, in Input) (store.Reminde
 	return out, err
 }
 
-// Delete removes a reminder.
+// Delete removes a reminder. Inspection reminders go with their type or
+// inspections.
 func (s *Service) Delete(ctx context.Context, id int64) error {
-	if _, err := s.Get(ctx, id); err != nil {
+	r, err := s.Get(ctx, id)
+	if err != nil {
 		return err
+	}
+	if r.InspectionTypeID.Valid {
+		return apperr.Conflict(CodeInspectionManaged, nil)
 	}
 	return store.New(s.DB.Writer).DeleteReminder(ctx, id)
 }
@@ -383,6 +391,9 @@ func (s *Service) MarkDoneWithReadings(ctx context.Context, id int64, doneOn str
 		}
 		if err != nil {
 			return err
+		}
+		if r.InspectionTypeID.Valid {
+			return apperr.Conflict(CodeInspectionManaged, nil)
 		}
 		if r.ServiceCategoryID.Valid {
 			return apperr.Conflict("reminder.linked_use_service_log", nil)
@@ -511,15 +522,26 @@ func (s *Service) views(ctx context.Context, q *store.Queries, rows []store.Remi
 			}
 			vehs[r.VehicleID] = veh
 		}
-		base, source, err := resolveBaseline(ctx, q, r)
-		if err != nil {
-			return nil, err
+		var st engine.Status
+		var base engine.Baseline
+		var source string
+		if r.InspectionTypeID.Valid {
+			p, _, err := inspectionDue(ctx, q, r)
+			if err != nil {
+				return nil, err
+			}
+			base, source = p.base, BaselineInspection
+			st = engine.Evaluate(p.due, engine.Lead{Days: ptr(r.LeadDays)}, veh.CurrentOdometerKm, today)
+		} else {
+			if base, source, err = resolveBaseline(ctx, q, r); err != nil {
+				return nil, err
+			}
+			hours, err := currentHours(ctx, q, r)
+			if err != nil {
+				return nil, err
+			}
+			st = engine.EvaluateWithHours(engine.NextDue(base, intervalOf(r, veh.HasOdometer == 1)), leadOf(r), veh.CurrentOdometerKm, hours, today)
 		}
-		hours, err := currentHours(ctx, q, r)
-		if err != nil {
-			return nil, err
-		}
-		st := engine.EvaluateWithHours(engine.NextDue(base, intervalOf(r, veh.HasOdometer == 1)), leadOf(r), veh.CurrentOdometerKm, hours, today)
 		// The stored state is authoritative (it drives notifications); the
 		// remaining values are computed fresh for display.
 		st.State = r.State

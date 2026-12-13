@@ -71,7 +71,8 @@
     "markDone": "Mark done",
     "pause": "Pause",
     "resume": "Resume",
-    "logService": "Log service"
+    "logService": "Log service",
+    "recordInspection": "Record inspection"
   },
   "markDone": {
     "title": "Mark check as done",

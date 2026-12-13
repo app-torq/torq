@@ -873,6 +873,38 @@ corrected or deleted.
   included in `total_cents`, the cost per distance and `by_cost_type.other_cents`. Fill-ups count whether or not
   fuel logging is on, and only for roles with `fuel.view`.
 
+### Condition reports and inspections (API level 37)
+
+- **Condition reports (#186):** `GET`/`POST /vehicles/{id}/condition-reports`, `GET`/`PUT`/`DELETE
+  /condition-reports/{id}`. A report has `report_date`, optional `odometer_km`, `title`, `notes`, ten optional
+  `measurements` in mm (`tread_front_left_mm` … `tread_rear_right_mm`, `tread_front_mm`/`tread_rear_mm` for
+  motorcycles, `pad_front_mm`, `pad_rear_mm`, `disc_front_mm`, `disc_rear_mm`) and always six `areas`
+  (`body_paint`, `interior`, `underbody_rust`, `leaks`, `tyres`, `brakes`) with a `rating` (`good`, `fair`, `poor`,
+  `not_checked`) and a `note`. `PUT` updates the areas it is given and replaces the measurements. A report with an
+  odometer records a reading with `source: "condition_report"` and `condition_report_id`.
+- **Findings:** `POST /condition-reports/{id}/areas/{area}/findings`, `PUT`/`DELETE /condition-findings/{id}`.
+  Photos go to `POST /condition-reports/{id}/areas/{area}/attachments` and `POST
+  /condition-findings/{id}/attachments` (images only, `415 attachment.not_image` otherwise); finding photos carry
+  `phase` (`before` or `after`), sent as a form field before the file or changed with `PATCH /attachments/{id}`.
+- **Repair project from a finding or defect:** `POST /condition-findings/{id}/repair` and `POST
+  /inspection-defects/{id}/repair` create a planned project (photos copied) and link it (`repair_id`); a second
+  call answers `409 condition.finding_has_repair` / `inspections.defect_has_repair`. It also needs `repairs.write`.
+  Repairs carry `origin` (`null`, or `kind` `condition_finding` / `inspection_defect` with where it came from).
+- **Inspections:** off per vehicle until switched on; vehicles carry `inspection_tracking`, switched with `PUT
+  /vehicles/{id}/inspection-tracking` `{"enabled": bool}` (answers `{vehicle}`, needs `inspection_tracking.manage`).
+  Types: `GET`/`POST /vehicles/{id}/inspection-types`, `PUT`/`DELETE /inspection-types/{id}` (`name`,
+  `interval_months`, `lead_days`). Inspections: `GET`/`POST /vehicles/{id}/inspections`, `GET`/`PUT`/`DELETE
+  /inspections/{id}` with `inspection_type_id`, `inspection_date`, optional `odometer_km` (reading source
+  `inspection`), `result` (`passed`, `passed_with_defects`, `failed`), `defects` (reconciled by `id` on `PUT`),
+  `notes` and `next_due_date` (defaults to the date plus the interval). Files: `POST /inspections/{id}/attachments`
+  (PDFs and images). While off, writes answer `409 inspections.tracking_off`; reading still works.
+- **Inspection reminders:** each type whose latest inspection has a `next_due_date` has a reminder with
+  `inspection_type_id` set and baseline source `inspection`. It follows the inspections; editing, deleting or
+  marking it done answers `409 reminders.inspection_managed` (pausing works). While inspections are off, these
+  reminders are hidden and not notified.
+- **Permissions:** `condition_reports.view/write/delete` (copied from `repairs.*`), `inspections.view/write/delete`
+  (copied from `service_logs.*`), `inspection_tracking.manage` (granted to roles with `vehicles.edit`).
+
 Errors are JSON with a dotted code and never prose, so each client translates them:
 
 ```json

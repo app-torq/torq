@@ -53,6 +53,8 @@
     "fuel": "Kraftstoff",
     "reminders": "Erinnerungen",
     "repairs": "Reparaturen",
+    "condition": "Zustand",
+    "inspections": "Prüfungen",
     "accessories": "Zubehör",
     "tyres": "Reifen",
     "history": "Historie"
@@ -83,7 +85,9 @@
       "service_log": "Wartungseintrag",
       "repair_completion": "Reparatur abgeschlossen",
       "reminder_done": "Prüfung erledigt",
-      "fuel_fill_up": "Tankvorgang"
+      "fuel_fill_up": "Tankvorgang",
+      "condition_report": "Zustandsbericht",
+      "inspection": "Prüfung"
     }
   },
   "switcher": {
@@ -283,11 +287,18 @@
     "note": "Notiz",
     "notePlaceholder": "z. B. Kombiinstrument getauscht",
     "belowPreviousTitle": "Niedriger als der Stand davor?",
-    "openFillUp": "Tankvorgang im Tab Kraftstoff öffnen, um diese Ablesung zu ändern"
+    "openFillUp": "Tankvorgang im Tab Kraftstoff öffnen, um diese Ablesung zu ändern",
+    "openConditionReport": "Zustandsbericht öffnen, um diese Ablesung zu ändern",
+    "openInspection": "Prüfung öffnen, um diese Ablesung zu ändern"
   },
   "fuelLogging": {
     "label": "Kraftstofferfassung",
     "hint": "Tankvorgänge erfassen und den Verbrauch sehen. Lass sie aus für Geräte, die du nicht selbst betankst.",
     "noPermission": "Deine Rolle darf die Kraftstofferfassung für dieses Fahrzeug nicht umschalten."
+  },
+  "inspectionTracking": {
+    "label": "Prüfungen",
+    "hint": "Wiederkehrende technische Prüfungen wie TÜV/HU, MOT oder §57a erfassen, mit Erinnerung vor der nächsten.",
+    "noPermission": "Deine Rolle darf die Prüfungen für dieses Fahrzeug nicht umschalten."
   }
 }

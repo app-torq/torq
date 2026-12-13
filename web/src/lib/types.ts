@@ -20,9 +20,11 @@ export type Permission =
   | 'vehicles.edit' | 'vehicles.delete' | 'specs.edit' | 'service_logs.write' | 'service_logs.delete'
   | 'reminders.write' | 'repairs.write' | 'repairs.delete' | 'accessories.write' | 'accessories.delete'
   | 'tyres.write' | 'tyres.delete' | 'fuel.write' | 'fuel.delete' | 'fuel_logging.manage' | 'library.write' | 'library.delete'
+  | 'condition_reports.write' | 'condition_reports.delete' | 'inspections.write' | 'inspections.delete' | 'inspection_tracking.manage'
   | 'shares.manage' | 'vehicle_access.share' | 'history.export'
   | 'vehicles.create' | 'categories.manage' | 'repair_lists.manage' | 'library.manage' | 'tools.write' | 'tools.delete' | 'catalog.update'
   | 'costs.view' | 'service_logs.view' | 'repairs.view' | 'accessories.view' | 'tyres.view' | 'fuel.view' | 'reminders.view' | 'reports.view'
+  | 'condition_reports.view' | 'inspections.view'
   | 'attachments.view' | 'library.view' | 'tools.view' | 'notes.view' | 'vehicle_ids.view'
 
 export type RoleBuiltinKey = 'admin' | 'member' | 'viewer'
@@ -498,6 +500,8 @@ export interface Vehicle {
   shared_by?: { display_name: string } | null
   /** Fill-ups are logged for it and the Fuel tab is shown (API level 35); changed via PUT /vehicles/{id}/fuel-logging. */
   fuel_logging?: boolean
+  /** Inspections are recorded for it and the Inspections tab is shown (API level 37); changed via PUT /vehicles/{id}/inspection-tracking. */
+  inspection_tracking?: boolean
 }
 
 export interface KbaVariant {
@@ -577,7 +581,7 @@ export interface CatalogMeta {
   update: CatalogUpdate
 }
 
-export type ReadingSource = 'initial' | 'quick_update' | 'service_log' | 'repair_completion' | 'reminder_done' | 'fuel_fill_up'
+export type ReadingSource = 'initial' | 'quick_update' | 'service_log' | 'repair_completion' | 'reminder_done' | 'fuel_fill_up' | 'condition_report' | 'inspection'
 
 /** Links and, while corrections are marked (#80), the correction trail of a reading. */
 interface ReadingTrail {
@@ -585,6 +589,9 @@ interface ReadingTrail {
   repair_log_id?: number
   /** The fill-up that recorded the reading (API level 35). */
   fuel_fill_up_id?: number
+  /** The condition report or inspection that recorded the reading (API level 37, odometer readings only). */
+  condition_report_id?: number
+  inspection_id?: number
   original_reading_date?: string
   corrected_at?: string
   deleted_at?: string
@@ -720,8 +727,12 @@ export interface Attachment {
   caption: string
   url: string
   work_log_entry_id?: number | null
+  /** before or after, on condition report finding photos only (API level 37). */
+  phase?: AttachmentPhase | null
   created_at: string
 }
+
+export type AttachmentPhase = 'before' | 'after'
 
 export interface SpecEntry {
   id: number
@@ -819,6 +830,8 @@ export interface Reminder {
   id: number
   vehicle_id: number
   service_category_id: number | null
+  /** Set on the reminder kept by an inspection type (API level 37): it can't be edited, deleted or marked done, only paused. */
+  inspection_type_id?: number | null
   title: string
   interval_km: number | null
   interval_months: number | null
@@ -830,7 +843,7 @@ export interface Reminder {
   /** Never done or unknown: due at the start point until the work is logged. */
   last_done_unknown: boolean
   /** hours is null for reminders without an hour meter. */
-  baseline: { date: string; odometer_km: number; hours: number | null; source: 'service_log' | 'mark_done' | 'start' | 'unknown' }
+  baseline: { date: string; odometer_km: number; hours: number | null; source: 'service_log' | 'mark_done' | 'start' | 'unknown' | 'inspection' }
   next_due_km: number | null
   next_due_date: string | null
   remaining_km: number | null
@@ -1041,8 +1054,15 @@ export interface Repair extends RepairSummary {
   attachments: Attachment[]
   /** Inventory tools the project needs (API level 36); empty without tools.view. */
   tools: ToolSummary[]
+  /** The record the project was made from (API level 37); null or missing when none or not visible. */
+  origin?: RepairOrigin | null
   created_at: string
 }
+
+/** Where a repair project came from: a condition report finding or an inspection defect. */
+export type RepairOrigin =
+  | { kind: 'condition_finding'; condition_report_id: number; report_date: string; area: ConditionAreaCode }
+  | { kind: 'inspection_defect'; inspection_id: number; inspection_date: string; inspection_type_name: string }
 
 export type WebhookPreset = 'discord' | 'ntfy' | 'gotify' | 'home_assistant' | 'generic_json'
 
@@ -1969,4 +1989,162 @@ export interface ToolRepair {
 export interface ToolDetail {
   tool: Tool
   repairs: ToolRepair[]
+}
+
+// --- Condition reports (API level 37, #186) ---
+
+/** The six areas of a report, in the order the server returns them. */
+export type ConditionAreaCode = 'body_paint' | 'interior' | 'underbody_rust' | 'leaks' | 'tyres' | 'brakes'
+export type ConditionRating = 'good' | 'fair' | 'poor' | 'not_checked'
+
+/** Wear measurements in mm; null when not measured. */
+export interface ConditionMeasurements {
+  tread_front_left_mm: number | null
+  tread_front_right_mm: number | null
+  tread_rear_left_mm: number | null
+  tread_rear_right_mm: number | null
+  tread_front_mm: number | null
+  tread_rear_mm: number | null
+  pad_front_mm: number | null
+  pad_rear_mm: number | null
+  disc_front_mm: number | null
+  disc_rear_mm: number | null
+}
+
+interface ConditionReportBase {
+  id: number
+  vehicle_id: number
+  report_date: string
+  odometer_km: number | null
+  title: string
+  /** Empty without notes.view. */
+  notes: string
+  measurements: ConditionMeasurements
+  ratings: { good: number; fair: number; poor: number; not_checked: number }
+  findings: number
+  open_findings: number
+  created_at: string
+  updated_at: string
+}
+
+/** A report in GET /vehicles/{id}/condition-reports (newest first). */
+export interface ConditionReportSummary extends ConditionReportBase {
+  areas: { area: ConditionAreaCode; rating: ConditionRating }[]
+}
+
+/** The project made from a finding; null without repairs.view. */
+export interface ConditionFindingRepair {
+  id: number
+  title: string
+  status: RepairStatus
+}
+
+export interface ConditionFinding {
+  id: number
+  area: ConditionAreaCode
+  description: string
+  fixed: boolean
+  repair_id: number | null
+  repair: ConditionFindingRepair | null
+  /** Photos with their phase; empty without attachments.view. */
+  attachments: Attachment[]
+  created_at: string
+  updated_at: string
+}
+
+export interface ConditionArea {
+  id: number
+  area: ConditionAreaCode
+  rating: ConditionRating
+  note: string
+  attachments: Attachment[]
+  findings: ConditionFinding[]
+}
+
+/** GET /condition-reports/{id}: always six areas in fixed order. */
+export interface ConditionReport extends ConditionReportBase {
+  areas: ConditionArea[]
+}
+
+/** Body of POST /vehicles/{id}/condition-reports and PUT /condition-reports/{id}. PUT replaces the measurements. */
+export interface ConditionReportInput {
+  report_date: string
+  odometer_km?: number | null
+  title?: string
+  /** Left out without notes.view. */
+  notes?: string
+  areas?: { area: ConditionAreaCode; rating: ConditionRating; note: string }[]
+  /** Measurements left out are null. */
+  measurements?: Partial<ConditionMeasurements>
+}
+
+/** Body of POST /condition-reports/{id}/areas/{area}/findings and PUT /condition-findings/{id}. */
+export interface ConditionFindingInput {
+  description: string
+  fixed?: boolean
+}
+
+// --- Inspections (API level 37, #186) ---
+
+/** A user-defined periodic inspection of a vehicle, e.g. TÜV/HU or MOT. */
+export interface InspectionType {
+  id: number
+  vehicle_id: number
+  name: string
+  interval_months: number
+  lead_days: number
+  /** The latest inspection of the type; null without one. */
+  latest_inspection_id: number | null
+  /** That inspection's next due date; null without one. */
+  next_due_date: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface InspectionTypeInput {
+  name: string
+  interval_months: number | null
+  lead_days?: number | null
+}
+
+export type InspectionResult = 'passed' | 'passed_with_defects' | 'failed'
+
+export interface InspectionDefect {
+  id: number
+  description: string
+  repair_id: number | null
+  /** The project made from the defect; null without repairs.view. */
+  repair: ConditionFindingRepair | null
+}
+
+export interface Inspection {
+  id: number
+  vehicle_id: number
+  inspection_type_id: number
+  inspection_type_name: string
+  inspection_date: string
+  odometer_km: number | null
+  result: InspectionResult
+  next_due_date: string | null
+  /** Empty without notes.view. */
+  notes: string
+  defects: InspectionDefect[]
+  /** Empty without attachments.view. */
+  attachments: Attachment[]
+  created_at: string
+  updated_at: string
+}
+
+/** Body of POST /vehicles/{id}/inspections and PUT /inspections/{id}. */
+export interface InspectionInput {
+  inspection_type_id: number
+  inspection_date: string
+  odometer_km?: number | null
+  result: InspectionResult
+  /** Left out without notes.view. */
+  notes?: string
+  /** null on create: the inspection date plus the type's interval; on PUT: none. */
+  next_due_date?: string | null
+  /** Defects sent with their id keep it and their repair project; the others are deleted. */
+  defects?: { id?: number; description: string }[]
 }

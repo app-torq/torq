@@ -19,6 +19,9 @@ const (
 	PermRemindersWrite    Permission = "reminders.write"
 	PermRepairsWrite      Permission = "repairs.write"
 	PermRepairsDelete     Permission = "repairs.delete"
+	// Condition reports (#186).
+	PermConditionReportsWrite  Permission = "condition_reports.write"
+	PermConditionReportsDelete Permission = "condition_reports.delete"
 	// Accessories fitted to a vehicle (#56).
 	PermAccessoriesWrite  Permission = "accessories.write"
 	PermAccessoriesDelete Permission = "accessories.delete"
@@ -29,6 +32,11 @@ const (
 	PermFuelWrite         Permission = "fuel.write"
 	PermFuelDelete        Permission = "fuel.delete"
 	PermFuelLoggingManage Permission = "fuel_logging.manage"
+	// Periodic inspections (#186): recording them, and switching the feature
+	// per vehicle.
+	PermInspectionsWrite         Permission = "inspections.write"
+	PermInspectionsDelete        Permission = "inspections.delete"
+	PermInspectionTrackingManage Permission = "inspection_tracking.manage"
 	// A vehicle's documents in the reference library (#170).
 	PermLibraryWrite  Permission = "library.write"
 	PermLibraryDelete Permission = "library.delete"
@@ -49,19 +57,21 @@ const (
 
 	// What a role sees within the vehicles it sees (#49). Administrators
 	// see everything.
-	PermCostsView       Permission = "costs.view"
-	PermServiceLogsView Permission = "service_logs.view"
-	PermRepairsView     Permission = "repairs.view"
-	PermAccessoriesView Permission = "accessories.view"
-	PermTyresView       Permission = "tyres.view"
-	PermFuelView        Permission = "fuel.view"
-	PermRemindersView   Permission = "reminders.view"
-	PermReportsView     Permission = "reports.view"
-	PermAttachmentsView Permission = "attachments.view"
-	PermLibraryView     Permission = "library.view"
-	PermToolsView       Permission = "tools.view"
-	PermNotesView       Permission = "notes.view"
-	PermVehicleIDsView  Permission = "vehicle_ids.view"
+	PermCostsView            Permission = "costs.view"
+	PermServiceLogsView      Permission = "service_logs.view"
+	PermRepairsView          Permission = "repairs.view"
+	PermConditionReportsView Permission = "condition_reports.view"
+	PermAccessoriesView      Permission = "accessories.view"
+	PermTyresView            Permission = "tyres.view"
+	PermFuelView             Permission = "fuel.view"
+	PermInspectionsView      Permission = "inspections.view"
+	PermRemindersView        Permission = "reminders.view"
+	PermReportsView          Permission = "reports.view"
+	PermAttachmentsView      Permission = "attachments.view"
+	PermLibraryView          Permission = "library.view"
+	PermToolsView            Permission = "tools.view"
+	PermNotesView            Permission = "notes.view"
+	PermVehicleIDsView       Permission = "vehicle_ids.view"
 )
 
 // Scope says whether a permission applies per vehicle or to the whole garage.
@@ -85,18 +95,23 @@ var Permissions = []PermissionInfo{
 	{PermVehiclesEdit, ScopeVehicle},
 	{PermVehiclesDelete, ScopeVehicle},
 	{PermFuelLoggingManage, ScopeVehicle},
+	{PermInspectionTrackingManage, ScopeVehicle},
 	{PermSpecsEdit, ScopeVehicle},
 	{PermServiceLogsWrite, ScopeVehicle},
 	{PermServiceLogsDelete, ScopeVehicle},
 	{PermRemindersWrite, ScopeVehicle},
 	{PermRepairsWrite, ScopeVehicle},
 	{PermRepairsDelete, ScopeVehicle},
+	{PermConditionReportsWrite, ScopeVehicle},
+	{PermConditionReportsDelete, ScopeVehicle},
 	{PermAccessoriesWrite, ScopeVehicle},
 	{PermAccessoriesDelete, ScopeVehicle},
 	{PermTyresWrite, ScopeVehicle},
 	{PermTyresDelete, ScopeVehicle},
 	{PermFuelWrite, ScopeVehicle},
 	{PermFuelDelete, ScopeVehicle},
+	{PermInspectionsWrite, ScopeVehicle},
+	{PermInspectionsDelete, ScopeVehicle},
 	{PermLibraryWrite, ScopeVehicle},
 	{PermLibraryDelete, ScopeVehicle},
 	{PermSharesManage, ScopeVehicle},
@@ -112,9 +127,11 @@ var Permissions = []PermissionInfo{
 	{PermCostsView, ScopeView},
 	{PermServiceLogsView, ScopeView},
 	{PermRepairsView, ScopeView},
+	{PermConditionReportsView, ScopeView},
 	{PermAccessoriesView, ScopeView},
 	{PermTyresView, ScopeView},
 	{PermFuelView, ScopeView},
+	{PermInspectionsView, ScopeView},
 	{PermRemindersView, ScopeView},
 	{PermReportsView, ScopeView},
 	{PermAttachmentsView, ScopeView},
@@ -127,21 +144,25 @@ var Permissions = []PermissionInfo{
 // needsView is the area a change permission works in: changing an area
 // takes seeing it.
 var needsView = map[Permission]Permission{
-	PermServiceLogsWrite:  PermServiceLogsView,
-	PermServiceLogsDelete: PermServiceLogsView,
-	PermRepairsWrite:      PermRepairsView,
-	PermRepairsDelete:     PermRepairsView,
-	PermRemindersWrite:    PermRemindersView,
-	PermAccessoriesWrite:  PermAccessoriesView,
-	PermAccessoriesDelete: PermAccessoriesView,
-	PermTyresWrite:        PermTyresView,
-	PermTyresDelete:       PermTyresView,
-	PermFuelWrite:         PermFuelView,
-	PermFuelDelete:        PermFuelView,
-	PermLibraryWrite:      PermLibraryView,
-	PermLibraryDelete:     PermLibraryView,
-	PermToolsWrite:        PermToolsView,
-	PermToolsDelete:       PermToolsView,
+	PermServiceLogsWrite:       PermServiceLogsView,
+	PermServiceLogsDelete:      PermServiceLogsView,
+	PermRepairsWrite:           PermRepairsView,
+	PermRepairsDelete:          PermRepairsView,
+	PermRemindersWrite:         PermRemindersView,
+	PermAccessoriesWrite:       PermAccessoriesView,
+	PermAccessoriesDelete:      PermAccessoriesView,
+	PermTyresWrite:             PermTyresView,
+	PermTyresDelete:            PermTyresView,
+	PermFuelWrite:              PermFuelView,
+	PermFuelDelete:             PermFuelView,
+	PermConditionReportsWrite:  PermConditionReportsView,
+	PermConditionReportsDelete: PermConditionReportsView,
+	PermInspectionsWrite:       PermInspectionsView,
+	PermInspectionsDelete:      PermInspectionsView,
+	PermLibraryWrite:           PermLibraryView,
+	PermLibraryDelete:          PermLibraryView,
+	PermToolsWrite:             PermToolsView,
+	PermToolsDelete:            PermToolsView,
 }
 
 // ViewPermissions returns the "see" permissions; new roles start with them.

@@ -17,6 +17,8 @@ export const vehicleTabs: VehicleTab[] = [
   { to: 'fuel', labelKey: 'tabs.fuel', sees: 'fuel.view', shows: (v) => v.fuel_logging === true },
   { to: 'reminders', labelKey: 'tabs.reminders', sees: 'reminders.view' },
   { to: 'repairs', labelKey: 'tabs.repairs', sees: 'repairs.view' },
+  { to: 'condition', labelKey: 'tabs.condition', sees: 'condition_reports.view' },
+  { to: 'inspections', labelKey: 'tabs.inspections', sees: 'inspections.view', shows: (v) => v.inspection_tracking === true },
   { to: 'accessories', labelKey: 'tabs.accessories', sees: 'accessories.view' },
   { to: 'tyres', labelKey: 'tabs.tyres', sees: 'tyres.view' },
   { to: 'history', labelKey: 'tabs.history', sees: 'reports.view' },

@@ -17,6 +17,10 @@ type garageFixture struct {
 	tyreSet, tyreSwap, tyreTread                                                                int64
 	// fillUp is a fuel fill-up; fuel logging is on for the vehicle.
 	fillUp int64
+	// conditionReport is a condition report with finding in its brakes area (#186).
+	conditionReport, finding int64
+	// inspectionType has inspection with defect; inspections are on (#186).
+	inspectionType, inspection, defect int64
 	// odoReading and hourReading are the initial readings (#80).
 	odoReading, hourReading int64
 	// sharee is a user the vehicle can be shared with (set by accessUsers).
@@ -140,6 +144,34 @@ func buildVehicle(t *testing.T, c *client, name string, category int64) garageFi
 	}, http.StatusCreated, &fu)
 	f.fillUp = fu.FillUp.ID
 
+	var cr struct {
+		ConditionReport conditionReportJSON `json:"condition_report"`
+	}
+	c.call(http.MethodPost, base+"/condition-reports", map[string]any{
+		"report_date": "2026-10-01", "odometer_km": 1000, "notes": name + " notes", "areas": []map[string]any{{"area": "brakes", "rating": "fair"}},
+	}, http.StatusCreated, &cr)
+	f.conditionReport = cr.ConditionReport.ID
+	var fd struct {
+		Finding conditionFindingJSON `json:"finding"`
+	}
+	c.call(http.MethodPost, "/condition-reports/"+itoa(f.conditionReport)+"/areas/brakes/findings", map[string]any{"description": name + " pads worn"}, http.StatusCreated, &fd)
+	f.finding = fd.Finding.ID
+
+	c.call(http.MethodPut, base+"/inspection-tracking", map[string]any{"enabled": true}, http.StatusOK, nil)
+	var it struct {
+		InspectionType inspectionTypeJSON `json:"inspection_type"`
+	}
+	c.call(http.MethodPost, base+"/inspection-types", map[string]any{"name": name + " HU", "interval_months": 24}, http.StatusCreated, &it)
+	f.inspectionType = it.InspectionType.ID
+	var insp struct {
+		Inspection inspectionJSON `json:"inspection"`
+	}
+	c.call(http.MethodPost, base+"/inspections", map[string]any{
+		"inspection_type_id": f.inspectionType, "inspection_date": "2026-10-01", "odometer_km": 1000, "result": "passed_with_defects",
+		"notes": name + " notes", "defects": []map[string]any{{"description": name + " horn"}},
+	}, http.StatusCreated, &insp)
+	f.inspection, f.defect = insp.Inspection.ID, insp.Inspection.Defects[0].ID
+
 	c.call(http.MethodPut, base+"/share", map[string]any{}, http.StatusCreated, nil)
 
 	upload := func(path string) int64 {
@@ -225,6 +257,11 @@ var (
 	tyreSwapOf  = func(f garageFixture) int64 { return f.tyreSwap }
 	tyreTreadOf = func(f garageFixture) int64 { return f.tyreTread }
 	fillUpOf    = func(f garageFixture) int64 { return f.fillUp }
+	condRepOf   = func(f garageFixture) int64 { return f.conditionReport }
+	findingOf   = func(f garageFixture) int64 { return f.finding }
+	inspTypeOf  = func(f garageFixture) int64 { return f.inspectionType }
+	inspOf      = func(f garageFixture) int64 { return f.inspection }
+	defectOf    = func(f garageFixture) int64 { return f.defect }
 	libraryOf   = func(f garageFixture) int64 { return f.libraryDoc }
 	bookmarkOf  = func(f garageFixture) int64 { return f.libraryBookmark }
 )
@@ -396,6 +433,42 @@ var accessRoutes = []accessRoute{
 	{pattern: "PUT /fill-ups/{id}", path: id("/fill-ups/", fillUpOf, ""), body: func(garageFixture) any {
 		return map[string]any{"fill_date": "2026-10-01", "odometer_km": 1000, "volume_ml": 41000}
 	}},
+	{pattern: "GET /vehicles/{id}/condition-reports", path: id("/vehicles/", vehicleOf, "/condition-reports")},
+	{pattern: "POST /vehicles/{id}/condition-reports", path: id("/vehicles/", vehicleOf, "/condition-reports"), body: func(garageFixture) any {
+		return map[string]any{"report_date": "2026-10-02"}
+	}},
+	{pattern: "GET /condition-reports/{id}", path: id("/condition-reports/", condRepOf, "")},
+	{pattern: "PUT /condition-reports/{id}", path: id("/condition-reports/", condRepOf, ""), body: func(garageFixture) any {
+		return map[string]any{"report_date": "2026-10-01", "odometer_km": 1000}
+	}},
+	{pattern: "POST /condition-reports/{id}/areas/{area}/attachments", path: id("/condition-reports/", condRepOf, "/areas/brakes/attachments"), form: func(garageFixture) map[string]string { return nil }},
+	{pattern: "POST /condition-reports/{id}/areas/{area}/findings", path: id("/condition-reports/", condRepOf, "/areas/leaks/findings"), body: func(garageFixture) any {
+		return map[string]any{"description": "Damp gearbox"}
+	}},
+	{pattern: "PUT /condition-findings/{id}", path: id("/condition-findings/", findingOf, ""), body: func(garageFixture) any {
+		return map[string]any{"description": "Pads worn", "fixed": false}
+	}},
+	{pattern: "POST /condition-findings/{id}/attachments", path: id("/condition-findings/", findingOf, "/attachments"), form: func(garageFixture) map[string]string { return nil }},
+	{pattern: "POST /condition-findings/{id}/repair", path: id("/condition-findings/", findingOf, "/repair")},
+	{pattern: "PUT /vehicles/{id}/inspection-tracking", path: id("/vehicles/", vehicleOf, "/inspection-tracking"), body: func(garageFixture) any { return map[string]any{"enabled": true} }},
+	{pattern: "GET /vehicles/{id}/inspection-types", path: id("/vehicles/", vehicleOf, "/inspection-types")},
+	{pattern: "POST /vehicles/{id}/inspection-types", path: id("/vehicles/", vehicleOf, "/inspection-types"), body: func(garageFixture) any {
+		return map[string]any{"name": "AU", "interval_months": 24}
+	}},
+	{pattern: "PUT /inspection-types/{id}", path: id("/inspection-types/", inspTypeOf, ""), body: func(garageFixture) any {
+		return map[string]any{"name": "HU", "interval_months": 24, "lead_days": 20}
+	}},
+	{pattern: "GET /vehicles/{id}/inspections", path: id("/vehicles/", vehicleOf, "/inspections")},
+	{pattern: "POST /vehicles/{id}/inspections", path: id("/vehicles/", vehicleOf, "/inspections"), body: func(f garageFixture) any {
+		return map[string]any{"inspection_type_id": f.inspectionType, "inspection_date": "2026-10-02", "result": "passed"}
+	}},
+	{pattern: "GET /inspections/{id}", path: id("/inspections/", inspOf, "")},
+	{pattern: "PUT /inspections/{id}", path: id("/inspections/", inspOf, ""), body: func(f garageFixture) any {
+		return map[string]any{"inspection_type_id": f.inspectionType, "inspection_date": "2026-10-01", "result": "passed_with_defects",
+			"defects": []map[string]any{{"id": f.defect, "description": "Horn"}}}
+	}},
+	{pattern: "POST /inspections/{id}/attachments", path: id("/inspections/", inspOf, "/attachments"), form: func(garageFixture) map[string]string { return nil }},
+	{pattern: "POST /inspection-defects/{id}/repair", path: id("/inspection-defects/", defectOf, "/repair")},
 	{pattern: "GET /attachments/{id}", path: id("/attachments/", logFileOf, "")},
 	{pattern: "PATCH /attachments/{id}", path: id("/attachments/", logFileOf, ""), body: func(garageFixture) any { return map[string]any{"caption": "receipt"} }},
 	{pattern: "GET /library/documents", path: fixed("/library/documents"), list: true},
@@ -449,6 +522,10 @@ var accessRoutes = []accessRoute{
 	{pattern: "DELETE /repairs/{id}", path: id("/repairs/", repairOf, "")},
 	{pattern: "DELETE /accessories/{id}", path: id("/accessories/", accOf, "")},
 	{pattern: "DELETE /fill-ups/{id}", path: id("/fill-ups/", fillUpOf, "")},
+	{pattern: "DELETE /condition-findings/{id}", path: id("/condition-findings/", findingOf, "")},
+	{pattern: "DELETE /condition-reports/{id}", path: id("/condition-reports/", condRepOf, "")},
+	{pattern: "DELETE /inspections/{id}", path: id("/inspections/", inspOf, "")},
+	{pattern: "DELETE /inspection-types/{id}", path: id("/inspection-types/", inspTypeOf, "")},
 	{pattern: "DELETE /tyre-tread/{id}", path: id("/tyre-tread/", tyreTreadOf, "")},
 	{pattern: "DELETE /tyre-swaps/{id}", path: id("/tyre-swaps/", tyreSwapOf, "")},
 	{pattern: "DELETE /tyre-sets/{id}", path: id("/tyre-sets/", tyreSetOf, "")},
@@ -594,7 +671,8 @@ func TestListsCoverVisibleVehicles(t *testing.T) {
 
 	var rems listResponse[reminderJSON]
 	scoped.call(http.MethodGet, "/reminders", nil, http.StatusOK, &rems)
-	if len(rems.Items) != 1 || rems.Items[0].VehicleID != a.vehicle {
+	// The reminder and the inspection type's reminder.
+	if len(rems.Items) != 2 || rems.Items[0].VehicleID != a.vehicle || rems.Items[1].VehicleID != a.vehicle {
 		t.Fatalf("reminders %+v", rems.Items)
 	}
 

@@ -81,7 +81,7 @@ INSERT INTO vehicles (make, model, chassis_code, model_year, engine_code, vin, l
                       hsn, tsn, displacement_cc, power_kw, power_w, fuel_type, odometer_unit,
                       displacement_unit, power_unit, has_odometer, current_odometer_km, vehicle_type, created_by, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging
+RETURNING id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking
 `
 
 type CreateVehicleParams struct {
@@ -161,6 +161,7 @@ func (q *Queries) CreateVehicle(ctx context.Context, arg CreateVehicleParams) (V
 		&i.HasOdometer,
 		&i.VehicleType,
 		&i.FuelLogging,
+		&i.InspectionTracking,
 	)
 	return i, err
 }
@@ -198,7 +199,7 @@ func (q *Queries) DeleteVehicle(ctx context.Context, id int64) error {
 }
 
 const getOdometerReading = `-- name: GetOdometerReading :one
-SELECT id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id, repair_log_id, original_odometer_km, original_reading_date, corrected_at, deleted_at, note, fuel_fill_up_id FROM odometer_readings WHERE id = ? AND vehicle_id = ? AND deleted_at IS NULL
+SELECT id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id, repair_log_id, original_odometer_km, original_reading_date, corrected_at, deleted_at, note, fuel_fill_up_id, condition_report_id, inspection_id FROM odometer_readings WHERE id = ? AND vehicle_id = ? AND deleted_at IS NULL
 `
 
 type GetOdometerReadingParams struct {
@@ -224,6 +225,8 @@ func (q *Queries) GetOdometerReading(ctx context.Context, arg GetOdometerReading
 		&i.DeletedAt,
 		&i.Note,
 		&i.FuelFillUpID,
+		&i.ConditionReportID,
+		&i.InspectionID,
 	)
 	return i, err
 }
@@ -248,7 +251,7 @@ func (q *Queries) GetSpecEntry(ctx context.Context, id int64) (VehicleSpecEntry,
 }
 
 const getVehicle = `-- name: GetVehicle :one
-SELECT id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging FROM vehicles WHERE id = ?
+SELECT id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking FROM vehicles WHERE id = ?
 `
 
 func (q *Queries) GetVehicle(ctx context.Context, id int64) (Vehicle, error) {
@@ -280,6 +283,7 @@ func (q *Queries) GetVehicle(ctx context.Context, id int64) (Vehicle, error) {
 		&i.HasOdometer,
 		&i.VehicleType,
 		&i.FuelLogging,
+		&i.InspectionTracking,
 	)
 	return i, err
 }
@@ -414,7 +418,8 @@ func (q *Queries) ListLiveOdometerReadings(ctx context.Context, vehicleID int64)
 
 const listOdometerReadings = `-- name: ListOdometerReadings :many
 SELECT id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id, repair_log_id,
-       original_odometer_km, original_reading_date, corrected_at, deleted_at, note, fuel_fill_up_id
+       original_odometer_km, original_reading_date, corrected_at, deleted_at, note, fuel_fill_up_id,
+       condition_report_id, inspection_id
 FROM odometer_readings
 WHERE vehicle_id = ?1
   AND (deleted_at IS NULL OR CAST(?2 AS INTEGER) = 1)
@@ -461,6 +466,8 @@ func (q *Queries) ListOdometerReadings(ctx context.Context, arg ListOdometerRead
 			&i.DeletedAt,
 			&i.Note,
 			&i.FuelFillUpID,
+			&i.ConditionReportID,
+			&i.InspectionID,
 		); err != nil {
 			return nil, err
 		}
@@ -511,7 +518,7 @@ func (q *Queries) ListSpecEntries(ctx context.Context, vehicleID int64) ([]Vehic
 }
 
 const listVehicles = `-- name: ListVehicles :many
-SELECT id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging FROM vehicles
+SELECT id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking FROM vehicles
 WHERE CASE CAST(?1 AS INTEGER)
           WHEN 0 THEN archived_at IS NULL
           WHEN 1 THEN archived_at IS NOT NULL
@@ -561,6 +568,7 @@ func (q *Queries) ListVehicles(ctx context.Context, arg ListVehiclesParams) ([]V
 			&i.HasOdometer,
 			&i.VehicleType,
 			&i.FuelLogging,
+			&i.InspectionTracking,
 		); err != nil {
 			return nil, err
 		}
@@ -632,7 +640,7 @@ func (q *Queries) SetSpecEntryOrder(ctx context.Context, arg SetSpecEntryOrderPa
 }
 
 const setVehicleArchived = `-- name: SetVehicleArchived :one
-UPDATE vehicles SET archived_at = ?, updated_at = ? WHERE id = ? RETURNING id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging
+UPDATE vehicles SET archived_at = ?, updated_at = ? WHERE id = ? RETURNING id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking
 `
 
 type SetVehicleArchivedParams struct {
@@ -670,6 +678,7 @@ func (q *Queries) SetVehicleArchived(ctx context.Context, arg SetVehicleArchived
 		&i.HasOdometer,
 		&i.VehicleType,
 		&i.FuelLogging,
+		&i.InspectionTracking,
 	)
 	return i, err
 }
@@ -984,7 +993,7 @@ SET make = ?, model = ?, chassis_code = ?, model_year = ?, engine_code = ?, vin 
     hsn = ?, tsn = ?, displacement_cc = ?, power_kw = ?, power_w = ?, fuel_type = ?, odometer_unit = ?,
     displacement_unit = ?, power_unit = ?, has_odometer = ?, vehicle_type = ?, updated_at = ?
 WHERE id = ?
-RETURNING id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging
+RETURNING id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking
 `
 
 type UpdateVehicleProfileParams struct {
@@ -1060,6 +1069,7 @@ func (q *Queries) UpdateVehicleProfile(ctx context.Context, arg UpdateVehiclePro
 		&i.HasOdometer,
 		&i.VehicleType,
 		&i.FuelLogging,
+		&i.InspectionTracking,
 	)
 	return i, err
 }

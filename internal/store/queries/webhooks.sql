@@ -85,6 +85,7 @@ FROM reminders r
 JOIN vehicles v ON v.id = r.vehicle_id
 LEFT JOIN hour_meters m ON m.id = r.hour_meter_id
 WHERE r.state IN ('due_soon', 'overdue') AND r.paused_at IS NULL AND v.archived_at IS NULL
+  AND (r.inspection_type_id IS NULL OR v.inspection_tracking = 1)
 ORDER BY CASE r.state WHEN 'overdue' THEN 0 ELSE 1 END, r.id;
 
 -- name: GetReminderWithVehicle :one

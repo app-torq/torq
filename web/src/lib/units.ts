@@ -79,13 +79,16 @@ export const POWER: Record<PowerUnit, UnitSpec> = {
 /**
  * Small lengths, stored in mm, per kind: "fine" for valve clearance and spark
  * plug gap (shown with all decimals), "sag" for suspension sag, "tread" for
- * tyre tread depth. Mirrors lengthUnits in internal/i18n/units.go.
+ * tyre tread depth, "wear" for brake pad and disc thickness. Mirrors
+ * lengthUnits in internal/i18n/units.go, except "wear", which the server
+ * never formats.
  */
-export type LengthKind = 'fine' | 'sag' | 'tread'
+export type LengthKind = 'fine' | 'sag' | 'tread' | 'wear'
 export const LENGTH: Record<LengthKind, Record<LengthUnit, UnitSpec>> = {
   fine: { mm: { factor: 1, decimals: 2, label: 'mm' }, in: { factor: 25.4, decimals: 3, label: 'in' } },
   sag: { mm: { factor: 1, decimals: 1, label: 'mm' }, in: { factor: 25.4, decimals: 2, label: 'in' } },
   tread: { mm: { factor: 1, decimals: 1, label: 'mm' }, in: { factor: 25.4, decimals: 2, label: 'in' } },
+  wear: { mm: { factor: 1, decimals: 1, label: 'mm' }, in: { factor: 25.4, decimals: 3, label: 'in' } },
 }
 
 /** Fuel amounts, stored in mL; pump displays show two (litres) or three (gallons) decimals. */

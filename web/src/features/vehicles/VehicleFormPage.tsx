@@ -2,7 +2,7 @@ import { useCallback, useState, type SubmitEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, setFuelLogging } from '../../lib/api'
+import { api, setFuelLogging, setInspectionTracking } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { metricField, metricToInput, parseDistance, parseHours, powerW, readMetricField } from '../../lib/format'
 import { DISPLACEMENT, POWER, type DisplacementUnit, type DistanceUnit, type PowerUnit, type UnitSpec } from '../../lib/units'
@@ -173,6 +173,9 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
   // Fuel logging has its own endpoint and permission; it is switched after the vehicle is saved.
   const [fuelLogging, setFuelLoggingOn] = useState(vehicle?.fuel_logging === true)
   const canSwitchFuel = canOn(vehicle, 'fuel_logging.manage')
+  // Inspections likewise (#186).
+  const [inspections, setInspectionsOn] = useState(vehicle?.inspection_tracking === true)
+  const canSwitchInspections = canOn(vehicle, 'inspection_tracking.manage')
   const auto = useAutoFill(values, setValues)
   const { touch, fill } = auto
 
@@ -270,6 +273,7 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
       if (!vehicle) return api.post<{ vehicle: Vehicle }>('/vehicles', body)
       const res = await api.patch<{ vehicle: Vehicle }>(`/vehicles/${vehicle.id}`, body)
       if (canSwitchFuel && fuelLogging !== (vehicle.fuel_logging === true)) await setFuelLogging(vehicle.id, fuelLogging)
+      if (canSwitchInspections && inspections !== (vehicle.inspection_tracking === true)) await setInspectionTracking(vehicle.id, inspections)
       return res
     },
     onSuccess: async ({ vehicle: saved }) => {
@@ -484,6 +488,13 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
                 <Checkbox label={t('fuelLogging.label')} checked={fuelLogging} onChange={setFuelLoggingOn} disabled={!canSwitchFuel} />
                 <p className="ml-6 text-xs text-zinc-400">{t('fuelLogging.hint')}</p>
                 {!canSwitchFuel && <p className="ml-6 text-xs text-zinc-500">{t('fuelLogging.noPermission')}</p>}
+              </div>
+            )}
+            {vehicle && (
+              <div className="sm:col-span-2">
+                <Checkbox label={t('inspectionTracking.label')} checked={inspections} onChange={setInspectionsOn} disabled={!canSwitchInspections} />
+                <p className="ml-6 text-xs text-zinc-400">{t('inspectionTracking.hint')}</p>
+                {!canSwitchInspections && <p className="ml-6 text-xs text-zinc-500">{t('inspectionTracking.noPermission')}</p>}
               </div>
             )}
           </div>

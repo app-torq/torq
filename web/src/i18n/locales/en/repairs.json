@@ -79,6 +79,10 @@
     "submit": "Mark completed"
   },
   "reopenHint": "Reopening removes the project from the timeline and cost reports until it is completed again.",
+  "origin": {
+    "conditionFinding": "From condition report of {{date}} · {{area}}",
+    "inspectionDefect": "From inspection {{type}} of {{date}}"
+  },
   "deleteTitle": "Delete project",
   "deleteBody": "Delete \"{{title}}\" with its parts list and attachments?",
   "filters": {

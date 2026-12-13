@@ -54,7 +54,52 @@ type Owner struct {
 	AccessoryID    int64
 	TyreSetID      int64
 	WorkLogEntryID int64 // optional, only with RepairLogID
+	// Condition reports and inspections (#186). Area and finding photos
+	// must be images; inspections take images and PDFs.
+	ConditionAreaID    int64
+	ConditionFindingID int64
+	InspectionID       int64
+	// Phase is "before" or "after" on finding photos, empty otherwise.
+	Phase string
 }
+
+// Photo phases of condition report findings.
+const (
+	PhaseBefore = "before"
+	PhaseAfter  = "after"
+)
+
+// ValidPhase reports whether p is a finding photo phase.
+func ValidPhase(p string) bool { return p == PhaseBefore || p == PhaseAfter }
+
+// imagesOnly reports whether the owner takes images only.
+func (o Owner) imagesOnly() bool { return o.ConditionAreaID > 0 || o.ConditionFindingID > 0 }
+
+// validate checks the phase: required on finding photos, absent elsewhere.
+func (o Owner) validate() error {
+	if (o.ConditionFindingID > 0 && !ValidPhase(o.Phase)) || (o.ConditionFindingID == 0 && o.Phase != "") {
+		var v apperr.Validation
+		v.Add("phase", "validation.invalid")
+		return v.Err()
+	}
+	return nil
+}
+
+// checkType refuses content the owner doesn't take.
+func checkType(mt string, owner Owner, purpose string) error {
+	// Only vehicle photos and condition report photos must be images; PDFs
+	// are fine elsewhere (#27), ZIP archives only on spec entries (#112).
+	zipOK := mt == MimeZIP && owner.SpecEntryID > 0 && purpose != PurposeAvatar
+	if (!allowed[mt] && !zipOK) || (purpose == PurposeAvatar && !IsImage(mt)) {
+		return apperr.Unsupported("attachment.type_not_allowed")
+	}
+	if owner.imagesOnly() && !IsImage(mt) {
+		return apperr.Unsupported("attachment.not_image")
+	}
+	return nil
+}
+
+func nullPhase(p string) sql.NullString { return sql.NullString{String: p, Valid: p != ""} }
 
 func nullID(id int64) sql.NullInt64 { return sql.NullInt64{Int64: id, Valid: id > 0} }
 
@@ -119,6 +164,9 @@ func (s *Store) path(key string) string { return filepath.Join(s.Dir, filepath.F
 // Save streams r to disk, validates type and size, and inserts the metadata
 // row. For avatars, the previous avatar of the vehicle is replaced.
 func (s *Store) Save(ctx context.Context, r io.Reader, originalName string, owner Owner, purpose, caption string, uploadedBy int64) (store.Attachment, error) {
+	if err := owner.validate(); err != nil {
+		return store.Attachment{}, err
+	}
 	if err := os.MkdirAll(filepath.Join(s.Dir, "tmp"), 0o700); err != nil {
 		return store.Attachment{}, err
 	}
@@ -145,11 +193,8 @@ func (s *Store) Save(ctx context.Context, r io.Reader, originalName string, owne
 		return store.Attachment{}, apperr.Unprocessable("attachment.empty", nil)
 	}
 	mt := Sniff(head)
-	// Only vehicle photos must be images; PDFs are fine elsewhere (#27), ZIP
-	// archives only on spec entries (#112).
-	zipOK := mt == MimeZIP && owner.SpecEntryID > 0 && purpose != PurposeAvatar
-	if (!allowed[mt] && !zipOK) || (purpose == PurposeAvatar && !IsImage(mt)) {
-		return store.Attachment{}, apperr.Unsupported("attachment.type_not_allowed")
+	if err := checkType(mt, owner, purpose); err != nil {
+		return store.Attachment{}, err
 	}
 	written, err := io.Copy(tmp, io.MultiReader(bytes.NewReader(head), io.LimitReader(r, s.MaxBytes+1-int64(n))))
 	if err != nil {
@@ -162,14 +207,9 @@ func (s *Store) Save(ctx context.Context, r io.Reader, originalName string, owne
 		return store.Attachment{}, err
 	}
 
-	var rnd [16]byte
-	if _, err := rand.Read(rnd[:]); err != nil {
-		return store.Attachment{}, err
-	}
 	now := s.Clock.Now()
-	key := fmt.Sprintf("%04d/%02d/%s", now.Year(), int(now.Month()), hex.EncodeToString(rnd[:]))
-	final := s.path(key)
-	if err := os.MkdirAll(filepath.Dir(final), 0o700); err != nil {
+	key, final, err := s.newKey(now)
+	if err != nil {
 		return store.Attachment{}, err
 	}
 	if err := os.Rename(tmpName, final); err != nil {
@@ -193,24 +233,96 @@ func (s *Store) Save(ctx context.Context, r io.Reader, originalName string, owne
 			}
 		}
 		var err error
-		out, err = q.CreateAttachment(ctx, store.CreateAttachmentParams{
-			StorageKey: key, OriginalName: SanitizeName(originalName), MimeType: mt, SizeBytes: written,
-			Purpose: purpose, VehicleID: nullID(owner.VehicleID), ServiceLogID: nullID(owner.ServiceLogID),
-			RepairLogID: nullID(owner.RepairLogID), SpecEntryID: nullID(owner.SpecEntryID), AccessoryID: nullID(owner.AccessoryID),
-			TyreSetID: nullID(owner.TyreSetID), WorkLogEntryID: nullID(owner.WorkLogEntryID),
-			Caption: strings.TrimSpace(caption), UploadedBy: nullID(uploadedBy), CreatedAt: clock.Timestamp(now),
-		})
+		out, err = q.CreateAttachment(ctx, createParams(key, SanitizeName(originalName), mt, written, owner, purpose,
+			strings.TrimSpace(caption), uploadedBy, now))
 		return err
 	})
 	if err != nil {
 		_ = os.Remove(final)
-		if strings.Contains(err.Error(), "FOREIGN KEY constraint failed") {
-			return store.Attachment{}, apperr.NotFound()
-		}
-		return store.Attachment{}, err
+		return store.Attachment{}, insertErr(err)
 	}
 	s.RemoveFiles(replaced)
 	return out, nil
+}
+
+func createParams(key, name, mt string, size int64, owner Owner, purpose, caption string, uploadedBy int64, now time.Time) store.CreateAttachmentParams {
+	return store.CreateAttachmentParams{
+		StorageKey: key, OriginalName: name, MimeType: mt, SizeBytes: size,
+		Purpose: purpose, VehicleID: nullID(owner.VehicleID), ServiceLogID: nullID(owner.ServiceLogID),
+		RepairLogID: nullID(owner.RepairLogID), SpecEntryID: nullID(owner.SpecEntryID), AccessoryID: nullID(owner.AccessoryID),
+		TyreSetID: nullID(owner.TyreSetID), WorkLogEntryID: nullID(owner.WorkLogEntryID),
+		ConditionAreaID: nullID(owner.ConditionAreaID), ConditionFindingID: nullID(owner.ConditionFindingID),
+		InspectionID: nullID(owner.InspectionID), PhotoPhase: nullPhase(owner.Phase),
+		Caption: caption, UploadedBy: nullID(uploadedBy), CreatedAt: clock.Timestamp(now),
+	}
+}
+
+// insertErr maps a missing owner to not found.
+func insertErr(err error) error {
+	if strings.Contains(err.Error(), "FOREIGN KEY constraint failed") {
+		return apperr.NotFound()
+	}
+	return err
+}
+
+// newKey returns a fresh random storage key and its path, with the
+// directory created.
+func (s *Store) newKey(now time.Time) (key, path string, err error) {
+	var rnd [16]byte
+	if _, err := rand.Read(rnd[:]); err != nil {
+		return "", "", err
+	}
+	key = fmt.Sprintf("%04d/%02d/%s", now.Year(), int(now.Month()), hex.EncodeToString(rnd[:]))
+	path = s.path(key)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return "", "", err
+	}
+	return key, path, nil
+}
+
+// Copy stores a copy of attachment id's file under a new key and adds it to
+// owner, with the same name, type, size and caption. A finding photo copied
+// to a repair project, for example, stays when the finding goes.
+func (s *Store) Copy(ctx context.Context, id int64, owner Owner, uploadedBy int64) (store.Attachment, error) {
+	if err := owner.validate(); err != nil {
+		return store.Attachment{}, err
+	}
+	src, f, err := s.Open(ctx, id)
+	if err != nil {
+		return store.Attachment{}, err
+	}
+	defer func() { _ = f.Close() }()
+	if err := checkType(src.MimeType, owner, PurposeFile); err != nil {
+		return store.Attachment{}, err
+	}
+	now := s.Clock.Now()
+	key, final, err := s.newKey(now)
+	if err != nil {
+		return store.Attachment{}, err
+	}
+	if err := copyFile(f, final); err != nil {
+		_ = os.Remove(final)
+		return store.Attachment{}, err
+	}
+	out, err := store.New(s.DB.Writer).CreateAttachment(ctx, createParams(key, src.OriginalName, src.MimeType, src.SizeBytes,
+		owner, PurposeFile, src.Caption, uploadedBy, now))
+	if err != nil {
+		_ = os.Remove(final)
+		return store.Attachment{}, insertErr(err)
+	}
+	return out, nil
+}
+
+func copyFile(src io.Reader, path string) error {
+	dst, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // path is s.path() of a server-generated key
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(dst, src); err != nil {
+		_ = dst.Close()
+		return err
+	}
+	return dst.Close()
 }
 
 func (s *Store) readErr(err error) error {
@@ -271,6 +383,26 @@ func (s *Store) UpdateCaption(ctx context.Context, id int64, caption string) (st
 	return a, err
 }
 
+// UpdatePhase sets a finding photo's phase (before or after); other
+// attachments have none.
+func (s *Store) UpdatePhase(ctx context.Context, id int64, phase string) (store.Attachment, error) {
+	if !ValidPhase(phase) {
+		var v apperr.Validation
+		v.Add("phase", "validation.invalid")
+		return store.Attachment{}, v.Err()
+	}
+	a, err := store.New(s.DB.Writer).UpdateAttachmentPhase(ctx, store.UpdateAttachmentPhaseParams{PhotoPhase: nullPhase(phase), ID: id})
+	if errors.Is(err, sql.ErrNoRows) {
+		if _, getErr := s.Get(ctx, id); getErr != nil {
+			return store.Attachment{}, getErr
+		}
+		var v apperr.Validation
+		v.Add("phase", "validation.invalid")
+		return store.Attachment{}, v.Err()
+	}
+	return a, err
+}
+
 // RemoveFiles deletes files by storage key; failures are logged and left for the sweep.
 func (s *Store) RemoveFiles(keys []string) {
 	for _, k := range keys {
@@ -300,6 +432,22 @@ func (s *Store) KeysForAccessory(ctx context.Context, tx *sql.Tx, id int64) ([]s
 
 func (s *Store) KeysForTyreSet(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
 	return store.New(tx).StorageKeysForTyreSet(ctx, nullID(id))
+}
+
+func (s *Store) KeysForConditionReport(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
+	return store.New(tx).StorageKeysForConditionReport(ctx, id)
+}
+
+func (s *Store) KeysForConditionFinding(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
+	return store.New(tx).StorageKeysForConditionFinding(ctx, nullID(id))
+}
+
+func (s *Store) KeysForInspection(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
+	return store.New(tx).StorageKeysForInspection(ctx, nullID(id))
+}
+
+func (s *Store) KeysForInspectionType(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
+	return store.New(tx).StorageKeysForInspectionType(ctx, id)
 }
 
 func (s *Store) KeysForSpecEntry(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {

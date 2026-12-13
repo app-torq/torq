@@ -3,11 +3,23 @@
 import type {
   BatchImportPreview,
   BatchImportRequest,
+  ConditionFinding,
+  ConditionFindingInput,
+  ConditionReport,
+  ConditionReportInput,
+  ConditionReportSummary,
+  ConditionAreaCode,
   FillUp,
   FillUpInput,
   FillUpList,
   ImportResult,
+  Inspection,
+  InspectionInput,
+  InspectionType,
+  InspectionTypeInput,
+  Repair,
   TorqImportPreview,
+  Vehicle,
 } from './types'
 
 export interface ApiErrorBody {
@@ -182,4 +194,110 @@ export function deleteFillUp(id: number): Promise<void> {
 /** Switches fuel logging for a vehicle; needs fuel_logging.manage. */
 export function setFuelLogging(vehicleId: number, enabled: boolean): Promise<{ fuel_logging: boolean }> {
   return api.put<{ fuel_logging: boolean }>(`/vehicles/${String(vehicleId)}/fuel-logging`, { enabled })
+}
+
+/** A vehicle's condition reports, newest first (API level 37). */
+export function listConditionReports(vehicleId: number): Promise<ConditionReportSummary[]> {
+  return api.get<{ condition_reports: ConditionReportSummary[] }>(`/vehicles/${String(vehicleId)}/condition-reports`).then((r) => r.condition_reports)
+}
+
+export function getConditionReport(id: number): Promise<ConditionReport> {
+  return api.get<{ condition_report: ConditionReport }>(`/condition-reports/${String(id)}`).then((r) => r.condition_report)
+}
+
+/** Areas left out start as not checked. */
+export function createConditionReport(vehicleId: number, body: ConditionReportInput): Promise<ConditionReport> {
+  return api.post<{ condition_report: ConditionReport }>(`/vehicles/${String(vehicleId)}/condition-reports`, body).then((r) => r.condition_report)
+}
+
+/** Replaces header, area ratings and notes, and the measurements; findings stay. */
+export function updateConditionReport(id: number, body: ConditionReportInput): Promise<ConditionReport> {
+  return api.put<{ condition_report: ConditionReport }>(`/condition-reports/${String(id)}`, body).then((r) => r.condition_report)
+}
+
+export function deleteConditionReport(id: number): Promise<void> {
+  return api.del(`/condition-reports/${String(id)}`)
+}
+
+/** Upload path of an area's photos (images only). */
+export function conditionAreaPhotosPath(reportId: number, area: ConditionAreaCode): string {
+  return `/condition-reports/${String(reportId)}/areas/${area}/attachments`
+}
+
+export function createConditionFinding(reportId: number, area: ConditionAreaCode, body: ConditionFindingInput): Promise<ConditionFinding> {
+  return api.post<{ finding: ConditionFinding }>(`/condition-reports/${String(reportId)}/areas/${area}/findings`, body).then((r) => r.finding)
+}
+
+/** fixed left out keeps the stored state. */
+export function updateConditionFinding(id: number, body: ConditionFindingInput): Promise<ConditionFinding> {
+  return api.put<{ finding: ConditionFinding }>(`/condition-findings/${String(id)}`, body).then((r) => r.finding)
+}
+
+export function deleteConditionFinding(id: number): Promise<void> {
+  return api.del(`/condition-findings/${String(id)}`)
+}
+
+/** Upload path of a finding's photos (images only, optional form field phase). */
+export function conditionFindingPhotosPath(findingId: number): string {
+  return `/condition-findings/${String(findingId)}/attachments`
+}
+
+/** Makes a planned repair project from a finding; needs repairs.write on the vehicle too. */
+export function createRepairFromFinding(findingId: number): Promise<{ repair: Repair; finding: ConditionFinding }> {
+  return api.post<{ repair: Repair; finding: ConditionFinding }>(`/condition-findings/${String(findingId)}/repair`, {})
+}
+
+/** Switches inspections for a vehicle; needs inspection_tracking.manage (API level 37). */
+export function setInspectionTracking(vehicleId: number, enabled: boolean): Promise<{ vehicle: Vehicle }> {
+  return api.put<{ vehicle: Vehicle }>(`/vehicles/${String(vehicleId)}/inspection-tracking`, { enabled })
+}
+
+/** A vehicle's inspection types by name, each with its latest next due date. */
+export function listInspectionTypes(vehicleId: number): Promise<InspectionType[]> {
+  return api.get<{ inspection_types: InspectionType[] }>(`/vehicles/${String(vehicleId)}/inspection-types`).then((r) => r.inspection_types)
+}
+
+export function createInspectionType(vehicleId: number, body: InspectionTypeInput): Promise<InspectionType> {
+  return api.post<{ inspection_type: InspectionType }>(`/vehicles/${String(vehicleId)}/inspection-types`, body).then((r) => r.inspection_type)
+}
+
+export function updateInspectionType(id: number, body: InspectionTypeInput): Promise<InspectionType> {
+  return api.put<{ inspection_type: InspectionType }>(`/inspection-types/${String(id)}`, body).then((r) => r.inspection_type)
+}
+
+/** Deletes the type with its inspections, their files and its reminder. */
+export function deleteInspectionType(id: number): Promise<void> {
+  return api.del(`/inspection-types/${String(id)}`)
+}
+
+/** A vehicle's inspections of all types, newest first. */
+export function listInspections(vehicleId: number): Promise<Inspection[]> {
+  return api.get<{ inspections: Inspection[] }>(`/vehicles/${String(vehicleId)}/inspections`).then((r) => r.inspections)
+}
+
+export function getInspection(id: number): Promise<Inspection> {
+  return api.get<{ inspection: Inspection }>(`/inspections/${String(id)}`).then((r) => r.inspection)
+}
+
+export function createInspection(vehicleId: number, body: InspectionInput): Promise<Inspection> {
+  return api.post<{ inspection: Inspection }>(`/vehicles/${String(vehicleId)}/inspections`, body).then((r) => r.inspection)
+}
+
+/** Replaces every field; next_due_date null clears it. */
+export function updateInspection(id: number, body: InspectionInput): Promise<Inspection> {
+  return api.put<{ inspection: Inspection }>(`/inspections/${String(id)}`, body).then((r) => r.inspection)
+}
+
+export function deleteInspection(id: number): Promise<void> {
+  return api.del(`/inspections/${String(id)}`)
+}
+
+/** Upload path of an inspection's files (PDFs and images). */
+export function inspectionFilesPath(id: number): string {
+  return `/inspections/${String(id)}/attachments`
+}
+
+/** Makes a planned repair project from a defect; needs repairs.write on the vehicle too. */
+export function createRepairFromDefect(defectId: number): Promise<{ repair: Repair; inspection: Inspection }> {
+  return api.post<{ repair: Repair; inspection: Inspection }>(`/inspection-defects/${String(defectId)}/repair`, {})
 }

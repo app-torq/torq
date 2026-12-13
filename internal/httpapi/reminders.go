@@ -8,6 +8,7 @@ import (
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/reminders"
 	"github.com/app-torq/torq/internal/reminders/engine"
+	"github.com/app-torq/torq/internal/store"
 	"github.com/app-torq/torq/internal/vehicles"
 )
 
@@ -37,33 +38,36 @@ func hoursOf(tenths *int64) *float64 {
 }
 
 type reminderJSON struct {
-	ID                int64        `json:"id"`
-	VehicleID         int64        `json:"vehicle_id"`
-	ServiceCategoryID *int64       `json:"service_category_id"`
-	Title             string       `json:"title"`
-	IntervalKm        *int64       `json:"interval_km"`
-	IntervalMonths    *int64       `json:"interval_months"`
-	IntervalDays      *int64       `json:"interval_days"`
-	LeadKm            *int64       `json:"lead_km"`
-	LeadDays          *int64       `json:"lead_days"`
-	StartDate         string       `json:"start_date"`
-	StartOdometerKm   int64        `json:"start_odometer_km"`
-	LastDoneUnknown   bool         `json:"last_done_unknown"`
-	Baseline          baselineJSON `json:"baseline"`
-	NextDueKm         *int64       `json:"next_due_km"`
-	NextDueDate       *string      `json:"next_due_date"`
-	RemainingKm       *int64       `json:"remaining_km"`
-	RemainingDays     *int64       `json:"remaining_days"`
-	State             string       `json:"state"`
-	StateTrigger      *string      `json:"state_trigger"`
-	Paused            bool         `json:"paused"`
-	HourMeterID       *int64       `json:"hour_meter_id"`
-	IntervalHours     *int64       `json:"interval_hours"`
-	LeadHours         *int64       `json:"lead_hours"`
-	StartHours        *float64     `json:"start_hours"`
-	LastDoneHours     *float64     `json:"last_done_hours"`
-	NextDueHours      *float64     `json:"next_due_hours"`
-	RemainingHours    *float64     `json:"remaining_hours"`
+	ID                int64  `json:"id"`
+	VehicleID         int64  `json:"vehicle_id"`
+	ServiceCategoryID *int64 `json:"service_category_id"`
+	// InspectionTypeID marks a reminder kept by the vehicle's inspections
+	// (API level 37); it can't be changed, deleted or marked done.
+	InspectionTypeID *int64       `json:"inspection_type_id"`
+	Title            string       `json:"title"`
+	IntervalKm       *int64       `json:"interval_km"`
+	IntervalMonths   *int64       `json:"interval_months"`
+	IntervalDays     *int64       `json:"interval_days"`
+	LeadKm           *int64       `json:"lead_km"`
+	LeadDays         *int64       `json:"lead_days"`
+	StartDate        string       `json:"start_date"`
+	StartOdometerKm  int64        `json:"start_odometer_km"`
+	LastDoneUnknown  bool         `json:"last_done_unknown"`
+	Baseline         baselineJSON `json:"baseline"`
+	NextDueKm        *int64       `json:"next_due_km"`
+	NextDueDate      *string      `json:"next_due_date"`
+	RemainingKm      *int64       `json:"remaining_km"`
+	RemainingDays    *int64       `json:"remaining_days"`
+	State            string       `json:"state"`
+	StateTrigger     *string      `json:"state_trigger"`
+	Paused           bool         `json:"paused"`
+	HourMeterID      *int64       `json:"hour_meter_id"`
+	IntervalHours    *int64       `json:"interval_hours"`
+	LeadHours        *int64       `json:"lead_hours"`
+	StartHours       *float64     `json:"start_hours"`
+	LastDoneHours    *float64     `json:"last_done_hours"`
+	NextDueHours     *float64     `json:"next_due_hours"`
+	RemainingHours   *float64     `json:"remaining_hours"`
 }
 
 // reminderSummaryJSON is the compact form returned after odometer/service writes.
@@ -71,7 +75,7 @@ type reminderSummaryJSON = reminderJSON
 
 func toReminderJSON(v reminders.View) reminderJSON {
 	out := reminderJSON{
-		ID: v.ID, VehicleID: v.VehicleID, ServiceCategoryID: intPtr(v.ServiceCategoryID), Title: v.Title,
+		ID: v.ID, VehicleID: v.VehicleID, ServiceCategoryID: intPtr(v.ServiceCategoryID), InspectionTypeID: intPtr(v.InspectionTypeID), Title: v.Title,
 		IntervalKm: intPtr(v.IntervalKm), IntervalMonths: intPtr(v.IntervalMonths), IntervalDays: intPtr(v.IntervalDays),
 		LeadKm: intPtr(v.LeadKm), LeadDays: intPtr(v.LeadDays), StartDate: v.StartDate, StartOdometerKm: v.StartOdometerKm,
 		Baseline:  baselineJSON{Date: v.Baseline.Date.String(), OdometerKm: v.Baseline.Km, Source: v.BaselineSource},
@@ -320,6 +324,16 @@ func (s *Server) pathReminder(r *http.Request) (id, vehicleID int64, err error) 
 	rem, err := s.reminders.Get(r.Context(), id)
 	if err != nil {
 		return 0, 0, err
+	}
+	if rem.InspectionTypeID.Valid {
+		// Hidden like in the lists while the vehicle's inspections are off (#186).
+		on, err := store.New(s.DB.Reader).GetVehicleInspectionTracking(r.Context(), rem.VehicleID)
+		if err != nil {
+			return 0, 0, notFoundIfNoRows(err)
+		}
+		if on == 0 {
+			return 0, 0, apperr.NotFound()
+		}
 	}
 	return id, rem.VehicleID, s.guard(r, rem.VehicleID)
 }

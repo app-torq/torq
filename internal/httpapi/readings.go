@@ -19,6 +19,9 @@ type readingLinks struct {
 	RepairLogID  *int64 `json:"repair_log_id,omitempty"`
 	// FuelFillUpID is set on odometer readings only (API level 35).
 	FuelFillUpID *int64 `json:"fuel_fill_up_id,omitempty"`
+	// ConditionReportID and InspectionID are set on odometer readings only (API level 37).
+	ConditionReportID *int64 `json:"condition_report_id,omitempty"`
+	InspectionID      *int64 `json:"inspection_id,omitempty"`
 }
 
 // readingTrail is shown only while mark_reading_corrections is on.

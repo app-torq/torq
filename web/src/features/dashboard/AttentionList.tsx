@@ -7,7 +7,7 @@ import { useErrorText } from '../../lib/errors'
 import type { Reminder, RepairSummary, Vehicle } from '../../lib/types'
 import { Card, ErrorBanner, Loading } from '../../components/ui'
 import { useCategories } from '../service-log/hooks'
-import { ReminderSummary } from '../reminders/ReminderCard'
+import { RecordInspectionLink, ReminderSummary, isInspectionReminder } from '../reminders/ReminderCard'
 
 export interface DashboardData {
   vehicles: Vehicle[]
@@ -43,7 +43,7 @@ export function AttentionList() {
           const veh = vehicleById.get(r.vehicle_id)
           return (
             <li key={r.id}>
-              <ReminderSummary reminder={r} category={cat} vehicle={veh} />
+              <ReminderSummary reminder={r} category={cat} vehicle={veh} actions={isInspectionReminder(r) ? <RecordInspectionLink reminder={r} /> : undefined} />
             </li>
           )
         })}

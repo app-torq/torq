@@ -8,7 +8,7 @@ import { distanceField, hoursToInput, metricField, parseHours, readDistance, rea
 import { TORQUE, type DistanceUnit } from '../../lib/units'
 import { useFormat } from '../../lib/useFormat'
 import { fieldErrors, useErrorText } from '../../lib/errors'
-import { vehicleName, type Repair, type TorqueSpec } from '../../lib/types'
+import { vehicleName, type Repair, type RepairOrigin, type TorqueSpec } from '../../lib/types'
 import { useSession } from '../../app/session'
 import { Button, IconButton } from '../../components/Button'
 import { TextAreaField, TextField } from '../../components/Field'
@@ -74,7 +74,12 @@ export function RepairDetailPage() {
       <BackLink fallback="/repairs" />
       <PageHeader
         title={r.title}
-        subtitle={vehicle.data ? <Link className="text-sky-300 hover:underline" to={`/vehicles/${vehicle.data.id}/repairs`}>{vehicleName(vehicle.data)}</Link> : undefined}
+        subtitle={vehicle.data || r.origin ? (
+          <span className="flex flex-col gap-0.5">
+            {vehicle.data && <Link className="text-sky-300 hover:underline" to={`/vehicles/${vehicle.data.id}/repairs`}>{vehicleName(vehicle.data)}</Link>}
+            {r.origin && <RepairOriginLine origin={r.origin} vehicleId={r.vehicle_id} />}
+          </span>
+        ) : undefined}
         actions={
           <>
             {canEdit && (
@@ -202,6 +207,29 @@ export function RepairDetailPage() {
       />
     </div>
   )
+}
+
+/** Where a project came from: a condition report finding or an inspection defect, linked to it. */
+export function RepairOriginLine({ origin, vehicleId }: { origin: RepairOrigin; vehicleId: number }) {
+  const { t } = useTranslation('repairs')
+  const fmt = useFormat()
+  const link = 'text-sky-300 hover:underline'
+  switch (origin.kind) {
+    case 'condition_finding':
+      return (
+        <Link className={link} to={`/vehicles/${String(vehicleId)}/condition/${String(origin.condition_report_id)}`}>
+          {t('origin.conditionFinding', { date: fmt.date(origin.report_date), area: t(`condition:areas.${origin.area}`) })}
+        </Link>
+      )
+    case 'inspection_defect':
+      return (
+        <Link className={link} to={`/vehicles/${String(vehicleId)}/inspections`}>
+          {t('origin.inspectionDefect', { type: origin.inspection_type_name, date: fmt.date(origin.inspection_date) })}
+        </Link>
+      )
+    default:
+      return null
+  }
 }
 
 function Section({ label, text }: { label: string; text: string }) {

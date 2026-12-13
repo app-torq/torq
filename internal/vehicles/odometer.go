@@ -16,14 +16,16 @@ const (
 	SourceServiceLog       = "service_log"
 	SourceRepairCompletion = "repair_completion"
 	SourceReminderDone     = "reminder_done"
-	SourceFuelFillUp       = "fuel_fill_up" // #184
+	SourceFuelFillUp       = "fuel_fill_up"     // #184
+	SourceConditionReport  = "condition_report" // #186
+	SourceInspection       = "inspection"       // #186
 )
 
 // largeJumpKm is the absolute increase that requires confirmation.
 const largeJumpKm = 100_000
 
 // RecordReading stores a reading from an automatic source (service log,
-// repair completion, reminder done, fuel fill-up) inside tx. The current odometer is raised
+// repair completion, reminder done, fuel fill-up, condition report, inspection) inside tx. The current odometer is raised
 // when the reading is higher and never lowered (FR-012). Linking a reading to
 // its owning record is done by the caller via the returned reading ID.
 func (s *Service) RecordReading(ctx context.Context, tx *sql.Tx, vehicleID int64, date string, km int64, source string) (int64, error) {

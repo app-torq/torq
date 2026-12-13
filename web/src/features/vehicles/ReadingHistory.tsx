@@ -25,6 +25,8 @@ export interface HistoryRow {
   service_log_id?: number
   repair_log_id?: number
   fuel_fill_up_id?: number
+  condition_report_id?: number
+  inspection_id?: number
   original_value?: number | undefined
   note?: string
   original_reading_date?: string
@@ -90,8 +92,18 @@ export function ReadingHistory({ rows, kind, editable }: { rows: HistoryRow[]; k
       return next
     })
   }
-  // Fill-up readings open the vehicle's fuel tab: /vehicles/1/odometer-readings -> /vehicles/1/fuel.
-  const fuelTab = kind.path.replace(/\/[^/]+$/, '/fuel')
+  // Fill-up readings open the vehicle's fuel tab: /vehicles/1/odometer-readings -> /vehicles/1/fuel;
+  // condition report and inspection readings open those pages under the vehicle.
+  const vehiclePath = kind.path.replace(/\/[^/]+$/, '')
+  const fuelTab = `${vehiclePath}/fuel`
+  const recordLink = (r: HistoryRow): { to: string; title: string } | null => {
+    if (r.service_log_id) return { to: `/service/${String(r.service_log_id)}`, title: t('readings.openService') }
+    if (r.repair_log_id) return { to: `/repairs/${String(r.repair_log_id)}`, title: t('readings.openRepair') }
+    if (r.fuel_fill_up_id) return { to: fuelTab, title: t('readings.openFillUp') }
+    if (r.condition_report_id) return { to: `${vehiclePath}/condition/${String(r.condition_report_id)}`, title: t('readings.openConditionReport') }
+    if (r.inspection_id) return { to: `${vehiclePath}/inspections`, title: t('readings.openInspection') }
+    return null
+  }
   return (
     <>
       <div className="max-h-72 overflow-y-auto">
@@ -99,8 +111,9 @@ export function ReadingHistory({ rows, kind, editable }: { rows: HistoryRow[]; k
           <tbody>
             {rows.map((r) => {
               const deleted = r.deleted_at !== undefined
-              const linkTo = r.service_log_id ? `/service/${r.service_log_id}` : r.repair_log_id ? `/repairs/${r.repair_log_id}` : r.fuel_fill_up_id ? fuelTab : null
-              const linkTitle = r.service_log_id ? t('readings.openService') : r.fuel_fill_up_id ? t('readings.openFillUp') : t('readings.openRepair')
+              const link = recordLink(r)
+              const linkTo = link?.to ?? null
+              const linkTitle = link?.title ?? ''
               const corrected = r.corrected_at !== undefined
               const expanded = corrected && open.has(r.id)
               const note = r.note ?? ''

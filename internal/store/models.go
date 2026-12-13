@@ -66,22 +66,26 @@ type ApiTokenVehicle struct {
 }
 
 type Attachment struct {
-	ID             int64
-	StorageKey     string
-	OriginalName   string
-	MimeType       string
-	SizeBytes      int64
-	Purpose        string
-	VehicleID      sql.NullInt64
-	ServiceLogID   sql.NullInt64
-	RepairLogID    sql.NullInt64
-	SpecEntryID    sql.NullInt64
-	Caption        string
-	UploadedBy     sql.NullInt64
-	CreatedAt      string
-	AccessoryID    sql.NullInt64
-	WorkLogEntryID sql.NullInt64
-	TyreSetID      sql.NullInt64
+	ID                 int64
+	StorageKey         string
+	OriginalName       string
+	MimeType           string
+	SizeBytes          int64
+	Purpose            string
+	VehicleID          sql.NullInt64
+	ServiceLogID       sql.NullInt64
+	RepairLogID        sql.NullInt64
+	SpecEntryID        sql.NullInt64
+	Caption            string
+	UploadedBy         sql.NullInt64
+	CreatedAt          string
+	AccessoryID        sql.NullInt64
+	WorkLogEntryID     sql.NullInt64
+	TyreSetID          sql.NullInt64
+	ConditionAreaID    sql.NullInt64
+	ConditionFindingID sql.NullInt64
+	InspectionID       sql.NullInt64
+	PhotoPhase         sql.NullString
 }
 
 type CatalogKba struct {
@@ -134,6 +138,48 @@ type CatalogVehicle struct {
 	GenerationDe    string
 	GenerationDeKey string
 	VehicleType     string
+}
+
+type ConditionFinding struct {
+	ID          int64
+	AreaID      int64
+	Description string
+	Fixed       int64
+	RepairLogID sql.NullInt64
+	SortOrder   int64
+	CreatedBy   sql.NullInt64
+	CreatedAt   string
+	UpdatedAt   string
+}
+
+type ConditionReport struct {
+	ID                int64
+	VehicleID         int64
+	ReportDate        string
+	OdometerKm        sql.NullInt64
+	Title             string
+	Notes             string
+	TreadFrontLeftMm  sql.NullFloat64
+	TreadFrontRightMm sql.NullFloat64
+	TreadRearLeftMm   sql.NullFloat64
+	TreadRearRightMm  sql.NullFloat64
+	TreadFrontMm      sql.NullFloat64
+	TreadRearMm       sql.NullFloat64
+	PadFrontMm        sql.NullFloat64
+	PadRearMm         sql.NullFloat64
+	DiscFrontMm       sql.NullFloat64
+	DiscRearMm        sql.NullFloat64
+	CreatedBy         sql.NullInt64
+	CreatedAt         string
+	UpdatedAt         string
+}
+
+type ConditionReportArea struct {
+	ID       int64
+	ReportID int64
+	Area     string
+	Rating   string
+	Note     string
 }
 
 type EmailDelivery struct {
@@ -193,6 +239,38 @@ type HourMeterReading struct {
 	CorrectedAt         sql.NullString
 	DeletedAt           sql.NullString
 	Note                string
+}
+
+type Inspection struct {
+	ID               int64
+	InspectionTypeID int64
+	VehicleID        int64
+	InspectionDate   string
+	OdometerKm       sql.NullInt64
+	Result           string
+	NextDueDate      sql.NullString
+	Notes            string
+	CreatedBy        sql.NullInt64
+	CreatedAt        string
+	UpdatedAt        string
+}
+
+type InspectionDefect struct {
+	ID           int64
+	InspectionID int64
+	Description  string
+	RepairLogID  sql.NullInt64
+	SortOrder    int64
+}
+
+type InspectionType struct {
+	ID             int64
+	VehicleID      int64
+	Name           string
+	IntervalMonths int64
+	LeadDays       int64
+	CreatedAt      string
+	UpdatedAt      string
 }
 
 type InstanceLogo struct {
@@ -305,6 +383,8 @@ type OdometerReading struct {
 	DeletedAt           sql.NullString
 	Note                string
 	FuelFillUpID        sql.NullInt64
+	ConditionReportID   sql.NullInt64
+	InspectionID        sql.NullInt64
 }
 
 type Reminder struct {
@@ -338,6 +418,7 @@ type Reminder struct {
 	StartHoursTenths    sql.NullInt64
 	LastDoneHoursTenths sql.NullInt64
 	NextDueHoursTenths  sql.NullInt64
+	InspectionTypeID    sql.NullInt64
 }
 
 type RepairFaultCode struct {
@@ -718,31 +799,32 @@ type UserWebauthn struct {
 }
 
 type Vehicle struct {
-	ID                int64
-	Make              string
-	Model             string
-	ChassisCode       string
-	ModelYear         sql.NullInt64
-	EngineCode        string
-	Vin               sql.NullString
-	LicensePlate      sql.NullString
-	CurrentOdometerKm int64
-	ArchivedAt        sql.NullString
-	CreatedBy         sql.NullInt64
-	CreatedAt         string
-	UpdatedAt         string
-	Hsn               sql.NullString
-	Tsn               sql.NullString
-	DisplacementCc    sql.NullInt64
-	PowerKw           sql.NullInt64
-	FuelType          sql.NullString
-	OdometerUnit      string
-	PowerW            sql.NullInt64
-	DisplacementUnit  sql.NullString
-	PowerUnit         sql.NullString
-	HasOdometer       int64
-	VehicleType       string
-	FuelLogging       int64
+	ID                 int64
+	Make               string
+	Model              string
+	ChassisCode        string
+	ModelYear          sql.NullInt64
+	EngineCode         string
+	Vin                sql.NullString
+	LicensePlate       sql.NullString
+	CurrentOdometerKm  int64
+	ArchivedAt         sql.NullString
+	CreatedBy          sql.NullInt64
+	CreatedAt          string
+	UpdatedAt          string
+	Hsn                sql.NullString
+	Tsn                sql.NullString
+	DisplacementCc     sql.NullInt64
+	PowerKw            sql.NullInt64
+	FuelType           sql.NullString
+	OdometerUnit       string
+	PowerW             sql.NullInt64
+	DisplacementUnit   sql.NullString
+	PowerUnit          sql.NullString
+	HasOdometer        int64
+	VehicleType        string
+	FuelLogging        int64
+	InspectionTracking int64
 }
 
 type VehicleAccess struct {

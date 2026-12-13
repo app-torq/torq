@@ -108,4 +108,17 @@ describe('ReadingHistory', () => {
     expect(init?.method).toBe('PATCH')
     expect(bodyOf(init)).toEqual({ odometer_km: 152030, reading_date: '2026-10-30', note: '', confirm_decrease: true, confirm_large_jump: false })
   })
+
+  it('labels and links readings of a condition report and an inspection', () => {
+    const recordRows: HistoryRow[] = [
+      { id: 6, reading_date: '2026-11-02', value: 1600, source: 'inspection', inspection_id: 3 },
+      { id: 5, reading_date: '2026-11-01', value: 1500, source: 'condition_report', condition_report_id: 8 },
+    ]
+    renderWithApp(<MemoryRouter><ReadingHistory rows={recordRows} kind={kind} editable /></MemoryRouter>)
+    expect(within(rowAt(0)).getByText('Inspection')).toBeInTheDocument()
+    expect(within(rowAt(0)).getByRole('link')).toHaveAttribute('href', '/vehicles/4/inspections')
+    expect(within(rowAt(1)).getByText('Condition report')).toBeInTheDocument()
+    expect(within(rowAt(1)).getByRole('link')).toHaveAttribute('href', '/vehicles/4/condition/8')
+    expect(within(rowAt(1)).queryByRole('button')).toBeNull()
+  })
 })

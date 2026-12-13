@@ -67,6 +67,7 @@
     "password_too_long": "Zu lang.",
     "length": "Zu kurz oder zu lang.",
     "invalid_choice": "Wähle eine der Optionen.",
+    "invalid": "Ungültiger Wert.",
     "currency_code": "Dreistelliger Code wie EUR.",
     "number": "Gib eine gültige Zahl ein.",
     "positive": "Muss größer als null sein.",
@@ -122,7 +123,8 @@
     "too_large": "Die Datei ist größer als {{max_mb}} MB.",
     "type_not_allowed": "Erlaubt sind nur JPEG-, PNG-, WebP-, HEIC-Bilder und PDF-Dateien, bei Datenblatt-Einträgen auch ZIP-Archive.",
     "empty": "Die Datei ist leer.",
-    "missing_file": "Es wurde keine Datei gesendet."
+    "missing_file": "Es wurde keine Datei gesendet.",
+    "not_image": "Hier sind nur JPEG-, PNG-, WebP- und HEIC-Bilder erlaubt."
   },
   "repair": {
     "completed_before_started": "Der Abschluss darf nicht vor dem Beginn liegen.",
@@ -226,6 +228,18 @@
   },
   "fuel": {
     "logging_off": "Die Kraftstofferfassung ist für dieses Fahrzeug ausgeschaltet. Schalte sie unter „Fahrzeug bearbeiten“ ein, um Tankvorgänge zu ändern."
+  },
+  "condition": {
+    "finding_has_repair": "Aus diesem Befund wurde bereits ein Reparaturprojekt erstellt."
+  },
+  "inspections": {
+    "tracking_off": "Prüfungen sind für dieses Fahrzeug ausgeschaltet.",
+    "type_name_taken": "Für dieses Fahrzeug gibt es schon eine Prüfung mit diesem Namen.",
+    "defect_has_repair": "Aus diesem Mangel wurde bereits ein Reparaturprojekt erstellt.",
+    "next_due_before_inspection": "Die nächste Fälligkeit darf nicht vor dem Prüfdatum liegen."
+  },
+  "reminders": {
+    "inspection_managed": "Diese Erinnerung folgt den Prüfungen des Fahrzeugs. Erfasse eine Prüfung, um sie zu aktualisieren."
   },
   "tools": {
     "cells_taken": "Diese Felder belegt schon ein anderes Fach.",

@@ -71,7 +71,8 @@
     "markDone": "Als erledigt markieren",
     "pause": "Pausieren",
     "resume": "Fortsetzen",
-    "logService": "Wartung eintragen"
+    "logService": "Wartung eintragen",
+    "recordInspection": "Prüfung erfassen"
   },
   "markDone": {
     "title": "Prüfung als erledigt markieren",

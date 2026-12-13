@@ -63,6 +63,14 @@ describe('small lengths (#28)', () => {
     expect(metricToInput(typed, LENGTH.fine.in, 'point')).toBe('0.035')
   })
 
+  it('shows brake pad and disc thickness with one decimal in mm and three in inches (#186)', () => {
+    expect(metricToInput(10.5, LENGTH.wear.mm, 'comma')).toBe('10,5')
+    expect(metricToInput(22, LENGTH.wear.in, 'point')).toBe('0.866')
+    expect(toMetric(0.866, LENGTH.wear.in, false)).toBe(21.9964)
+    const field = metricField(22, LENGTH.wear.in, 'point')
+    expect(readMetricField(field.text, field, LENGTH.wear.in, 'point', false)).toBe(22)
+  })
+
   it('presets: US uses inches, metric and UK millimetres', () => {
     expect(UNIT_PRESETS.us.length_unit).toBe('in')
     expect(UNIT_PRESETS.metric.length_unit).toBe('mm')

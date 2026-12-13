@@ -14,6 +14,7 @@ import (
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/attachments"
 	"github.com/app-torq/torq/internal/auth"
+	"github.com/app-torq/torq/internal/inspections"
 	"github.com/app-torq/torq/internal/store"
 )
 
@@ -24,8 +25,10 @@ type attachmentJSON struct {
 	SizeBytes      int64  `json:"size_bytes"`
 	Caption        string `json:"caption"`
 	WorkLogEntryID *int64 `json:"work_log_entry_id,omitempty"`
-	URL            string `json:"url"`
-	CreatedAt      string `json:"created_at"`
+	// Phase is before or after on condition report finding photos (#186).
+	Phase     *string `json:"phase,omitempty"`
+	URL       string  `json:"url"`
+	CreatedAt string  `json:"created_at"`
 }
 
 func attachmentURL(id int64) string { return "/api/v1/attachments/" + strconv.FormatInt(id, 10) }
@@ -33,7 +36,8 @@ func attachmentURL(id int64) string { return "/api/v1/attachments/" + strconv.Fo
 func toAttachmentJSON(a store.Attachment) attachmentJSON {
 	return attachmentJSON{
 		ID: a.ID, OriginalName: a.OriginalName, MimeType: a.MimeType, SizeBytes: a.SizeBytes,
-		Caption: a.Caption, WorkLogEntryID: intPtr(a.WorkLogEntryID), URL: attachmentURL(a.ID), CreatedAt: a.CreatedAt,
+		Caption: a.Caption, WorkLogEntryID: intPtr(a.WorkLogEntryID), Phase: strPtr(a.PhotoPhase),
+		URL: attachmentURL(a.ID), CreatedAt: a.CreatedAt,
 	}
 }
 
@@ -90,7 +94,8 @@ func (s *Server) collectSpecEntryFiles(id int64) func(context.Context, *sql.Tx) 
 func (s *Server) removeFiles(keys []string) { s.files.RemoveFiles(keys) }
 
 // receiveUpload streams the multipart "file" part (with optional preceding
-// "caption" and "work_log_entry_id" fields) into the attachment store.
+// "caption", "work_log_entry_id" and, on finding photos, "phase" fields) into
+// the attachment store.
 func (s *Server) receiveUpload(w http.ResponseWriter, r *http.Request, owner attachments.Owner, purpose string) (store.Attachment, error) {
 	r.Body = http.MaxBytesReader(w, r.Body, s.Config.MaxUploadBytes()+1<<20)
 	mr, err := r.MultipartReader()
@@ -148,6 +153,16 @@ func (s *Server) receiveUpload(w http.ResponseWriter, r *http.Request, owner att
 					owner.WorkLogEntryID = entryID
 				}
 			}
+		case "phase":
+			b, err := io.ReadAll(io.LimitReader(part, 64))
+			if err != nil {
+				return store.Attachment{}, apperr.BadRequest("request.malformed")
+			}
+			// Finding photos only; the store refuses unknown values. An
+			// empty field keeps the owner's default.
+			if raw := strings.TrimSpace(string(b)); owner.ConditionFindingID > 0 && raw != "" {
+				owner.Phase = raw
+			}
 		case "file":
 			return s.files.Save(r.Context(), part, part.FileName(), owner, purpose, caption, currentUser(r).ID)
 		}
@@ -155,18 +170,29 @@ func (s *Server) receiveUpload(w http.ResponseWriter, r *http.Request, owner att
 }
 
 func (s *Server) uploadTo(owner func(id int64) attachments.Owner) handlerFunc {
+	return s.uploadToOwner(func(_ *http.Request, id int64) (attachments.Owner, error) { return owner(id), nil })
+}
+
+// uploadToOwner is uploadTo for owners that need a lookup, such as finding
+// photos whose default phase depends on the finding (#186). owner may return
+// not_found for a missing record.
+func (s *Server) uploadToOwner(owner func(r *http.Request, id int64) (attachments.Owner, error)) handlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		id, err := pathID(r, "id")
 		if err != nil {
 			return err
 		}
-		if err := s.guardOwner(r, owner(id)); err != nil {
+		o, err := owner(r, id)
+		if err != nil {
+			return err
+		}
+		if err := s.guardOwner(r, o); err != nil {
 			return err
 		}
 		if !currentUser(r).Access.Can(auth.PermAttachmentsView) {
 			return apperr.Forbidden("auth.forbidden")
 		}
-		a, err := s.receiveUpload(w, r, owner(id), attachments.PurposeFile)
+		a, err := s.receiveUpload(w, r, o, attachments.PurposeFile)
 		if err != nil {
 			return err
 		}
@@ -229,7 +255,7 @@ func (s *Server) getAttachment(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := s.guardAttachment(r, id, false); err != nil {
+	if err := s.guardAttachment(r, id, attachmentRead); err != nil {
 		return err
 	}
 	a, f, err := s.files.Open(r.Context(), id)
@@ -259,18 +285,41 @@ func (s *Server) patchAttachment(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := s.guardAttachment(r, id, true); err != nil {
+	if err := s.guardAttachment(r, id, attachmentWrite); err != nil {
 		return err
 	}
 	var in struct {
-		Caption string `json:"caption"`
+		Caption *string `json:"caption"`
+		// Phase is for finding photos only (#186).
+		Phase *string `json:"phase"`
 	}
 	if err := decodeJSON(w, r, &in); err != nil {
 		return err
 	}
-	a, err := s.files.UpdateCaption(r.Context(), id, in.Caption)
+	a, err := s.files.Get(r.Context(), id)
 	if err != nil {
 		return err
+	}
+	if in.Phase != nil && (!a.ConditionFindingID.Valid || !attachments.ValidPhase(*in.Phase)) {
+		var v apperr.Validation
+		v.Add("phase", "validation.invalid")
+		return v.Err()
+	}
+	// A body without phase sets the caption, as before #186: a missing
+	// caption clears it.
+	if in.Caption != nil || in.Phase == nil {
+		caption := ""
+		if in.Caption != nil {
+			caption = *in.Caption
+		}
+		if a, err = s.files.UpdateCaption(r.Context(), id, caption); err != nil {
+			return err
+		}
+	}
+	if in.Phase != nil {
+		if a, err = s.files.UpdatePhase(r.Context(), id, *in.Phase); err != nil {
+			return err
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"attachment": toAttachmentJSON(a)})
 	return nil
@@ -281,7 +330,7 @@ func (s *Server) deleteAttachment(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	if err := s.guardAttachment(r, id, true); err != nil {
+	if err := s.guardAttachment(r, id, attachmentDelete); err != nil {
 		return err
 	}
 	if err := s.files.Delete(r.Context(), id); err != nil {
@@ -322,15 +371,72 @@ func (s *Server) guardOwner(r *http.Request, o attachments.Owner) error {
 			return err
 		}
 		return s.guard(r, e.VehicleID)
+	case o.ConditionAreaID > 0:
+		q := store.New(s.DB.Reader)
+		a, err := q.GetConditionReportArea(ctx, o.ConditionAreaID)
+		if err != nil {
+			return notFoundIfNoRows(err)
+		}
+		rep, err := q.GetConditionReport(ctx, a.ReportID)
+		if err != nil {
+			return notFoundIfNoRows(err)
+		}
+		return s.guard(r, rep.VehicleID)
+	case o.ConditionFindingID > 0:
+		f, err := store.New(s.DB.Reader).GetConditionFindingOwner(ctx, o.ConditionFindingID)
+		if err != nil {
+			return notFoundIfNoRows(err)
+		}
+		return s.guard(r, f.VehicleID)
+	case o.InspectionID > 0:
+		in, err := store.New(s.DB.Reader).GetInspection(ctx, o.InspectionID)
+		if err != nil {
+			return notFoundIfNoRows(err)
+		}
+		if err := s.guard(r, in.VehicleID); err != nil {
+			return err
+		}
+		return s.inspectionTrackingOn(ctx, in.VehicleID)
 	}
 	return s.guard(r, o.VehicleID)
 }
 
+func notFoundIfNoRows(err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return apperr.NotFound()
+	}
+	return err
+}
+
+// inspectionTrackingOn refuses changes to a vehicle's inspections while its
+// inspection tracking is off (#186).
+func (s *Server) inspectionTrackingOn(ctx context.Context, vehicleID int64) error {
+	on, err := store.New(s.DB.Reader).GetVehicleInspectionTracking(ctx, vehicleID)
+	if err != nil {
+		return notFoundIfNoRows(err)
+	}
+	if on == 0 {
+		return apperr.Conflict(inspections.CodeTrackingOff, nil)
+	}
+	return nil
+}
+
+// attachmentChange is what a request does with an attachment.
+type attachmentChange int
+
+const (
+	attachmentRead attachmentChange = iota
+	attachmentWrite
+	attachmentDelete
+)
+
 // guardAttachment checks the attachment's vehicle. Changes need the
 // permission that covers its owner: the vehicle photo is part of the vehicle,
 // the others belong to a service entry, a project, a spec entry, an
-// accessory or a tyre set.
-func (s *Server) guardAttachment(r *http.Request, id int64, write bool) error {
+// accessory, a tyre set, a condition report or an inspection. Deleting a
+// condition report's or an inspection's file takes their delete permission;
+// for the other owners it is a change of the record.
+func (s *Server) guardAttachment(r *http.Request, id int64, change attachmentChange) error {
 	row, err := store.New(s.DB.Reader).GetAttachmentVehicle(r.Context(), id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return apperr.NotFound()
@@ -339,8 +445,19 @@ func (s *Server) guardAttachment(r *http.Request, id int64, write bool) error {
 		return err
 	}
 	var p auth.Permission
-	if write {
+	if change != attachmentRead {
+		del := change == attachmentDelete
 		switch {
+		case row.ConditionAreaID.Valid || row.ConditionFindingID.Valid:
+			p = auth.PermConditionReportsWrite
+			if del {
+				p = auth.PermConditionReportsDelete
+			}
+		case row.InspectionID.Valid:
+			p = auth.PermInspectionsWrite
+			if del {
+				p = auth.PermInspectionsDelete
+			}
 		case row.ServiceLogID.Valid:
 			p = auth.PermServiceLogsWrite
 		case row.RepairLogID.Valid:
@@ -375,9 +492,16 @@ func (s *Server) guardAttachment(r *http.Request, id int64, write bool) error {
 		area = auth.PermAccessoriesView
 	case row.TyreSetID.Valid:
 		area = auth.PermTyresView
+	case row.ConditionAreaID.Valid || row.ConditionFindingID.Valid:
+		area = auth.PermConditionReportsView
+	case row.InspectionID.Valid:
+		area = auth.PermInspectionsView
 	}
 	if area != "" && !access.Can(area) {
 		return apperr.Forbidden("auth.forbidden")
+	}
+	if row.InspectionID.Valid && change != attachmentRead {
+		return s.inspectionTrackingOn(r.Context(), row.OwnerVehicleID)
 	}
 	return nil
 }

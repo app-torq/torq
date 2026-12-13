@@ -21,7 +21,7 @@ import { canOn } from '../../lib/permissions'
 import { useCategories } from '../service-log/hooks'
 import { useReminders } from './hooks'
 import { ReminderForm } from './ReminderForm'
-import { ReminderSummary, reminderName } from './ReminderCard'
+import { RecordInspectionLink, ReminderSummary, isInspectionReminder, reminderName } from './ReminderCard'
 import { ServicePlanCard } from './ServicePlanCard'
 
 const order: ReminderState[] = ['overdue', 'due_soon', 'upcoming']
@@ -98,6 +98,19 @@ export function ReminderListPage({ vehicleId }: { vehicleId?: number }) {
                         const v = vehicleById.get(r.vehicle_id)
                         const canWrite = canOn(v, 'reminders.write')
                         const canLog = canOn(v, 'service_logs.write')
+                        // Inspection reminders follow the recorded inspections: only pausing is left (#186).
+                        if (isInspectionReminder(r)) {
+                          return (
+                            <>
+                              <RecordInspectionLink reminder={r} />
+                              {canWrite && (
+                                <IconButton aria-label={r.paused ? t('actions.resume') : t('actions.pause')} title={r.paused ? t('actions.resume') : t('actions.pause')} onClick={() => { pause.mutate(r) }}>
+                                  {r.paused ? <Play size={15} /> : <Pause size={15} />}
+                                </IconButton>
+                              )}
+                            </>
+                          )
+                        }
                         return (
                         <>
                           {r.service_category_id === null ? canWrite && (

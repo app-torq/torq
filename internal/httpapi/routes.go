@@ -217,6 +217,40 @@ func (s *Server) routes() {
 	s.route("DELETE /fill-ups/{id}", onVehicle(auth.PermFuelDelete).seeing(auth.PermFuelView), s.deleteFillUp)
 	s.route("PUT /vehicles/{id}/fuel-logging", onVehicle(auth.PermFuelLoggingManage), s.setFuelLogging)
 
+	// Condition reports (#186): reports, findings, their photos, and repair
+	// projects made from findings (which also need repairs.write, see
+	// createRepairFromFinding).
+	condView, condWrite, condDelete := auth.PermConditionReportsView, auth.PermConditionReportsWrite, auth.PermConditionReportsDelete
+	s.route("GET /vehicles/{id}/condition-reports", onVehicle("").seeing(condView), s.listConditionReports)
+	s.route("POST /vehicles/{id}/condition-reports", onVehicle(condWrite).seeing(condView), s.createConditionReport)
+	s.route("GET /condition-reports/{id}", onVehicle("").seeing(condView), s.getConditionReport)
+	s.route("PUT /condition-reports/{id}", onVehicle(condWrite).seeing(condView), s.replaceConditionReport)
+	s.route("DELETE /condition-reports/{id}", onVehicle(condDelete).seeing(condView), s.deleteConditionReport)
+	s.route("POST /condition-reports/{id}/areas/{area}/attachments", onVehicle(condWrite).seeing(condView), s.demoLocked(uploadsLocked, s.uploadToOwner(s.conditionAreaOwner)))
+	s.route("POST /condition-reports/{id}/areas/{area}/findings", onVehicle(condWrite).seeing(condView), s.createConditionFinding)
+	s.route("PUT /condition-findings/{id}", onVehicle(condWrite).seeing(condView), s.updateConditionFinding)
+	s.route("DELETE /condition-findings/{id}", onVehicle(condDelete).seeing(condView), s.deleteConditionFinding)
+	s.route("POST /condition-findings/{id}/attachments", onVehicle(condWrite).seeing(condView), s.demoLocked(uploadsLocked, s.uploadToOwner(s.conditionFindingOwner)))
+	s.route("POST /condition-findings/{id}/repair", onVehicle(condWrite).seeing(condView), s.createRepairFromFinding)
+
+	// Inspections (#186): the per-vehicle switch, types, inspections, their
+	// files, and repair projects made from defects (which also need
+	// repairs.write, see createRepairFromDefect). Writes while the switch is
+	// off answer inspections.tracking_off.
+	inspView, inspWrite, inspDelete := auth.PermInspectionsView, auth.PermInspectionsWrite, auth.PermInspectionsDelete
+	s.route("PUT /vehicles/{id}/inspection-tracking", onVehicle(auth.PermInspectionTrackingManage), s.setInspectionTracking)
+	s.route("GET /vehicles/{id}/inspection-types", onVehicle("").seeing(inspView), s.listInspectionTypes)
+	s.route("POST /vehicles/{id}/inspection-types", onVehicle(inspWrite).seeing(inspView), s.createInspectionType)
+	s.route("PUT /inspection-types/{id}", onVehicle(inspWrite).seeing(inspView), s.updateInspectionType)
+	s.route("DELETE /inspection-types/{id}", onVehicle(inspDelete).seeing(inspView), s.deleteInspectionType)
+	s.route("GET /vehicles/{id}/inspections", onVehicle("").seeing(inspView), s.listInspections)
+	s.route("POST /vehicles/{id}/inspections", onVehicle(inspWrite).seeing(inspView), s.createInspection)
+	s.route("GET /inspections/{id}", onVehicle("").seeing(inspView), s.getInspection)
+	s.route("PUT /inspections/{id}", onVehicle(inspWrite).seeing(inspView), s.replaceInspection)
+	s.route("DELETE /inspections/{id}", onVehicle(inspDelete).seeing(inspView), s.deleteInspection)
+	s.route("POST /inspections/{id}/attachments", onVehicle(inspWrite).seeing(inspView), s.demoLocked(uploadsLocked, s.uploadToOwner(s.inspectionOwner)))
+	s.route("POST /inspection-defects/{id}/repair", onVehicle(inspWrite).seeing(inspView), s.createRepairFromDefect)
+
 	// Tool inventory (#185): garage-wide, not per vehicle.
 	s.route("GET /tool-storage", member.seeing(auth.PermToolsView), s.getToolStorage)
 	s.route("POST /tool-locations", garage(auth.PermToolsWrite).seeing(auth.PermToolsView), s.createToolLocation)

@@ -1,0 +1,127 @@
+{
+  "title": "Zustand",
+  "intro": "Geh einmal ums Fahrzeug: Bewerte jeden Bereich, notiere, was dir auffällt, und füge Fotos hinzu.",
+  "add": "Neuer Bericht",
+  "edit": "Bericht bearbeiten",
+  "empty": "Noch keine Zustandsberichte.",
+  "untitled": "Zustandsbericht vom {{date}}",
+  "photos": "Fotos",
+  "deleteTitle": "Zustandsbericht löschen?",
+  "deleteBody": "Der Bericht vom {{date}} wird mit Bewertungen, Befunden, Fotos und Kilometerstand gelöscht. Daraus erstellte Reparaturprojekte bleiben erhalten.",
+  "list": {
+    "label": "Zustandsberichte"
+  },
+  "fields": {
+    "date": "Datum",
+    "odometer": "Kilometerstand",
+    "odometerHint": "Aktueller Stand: {{value}}",
+    "title": "Titel",
+    "titlePlaceholder": "z. B. Vor dem Winter",
+    "notes": "Notizen",
+    "areas": "Bereiche",
+    "areaNote": "Notiz",
+    "ratingOf": "Bewertung: {{area}}",
+    "noteOf": "Notiz: {{area}}"
+  },
+  "areas": {
+    "body_paint": "Karosserie und Lack",
+    "interior": "Innenraum",
+    "underbody_rust": "Unterboden und Rost",
+    "leaks": "Undichtigkeiten",
+    "tyres": "Reifen",
+    "brakes": "Bremsen"
+  },
+  "ratings": {
+    "good": "Gut",
+    "fair": "Mittel",
+    "poor": "Schlecht",
+    "not_checked": "Nicht geprüft"
+  },
+  "summary": {
+    "good_one": "{{count}} gut",
+    "good_other": "{{count}} gut",
+    "fair_one": "{{count}} mittel",
+    "fair_other": "{{count}} mittel",
+    "poor_one": "{{count}} schlecht",
+    "poor_other": "{{count}} schlecht",
+    "nothingChecked": "Noch nichts geprüft",
+    "openFindings_one": "{{count}} offener Befund",
+    "openFindings_other": "{{count}} offene Befunde",
+    "findingsState_one": "{{count}} Befund, {{open}} offen",
+    "findingsState_other": "{{count}} Befunde, {{open}} offen"
+  },
+  "findings": {
+    "title": "Befunde",
+    "none": "Keine Befunde.",
+    "add": "Befund hinzufügen",
+    "edit": "Befund bearbeiten",
+    "delete": "Befund löschen",
+    "description": "Befund",
+    "descriptionPlaceholder": "z. B. Rostansatz am Radlauf hinten links",
+    "fixed": "Behoben",
+    "open": "Offen",
+    "markFixed": "Als behoben markieren",
+    "reopen": "Nicht behoben",
+    "createRepair": "Reparaturprojekt erstellen",
+    "photoPhase": "Neue Fotos sind",
+    "deleteTitle": "Befund löschen?",
+    "deleteBody": "Der Befund und seine Fotos werden gelöscht.",
+    "deleteBodyRepair": "Der Befund und seine Fotos werden gelöscht. Das daraus erstellte Reparaturprojekt bleibt erhalten."
+  },
+  "phases": {
+    "before": "Vorher",
+    "after": "Nachher"
+  },
+  "measurements": {
+    "title": "Messwerte",
+    "groups": {
+      "tread": "Profiltiefe",
+      "pad": "Belagstärke",
+      "disc": "Scheibenstärke"
+    },
+    "positions": {
+      "frontLeft": "Vorne links",
+      "frontRight": "Vorne rechts",
+      "rearLeft": "Hinten links",
+      "rearRight": "Hinten rechts",
+      "front": "Vorne",
+      "rear": "Hinten"
+    },
+    "fieldLabel": "{{measurement}}, {{position}}",
+    "value": "{{position}} {{value}}",
+    "rangeHint": "Von 0 bis {{range}}"
+  },
+  "wear": {
+    "title": "Verschleiß",
+    "needMore": "Erfasse Messwerte in mindestens zwei Berichten, um den Verschleiß im Zeitverlauf zu sehen.",
+    "chartLabel": "{{measurement}} im Zeitverlauf",
+    "legend": "Legende zu {{chart}}",
+    "seriesValue": "{{series}}: {{value}}",
+    "keyboardHint": "Mit den Pfeiltasten links und rechts durch die Berichte gehen.",
+    "announce": "{{date}}: {{values}}"
+  },
+  "compare": {
+    "action": "Vergleichen",
+    "title": "Berichte vergleichen",
+    "first": "Bericht",
+    "second": "Vergleichen mit",
+    "same": "Wähle zwei verschiedene Berichte.",
+    "invalid": "Wähle zwei verschiedene Berichte zum Vergleichen.",
+    "older": "Älter",
+    "newer": "Neuer",
+    "sideLabel": "{{side}} · {{date}}",
+    "distance": "Gefahrene Strecke: {{distance}}",
+    "measurement": "Messwert",
+    "difference": "Differenz",
+    "increase": "+{{value}}",
+    "decrease": "−{{value}}",
+    "notMeasured": "–",
+    "new": "Neu",
+    "trend": {
+      "better": "Besser",
+      "worse": "Schlechter",
+      "unchanged": "Unverändert",
+      "not_comparable": "Nicht vergleichbar"
+    }
+  }
+}

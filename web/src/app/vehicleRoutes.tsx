@@ -15,6 +15,11 @@ import { TyresTab } from '../features/tyres/TyresTab'
 import { TyreSetDetailPage } from '../features/tyres/TyreSetDetailPage'
 import { TyreSetFormPage } from '../features/tyres/TyreSetFormPage'
 import { FuelPage } from '../features/fuel/FuelPage'
+import { ConditionPage } from '../features/condition/ConditionPage'
+import { ReportPage as ConditionReportPage } from '../features/condition/ReportPage'
+import { ComparePage as ConditionComparePage } from '../features/condition/ComparePage'
+import { InspectionsPage } from '../features/inspections/InspectionsPage'
+import { InspectionPage } from '../features/inspections/InspectionPage'
 
 function VehicleServiceTab() {
   return <ServiceLogListPage vehicleId={useVehicleContext().id} />
@@ -37,6 +42,11 @@ export const vehicleChildRoutes: RouteObject[] = [
   { path: 'reminders', element: <RequirePermission permission="reminders.view"><VehicleRemindersTab /></RequirePermission> },
   { path: 'reminders/plan', element: <RequirePermission permission="reminders.view"><ServicePlanPage /></RequirePermission> },
   { path: 'repairs', element: <RequirePermission permission="repairs.view"><VehicleRepairsTab /></RequirePermission> },
+  { path: 'condition', element: <RequirePermission permission="condition_reports.view"><ConditionPage /></RequirePermission> },
+  { path: 'condition/compare', element: <RequirePermission permission="condition_reports.view"><ConditionComparePage /></RequirePermission> },
+  { path: 'condition/:reportId', element: <RequirePermission permission="condition_reports.view"><ConditionReportPage /></RequirePermission> },
+  { path: 'inspections', element: <RequirePermission permission="inspections.view"><InspectionsPage /></RequirePermission> },
+  { path: 'inspections/:inspectionId', element: <RequirePermission permission="inspections.view"><InspectionPage /></RequirePermission> },
   { path: 'accessories', element: <RequirePermission permission="accessories.view"><AccessoriesTab /></RequirePermission> },
   { path: 'accessories/new', element: <RequirePermission permission="accessories.view"><AccessoryFormPage /></RequirePermission> },
   { path: 'accessories/:accessoryId', element: <RequirePermission permission="accessories.view"><AccessoryDetailPage /></RequirePermission> },

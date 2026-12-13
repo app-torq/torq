@@ -40,6 +40,13 @@ export const queryKeys = {
   tyreSwaps: (vehicleId: number) => ['vehicles', vehicleId, 'tyre-swaps'] as const,
   tyreTread: (setId: number) => ['tyre-sets', setId, 'tread'] as const,
   fillUps: (vehicleId: number) => ['vehicles', vehicleId, 'fill-ups'] as const,
+  /** Under vehicles: a report with an odometer raises the vehicle's, so vehicle writes refresh reports and back. */
+  conditionReports: (vehicleId: number) => ['vehicles', vehicleId, 'condition-reports'] as const,
+  conditionReport: (id: number) => ['vehicles', 'condition-report', id] as const,
+  /** Under vehicles like condition reports: an inspection raises the odometer. */
+  inspectionTypes: (vehicleId: number) => ['vehicles', vehicleId, 'inspection-types'] as const,
+  inspections: (vehicleId: number) => ['vehicles', vehicleId, 'inspections'] as const,
+  inspection: (id: number) => ['vehicles', 'inspection', id] as const,
   repairs: ['repairs'] as const,
   priorities: ['repair-priorities'] as const,
   tags: ['repair-tags'] as const,

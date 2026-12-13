@@ -1,0 +1,127 @@
+{
+  "title": "Condition",
+  "intro": "Walk around the vehicle: rate each area, note what you see and add photos.",
+  "add": "New report",
+  "edit": "Edit report",
+  "empty": "No condition reports yet.",
+  "untitled": "Condition report of {{date}}",
+  "photos": "Photos",
+  "deleteTitle": "Delete condition report?",
+  "deleteBody": "The report of {{date}} is deleted with its ratings, findings, photos and odometer reading. Repair projects created from it stay.",
+  "list": {
+    "label": "Condition reports"
+  },
+  "fields": {
+    "date": "Date",
+    "odometer": "Odometer",
+    "odometerHint": "Current odometer: {{value}}",
+    "title": "Title",
+    "titlePlaceholder": "e.g. Before winter",
+    "notes": "Notes",
+    "areas": "Areas",
+    "areaNote": "Note",
+    "ratingOf": "Rating of {{area}}",
+    "noteOf": "Note on {{area}}"
+  },
+  "areas": {
+    "body_paint": "Body and paint",
+    "interior": "Interior",
+    "underbody_rust": "Underbody and rust",
+    "leaks": "Leaks",
+    "tyres": "Tyres",
+    "brakes": "Brakes"
+  },
+  "ratings": {
+    "good": "Good",
+    "fair": "Fair",
+    "poor": "Poor",
+    "not_checked": "Not checked"
+  },
+  "summary": {
+    "good_one": "{{count}} good",
+    "good_other": "{{count}} good",
+    "fair_one": "{{count}} fair",
+    "fair_other": "{{count}} fair",
+    "poor_one": "{{count}} poor",
+    "poor_other": "{{count}} poor",
+    "nothingChecked": "Nothing checked yet",
+    "openFindings_one": "{{count}} open finding",
+    "openFindings_other": "{{count}} open findings",
+    "findingsState_one": "{{count}} finding, {{open}} open",
+    "findingsState_other": "{{count}} findings, {{open}} open"
+  },
+  "findings": {
+    "title": "Findings",
+    "none": "No findings.",
+    "add": "Add finding",
+    "edit": "Edit finding",
+    "delete": "Delete finding",
+    "description": "Finding",
+    "descriptionPlaceholder": "e.g. Rust starting at rear wheel arch, left",
+    "fixed": "Fixed",
+    "open": "Open",
+    "markFixed": "Mark fixed",
+    "reopen": "Not fixed",
+    "createRepair": "Create repair project",
+    "photoPhase": "New photos are",
+    "deleteTitle": "Delete finding?",
+    "deleteBody": "The finding and its photos are deleted.",
+    "deleteBodyRepair": "The finding and its photos are deleted. The repair project created from it stays."
+  },
+  "phases": {
+    "before": "Before",
+    "after": "After"
+  },
+  "measurements": {
+    "title": "Measurements",
+    "groups": {
+      "tread": "Tread depth",
+      "pad": "Pad thickness",
+      "disc": "Disc thickness"
+    },
+    "positions": {
+      "frontLeft": "Front left",
+      "frontRight": "Front right",
+      "rearLeft": "Rear left",
+      "rearRight": "Rear right",
+      "front": "Front",
+      "rear": "Rear"
+    },
+    "fieldLabel": "{{measurement}}, {{position}}",
+    "value": "{{position}} {{value}}",
+    "rangeHint": "From 0 to {{range}}"
+  },
+  "wear": {
+    "title": "Wear",
+    "needMore": "Measure in at least two reports to see wear over time.",
+    "chartLabel": "{{measurement}} over time",
+    "legend": "Legend of {{chart}}",
+    "seriesValue": "{{series}}: {{value}}",
+    "keyboardHint": "Use the left and right arrow keys to step through the reports.",
+    "announce": "{{date}}: {{values}}"
+  },
+  "compare": {
+    "action": "Compare",
+    "title": "Compare reports",
+    "first": "Report",
+    "second": "Compare with",
+    "same": "Choose two different reports.",
+    "invalid": "Choose two different reports to compare.",
+    "older": "Older",
+    "newer": "Newer",
+    "sideLabel": "{{side}} · {{date}}",
+    "distance": "Distance driven: {{distance}}",
+    "measurement": "Measurement",
+    "difference": "Difference",
+    "increase": "+{{value}}",
+    "decrease": "−{{value}}",
+    "notMeasured": "–",
+    "new": "New",
+    "trend": {
+      "better": "Better",
+      "worse": "Worse",
+      "unchanged": "Unchanged",
+      "not_comparable": "Not comparable"
+    }
+  }
+}

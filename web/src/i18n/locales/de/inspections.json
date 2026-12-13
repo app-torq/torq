@@ -1,0 +1,68 @@
+{
+  "title": "Prüfungen",
+  "intro": "Wiederkehrende technische Prüfungen dieses Fahrzeugs, mit Erinnerung vor der nächsten.",
+  "record": "Prüfung erfassen",
+  "nextDue": "Nächste fällig",
+  "latest": "Letzte",
+  "never": "Noch keine erfasst",
+  "files": "Berichte und Fotos",
+  "detailTitle": "{{type}} vom {{date}}",
+  "deleteTitle": "Prüfung löschen?",
+  "deleteBody": "Die Prüfung {{type}} vom {{date}} wird mit ihren Mängeln, Dateien und dem Kilometerstand gelöscht. Daraus erstellte Reparaturprojekte bleiben.",
+  "due": {
+    "due_soon": "Bald fällig",
+    "overdue": "Überfällig"
+  },
+  "results": {
+    "passed": "Bestanden",
+    "passed_with_defects": "Mit Mängeln bestanden",
+    "failed": "Nicht bestanden"
+  },
+  "types": {
+    "label": "Prüfungsarten",
+    "empty": "Lege zuerst eine Prüfungsart an, mit Namen und Intervall der Prüfung, die dein Fahrzeug braucht.",
+    "add": "Prüfungsart hinzufügen",
+    "edit": "Prüfungsart bearbeiten",
+    "editNamed": "{{name}} bearbeiten",
+    "delete": "Prüfungsart löschen",
+    "deleteNamed": "{{name}} löschen",
+    "name": "Name",
+    "nameHint": "Der Name, den die Prüfung bei dir hat.",
+    "interval": "Intervall (Monate)",
+    "intervalHint": "1 bis 120 Monate.",
+    "leadDays": "Tage vorher erinnern",
+    "leadDaysHint": "So viele Tage vor der nächsten Fälligkeit ist die Erinnerung bald fällig (0 bis 365).",
+    "every_one": "Jeden Monat",
+    "every_other": "Alle {{count}} Monate",
+    "deleteTitle": "Prüfungsart löschen?",
+    "deleteBody": "{{name}} und die zugehörige Erinnerung werden gelöscht.",
+    "deleteBodyInspections_one": "{{name}} wird mit der Erinnerung und {{count}} Prüfung gelöscht, samt Mängeln, Dateien und Kilometerständen. Aus Mängeln erstellte Reparaturprojekte bleiben.",
+    "deleteBodyInspections_other": "{{name}} wird mit der Erinnerung und {{count}} Prüfungen gelöscht, samt Mängeln, Dateien und Kilometerständen. Aus Mängeln erstellte Reparaturprojekte bleiben."
+  },
+  "list": {
+    "label": "Erfasste Prüfungen",
+    "empty": "Noch keine Prüfungen erfasst."
+  },
+  "form": {
+    "addTitle": "Prüfung erfassen",
+    "editTitle": "Prüfung bearbeiten",
+    "type": "Prüfungsart",
+    "date": "Datum",
+    "odometer": "Kilometerstand",
+    "odometerHint": "Aktueller Stand: {{value}}",
+    "result": "Ergebnis",
+    "notes": "Notizen",
+    "nextDue": "Nächste fällig",
+    "nextDueHint": "Datum plus Intervall, außer du änderst es, z. B. für eine Nachprüfung."
+  },
+  "defects": {
+    "title": "Mängel",
+    "none": "Keine Mängel erfasst.",
+    "label": "Mangel {{n}}",
+    "add": "Mangel hinzufügen",
+    "remove": "Mangel {{n}} entfernen",
+    "count_one": "{{count}} Mangel",
+    "count_other": "{{count}} Mängel",
+    "createRepair": "Reparaturprojekt erstellen"
+  }
+}

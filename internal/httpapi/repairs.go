@@ -95,6 +95,9 @@ type repairJSON struct {
 	// callers without tools.view.
 	Tools     []toolSummaryJSON `json:"tools"`
 	CreatedAt string            `json:"created_at"`
+	// Origin is the record the project was made from (#186), null when
+	// there is none or the caller may not see it.
+	Origin *repairOriginJSON `json:"origin"`
 }
 
 func toRepairSummary(r repairs.Repair) repairSummaryJSON {
@@ -130,6 +133,9 @@ func (s *Server) toRepairJSON(ctx context.Context, r repairs.Repair) (repairJSON
 	}
 	var err error
 	if out.Tools, err = s.repairToolsFor(ctx, r.ID); err != nil {
+		return out, err
+	}
+	if out.Origin, err = s.repairOrigin(ctx, r.ID); err != nil {
 		return out, err
 	}
 	out.Attachments, err = s.repairAttachments(ctx, r.ID)

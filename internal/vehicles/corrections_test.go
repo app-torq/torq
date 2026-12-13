@@ -141,6 +141,57 @@ func TestLinkedReadingRefused(t *testing.T) {
 	}
 }
 
+// Readings a condition report or an inspection owns are changed through
+// their record (#186).
+func TestConditionInspectionReadingRefused(t *testing.T) {
+	s, ctx := newService(t)
+	v := createS203(t, s, 150000)
+	var reportReading, inspectionReading int64
+	err := s.DB.WithTx(ctx, func(tx *sql.Tx) error {
+		var err error
+		if reportReading, err = s.RecordReading(ctx, tx, v.ID, "2026-10-30", 150500, SourceConditionReport); err != nil {
+			return err
+		}
+		if inspectionReading, err = s.RecordReading(ctx, tx, v.ID, "2026-10-31", 150600, SourceInspection); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `INSERT INTO condition_reports (vehicle_id, report_date, odometer_km, created_at, updated_at)
+			VALUES (?, '2026-10-30', 150500, '', '')`, v.ID)
+		if err != nil {
+			return err
+		}
+		reportID, _ := res.LastInsertId()
+		if _, err := tx.ExecContext(ctx, "UPDATE odometer_readings SET condition_report_id = ? WHERE id = ?", reportID, reportReading); err != nil {
+			return err
+		}
+		res, err = tx.ExecContext(ctx, `INSERT INTO inspection_types (vehicle_id, name, interval_months, created_at, updated_at)
+			VALUES (?, 'MOT', 12, '', '')`, v.ID)
+		if err != nil {
+			return err
+		}
+		typeID, _ := res.LastInsertId()
+		res, err = tx.ExecContext(ctx, `INSERT INTO inspections (inspection_type_id, vehicle_id, inspection_date, odometer_km, result, created_at, updated_at)
+			VALUES (?, ?, '2026-10-31', 150600, 'passed', '', '')`, typeID, v.ID)
+		if err != nil {
+			return err
+		}
+		inspectionID, _ := res.LastInsertId()
+		_, err = tx.ExecContext(ctx, "UPDATE odometer_readings SET inspection_id = ? WHERE id = ?", inspectionID, inspectionReading)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{reportReading, inspectionReading} {
+		if _, err := s.CorrectReading(ctx, v.ID, id, ReadingCorrection{Value: ptr[int64](150400)}); conflictCode(t, err) != "odometer.reading_linked" {
+			t.Fatalf("correct %d: %v", id, err)
+		}
+		if _, err := s.DeleteReading(ctx, v.ID, id, true); conflictCode(t, err) != "odometer.reading_linked" {
+			t.Fatalf("delete %d: %v", id, err)
+		}
+	}
+}
+
 func TestCorrectHoursReading(t *testing.T) {
 	s, ctx := newService(t)
 	v := createS203(t, s, 1000)

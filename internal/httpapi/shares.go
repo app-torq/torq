@@ -725,6 +725,10 @@ func (s *Server) addPublicReminders(r *http.Request, rec *publicRecordJSON, vehi
 		}
 	}
 	for _, v := range views {
+		// Public links don't include inspections (#186).
+		if v.InspectionTypeID.Valid {
+			continue
+		}
 		out := publicReminderJSON{
 			Name: v.Title, State: v.Status.State, NextDueDate: strPtr(v.NextDueDate), NextDueKm: intPtr(v.NextDueKm),
 			NextDueHours: hoursPtr(v.NextDueHoursTenths), RemainingDays: v.Status.RemainingDays, RemainingKm: v.Status.RemainingKm,

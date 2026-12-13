@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "36"
+  version: "37"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -1996,7 +1996,7 @@ paths:
                       $ref: "#/components/schemas/Role"
                   permissions:
                     type: array
-                    description: Every permission in display order; the list can grow.
+                    description: "Every permission in display order; the list can grow. API level 37 adds condition_reports.view, condition_reports.write, condition_reports.delete, inspections.view, inspections.write, inspections.delete and inspection_tracking.manage."
                     items:
                       type: object
                       required:
@@ -3983,6 +3983,8 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/ReminderInput"
+      x-torq-error-codes:
+        - reminders.inspection_managed
       responses:
         "200":
           description: Success.
@@ -4008,6 +4010,8 @@ paths:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - reminders.inspection_managed
       responses:
         "204":
           description: "Done; no body."
@@ -4047,6 +4051,8 @@ paths:
                     - "null"
                   description: Ignored for vehicles without an odometer.
               additionalProperties: false
+      x-torq-error-codes:
+        - reminders.inspection_managed
       responses:
         "200":
           description: Success.
@@ -5453,7 +5459,7 @@ paths:
     get:
       operationId: getAttachment
       summary: Download an attachment
-      description: "Needs attachments.view (except for the vehicle photo) and the view permission of the record the file belongs to: service_logs.view, repairs.view, accessories.view or (since API level 31) tyres.view. Otherwise 403 auth.forbidden. JPEG, PNG, WebP and PDF are served inline; HEIC/HEIF and ZIP archives always as a download (Content-Disposition: attachment)."
+      description: "Needs attachments.view (except for the vehicle photo) and the view permission of the record the file belongs to: service_logs.view, repairs.view, accessories.view, (since API level 31) tyres.view, or (API level 37) condition_reports.view or inspections.view. Otherwise 403 auth.forbidden. JPEG, PNG, WebP and PDF are served inline; HEIC/HEIF and ZIP archives always as a download (Content-Disposition: attachment)."
       x-torq-access: member
       security:
         - cookieAuth: []
@@ -5482,6 +5488,7 @@ paths:
     patch:
       operationId: patchAttachment
       summary: Change an attachment's caption
+      description: "Needs the change permission of the record the file belongs to (for condition reports condition_reports.write, for inspections inspections.write). A body without phase sets the caption (a missing caption clears it); with phase, only the fields sent change. Inspection files can't be changed while the vehicle's inspection tracking is off (409 inspections.tracking_off)."
       x-torq-access: member
       security:
         - cookieAuth: []
@@ -5497,7 +5504,13 @@ paths:
               properties:
                 caption:
                   type: string
+                phase:
+                  type: string
+                  description: "API level 37. before or after; only on condition report finding photos, otherwise validation.failed with validation.invalid on phase."
               additionalProperties: false
+      x-torq-error-codes:
+        - validation.failed
+        - inspections.tracking_off
       responses:
         "200":
           description: Success.
@@ -5515,12 +5528,15 @@ paths:
     delete:
       operationId: deleteAttachment
       summary: Delete an attachment
+      description: "Needs the change permission of the record the file belongs to; for condition report files condition_reports.delete, for inspection files inspections.delete (API level 37). Inspection files can't be deleted while the vehicle's inspection tracking is off (409 inspections.tracking_off)."
       x-torq-access: member
       security:
         - cookieAuth: []
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - inspections.tracking_off
       responses:
         "204":
           description: "Done; no body."
@@ -6295,6 +6311,738 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FuelLoggingResult"
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/condition-reports":
+    get:
+      operationId: listConditionReports
+      summary: List a vehicle's condition reports
+      description: "Newest first (report_date, then id, descending), each with its measurements, its six areas' ratings and counts. API level 37."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - condition_reports
+                properties:
+                  condition_reports:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ConditionReportSummary"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createConditionReport
+      summary: Record a condition report
+      description: "Creates the report with all six areas; areas not listed start as not_checked. A report with an odometer value records an odometer reading (source condition_report) and raises the vehicle's odometer when it is higher. Vehicles without an odometer ignore odometer_km. API level 37."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      x-torq-permission: condition_reports.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConditionReportInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - condition_report
+                properties:
+                  condition_report:
+                    $ref: "#/components/schemas/ConditionReport"
+        default:
+          $ref: "#/components/responses/Error"
+  "/condition-reports/{id}":
+    get:
+      operationId: getConditionReport
+      summary: Get a condition report
+      description: "With its six areas in display order, their photos and findings. API level 37."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - condition_report
+                properties:
+                  condition_report:
+                    $ref: "#/components/schemas/ConditionReport"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: replaceConditionReport
+      summary: Replace a condition report
+      description: "Replaces the date, odometer, title, notes and measurements, and the rating and note of the areas listed; areas not listed, findings and photos stay. Replaces its odometer reading. Notes the caller's role doesn't see keep their stored value. API level 37."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      x-torq-permission: condition_reports.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConditionReportInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - condition_report
+                properties:
+                  condition_report:
+                    $ref: "#/components/schemas/ConditionReport"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteConditionReport
+      summary: Delete a condition report
+      description: "Deletes its areas, findings, photos and odometer reading; repair projects made from its findings stay. The vehicle's current odometer is not lowered. API level 37."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      x-torq-permission: condition_reports.delete
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
+  "/condition-reports/{id}/areas/{area}/attachments":
+    post:
+      operationId: uploadConditionAreaPhoto
+      summary: Add a photo to an area of a condition report
+      description: "Images only (415 attachment.not_image). Needs attachments.view as well. The photo is listed in the area's attachments and deleted with the report. 404 not_found for an unknown area. API level 37."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      x-torq-permission: condition_reports.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/conditionArea"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                caption:
+                  type: string
+                file:
+                  type: string
+                  description: "JPEG, PNG, WebP or HEIC; at most max_upload_mb."
+                  contentMediaType: application/octet-stream
+      x-torq-error-codes:
+        - demo.uploads_locked
+        - attachment.not_image
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - attachment
+                properties:
+                  attachment:
+                    $ref: "#/components/schemas/Attachment"
+        default:
+          $ref: "#/components/responses/Error"
+  "/condition-reports/{id}/areas/{area}/findings":
+    post:
+      operationId: createConditionFinding
+      summary: Add a finding to an area of a condition report
+      description: "Findings are listed in the order they were added. 404 not_found for an unknown area. API level 37."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      x-torq-permission: condition_reports.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - $ref: "#/components/parameters/conditionArea"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConditionFindingInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - finding
+                properties:
+                  finding:
+                    $ref: "#/components/schemas/ConditionFinding"
+        default:
+          $ref: "#/components/responses/Error"
+  "/condition-findings/{id}":
+    put:
+      operationId: updateConditionFinding
+      summary: Update a finding
+      description: "Changes the description and the fixed state (unchanged when fixed is omitted); its photos and repair project stay as they are. API level 37."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      x-torq-permission: condition_reports.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConditionFindingInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - finding
+                properties:
+                  finding:
+                    $ref: "#/components/schemas/ConditionFinding"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteConditionFinding
+      summary: Delete a finding
+      description: "Deletes its photos; a repair project made from it stays, with its own copies of the photos. API level 37."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      x-torq-permission: condition_reports.delete
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
+  "/condition-findings/{id}/attachments":
+    post:
+      operationId: uploadConditionFindingPhoto
+      summary: Add a before or after photo to a finding
+      description: "Images only (415 attachment.not_image). Needs attachments.view as well. The optional phase field, sent before the file, is before or after (validation.failed for other values); without it, photos are before while the finding is open and after once it is fixed. API level 37."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      x-torq-permission: condition_reports.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                caption:
+                  type: string
+                phase:
+                  type: string
+                  description: "before or after; must come before the file part."
+                file:
+                  type: string
+                  description: "JPEG, PNG, WebP or HEIC; at most max_upload_mb."
+                  contentMediaType: application/octet-stream
+      x-torq-error-codes:
+        - demo.uploads_locked
+        - attachment.not_image
+        - validation.failed
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - attachment
+                properties:
+                  attachment:
+                    $ref: "#/components/schemas/Attachment"
+        default:
+          $ref: "#/components/responses/Error"
+  "/condition-findings/{id}/repair":
+    post:
+      operationId: createRepairFromFinding
+      summary: Create a repair project from a finding
+      description: "Creates a planned repair project on the finding's vehicle with the garage's default priority: the description, shortened to 120 characters at a word boundary, is its title, and the full description its symptom. Copies of every finding photo are attached to it, and the finding links to it. Needs repairs.write on the vehicle as well (403 auth.forbidden). 409 condition.finding_has_repair when the finding already has a project. The response's repair is the same as GET /repairs/{id}. API level 37."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      x-torq-permission: condition_reports.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - auth.forbidden
+        - condition.finding_has_repair
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - repair
+                  - finding
+                properties:
+                  repair:
+                    $ref: "#/components/schemas/Repair"
+                  finding:
+                    $ref: "#/components/schemas/ConditionFinding"
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/inspection-tracking":
+    put:
+      operationId: setInspectionTracking
+      summary: Switch inspections for a vehicle
+      description: "Inspections are off for every vehicle until they are switched on. Switching them off keeps the inspection types and inspections: they can still be read, but not added, changed or deleted, and their reminders are hidden and don't notify until inspections are switched on again. API level 37."
+      x-torq-access: member
+      x-torq-permission: inspection_tracking.manage
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InspectionTrackingInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - vehicle
+                properties:
+                  vehicle:
+                    $ref: "#/components/schemas/Vehicle"
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/inspection-types":
+    get:
+      operationId: listInspectionTypes
+      summary: List a vehicle's inspection types
+      description: "By name, each with its latest inspection and that inspection's next due date. Works also while inspections are off. API level 37."
+      x-torq-access: member
+      x-torq-see: inspections.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - inspection_types
+                properties:
+                  inspection_types:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/InspectionType"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createInspectionType
+      summary: Add an inspection type
+      description: "Types are the user's own (for example TÜV/HU, MOT or §57a); torq knows no national rules. 409 inspections.type_name_taken when the vehicle has a type of that name (compared case-insensitively). 409 inspections.tracking_off while the vehicle's inspection_tracking is off. API level 37."
+      x-torq-access: member
+      x-torq-see: inspections.view
+      x-torq-permission: inspections.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InspectionTypeInput"
+      x-torq-error-codes:
+        - validation.failed
+        - inspections.tracking_off
+        - inspections.type_name_taken
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - inspection_type
+                properties:
+                  inspection_type:
+                    $ref: "#/components/schemas/InspectionType"
+        default:
+          $ref: "#/components/responses/Error"
+  "/inspection-types/{id}":
+    put:
+      operationId: updateInspectionType
+      summary: Update an inspection type
+      description: "Changes the name, interval and lead time (unchanged when lead_days is omitted). Recorded next due dates stay; the type's reminder takes the new name and lead time. 409 inspections.tracking_off while the vehicle's inspection_tracking is off. API level 37."
+      x-torq-access: member
+      x-torq-see: inspections.view
+      x-torq-permission: inspections.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InspectionTypeInput"
+      x-torq-error-codes:
+        - validation.failed
+        - inspections.tracking_off
+        - inspections.type_name_taken
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - inspection_type
+                properties:
+                  inspection_type:
+                    $ref: "#/components/schemas/InspectionType"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteInspectionType
+      summary: Delete an inspection type
+      description: "Deletes its inspections with their defects, files and odometer readings, and its reminder; repair projects made from its defects stay. The vehicle's current odometer is not lowered. 409 inspections.tracking_off while the vehicle's inspection_tracking is off. API level 37."
+      x-torq-access: member
+      x-torq-see: inspections.view
+      x-torq-permission: inspections.delete
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - inspections.tracking_off
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/inspections":
+    get:
+      operationId: listInspections
+      summary: List a vehicle's inspections
+      description: "Inspections of all types, newest first (inspection_date, then id, descending), with their defects and files. Works also while inspections are off. API level 37."
+      x-torq-access: member
+      x-torq-see: inspections.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - inspections
+                properties:
+                  inspections:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Inspection"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createInspection
+      summary: Record an inspection
+      description: "An inspection with an odometer value records an odometer reading (source inspection) and raises the vehicle's odometer when it is higher; vehicles without an odometer ignore odometer_km. Without next_due_date the next due date is the inspection date plus the type's interval. The type's reminder follows its latest inspection (by inspection_date, then id): it has that inspection's next due date, and there is none when that inspection has no next due date. 409 inspections.tracking_off while the vehicle's inspection_tracking is off. API level 37."
+      x-torq-access: member
+      x-torq-see: inspections.view
+      x-torq-permission: inspections.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InspectionInput"
+      x-torq-error-codes:
+        - validation.failed
+        - inspections.tracking_off
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - inspection
+                properties:
+                  inspection:
+                    $ref: "#/components/schemas/Inspection"
+        default:
+          $ref: "#/components/responses/Error"
+  "/inspections/{id}":
+    get:
+      operationId: getInspection
+      summary: Get an inspection
+      description: "With its defects and files. API level 37."
+      x-torq-access: member
+      x-torq-see: inspections.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - inspection
+                properties:
+                  inspection:
+                    $ref: "#/components/schemas/Inspection"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: replaceInspection
+      summary: Replace an inspection
+      description: "Replaces every field; next_due_date is stored as sent (null or omitted: none). Defects listed with their id keep it and their repair project, defects not listed are deleted, and those without an id are added. Replaces its odometer reading and moves the reminders of its type (and of its former type). Notes the caller's role doesn't see keep their stored value. 409 inspections.tracking_off while the vehicle's inspection_tracking is off. API level 37."
+      x-torq-access: member
+      x-torq-see: inspections.view
+      x-torq-permission: inspections.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InspectionInput"
+      x-torq-error-codes:
+        - validation.failed
+        - inspections.tracking_off
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - inspection
+                properties:
+                  inspection:
+                    $ref: "#/components/schemas/Inspection"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteInspection
+      summary: Delete an inspection
+      description: "Deletes its defects, files and odometer reading; repair projects made from its defects stay, and the type's reminder follows the inspection before it. The vehicle's current odometer is not lowered. 409 inspections.tracking_off while the vehicle's inspection_tracking is off. API level 37."
+      x-torq-access: member
+      x-torq-see: inspections.view
+      x-torq-permission: inspections.delete
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - inspections.tracking_off
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
+  "/inspections/{id}/attachments":
+    post:
+      operationId: uploadInspectionAttachment
+      summary: Add a file to an inspection
+      description: "PDFs and images, such as the inspection report. Needs attachments.view as well. The file is listed in the inspection's attachments and deleted with it. 409 inspections.tracking_off while the vehicle's inspection_tracking is off. API level 37."
+      x-torq-access: member
+      x-torq-see: inspections.view
+      x-torq-permission: inspections.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                caption:
+                  type: string
+                file:
+                  type: string
+                  description: "PDF, JPEG, PNG, WebP or HEIC; at most max_upload_mb."
+                  contentMediaType: application/octet-stream
+      x-torq-error-codes:
+        - demo.uploads_locked
+        - attachment.type_not_allowed
+        - inspections.tracking_off
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - attachment
+                properties:
+                  attachment:
+                    $ref: "#/components/schemas/Attachment"
+        default:
+          $ref: "#/components/responses/Error"
+  "/inspection-defects/{id}/repair":
+    post:
+      operationId: createRepairFromDefect
+      summary: Create a repair project from a defect
+      description: "Creates a planned repair project on the defect's vehicle with the garage's default priority: the description, shortened to 120 characters at a word boundary, is its title, and the full description its symptom; the defect links to it. Needs repairs.write on the vehicle as well (403 auth.forbidden). 409 inspections.defect_has_repair when the defect already has a project. 409 inspections.tracking_off while the vehicle's inspection_tracking is off. The response's repair is the same as GET /repairs/{id}. API level 37."
+      x-torq-access: member
+      x-torq-see: inspections.view
+      x-torq-permission: inspections.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      x-torq-error-codes:
+        - auth.forbidden
+        - inspections.defect_has_repair
+        - inspections.tracking_off
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - repair
+                  - inspection
+                properties:
+                  repair:
+                    $ref: "#/components/schemas/Repair"
+                  inspection:
+                    $ref: "#/components/schemas/Inspection"
         default:
           $ref: "#/components/responses/Error"
   /tool-storage:
@@ -8363,6 +9111,13 @@ components:
       required: true
       schema:
         type: integer
+    conditionArea:
+      name: area
+      in: path
+      required: true
+      description: "A condition report area: body_paint, interior, underbody_rust, leaks, tyres or brakes; 404 not_found for others (API level 37)."
+      schema:
+        type: string
   responses:
     Error:
       description: "An error. The status code and error.code say what went wrong; see x-torq-error-codes on each operation."
@@ -9049,6 +9804,622 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TyreTreadMeasurement"
+    ConditionMeasurements:
+      type: object
+      description: "Tyre tread depth per wheel and brake pad and disc thickness per axle, in mm (API level 37). Each is null when not measured. Cars use the four tread_*_left/right values, motorcycles tread_front_mm and tread_rear_mm; the server accepts any of them."
+      required:
+        - tread_front_left_mm
+        - tread_front_right_mm
+        - tread_rear_left_mm
+        - tread_rear_right_mm
+        - tread_front_mm
+        - tread_rear_mm
+        - pad_front_mm
+        - pad_rear_mm
+        - disc_front_mm
+        - disc_rear_mm
+      properties:
+        tread_front_left_mm:
+          type:
+            - number
+            - "null"
+        tread_front_right_mm:
+          type:
+            - number
+            - "null"
+        tread_rear_left_mm:
+          type:
+            - number
+            - "null"
+        tread_rear_right_mm:
+          type:
+            - number
+            - "null"
+        tread_front_mm:
+          type:
+            - number
+            - "null"
+        tread_rear_mm:
+          type:
+            - number
+            - "null"
+        pad_front_mm:
+          type:
+            - number
+            - "null"
+        pad_rear_mm:
+          type:
+            - number
+            - "null"
+        disc_front_mm:
+          type:
+            - number
+            - "null"
+        disc_rear_mm:
+          type:
+            - number
+            - "null"
+    ConditionMeasurementsInput:
+      type: object
+      description: "API level 37. In mm; omitted or null is not measured. Tread and pad values 0 to 50, disc values 0 to 100 (validation.range on measurements.<name>)."
+      properties:
+        tread_front_left_mm:
+          type:
+            - number
+            - "null"
+        tread_front_right_mm:
+          type:
+            - number
+            - "null"
+        tread_rear_left_mm:
+          type:
+            - number
+            - "null"
+        tread_rear_right_mm:
+          type:
+            - number
+            - "null"
+        tread_front_mm:
+          type:
+            - number
+            - "null"
+        tread_rear_mm:
+          type:
+            - number
+            - "null"
+        pad_front_mm:
+          type:
+            - number
+            - "null"
+        pad_rear_mm:
+          type:
+            - number
+            - "null"
+        disc_front_mm:
+          type:
+            - number
+            - "null"
+        disc_rear_mm:
+          type:
+            - number
+            - "null"
+      additionalProperties: false
+    ConditionRatings:
+      type: object
+      description: "How many of the report's six areas have each rating (API level 37)."
+      required:
+        - good
+        - fair
+        - poor
+        - not_checked
+      properties:
+        good:
+          type: integer
+        fair:
+          type: integer
+        poor:
+          type: integer
+        not_checked:
+          type: integer
+    ConditionReportSummary:
+      type: object
+      description: "A condition report in the list (API level 37)."
+      required:
+        - id
+        - vehicle_id
+        - report_date
+        - odometer_km
+        - title
+        - notes
+        - measurements
+        - areas
+        - ratings
+        - findings
+        - open_findings
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+        vehicle_id:
+          type: integer
+        report_date:
+          type: string
+          format: date
+        odometer_km:
+          type:
+            - integer
+            - "null"
+          description: "Odometer at the report; null when not given and for vehicles without an odometer."
+        title:
+          type: string
+        notes:
+          type: string
+          description: Empty without notes.view.
+        measurements:
+          $ref: "#/components/schemas/ConditionMeasurements"
+        areas:
+          type: array
+          description: "All six areas in display order: body_paint, interior, underbody_rust, leaks, tyres, brakes."
+          items:
+            type: object
+            required:
+              - area
+              - rating
+            properties:
+              area:
+                type: string
+                description: "body_paint, interior, underbody_rust, leaks, tyres or brakes."
+              rating:
+                type: string
+                description: "good, fair, poor or not_checked."
+        ratings:
+          $ref: "#/components/schemas/ConditionRatings"
+        findings:
+          type: integer
+          description: Number of findings in all areas.
+        open_findings:
+          type: integer
+          description: Number of findings not marked fixed.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ConditionReport:
+      type: object
+      description: "A condition report with its six areas, their photos and findings (API level 37)."
+      required:
+        - id
+        - vehicle_id
+        - report_date
+        - odometer_km
+        - title
+        - notes
+        - measurements
+        - areas
+        - ratings
+        - findings
+        - open_findings
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+        vehicle_id:
+          type: integer
+        report_date:
+          type: string
+          format: date
+        odometer_km:
+          type:
+            - integer
+            - "null"
+          description: "Odometer at the report; null when not given and for vehicles without an odometer."
+        title:
+          type: string
+        notes:
+          type: string
+          description: Empty without notes.view.
+        measurements:
+          $ref: "#/components/schemas/ConditionMeasurements"
+        areas:
+          type: array
+          description: "Always all six areas, in display order: body_paint, interior, underbody_rust, leaks, tyres, brakes."
+          items:
+            $ref: "#/components/schemas/ConditionArea"
+        ratings:
+          $ref: "#/components/schemas/ConditionRatings"
+        findings:
+          type: integer
+          description: Number of findings in all areas.
+        open_findings:
+          type: integer
+          description: Number of findings not marked fixed.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ConditionArea:
+      type: object
+      description: "One of a condition report's six areas (API level 37)."
+      required:
+        - id
+        - area
+        - rating
+        - note
+        - attachments
+        - findings
+      properties:
+        id:
+          type: integer
+        area:
+          type: string
+          description: "body_paint, interior, underbody_rust, leaks, tyres or brakes."
+        rating:
+          type: string
+          description: "good, fair, poor or not_checked."
+        note:
+          type: string
+        attachments:
+          type: array
+          description: The area's photos; empty without attachments.view.
+          items:
+            $ref: "#/components/schemas/Attachment"
+        findings:
+          type: array
+          description: In the order they were added.
+          items:
+            $ref: "#/components/schemas/ConditionFinding"
+    ConditionFinding:
+      type: object
+      description: "A finding in an area of a condition report (API level 37)."
+      required:
+        - id
+        - area
+        - description
+        - fixed
+        - repair_id
+        - repair
+        - attachments
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+        area:
+          type: string
+          description: "body_paint, interior, underbody_rust, leaks, tyres or brakes."
+        description:
+          type: string
+        fixed:
+          type: boolean
+        repair_id:
+          type:
+            - integer
+            - "null"
+          description: "The repair project made from the finding (POST /condition-findings/{id}/repair); null when there is none or it was deleted."
+        repair:
+          description: "The project's title and current status; null when there is none or without repairs.view."
+          oneOf:
+            - type: object
+              required:
+                - id
+                - title
+                - status
+              properties:
+                id:
+                  type: integer
+                title:
+                  type: string
+                status:
+                  type: string
+                  description: "planned, in_progress, waiting_on_parts or completed."
+            - type: "null"
+        attachments:
+          type: array
+          description: "The finding's photos, each with its phase (before or after); empty without attachments.view."
+          items:
+            $ref: "#/components/schemas/Attachment"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ConditionReportInput:
+      type: object
+      description: "API level 37. Field errors: report_date, odometer_km, title, notes, measurements.<name>, areas (unknown or repeated area: validation.invalid), areas.<area>.rating (validation.invalid) and areas.<area>.note."
+      required:
+        - report_date
+      properties:
+        report_date:
+          type: string
+          format: date
+          description: "Not in the future (validation.required, validation.date, validation.future_date)."
+        odometer_km:
+          type:
+            - integer
+            - "null"
+          description: "0 or more (validation.non_negative). Ignored for vehicles without an odometer."
+        title:
+          type: string
+          description: "Up to 120 characters (validation.length)."
+        notes:
+          type: string
+          description: "Up to 5000 characters (validation.length); kept as stored on PUT without notes.view."
+        areas:
+          type: array
+          description: "Ratings and notes of the areas to set. Areas not listed start as not_checked on create and stay unchanged on PUT."
+          items:
+            type: object
+            required:
+              - area
+            properties:
+              area:
+                type: string
+                description: "body_paint, interior, underbody_rust, leaks, tyres or brakes; each at most once."
+              rating:
+                type: string
+                description: "good, fair, poor or not_checked (the default)."
+              note:
+                type: string
+                description: "Up to 2000 characters (validation.length)."
+            additionalProperties: false
+        measurements:
+          $ref: "#/components/schemas/ConditionMeasurementsInput"
+      additionalProperties: false
+    ConditionFindingInput:
+      type: object
+      description: "API level 37."
+      required:
+        - description
+      properties:
+        description:
+          type: string
+          description: "1 to 500 characters (validation.required, validation.length)."
+        fixed:
+          type: boolean
+          description: "Defaults to false on create; unchanged when omitted on PUT."
+      additionalProperties: false
+    RepairOrigin:
+      type: object
+      description: "The record a repair project was made from (API level 37). kind is condition_finding (with condition_report_id, report_date and area) or inspection_defect (with inspection_id, inspection_date and inspection_type_name); further kinds may follow."
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          description: "condition_finding or inspection_defect."
+        inspection_id:
+          type: integer
+        inspection_date:
+          type: string
+          format: date
+        inspection_type_name:
+          type: string
+        condition_report_id:
+          type: integer
+        report_date:
+          type: string
+          format: date
+        area:
+          type: string
+          description: "body_paint, interior, underbody_rust, leaks, tyres or brakes."
+    InspectionTrackingInput:
+      type: object
+      description: "API level 37."
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+      additionalProperties: false
+    InspectionType:
+      type: object
+      description: "A user-defined periodic inspection of a vehicle, such as TÜV/HU or MOT (API level 37)."
+      required:
+        - id
+        - vehicle_id
+        - name
+        - interval_months
+        - lead_days
+        - latest_inspection_id
+        - next_due_date
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+        vehicle_id:
+          type: integer
+        name:
+          type: string
+        interval_months:
+          type: integer
+          description: "Months between inspections, 1 to 120."
+        lead_days:
+          type: integer
+          description: "Days before the next due date the reminder is due soon, 0 to 365."
+        latest_inspection_id:
+          type:
+            - integer
+            - "null"
+          description: "The latest inspection of the type (by inspection_date, then id); null without one."
+        next_due_date:
+          type:
+            - string
+            - "null"
+          format: date
+          description: "The latest inspection's next due date; null without one."
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    InspectionTypeInput:
+      type: object
+      description: "API level 37. Field errors: name, interval_months, lead_days."
+      required:
+        - name
+        - interval_months
+      properties:
+        name:
+          type: string
+          description: "1 to 60 characters, unique per vehicle regardless of case (validation.required, validation.length; 409 inspections.type_name_taken)."
+        interval_months:
+          type: integer
+          description: "1 to 120 (validation.required, validation.range)."
+        lead_days:
+          type: integer
+          description: "0 to 365 (validation.range). Defaults to 30 on create; unchanged when omitted on PUT."
+      additionalProperties: false
+    InspectionDefect:
+      type: object
+      description: "A defect found at an inspection (API level 37)."
+      required:
+        - id
+        - description
+        - repair_id
+        - repair
+      properties:
+        id:
+          type: integer
+        description:
+          type: string
+        repair_id:
+          type:
+            - integer
+            - "null"
+          description: "The repair project made from the defect (POST /inspection-defects/{id}/repair); null when there is none or it was deleted."
+        repair:
+          description: "The project's title and current status; null when there is none or without repairs.view."
+          oneOf:
+            - type: object
+              required:
+                - id
+                - title
+                - status
+              properties:
+                id:
+                  type: integer
+                title:
+                  type: string
+                status:
+                  type: string
+                  description: "planned, in_progress, waiting_on_parts or completed."
+            - type: "null"
+    Inspection:
+      type: object
+      description: "A recorded inspection of a vehicle (API level 37). Technical data only: no fees or other non-technical data."
+      required:
+        - id
+        - vehicle_id
+        - inspection_type_id
+        - inspection_type_name
+        - inspection_date
+        - odometer_km
+        - result
+        - next_due_date
+        - notes
+        - defects
+        - attachments
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+        vehicle_id:
+          type: integer
+        inspection_type_id:
+          type: integer
+        inspection_type_name:
+          type: string
+        inspection_date:
+          type: string
+          format: date
+        odometer_km:
+          type:
+            - integer
+            - "null"
+        result:
+          type: string
+          description: "passed, passed_with_defects or failed."
+        next_due_date:
+          type:
+            - string
+            - "null"
+          format: date
+        notes:
+          type: string
+          description: "Empty without notes.view."
+        defects:
+          type: array
+          description: In order.
+          items:
+            $ref: "#/components/schemas/InspectionDefect"
+        attachments:
+          type: array
+          description: "The inspection's files; empty without attachments.view."
+          items:
+            $ref: "#/components/schemas/Attachment"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    InspectionInput:
+      type: object
+      description: "API level 37. Field errors: inspection_type_id, inspection_date, odometer_km, result, notes, next_due_date, defects (more than 50: validation.length), defects.<index>.id and defects.<index>.description."
+      required:
+        - inspection_type_id
+        - inspection_date
+        - result
+      properties:
+        inspection_type_id:
+          type: integer
+          description: "An inspection type of the vehicle (validation.required, validation.invalid_choice)."
+        inspection_date:
+          type: string
+          format: date
+          description: "Not in the future (validation.required, validation.date, validation.future_date)."
+        odometer_km:
+          type:
+            - integer
+            - "null"
+          description: "0 or more (validation.non_negative). Ignored for vehicles without an odometer."
+        result:
+          type: string
+          description: "passed, passed_with_defects or failed (validation.required, validation.invalid_choice)."
+        notes:
+          type: string
+          description: "Up to 5000 characters (validation.length); kept as stored on PUT without notes.view."
+        next_due_date:
+          type:
+            - string
+            - "null"
+          format: date
+          description: "Not before inspection_date (validation.date, inspections.next_due_before_inspection). Omitted or null: on create the inspection date plus the type's interval, on PUT none."
+        defects:
+          type: array
+          description: "Up to 50. On PUT, defects with an id (one of this inspection's, each at most once, else validation.invalid) are kept with their repair project; the others are deleted."
+          items:
+            type: object
+            required:
+              - description
+            properties:
+              id:
+                type: integer
+              description:
+                type: string
+                description: "1 to 300 characters (validation.required, validation.length)."
+            additionalProperties: false
+      additionalProperties: false
     FillUp:
       type: object
       description: "A fuel fill-up of a vehicle (API level 35). Amounts are in mL, distances in km and money in minor currency units."
@@ -9769,6 +11140,11 @@ components:
             - integer
             - "null"
           description: Optional ID of the work log entry on the repair project this attachment belongs to.
+        phase:
+          type:
+            - string
+            - "null"
+          description: "before or after; only on condition report finding photos. API level 37."
     AutofillValue:
       type: object
       required:
@@ -12321,7 +13697,7 @@ components:
           type: string
         source:
           type: string
-          description: "initial, quick_update, service_log, reminder_done, repair_completion or (API level 35) fuel_fill_up."
+          description: "initial, quick_update, service_log, reminder_done, repair_completion, (API level 35) fuel_fill_up, (API level 37) condition_report or inspection."
         note:
           type: string
           description: "API level 21. Note on the reading; left out when empty or without notes.view."
@@ -12346,6 +13722,12 @@ components:
         fuel_fill_up_id:
           type: integer
           description: "API level 35. The fuel fill-up this reading belongs to; correct it there."
+        condition_report_id:
+          type: integer
+          description: "API level 37. The condition report this reading belongs to; correct it there."
+        inspection_id:
+          type: integer
+          description: "API level 37. The inspection this reading belongs to; correct it there."
     PublicReading:
       type: object
       required:
@@ -12951,6 +14333,7 @@ components:
         - remaining_days
         - remaining_km
         - service_category_id
+        - inspection_type_id
         - last_done_unknown
         - start_date
         - start_odometer_km
@@ -13037,6 +14420,11 @@ components:
           type:
             - integer
             - "null"
+        inspection_type_id:
+          type:
+            - integer
+            - "null"
+          description: "API level 37. The inspection type whose latest inspection the reminder follows; such reminders can't be changed, deleted or marked done (409 reminders.inspection_managed), only paused, and are hidden while the vehicle's inspections are off."
         start_date:
           type: string
         start_hours:
@@ -13076,7 +14464,7 @@ components:
           type: integer
         source:
           type: string
-          description: start, unknown, service_log or mark_done.
+          description: "start, unknown, service_log, mark_done or inspection (API level 37)."
     ReminderCounts:
       type: object
       required:
@@ -13262,6 +14650,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RepairWorkLogEntry"
+        origin:
+          description: "API level 37. The record the project was made from (POST /condition-findings/{id}/repair or POST /inspection-defects/{id}/repair); null when there is none or the caller may not see it (condition_reports.view or inspections.view)."
+          oneOf:
+            - $ref: "#/components/schemas/RepairOrigin"
+            - type: "null"
     RepairInput:
       type: object
       properties:
@@ -15079,6 +16472,9 @@ components:
         fuel_logging:
           type: boolean
           description: "API level 35. Whether fuel logging is on for the vehicle. Read-only here: switch it with PUT /vehicles/{id}/fuel-logging."
+        inspection_tracking:
+          type: boolean
+          description: "API level 37. Whether inspections are on for the vehicle. Read-only here: switch them with PUT /vehicles/{id}/inspection-tracking."
         tsn:
           type:
             - string

@@ -395,7 +395,8 @@ func TestHourMetersMigration(t *testing.T) {
 	if err := d.Reader.QueryRowContext(ctx, "SELECT group_concat(name, ',') FROM (SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'reminders' ORDER BY name)").Scan(&indexes); err != nil {
 		t.Fatal(err)
 	}
-	if indexes != "reminders_category,reminders_hour_meter,reminders_vehicle_state" {
+	// Migrate runs to the latest version: 00050 adds idx_reminders_inspection_type.
+	if indexes != "idx_reminders_inspection_type,reminders_category,reminders_hour_meter,reminders_vehicle_state" {
 		t.Fatalf("indexes %q", indexes)
 	}
 
@@ -661,8 +662,9 @@ func TestRolesMigration(t *testing.T) {
 	}
 	// 13 from this migration plus accessories.write/.delete (00026), tyres.write/.delete (00040)
 	// library.write/.delete/.manage (00046), fuel.write/.delete, fuel_logging.manage (00048)
-	// and tools.write/.delete (00049).
-	if member != 25 || viewer != 0 || admin != 0 || access != 0 {
+	// tools.write/.delete (00049), condition_reports.write/.delete, inspections.write/.delete
+	// and inspection_tracking.manage (00050).
+	if member != 30 || viewer != 0 || admin != 0 || access != 0 {
 		t.Fatalf("permissions: member %d, viewer %d, admin %d; access rows %d", member, viewer, admin, access)
 	}
 
@@ -804,8 +806,9 @@ func TestViewPermissionsMigration(t *testing.T) {
 	}
 	defer rows.Close()
 	// Eight from this migration plus accessories.view (00026), tyres.view (00040), library.view (00046)
-	// and fuel.view (00048); members (from repairs.write) and the Viewer got tools.view (00049).
-	want := map[string]int{"admin": 0, "member": 13, "viewer": 13, "Customer": 12}
+	// and fuel.view (00048); members (from repairs.write) and the Viewer got tools.view (00049);
+	// condition_reports.view and inspections.view come from repairs.view and service_logs.view (00050).
+	want := map[string]int{"admin": 0, "member": 15, "viewer": 15, "Customer": 14}
 	for rows.Next() {
 		var name string
 		var n int
@@ -1473,8 +1476,9 @@ func TestZIPAttachmentsMigration(t *testing.T) {
 		SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'attachments' AND name NOT LIKE 'sqlite_%' ORDER BY name)`).Scan(&indexes); err != nil {
 		t.Fatal(err)
 	}
-	// Migrate runs to the latest version: 00044 adds attachments_tyre_set.
-	if want := "attachments_accessory,attachments_one_avatar,attachments_repair_log,attachments_service_log,attachments_spec_entry,attachments_tyre_set,idx_attachments_work_log_entry"; indexes != want {
+	// Migrate runs to the latest version: 00044 adds attachments_tyre_set, 00050 the condition and inspection owners.
+	if want := "attachments_accessory,attachments_one_avatar,attachments_repair_log,attachments_service_log,attachments_spec_entry,attachments_tyre_set," +
+		"idx_attachments_condition_area,idx_attachments_condition_finding,idx_attachments_inspection,idx_attachments_work_log_entry"; indexes != want {
 		t.Fatalf("indexes %q, want %q", indexes, want)
 	}
 
@@ -1810,7 +1814,9 @@ func TestTyreSetFilesCostsMigration(t *testing.T) {
 		SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'attachments' AND name NOT LIKE 'sqlite_%' ORDER BY name)`).Scan(&indexes); err != nil {
 		t.Fatal(err)
 	}
-	if want := "attachments_accessory,attachments_one_avatar,attachments_repair_log,attachments_service_log,attachments_spec_entry,attachments_tyre_set,idx_attachments_work_log_entry"; indexes != want {
+	// 00050 adds the condition and inspection owners.
+	if want := "attachments_accessory,attachments_one_avatar,attachments_repair_log,attachments_service_log,attachments_spec_entry,attachments_tyre_set," +
+		"idx_attachments_condition_area,idx_attachments_condition_finding,idx_attachments_inspection,idx_attachments_work_log_entry"; indexes != want {
 		t.Fatalf("indexes %q, want %q", indexes, want)
 	}
 
@@ -2166,7 +2172,8 @@ func TestFuelLoggingMigration(t *testing.T) {
 		SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'odometer_readings' AND name NOT LIKE 'sqlite_%' ORDER BY name)`).Scan(&indexes); err != nil {
 		t.Fatal(err)
 	}
-	if want := "idx_odometer_readings_fuel_fill_up,odometer_readings_vehicle"; indexes != want {
+	// 00050 adds the condition report and inspection owners.
+	if want := "idx_odometer_readings_condition_report,idx_odometer_readings_fuel_fill_up,idx_odometer_readings_inspection,odometer_readings_vehicle"; indexes != want {
 		t.Fatalf("indexes %q, want %q", indexes, want)
 	}
 
@@ -2406,5 +2413,262 @@ func TestToolInventoryMigration(t *testing.T) {
 	}
 	if err := d.Reader.QueryRowContext(ctx, `SELECT count(*) FROM repair_log_tools`).Scan(&links); err != nil || links != 0 {
 		t.Fatalf("links after project delete: %d %v", links, err)
+	}
+}
+
+// TestConditionInspectionsMigration covers migration 00050 (#186):
+// attachments and odometer_readings are rebuilt with every column and index
+// and accept the new owners; roles get the condition report and inspection
+// permissions from their repair, service log and vehicle permissions; the new
+// tables check their values and go with their owners.
+func TestConditionInspectionsMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 49); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) error {
+		_, err := d.Writer.ExecContext(ctx, q)
+		return err
+	}
+	for _, stmt := range []string{
+		`INSERT INTO users (id, username, display_name, role, created_at, updated_at) VALUES (5, 'mech', 'Mech', 'member', 'x', 'x')`,
+		`INSERT INTO roles (id, custom_name, all_vehicles, created_at, updated_at) VALUES (10, 'Fixer', 0, 'x', 'x')`,
+		`INSERT INTO role_permissions (role_id, permission) VALUES (10, 'repairs.view'), (10, 'repairs.write')`,
+		`INSERT INTO roles (id, custom_name, all_vehicles, created_at, updated_at) VALUES (11, 'Logger', 0, 'x', 'x')`,
+		`INSERT INTO role_permissions (role_id, permission) VALUES (11, 'service_logs.view'), (11, 'service_logs.delete')`,
+		`INSERT INTO roles (id, custom_name, all_vehicles, created_at, updated_at) VALUES (12, 'Editor', 0, 'x', 'x')`,
+		`INSERT INTO role_permissions (role_id, permission) VALUES (12, 'vehicles.edit')`,
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (1, 'VW', 'Golf', 100000, 'x', 'x')`,
+		`INSERT INTO service_logs (id, vehicle_id, service_date, odometer_km, created_at, updated_at) VALUES (7, 1, '2026-10-01', 99000, 'x', 'x')`,
+		`INSERT INTO repair_logs (id, vehicle_id, title, created_at, updated_at) VALUES (8, 1, 'Clutch', 'x', 'x')`,
+		`INSERT INTO repair_work_log (id, repair_log_id, logged_on, note, created_at, updated_at) VALUES (3, 8, '2026-10-01', 'Gearbox out', 'x', 'x')`,
+		`INSERT INTO tyre_sets (id, vehicle_id, name, season, created_at, updated_at) VALUES (2, 1, 'Summer', 'summer', 'x', 'x')`,
+		`INSERT INTO fuel_fill_ups (id, vehicle_id, fill_date, odometer_km, volume_ml, created_at, updated_at) VALUES (4, 1, '2026-10-20', 100500, 42000, 'x', 'x')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, created_at)
+			VALUES (20, 'k1', 'car.png', 'image/png', 9, 'avatar', 1, 'c1')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, repair_log_id, work_log_entry_id, caption, uploaded_by, created_at)
+			VALUES (21, 'k2', 'clutch.jpg', 'image/jpeg', 123, 8, 3, 'Clutch', 5, 'c2')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, tyre_set_id, created_at)
+			VALUES (22, 'k3', 'bill.pdf', 'application/pdf', 7, 2, 'c3')`,
+		`INSERT INTO odometer_readings (id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id) VALUES (1, 1, '2026-10-01', 99000, 'service_log', 'c1', 7)`,
+		`INSERT INTO odometer_readings (id, vehicle_id, reading_date, odometer_km, source, created_at, fuel_fill_up_id) VALUES (2, 1, '2026-10-20', 100500, 'fuel_fill_up', 'c2', 4)`,
+		`INSERT INTO odometer_readings (id, vehicle_id, reading_date, odometer_km, source, created_at, original_odometer_km, original_reading_date, corrected_at, deleted_at, note)
+			VALUES (3, 1, '2026-10-10', 100000, 'quick_update', 'c3', 10000, '2026-10-09', 'k', 'del', 'typo')`,
+		`INSERT INTO reminders (id, vehicle_id, title, interval_months, start_date, start_odometer_km, state_changed_at, created_at, updated_at)
+			VALUES (30, 1, 'Wash', 1, '2026-10-01', 0, 'x', 'x', 'x')`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	var got string
+	if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(r, '|') FROM (SELECT
+		id || ',' || storage_key || ',' || original_name || ',' || mime_type || ',' || size_bytes || ',' || purpose || ',' ||
+		COALESCE(vehicle_id, '') || ',' || COALESCE(repair_log_id, '') || ',' || COALESCE(work_log_entry_id, '') || ',' ||
+		COALESCE(tyre_set_id, '') || ',' || caption || ',' || COALESCE(uploaded_by, '') || ',' || created_at || ',' ||
+		COALESCE(condition_area_id, '') || ',' || COALESCE(condition_finding_id, '') || ',' || COALESCE(inspection_id, '') || ',' ||
+		COALESCE(photo_phase, '') AS r FROM attachments ORDER BY id)`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	want := "20,k1,car.png,image/png,9,avatar,1,,,,,,c1,,,,|21,k2,clutch.jpg,image/jpeg,123,file,,8,3,,Clutch,5,c2,,,,|" +
+		"22,k3,bill.pdf,application/pdf,7,file,,,,2,,,c3,,,,"
+	if got != want {
+		t.Fatalf("attachments after rebuild:\n%s\nwant\n%s", got, want)
+	}
+	if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(r, '|') FROM (SELECT
+		id || ',' || vehicle_id || ',' || reading_date || ',' || odometer_km || ',' || source || ',' || created_at || ',' ||
+		COALESCE(service_log_id, '') || ',' || COALESCE(repair_log_id, '') || ',' || COALESCE(original_odometer_km, '') || ',' ||
+		COALESCE(original_reading_date, '') || ',' || COALESCE(corrected_at, '') || ',' || COALESCE(deleted_at, '') || ',' ||
+		note || ',' || COALESCE(fuel_fill_up_id, '') || ',' || COALESCE(condition_report_id, '') || ',' ||
+		COALESCE(inspection_id, '') AS r FROM odometer_readings ORDER BY id)`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	want = "1,1,2026-10-01,99000,service_log,c1,7,,,,,,,,,|2,1,2026-10-20,100500,fuel_fill_up,c2,,,,,,,,4,,|" +
+		"3,1,2026-10-10,100000,quick_update,c3,,,10000,2026-10-09,k,del,typo,,,"
+	if got != want {
+		t.Fatalf("readings after rebuild:\n%s\nwant\n%s", got, want)
+	}
+	for table, want := range map[string]string{
+		"attachments": "attachments_accessory,attachments_one_avatar,attachments_repair_log,attachments_service_log,attachments_spec_entry," +
+			"attachments_tyre_set,idx_attachments_condition_area,idx_attachments_condition_finding,idx_attachments_inspection,idx_attachments_work_log_entry",
+		"odometer_readings": "idx_odometer_readings_condition_report,idx_odometer_readings_fuel_fill_up,idx_odometer_readings_inspection,odometer_readings_vehicle",
+		"reminders":         "idx_reminders_inspection_type,reminders_category,reminders_hour_meter,reminders_vehicle_state",
+	} {
+		var indexes string
+		if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(name, ',') FROM (
+			SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name NOT LIKE 'sqlite_%' ORDER BY name)`, table).Scan(&indexes); err != nil {
+			t.Fatal(err)
+		}
+		if indexes != want {
+			t.Errorf("%s indexes %q, want %q", table, indexes, want)
+		}
+	}
+
+	perms := func(role string) string {
+		var out string
+		if err := d.Reader.QueryRowContext(ctx, `SELECT COALESCE(group_concat(permission, ','), '') FROM (
+			SELECT permission FROM role_permissions rp JOIN roles r ON r.id = rp.role_id
+			WHERE COALESCE(r.builtin_key, r.custom_name) = ?
+			  AND (permission LIKE 'condition_reports.%' OR permission LIKE 'inspections.%' OR permission LIKE 'inspection_tracking.%')
+			ORDER BY permission)`, role).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for role, want := range map[string]string{
+		"admin": "",
+		"member": "condition_reports.delete,condition_reports.view,condition_reports.write,inspection_tracking.manage," +
+			"inspections.delete,inspections.view,inspections.write",
+		"viewer": "condition_reports.view,inspections.view",
+		"Fixer":  "condition_reports.view,condition_reports.write",
+		"Logger": "inspections.delete,inspections.view",
+		"Editor": "inspection_tracking.manage",
+	} {
+		if got := perms(role); got != want {
+			t.Errorf("%s: %q, want %q", role, got, want)
+		}
+	}
+
+	var tracking int64
+	var reminderType sql.NullInt64
+	if err := d.Reader.QueryRowContext(ctx, `SELECT v.inspection_tracking, r.inspection_type_id FROM vehicles v, reminders r WHERE v.id = 1 AND r.id = 30`).Scan(&tracking, &reminderType); err != nil {
+		t.Fatal(err)
+	}
+	if tracking != 0 || reminderType.Valid {
+		t.Fatalf("defaults: tracking %d, reminder type %v", tracking, reminderType)
+	}
+
+	for _, stmt := range []string{
+		`UPDATE vehicles SET inspection_tracking = 1 WHERE id = 1`,
+		`INSERT INTO condition_reports (id, vehicle_id, report_date, odometer_km, title, tread_front_left_mm, pad_front_mm, disc_front_mm, created_by, created_at, updated_at)
+			VALUES (1, 1, '2026-11-01', 101000, 'Autumn', 6.5, 50, 100, 5, 'x', 'x')`,
+		`INSERT INTO condition_report_areas (id, report_id, area) VALUES (1, 1, 'body_paint'), (2, 1, 'brakes')`,
+		`INSERT INTO condition_findings (id, area_id, description, repair_log_id, sort_order, created_by, created_at, updated_at) VALUES (1, 1, 'Scratch', 8, 1, 5, 'x', 'x')`,
+		`INSERT INTO inspection_types (id, vehicle_id, name, interval_months, created_at, updated_at) VALUES (1, 1, 'TÜV', 24, 'x', 'x')`,
+		`INSERT INTO inspection_types (id, vehicle_id, name, interval_months, lead_days, created_at, updated_at) VALUES (2, 1, 'Emissions', 12, 0, 'x', 'x')`,
+		`INSERT INTO inspections (id, inspection_type_id, vehicle_id, inspection_date, odometer_km, result, next_due_date, created_by, created_at, updated_at)
+			VALUES (1, 1, 1, '2026-11-02', 101100, 'passed_with_defects', '2028-11-30', 5, 'x', 'x')`,
+		`INSERT INTO inspection_defects (id, inspection_id, description, repair_log_id, sort_order) VALUES (1, 1, 'Wiper blades', 8, 1)`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, condition_area_id, created_at) VALUES (23, 'k4', 'a.jpg', 'image/jpeg', 1, 1, 'x')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, condition_finding_id, photo_phase, created_at) VALUES (24, 'k5', 'b.jpg', 'image/jpeg', 1, 1, 'before', 'x')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, inspection_id, created_at) VALUES (25, 'k6', 'r.pdf', 'application/pdf', 1, 1, 'x')`,
+		`INSERT INTO odometer_readings (id, vehicle_id, reading_date, odometer_km, source, created_at, condition_report_id) VALUES (4, 1, '2026-11-01', 101000, 'condition_report', 'x', 1)`,
+		`INSERT INTO odometer_readings (id, vehicle_id, reading_date, odometer_km, source, created_at, inspection_id) VALUES (5, 1, '2026-11-02', 101100, 'inspection', 'x', 1)`,
+		`INSERT INTO reminders (id, vehicle_id, inspection_type_id, title, interval_months, lead_days, start_date, start_odometer_km, state_changed_at, created_at, updated_at)
+			VALUES (31, 1, 1, 'TÜV', 24, 30, '2026-11-02', 0, 'x', 'x', 'x')`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	for _, bad := range []string{
+		`UPDATE vehicles SET inspection_tracking = 2 WHERE id = 1`,
+		`INSERT INTO condition_reports (vehicle_id, report_date, odometer_km, created_at, updated_at) VALUES (1, '2026-11-01', -1, 'x', 'x')`,
+		`INSERT INTO condition_reports (vehicle_id, report_date, title, created_at, updated_at) VALUES (1, '2026-11-01', '` + strings.Repeat("t", 121) + `', 'x', 'x')`,
+		`INSERT INTO condition_reports (vehicle_id, report_date, notes, created_at, updated_at) VALUES (1, '2026-11-01', '` + strings.Repeat("n", 5001) + `', 'x', 'x')`,
+		`INSERT INTO condition_reports (vehicle_id, report_date, tread_rear_mm, created_at, updated_at) VALUES (1, '2026-11-01', 50.1, 'x', 'x')`,
+		`INSERT INTO condition_reports (vehicle_id, report_date, pad_rear_mm, created_at, updated_at) VALUES (1, '2026-11-01', -0.1, 'x', 'x')`,
+		`INSERT INTO condition_reports (vehicle_id, report_date, disc_rear_mm, created_at, updated_at) VALUES (1, '2026-11-01', 100.5, 'x', 'x')`,
+		`INSERT INTO condition_reports (vehicle_id, report_date, created_at, updated_at) VALUES (99, '2026-11-01', 'x', 'x')`,
+		`INSERT INTO condition_report_areas (report_id, area) VALUES (1, 'body_paint')`,
+		`INSERT INTO condition_report_areas (report_id, area) VALUES (1, 'engine')`,
+		`INSERT INTO condition_report_areas (report_id, area, rating) VALUES (1, 'interior', 'bad')`,
+		`INSERT INTO condition_report_areas (report_id, area, note) VALUES (1, 'interior', '` + strings.Repeat("n", 2001) + `')`,
+		`INSERT INTO condition_findings (area_id, description, sort_order, created_at, updated_at) VALUES (1, ' ', 1, 'x', 'x')`,
+		`INSERT INTO condition_findings (area_id, description, sort_order, created_at, updated_at) VALUES (1, '` + strings.Repeat("d", 501) + `', 1, 'x', 'x')`,
+		`INSERT INTO condition_findings (area_id, description, fixed, sort_order, created_at, updated_at) VALUES (1, 'Dent', 2, 1, 'x', 'x')`,
+		`INSERT INTO inspection_types (vehicle_id, name, interval_months, created_at, updated_at) VALUES (1, 'tÜv', 24, 'x', 'x')`,
+		`INSERT INTO inspection_types (vehicle_id, name, interval_months, created_at, updated_at) VALUES (1, 'emissions', 24, 'x', 'x')`,
+		`INSERT INTO inspection_types (vehicle_id, name, interval_months, created_at, updated_at) VALUES (1, '', 24, 'x', 'x')`,
+		`INSERT INTO inspection_types (vehicle_id, name, interval_months, created_at, updated_at) VALUES (1, '` + strings.Repeat("n", 61) + `', 24, 'x', 'x')`,
+		`INSERT INTO inspection_types (vehicle_id, name, interval_months, created_at, updated_at) VALUES (1, 'MOT', 0, 'x', 'x')`,
+		`INSERT INTO inspection_types (vehicle_id, name, interval_months, created_at, updated_at) VALUES (1, 'MOT', 121, 'x', 'x')`,
+		`INSERT INTO inspection_types (vehicle_id, name, interval_months, lead_days, created_at, updated_at) VALUES (1, 'MOT', 12, 366, 'x', 'x')`,
+		`INSERT INTO inspections (inspection_type_id, vehicle_id, inspection_date, result, created_at, updated_at) VALUES (1, 1, '2026-11-02', 'ok', 'x', 'x')`,
+		`INSERT INTO inspections (inspection_type_id, vehicle_id, inspection_date, result, next_due_date, created_at, updated_at) VALUES (1, 1, '2026-11-02', 'passed', '2026-11-01', 'x', 'x')`,
+		`INSERT INTO inspections (inspection_type_id, vehicle_id, inspection_date, odometer_km, result, created_at, updated_at) VALUES (1, 1, '2026-11-02', -1, 'passed', 'x', 'x')`,
+		`INSERT INTO inspections (inspection_type_id, vehicle_id, inspection_date, result, created_at, updated_at) VALUES (99, 1, '2026-11-02', 'passed', 'x', 'x')`,
+		`INSERT INTO inspection_defects (inspection_id, description, sort_order) VALUES (1, '` + strings.Repeat("d", 301) + `', 1)`,
+		`INSERT INTO inspection_defects (inspection_id, description, sort_order) VALUES (1, '', 1)`,
+		// Exactly one owner; a phase exactly on finding photos.
+		`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, condition_area_id, inspection_id, created_at) VALUES ('b1', 'a.jpg', 'image/jpeg', 1, 1, 1, 'x')`,
+		`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, condition_finding_id, created_at) VALUES ('b2', 'a.jpg', 'image/jpeg', 1, 1, 'x')`,
+		`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, condition_area_id, photo_phase, created_at) VALUES ('b3', 'a.jpg', 'image/jpeg', 1, 1, 'after', 'x')`,
+		`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, condition_finding_id, photo_phase, created_at) VALUES ('b4', 'a.jpg', 'image/jpeg', 1, 1, 'during', 'x')`,
+		`INSERT INTO odometer_readings (vehicle_id, reading_date, odometer_km, source, created_at) VALUES (1, '2026-11-02', 1, 'condition', 'x')`,
+		`INSERT INTO odometer_readings (vehicle_id, reading_date, odometer_km, source, created_at, inspection_id) VALUES (1, '2026-11-02', 1, 'inspection', 'x', 99)`,
+		`INSERT INTO reminders (vehicle_id, inspection_type_id, title, interval_months, start_date, start_odometer_km, state_changed_at, created_at, updated_at)
+			VALUES (1, 1, 'Again', 24, '2026-11-02', 0, 'x', 'x', 'x')`,
+		`INSERT INTO reminders (vehicle_id, inspection_type_id, title, interval_months, start_date, start_odometer_km, state_changed_at, created_at, updated_at)
+			VALUES (1, 99, 'Gone', 24, '2026-11-02', 0, 'x', 'x', 'x')`,
+	} {
+		if exec(bad) == nil {
+			t.Errorf("accepted invalid change: %s", bad)
+		}
+	}
+
+	count := func(q string) int {
+		var n int
+		if err := d.Reader.QueryRowContext(ctx, q).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	// Deleting the repair project keeps finding and defect, without the link.
+	if err := exec(`DELETE FROM repair_logs WHERE id = 8`); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(`SELECT count(*) FROM condition_findings WHERE id = 1 AND repair_log_id IS NULL`) +
+		count(`SELECT count(*) FROM inspection_defects WHERE id = 1 AND repair_log_id IS NULL`); n != 2 {
+		t.Fatalf("finding and defect after repair delete: %d", n)
+	}
+	// Deleting the user keeps reports and inspections.
+	if err := exec(`DELETE FROM users WHERE id = 5`); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(`SELECT count(*) FROM condition_reports WHERE created_by IS NULL`) + count(`SELECT count(*) FROM inspections WHERE created_by IS NULL`); n != 2 {
+		t.Fatalf("records after user delete: %d", n)
+	}
+	// Deleting the report takes areas, findings, their photos and its reading along.
+	if err := exec(`DELETE FROM condition_reports WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(`SELECT count(*) FROM condition_report_areas`) + count(`SELECT count(*) FROM condition_findings`) +
+		count(`SELECT count(*) FROM attachments WHERE id IN (23, 24)`) + count(`SELECT count(*) FROM odometer_readings WHERE id = 4`); n != 0 {
+		t.Fatalf("%d rows survived their report", n)
+	}
+	// Deleting the type takes inspections, defects, files, the reading and the reminder along.
+	if err := exec(`DELETE FROM inspection_types WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(`SELECT count(*) FROM inspections`) + count(`SELECT count(*) FROM inspection_defects`) +
+		count(`SELECT count(*) FROM attachments WHERE id = 25`) + count(`SELECT count(*) FROM odometer_readings WHERE id = 5`) +
+		count(`SELECT count(*) FROM reminders WHERE id = 31`); n != 0 {
+		t.Fatalf("%d rows survived their inspection type", n)
+	}
+	// Deleting the vehicle takes the remaining types along.
+	if err := exec(`DELETE FROM vehicles WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(`SELECT count(*) FROM inspection_types`); n != 0 {
+		t.Fatalf("%d inspection types survived their vehicle", n)
 	}
 }

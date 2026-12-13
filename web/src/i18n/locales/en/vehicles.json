@@ -53,6 +53,8 @@
     "fuel": "Fuel",
     "reminders": "Reminders",
     "repairs": "Repairs",
+    "condition": "Condition",
+    "inspections": "Inspections",
     "accessories": "Accessories",
     "tyres": "Tyres",
     "history": "History"
@@ -83,7 +85,9 @@
       "service_log": "Service entry",
       "repair_completion": "Repair completed",
       "reminder_done": "Check done",
-      "fuel_fill_up": "Fill-up"
+      "fuel_fill_up": "Fill-up",
+      "condition_report": "Condition report",
+      "inspection": "Inspection"
     }
   },
   "switcher": {
@@ -283,11 +287,18 @@
     "note": "Note",
     "notePlaceholder": "e.g. Replaced the instrument cluster",
     "belowPreviousTitle": "Lower than the reading before?",
-    "openFillUp": "Open the fill-up in the Fuel tab to change this reading"
+    "openFillUp": "Open the fill-up in the Fuel tab to change this reading",
+    "openConditionReport": "Open the condition report to change this reading",
+    "openInspection": "Open the inspection to change this reading"
   },
   "fuelLogging": {
     "label": "Fuel logging",
     "hint": "Log fill-ups and see fuel economy. Leave off for equipment you don't refuel by hand.",
     "noPermission": "Your role can't switch fuel logging for this vehicle."
+  },
+  "inspectionTracking": {
+    "label": "Inspections",
+    "hint": "Record periodic technical inspections like TÜV/HU, MOT or §57a, with a reminder before the next one is due.",
+    "noPermission": "Your role can't switch inspections for this vehicle."
   }
 }

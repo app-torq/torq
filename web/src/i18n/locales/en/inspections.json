@@ -1,0 +1,68 @@
+{
+  "title": "Inspections",
+  "intro": "Periodic technical inspections of this vehicle, with a reminder before the next one is due.",
+  "record": "Record inspection",
+  "nextDue": "Next due",
+  "latest": "Latest",
+  "never": "None recorded yet",
+  "files": "Reports and photos",
+  "detailTitle": "{{type}} of {{date}}",
+  "deleteTitle": "Delete inspection?",
+  "deleteBody": "The inspection {{type}} of {{date}} is deleted with its defects, files and odometer reading. Repair projects created from it stay.",
+  "due": {
+    "due_soon": "Due soon",
+    "overdue": "Overdue"
+  },
+  "results": {
+    "passed": "Passed",
+    "passed_with_defects": "Passed with defects",
+    "failed": "Failed"
+  },
+  "types": {
+    "label": "Inspection types",
+    "empty": "Add an inspection type to start, with the name and interval of the inspection your vehicle needs.",
+    "add": "Add inspection type",
+    "edit": "Edit inspection type",
+    "editNamed": "Edit {{name}}",
+    "delete": "Delete inspection type",
+    "deleteNamed": "Delete {{name}}",
+    "name": "Name",
+    "nameHint": "The name the inspection has where you live.",
+    "interval": "Interval (months)",
+    "intervalHint": "1 to 120 months.",
+    "leadDays": "Remind days before",
+    "leadDaysHint": "The reminder is due soon this many days before the next due date (0 to 365).",
+    "every_one": "Every month",
+    "every_other": "Every {{count}} months",
+    "deleteTitle": "Delete inspection type?",
+    "deleteBody": "{{name}} and its reminder are deleted.",
+    "deleteBodyInspections_one": "{{name}} is deleted with its reminder and its {{count}} inspection, including defects, files and odometer readings. Repair projects created from defects stay.",
+    "deleteBodyInspections_other": "{{name}} is deleted with its reminder and its {{count}} inspections, including defects, files and odometer readings. Repair projects created from defects stay."
+  },
+  "list": {
+    "label": "Recorded inspections",
+    "empty": "No inspections recorded yet."
+  },
+  "form": {
+    "addTitle": "Record inspection",
+    "editTitle": "Edit inspection",
+    "type": "Inspection type",
+    "date": "Date",
+    "odometer": "Odometer",
+    "odometerHint": "Current odometer: {{value}}",
+    "result": "Result",
+    "notes": "Notes",
+    "nextDue": "Next due",
+    "nextDueHint": "The date plus the interval unless you change it, e.g. for a re-inspection."
+  },
+  "defects": {
+    "title": "Defects",
+    "none": "No defects recorded.",
+    "label": "Defect {{n}}",
+    "add": "Add defect",
+    "remove": "Remove defect {{n}}",
+    "count_one": "{{count}} defect",
+    "count_other": "{{count}} defects",
+    "createRepair": "Create repair project"
+  }
+}

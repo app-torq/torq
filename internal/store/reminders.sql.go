@@ -17,6 +17,7 @@ SELECT r.vehicle_id,
 FROM reminders r
 JOIN vehicles v ON v.id = r.vehicle_id
 WHERE r.paused_at IS NULL AND v.archived_at IS NULL
+  AND (r.inspection_type_id IS NULL OR v.inspection_tracking = 1)
 GROUP BY r.vehicle_id
 `
 
@@ -55,7 +56,7 @@ INSERT INTO reminders (vehicle_id, service_category_id, title, interval_km, inte
                        hour_meter_id, interval_hours, lead_hours, start_hours_tenths,
                        state_changed_at, created_by, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, vehicle_id, service_category_id, title, interval_km, interval_months, interval_days, lead_km, lead_days, start_date, start_odometer_km, last_done_date, last_done_odometer_km, next_due_km, next_due_date, state, state_trigger, state_changed_at, last_notified_state, paused_at, created_by, created_at, updated_at, last_done_unknown, hour_meter_id, interval_hours, lead_hours, start_hours_tenths, last_done_hours_tenths, next_due_hours_tenths
+RETURNING id, vehicle_id, service_category_id, title, interval_km, interval_months, interval_days, lead_km, lead_days, start_date, start_odometer_km, last_done_date, last_done_odometer_km, next_due_km, next_due_date, state, state_trigger, state_changed_at, last_notified_state, paused_at, created_by, created_at, updated_at, last_done_unknown, hour_meter_id, interval_hours, lead_hours, start_hours_tenths, last_done_hours_tenths, next_due_hours_tenths, inspection_type_id
 `
 
 type CreateReminderParams struct {
@@ -134,6 +135,7 @@ func (q *Queries) CreateReminder(ctx context.Context, arg CreateReminderParams) 
 		&i.StartHoursTenths,
 		&i.LastDoneHoursTenths,
 		&i.NextDueHoursTenths,
+		&i.InspectionTypeID,
 	)
 	return i, err
 }
@@ -147,8 +149,17 @@ func (q *Queries) DeleteReminder(ctx context.Context, id int64) error {
 	return err
 }
 
+const deleteReminderForInspectionType = `-- name: DeleteReminderForInspectionType :exec
+DELETE FROM reminders WHERE inspection_type_id = ?
+`
+
+func (q *Queries) DeleteReminderForInspectionType(ctx context.Context, inspectionTypeID sql.NullInt64) error {
+	_, err := q.db.ExecContext(ctx, deleteReminderForInspectionType, inspectionTypeID)
+	return err
+}
+
 const getReminder = `-- name: GetReminder :one
-SELECT id, vehicle_id, service_category_id, title, interval_km, interval_months, interval_days, lead_km, lead_days, start_date, start_odometer_km, last_done_date, last_done_odometer_km, next_due_km, next_due_date, state, state_trigger, state_changed_at, last_notified_state, paused_at, created_by, created_at, updated_at, last_done_unknown, hour_meter_id, interval_hours, lead_hours, start_hours_tenths, last_done_hours_tenths, next_due_hours_tenths FROM reminders WHERE id = ?
+SELECT id, vehicle_id, service_category_id, title, interval_km, interval_months, interval_days, lead_km, lead_days, start_date, start_odometer_km, last_done_date, last_done_odometer_km, next_due_km, next_due_date, state, state_trigger, state_changed_at, last_notified_state, paused_at, created_by, created_at, updated_at, last_done_unknown, hour_meter_id, interval_hours, lead_hours, start_hours_tenths, last_done_hours_tenths, next_due_hours_tenths, inspection_type_id FROM reminders WHERE id = ?
 `
 
 func (q *Queries) GetReminder(ctx context.Context, id int64) (Reminder, error) {
@@ -185,6 +196,51 @@ func (q *Queries) GetReminder(ctx context.Context, id int64) (Reminder, error) {
 		&i.StartHoursTenths,
 		&i.LastDoneHoursTenths,
 		&i.NextDueHoursTenths,
+		&i.InspectionTypeID,
+	)
+	return i, err
+}
+
+const getReminderForInspectionType = `-- name: GetReminderForInspectionType :one
+SELECT id, vehicle_id, service_category_id, title, interval_km, interval_months, interval_days, lead_km, lead_days, start_date, start_odometer_km, last_done_date, last_done_odometer_km, next_due_km, next_due_date, state, state_trigger, state_changed_at, last_notified_state, paused_at, created_by, created_at, updated_at, last_done_unknown, hour_meter_id, interval_hours, lead_hours, start_hours_tenths, last_done_hours_tenths, next_due_hours_tenths, inspection_type_id FROM reminders WHERE inspection_type_id = ?
+`
+
+// The reminder the inspections service keeps for an inspection type (#186).
+func (q *Queries) GetReminderForInspectionType(ctx context.Context, inspectionTypeID sql.NullInt64) (Reminder, error) {
+	row := q.db.QueryRowContext(ctx, getReminderForInspectionType, inspectionTypeID)
+	var i Reminder
+	err := row.Scan(
+		&i.ID,
+		&i.VehicleID,
+		&i.ServiceCategoryID,
+		&i.Title,
+		&i.IntervalKm,
+		&i.IntervalMonths,
+		&i.IntervalDays,
+		&i.LeadKm,
+		&i.LeadDays,
+		&i.StartDate,
+		&i.StartOdometerKm,
+		&i.LastDoneDate,
+		&i.LastDoneOdometerKm,
+		&i.NextDueKm,
+		&i.NextDueDate,
+		&i.State,
+		&i.StateTrigger,
+		&i.StateChangedAt,
+		&i.LastNotifiedState,
+		&i.PausedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LastDoneUnknown,
+		&i.HourMeterID,
+		&i.IntervalHours,
+		&i.LeadHours,
+		&i.StartHoursTenths,
+		&i.LastDoneHoursTenths,
+		&i.NextDueHoursTenths,
+		&i.InspectionTypeID,
 	)
 	return i, err
 }
@@ -228,13 +284,15 @@ func (q *Queries) LatestServiceForCategory(ctx context.Context, arg LatestServic
 }
 
 const listReminders = `-- name: ListReminders :many
-SELECT r.id, r.vehicle_id, r.service_category_id, r.title, r.interval_km, r.interval_months, r.interval_days, r.lead_km, r.lead_days, r.start_date, r.start_odometer_km, r.last_done_date, r.last_done_odometer_km, r.next_due_km, r.next_due_date, r.state, r.state_trigger, r.state_changed_at, r.last_notified_state, r.paused_at, r.created_by, r.created_at, r.updated_at, r.last_done_unknown, r.hour_meter_id, r.interval_hours, r.lead_hours, r.start_hours_tenths, r.last_done_hours_tenths, r.next_due_hours_tenths FROM reminders r
+SELECT r.id, r.vehicle_id, r.service_category_id, r.title, r.interval_km, r.interval_months, r.interval_days, r.lead_km, r.lead_days, r.start_date, r.start_odometer_km, r.last_done_date, r.last_done_odometer_km, r.next_due_km, r.next_due_date, r.state, r.state_trigger, r.state_changed_at, r.last_notified_state, r.paused_at, r.created_by, r.created_at, r.updated_at, r.last_done_unknown, r.hour_meter_id, r.interval_hours, r.lead_hours, r.start_hours_tenths, r.last_done_hours_tenths, r.next_due_hours_tenths, r.inspection_type_id FROM reminders r
 JOIN vehicles v ON v.id = r.vehicle_id
 WHERE (CAST(?1 AS INTEGER) = 0 OR r.vehicle_id = ?1)
   AND (CAST(?2 AS TEXT) = '' OR r.state = ?2)
   AND (CAST(?3 AS INTEGER) = 1 OR r.paused_at IS NULL)
   AND (CAST(?4 AS INTEGER) = 1 OR v.archived_at IS NULL)
   AND (CAST(?5 AS TEXT) IS NULL OR r.vehicle_id IN (SELECT value FROM json_each(CAST(?5 AS TEXT))))
+  -- Inspection reminders are hidden while the vehicle's inspection tracking is off (#186).
+  AND (r.inspection_type_id IS NULL OR v.inspection_tracking = 1)
 ORDER BY r.id
 `
 
@@ -292,6 +350,7 @@ func (q *Queries) ListReminders(ctx context.Context, arg ListRemindersParams) ([
 			&i.StartHoursTenths,
 			&i.LastDoneHoursTenths,
 			&i.NextDueHoursTenths,
+			&i.InspectionTypeID,
 		); err != nil {
 			return nil, err
 		}
@@ -307,7 +366,7 @@ func (q *Queries) ListReminders(ctx context.Context, arg ListRemindersParams) ([
 }
 
 const listRemindersForVehicle = `-- name: ListRemindersForVehicle :many
-SELECT id, vehicle_id, service_category_id, title, interval_km, interval_months, interval_days, lead_km, lead_days, start_date, start_odometer_km, last_done_date, last_done_odometer_km, next_due_km, next_due_date, state, state_trigger, state_changed_at, last_notified_state, paused_at, created_by, created_at, updated_at, last_done_unknown, hour_meter_id, interval_hours, lead_hours, start_hours_tenths, last_done_hours_tenths, next_due_hours_tenths FROM reminders WHERE vehicle_id = ? ORDER BY id
+SELECT id, vehicle_id, service_category_id, title, interval_km, interval_months, interval_days, lead_km, lead_days, start_date, start_odometer_km, last_done_date, last_done_odometer_km, next_due_km, next_due_date, state, state_trigger, state_changed_at, last_notified_state, paused_at, created_by, created_at, updated_at, last_done_unknown, hour_meter_id, interval_hours, lead_hours, start_hours_tenths, last_done_hours_tenths, next_due_hours_tenths, inspection_type_id FROM reminders WHERE vehicle_id = ? ORDER BY id
 `
 
 func (q *Queries) ListRemindersForVehicle(ctx context.Context, vehicleID int64) ([]Reminder, error) {
@@ -350,6 +409,7 @@ func (q *Queries) ListRemindersForVehicle(ctx context.Context, vehicleID int64) 
 			&i.StartHoursTenths,
 			&i.LastDoneHoursTenths,
 			&i.NextDueHoursTenths,
+			&i.InspectionTypeID,
 		); err != nil {
 			return nil, err
 		}
@@ -453,7 +513,7 @@ func (q *Queries) SetReminderEvaluation(ctx context.Context, arg SetReminderEval
 }
 
 const setReminderPaused = `-- name: SetReminderPaused :one
-UPDATE reminders SET paused_at = ?, updated_at = ? WHERE id = ? RETURNING id, vehicle_id, service_category_id, title, interval_km, interval_months, interval_days, lead_km, lead_days, start_date, start_odometer_km, last_done_date, last_done_odometer_km, next_due_km, next_due_date, state, state_trigger, state_changed_at, last_notified_state, paused_at, created_by, created_at, updated_at, last_done_unknown, hour_meter_id, interval_hours, lead_hours, start_hours_tenths, last_done_hours_tenths, next_due_hours_tenths
+UPDATE reminders SET paused_at = ?, updated_at = ? WHERE id = ? RETURNING id, vehicle_id, service_category_id, title, interval_km, interval_months, interval_days, lead_km, lead_days, start_date, start_odometer_km, last_done_date, last_done_odometer_km, next_due_km, next_due_date, state, state_trigger, state_changed_at, last_notified_state, paused_at, created_by, created_at, updated_at, last_done_unknown, hour_meter_id, interval_hours, lead_hours, start_hours_tenths, last_done_hours_tenths, next_due_hours_tenths, inspection_type_id
 `
 
 type SetReminderPausedParams struct {
@@ -496,6 +556,7 @@ func (q *Queries) SetReminderPaused(ctx context.Context, arg SetReminderPausedPa
 		&i.StartHoursTenths,
 		&i.LastDoneHoursTenths,
 		&i.NextDueHoursTenths,
+		&i.InspectionTypeID,
 	)
 	return i, err
 }
@@ -506,7 +567,7 @@ SET service_category_id = ?, title = ?, interval_km = ?, interval_months = ?, in
     lead_km = ?, lead_days = ?, start_date = ?, start_odometer_km = ?, last_done_unknown = ?,
     hour_meter_id = ?, interval_hours = ?, lead_hours = ?, start_hours_tenths = ?, updated_at = ?
 WHERE id = ?
-RETURNING id, vehicle_id, service_category_id, title, interval_km, interval_months, interval_days, lead_km, lead_days, start_date, start_odometer_km, last_done_date, last_done_odometer_km, next_due_km, next_due_date, state, state_trigger, state_changed_at, last_notified_state, paused_at, created_by, created_at, updated_at, last_done_unknown, hour_meter_id, interval_hours, lead_hours, start_hours_tenths, last_done_hours_tenths, next_due_hours_tenths
+RETURNING id, vehicle_id, service_category_id, title, interval_km, interval_months, interval_days, lead_km, lead_days, start_date, start_odometer_km, last_done_date, last_done_odometer_km, next_due_km, next_due_date, state, state_trigger, state_changed_at, last_notified_state, paused_at, created_by, created_at, updated_at, last_done_unknown, hour_meter_id, interval_hours, lead_hours, start_hours_tenths, last_done_hours_tenths, next_due_hours_tenths, inspection_type_id
 `
 
 type UpdateReminderParams struct {
@@ -579,6 +640,85 @@ func (q *Queries) UpdateReminder(ctx context.Context, arg UpdateReminderParams) 
 		&i.StartHoursTenths,
 		&i.LastDoneHoursTenths,
 		&i.NextDueHoursTenths,
+		&i.InspectionTypeID,
+	)
+	return i, err
+}
+
+const upsertInspectionReminder = `-- name: UpsertInspectionReminder :one
+INSERT INTO reminders (vehicle_id, inspection_type_id, title, interval_months, lead_days, start_date, start_odometer_km,
+                       state_changed_at, created_by, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (inspection_type_id) WHERE inspection_type_id IS NOT NULL DO UPDATE
+SET title = excluded.title, interval_months = excluded.interval_months, lead_days = excluded.lead_days,
+    start_date = excluded.start_date, start_odometer_km = excluded.start_odometer_km, updated_at = excluded.updated_at
+RETURNING id, vehicle_id, service_category_id, title, interval_km, interval_months, interval_days, lead_km, lead_days, start_date, start_odometer_km, last_done_date, last_done_odometer_km, next_due_km, next_due_date, state, state_trigger, state_changed_at, last_notified_state, paused_at, created_by, created_at, updated_at, last_done_unknown, hour_meter_id, interval_hours, lead_hours, start_hours_tenths, last_done_hours_tenths, next_due_hours_tenths, inspection_type_id
+`
+
+type UpsertInspectionReminderParams struct {
+	VehicleID        int64
+	InspectionTypeID sql.NullInt64
+	Title            string
+	IntervalMonths   sql.NullInt64
+	LeadDays         sql.NullInt64
+	StartDate        string
+	StartOdometerKm  int64
+	StateChangedAt   string
+	CreatedBy        sql.NullInt64
+	CreatedAt        string
+	UpdatedAt        string
+}
+
+// Creates or updates the reminder of an inspection type; its due date comes
+// from the type's latest inspection, interval_months only satisfies the
+// reminder's interval check.
+func (q *Queries) UpsertInspectionReminder(ctx context.Context, arg UpsertInspectionReminderParams) (Reminder, error) {
+	row := q.db.QueryRowContext(ctx, upsertInspectionReminder,
+		arg.VehicleID,
+		arg.InspectionTypeID,
+		arg.Title,
+		arg.IntervalMonths,
+		arg.LeadDays,
+		arg.StartDate,
+		arg.StartOdometerKm,
+		arg.StateChangedAt,
+		arg.CreatedBy,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	var i Reminder
+	err := row.Scan(
+		&i.ID,
+		&i.VehicleID,
+		&i.ServiceCategoryID,
+		&i.Title,
+		&i.IntervalKm,
+		&i.IntervalMonths,
+		&i.IntervalDays,
+		&i.LeadKm,
+		&i.LeadDays,
+		&i.StartDate,
+		&i.StartOdometerKm,
+		&i.LastDoneDate,
+		&i.LastDoneOdometerKm,
+		&i.NextDueKm,
+		&i.NextDueDate,
+		&i.State,
+		&i.StateTrigger,
+		&i.StateChangedAt,
+		&i.LastNotifiedState,
+		&i.PausedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LastDoneUnknown,
+		&i.HourMeterID,
+		&i.IntervalHours,
+		&i.LeadHours,
+		&i.StartHoursTenths,
+		&i.LastDoneHoursTenths,
+		&i.NextDueHoursTenths,
+		&i.InspectionTypeID,
 	)
 	return i, err
 }

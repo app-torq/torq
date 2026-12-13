@@ -172,7 +172,7 @@ func (q *Queries) GetDelivery(ctx context.Context, id int64) (WebhookDelivery, e
 }
 
 const getReminderWithVehicle = `-- name: GetReminderWithVehicle :one
-SELECT r.id, r.vehicle_id, r.service_category_id, r.title, r.interval_km, r.interval_months, r.interval_days, r.lead_km, r.lead_days, r.start_date, r.start_odometer_km, r.last_done_date, r.last_done_odometer_km, r.next_due_km, r.next_due_date, r.state, r.state_trigger, r.state_changed_at, r.last_notified_state, r.paused_at, r.created_by, r.created_at, r.updated_at, r.last_done_unknown, r.hour_meter_id, r.interval_hours, r.lead_hours, r.start_hours_tenths, r.last_done_hours_tenths, r.next_due_hours_tenths, v.make, v.model, v.license_plate, v.current_odometer_km, v.odometer_unit, v.has_odometer,
+SELECT r.id, r.vehicle_id, r.service_category_id, r.title, r.interval_km, r.interval_months, r.interval_days, r.lead_km, r.lead_days, r.start_date, r.start_odometer_km, r.last_done_date, r.last_done_odometer_km, r.next_due_km, r.next_due_date, r.state, r.state_trigger, r.state_changed_at, r.last_notified_state, r.paused_at, r.created_by, r.created_at, r.updated_at, r.last_done_unknown, r.hour_meter_id, r.interval_hours, r.lead_hours, r.start_hours_tenths, r.last_done_hours_tenths, r.next_due_hours_tenths, r.inspection_type_id, v.make, v.model, v.license_plate, v.current_odometer_km, v.odometer_unit, v.has_odometer,
        m.name AS hour_meter_name, m.current_hours_tenths
 FROM reminders r
 JOIN vehicles v ON v.id = r.vehicle_id
@@ -211,6 +211,7 @@ type GetReminderWithVehicleRow struct {
 	StartHoursTenths    sql.NullInt64
 	LastDoneHoursTenths sql.NullInt64
 	NextDueHoursTenths  sql.NullInt64
+	InspectionTypeID    sql.NullInt64
 	Make                string
 	Model               string
 	LicensePlate        sql.NullString
@@ -255,6 +256,7 @@ func (q *Queries) GetReminderWithVehicle(ctx context.Context, id int64) (GetRemi
 		&i.StartHoursTenths,
 		&i.LastDoneHoursTenths,
 		&i.NextDueHoursTenths,
+		&i.InspectionTypeID,
 		&i.Make,
 		&i.Model,
 		&i.LicensePlate,
@@ -379,12 +381,13 @@ func (q *Queries) ListDeliveries(ctx context.Context, arg ListDeliveriesParams) 
 }
 
 const listDueReminders = `-- name: ListDueReminders :many
-SELECT r.id, r.vehicle_id, r.service_category_id, r.title, r.interval_km, r.interval_months, r.interval_days, r.lead_km, r.lead_days, r.start_date, r.start_odometer_km, r.last_done_date, r.last_done_odometer_km, r.next_due_km, r.next_due_date, r.state, r.state_trigger, r.state_changed_at, r.last_notified_state, r.paused_at, r.created_by, r.created_at, r.updated_at, r.last_done_unknown, r.hour_meter_id, r.interval_hours, r.lead_hours, r.start_hours_tenths, r.last_done_hours_tenths, r.next_due_hours_tenths, v.make, v.model, v.license_plate, v.current_odometer_km, v.odometer_unit, v.has_odometer,
+SELECT r.id, r.vehicle_id, r.service_category_id, r.title, r.interval_km, r.interval_months, r.interval_days, r.lead_km, r.lead_days, r.start_date, r.start_odometer_km, r.last_done_date, r.last_done_odometer_km, r.next_due_km, r.next_due_date, r.state, r.state_trigger, r.state_changed_at, r.last_notified_state, r.paused_at, r.created_by, r.created_at, r.updated_at, r.last_done_unknown, r.hour_meter_id, r.interval_hours, r.lead_hours, r.start_hours_tenths, r.last_done_hours_tenths, r.next_due_hours_tenths, r.inspection_type_id, v.make, v.model, v.license_plate, v.current_odometer_km, v.odometer_unit, v.has_odometer,
        m.name AS hour_meter_name, m.current_hours_tenths
 FROM reminders r
 JOIN vehicles v ON v.id = r.vehicle_id
 LEFT JOIN hour_meters m ON m.id = r.hour_meter_id
 WHERE r.state IN ('due_soon', 'overdue') AND r.paused_at IS NULL AND v.archived_at IS NULL
+  AND (r.inspection_type_id IS NULL OR v.inspection_tracking = 1)
 ORDER BY CASE r.state WHEN 'overdue' THEN 0 ELSE 1 END, r.id
 `
 
@@ -419,6 +422,7 @@ type ListDueRemindersRow struct {
 	StartHoursTenths    sql.NullInt64
 	LastDoneHoursTenths sql.NullInt64
 	NextDueHoursTenths  sql.NullInt64
+	InspectionTypeID    sql.NullInt64
 	Make                string
 	Model               string
 	LicensePlate        sql.NullString
@@ -469,6 +473,7 @@ func (q *Queries) ListDueReminders(ctx context.Context) ([]ListDueRemindersRow, 
 			&i.StartHoursTenths,
 			&i.LastDoneHoursTenths,
 			&i.NextDueHoursTenths,
+			&i.InspectionTypeID,
 			&i.Make,
 			&i.Model,
 			&i.LicensePlate,

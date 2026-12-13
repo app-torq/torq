@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { ClipboardCheck } from 'lucide-react'
 import { useFormat } from '../../lib/useFormat'
 import { vehicleName, type Reminder, type ServiceCategory, type Vehicle } from '../../lib/types'
 import { Badge } from '../../components/ui'
@@ -11,6 +12,22 @@ import { dueText, remainingText, stateTone } from './dueText'
 export function reminderName(r: Reminder, cat: ServiceCategory | undefined, t: Parameters<typeof categoryLabel>[1]): string {
   if (r.title) return r.title
   return categoryLabel(cat, t)
+}
+
+/** Whether the reminder is kept by an inspection type (#186): it can't be edited, deleted or marked done. */
+export function isInspectionReminder(r: Pick<Reminder, 'inspection_type_id'>): boolean {
+  return r.inspection_type_id !== undefined && r.inspection_type_id !== null
+}
+
+/** Opens the vehicle's Inspections tab, where recording an inspection completes the reminder. */
+export function RecordInspectionLink({ reminder: r }: { reminder: Reminder }) {
+  const { t } = useTranslation('reminders')
+  return (
+    <Link to={`/vehicles/${String(r.vehicle_id)}/inspections`} className="focus-ring inline-flex h-8 items-center gap-2 rounded-md border border-zinc-700 bg-zinc-900 px-2.5 text-sm hover:bg-zinc-800">
+      <ClipboardCheck size={15} />
+      {t('actions.recordInspection')}
+    </Link>
+  )
 }
 
 export function ReminderSummary({ reminder: r, category, vehicle, actions }: { reminder: Reminder; category?: ServiceCategory | undefined; vehicle?: Vehicle | undefined; actions?: ReactNode }) {
