@@ -39,7 +39,8 @@ test('V48: reference library upload, page search, captions, bookmarks and garage
   await hit.click()
   await expect(page).toHaveURL(/\/library\/\d+\?page=1&q=caliper$/)
   await expect(page.getByRole('heading', { name: 'W203 workshop manual V48' })).toBeVisible()
-  await expect(page.locator('canvas')).toBeVisible()
+  // #root: the text layer's pdf.js adds a hidden measuring canvas to <body>.
+  await expect(page.locator('#root canvas')).toBeVisible()
   await expect(page.getByLabel('Page number')).toHaveValue('1')
   // The match is highlighted on the page's text layer (#191); clearing removes q.
   await expect(page.locator('.textLayer mark').first()).toHaveText(/caliper/i)
