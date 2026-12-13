@@ -5,7 +5,7 @@ import { Bookmark, ChevronLeft, ChevronRight, Download, FileX, ListOrdered, Mess
 import { useSession } from '../../app/session'
 import { BackLink } from '../../components/BackLink'
 import { Button, IconButton } from '../../components/Button'
-import { inputBaseClass } from '../../components/Field'
+import { inputClass } from '../../components/Field'
 import { ErrorBanner, Loading, Notice } from '../../components/ui'
 import { libraryFileUrl } from '../../lib/api'
 import { useErrorText } from '../../lib/errors'
@@ -183,14 +183,17 @@ export function DocumentViewer() {
           <ChevronLeft size={18} />
         </IconButton>
         <form onSubmit={(e) => { e.preventDefault(); commitPage() }} className="flex shrink-0 items-center gap-2 text-sm text-zinc-400">
-          <input
-            aria-label={t('viewer.pageNumber')}
-            inputMode="numeric"
-            className={`${inputBaseClass} h-10 w-20 text-center`}
-            value={typed ?? String(page)}
-            onChange={(e) => { setTyped(e.target.value) }}
-            onBlur={commitPage}
-          />
+          {/* inputClass is w-full, so the wrapper sets the width. */}
+          <div className="w-20">
+            <input
+              aria-label={t('viewer.pageNumber')}
+              inputMode="numeric"
+              className={`${inputClass} text-center`}
+              value={typed ?? String(page)}
+              onChange={(e) => { setTyped(e.target.value) }}
+              onBlur={commitPage}
+            />
+          </div>
           {total > 0 && <span className="whitespace-nowrap">{t('viewer.of', { total })}</span>}
         </form>
         <IconButton aria-label={t('viewer.next')} disabled={total === 0 || page >= total} onClick={() => { goTo(page + 1) }}>
