@@ -32,6 +32,27 @@ export interface PdfHandle {
   doc: PDFDocumentProxy
 }
 
+export interface PdfOutlineEntry {
+  title: string
+  dest: string | unknown[] | null
+  items: PdfOutlineEntry[]
+}
+
+export async function outlinePage(handle: PdfHandle, dest: NonNullable<PdfOutlineEntry['dest']>): Promise<number | null> {
+  const destination = typeof dest === 'string' ? await handle.doc.getDestination(dest) : dest
+  const target: unknown = destination?.[0]
+  let index: number
+  if (typeof target === 'number') {
+    index = target
+  } else if (target && typeof target === 'object' && 'num' in target && 'gen' in target &&
+    typeof target.num === 'number' && typeof target.gen === 'number') {
+    index = await handle.doc.getPageIndex({ num: target.num, gen: target.gen })
+  } else {
+    return null
+  }
+  return Number.isInteger(index) && index >= 0 && index < handle.numPages ? index + 1 : null
+}
+
 /** A running load or render that can be called off. */
 export interface PdfJob<T> {
   promise: Promise<T>
@@ -63,10 +84,10 @@ export function openPdf(url: string): PdfJob<PdfHandle> {
 const running = new WeakMap<HTMLCanvasElement, Promise<unknown>>()
 
 /**
- * Renders a page to canvas at cssWidth CSS pixels wide (fit width), sharp on
+ * Renders a page to canvas at cssWidth CSS pixels wide, sharp on
  * high-density screens. Resolves when done, or when cancelled.
  */
-export function renderPage(handle: PdfHandle, pageNumber: number, canvas: HTMLCanvasElement, cssWidth: number): PdfJob<void> {
+export function renderPage(handle: PdfHandle, pageNumber: number, canvas: HTMLCanvasElement, cssWidth: number, onAspect: (aspect: number) => void): PdfJob<void> {
   let task: RenderTask | null = null
   let cancelled = false
   // A function, so the checks after each await see a cancel that happened meanwhile.
@@ -76,14 +97,17 @@ export function renderPage(handle: PdfHandle, pageNumber: number, canvas: HTMLCa
     if (isCancelled()) return
     const page = await handle.doc.getPage(pageNumber)
     if (isCancelled()) return
-    const scale = cssWidth / page.getViewport({ scale: 1 }).width
-    const ratio = window.devicePixelRatio || 1
-    const viewport = page.getViewport({ scale: scale * ratio })
-    canvas.width = Math.floor(viewport.width)
-    canvas.height = Math.floor(viewport.height)
-    canvas.style.width = `${String(Math.floor(viewport.width / ratio))}px`
-    canvas.style.height = `${String(Math.floor(viewport.height / ratio))}px`
-    task = page.render({ canvas, viewport })
+    const natural = page.getViewport({ scale: 1 })
+    onAspect(natural.height / natural.width)
+    const scale = cssWidth / natural.width
+    const viewport = page.getViewport({ scale })
+    // Keep zoomed scans within browser canvas limits, including on high-DPI screens.
+    const ratio = Math.min(window.devicePixelRatio || 1, 4096 / viewport.width, 4096 / viewport.height)
+    canvas.width = Math.max(1, Math.floor(viewport.width * ratio))
+    canvas.height = Math.max(1, Math.floor(viewport.height * ratio))
+    canvas.style.width = `${String(Math.floor(viewport.width))}px`
+    canvas.style.height = `${String(Math.floor(viewport.height))}px`
+    task = page.render({ canvas, viewport, transform: [ratio, 0, 0, ratio, 0, 0] })
     try {
       await task.promise
     } catch (err) {

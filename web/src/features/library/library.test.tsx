@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router'
@@ -9,7 +9,7 @@ import { DocumentViewer } from './DocumentViewer'
 import { openPdf, renderPage } from './pdf'
 
 vi.mock('./pdf', () => ({
-  openPdf: vi.fn(() => ({ promise: Promise.resolve({ numPages: 3, doc: {} }), cancel: vi.fn() })),
+  openPdf: vi.fn(() => ({ promise: Promise.resolve({ numPages: 3, doc: { getOutline: () => Promise.resolve(null) } }), cancel: vi.fn() })),
   renderPage: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
   renderTextLayer: vi.fn(() => ({ promise: Promise.resolve({ runs: [], spans: [] }), cancel: vi.fn() })),
 }))
@@ -260,6 +260,11 @@ describe('LibraryPage', () => {
 })
 
 describe('DocumentViewer', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
+  })
+  afterEach(() => { vi.unstubAllGlobals() })
+
   const pages: LibraryPage[] = [
     { page: 1, has_text: true, text_source: 'pdf', caption: '' },
     { page: 2, has_text: false, text_source: 'none', caption: '' },
@@ -297,10 +302,8 @@ describe('DocumentViewer', () => {
     await userEvent.keyboard('{ArrowLeft}')
     expect(screen.getByTestId('location')).toHaveTextContent('/library/7?page=2')
 
-    const list = screen.getByRole('navigation', { name: 'Pages' })
-    await userEvent.click(within(list).getByRole('button', { name: /Page 1/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Previous page' }))
     expect(screen.getByTestId('location')).toHaveTextContent('/library/7?page=1')
-    expect(within(list).getByRole('button', { name: /Page 1/ })).toHaveAttribute('aria-current', 'page')
 
     const input = screen.getByRole('textbox', { name: 'Page number' })
     await userEvent.clear(input)
@@ -339,10 +342,8 @@ describe('DocumentViewer', () => {
     expect(screen.queryByText("The PDF couldn't be shown.")).toBeNull()
   })
 
-  it('marks pages without text and explains that OCR is not available', async () => {
+  it('explains that OCR is unavailable on a page without text', async () => {
     renderViewer('/library/7?page=2')
-    const list = await screen.findByRole('navigation', { name: 'Pages' })
-    expect(await within(list).findByLabelText('No text')).toBeInTheDocument()
     expect(await screen.findByText(/This page has no text/)).toHaveTextContent(/OCRmyPDF/)
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }))
     expect(screen.queryByText(/This page has no text/)).toBeNull()
@@ -380,7 +381,7 @@ describe('DocumentViewer', () => {
     interface Call { method: string; path: string; body: unknown }
 
     /** A small in-memory server for the document's pages and bookmarks that records every write. */
-    function renderNotes(entry: string, opts: { canEdit?: boolean; session?: typeof testSession } = {}) {
+    async function renderNotes(entry: string, opts: { canEdit?: boolean; session?: typeof testSession } = {}) {
       const state = {
         pages: pages.map((p) => (p.page === 3 ? { ...p, caption: 'fuse box' } : p)),
         bookmarks: [{ id: 50, page: 3, label: 'Fuses', created_at: '2026-12-01T10:00:00Z' }],
@@ -426,11 +427,12 @@ describe('DocumentViewer', () => {
         </MemoryRouter>,
         opts.session ?? testSession,
       )
+      await userEvent.click(await screen.findByText('Caption and bookmarks'))
       return calls
     }
 
     it('saves and clears the caption of the current page', async () => {
-      const calls = renderNotes('/library/7?page=1')
+      const calls = await renderNotes('/library/7?page=1')
       const box = await screen.findByRole('textbox', { name: 'Caption' })
       expect(screen.getByText('0 / 500')).toBeInTheDocument()
       await userEvent.type(box, '  rear light wiring ')
@@ -438,23 +440,15 @@ describe('DocumentViewer', () => {
       await waitFor(() => {
         expect(calls).toContainEqual({ method: 'PUT', path: '/library/documents/7/pages/1/caption', body: { caption: 'rear light wiring' } })
       })
-      const list = screen.getByRole('navigation', { name: 'Pages' })
-      await waitFor(() => {
-        expect(within(within(list).getByRole('button', { name: /Page 1/ })).getByLabelText('Has a caption')).toBeInTheDocument()
-      })
-
-      await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Clear' }))
       await waitFor(() => {
         expect(calls).toContainEqual({ method: 'PUT', path: '/library/documents/7/pages/1/caption', body: { caption: '' } })
       })
     })
 
     it('bookmarks the current page with a label, lists it and deletes bookmarks', async () => {
-      const calls = renderNotes('/library/7?page=2')
-      const list = await screen.findByRole('navigation', { name: 'Pages' })
-      expect(await within(within(list).getByRole('button', { name: /Page 3/ })).findByLabelText('Bookmarked')).toBeInTheDocument()
-      expect(within(within(list).getByRole('button', { name: /Page 3/ })).getByLabelText('Has a caption')).toBeInTheDocument()
-      expect(screen.getAllByTestId('library-bookmark')).toHaveLength(1)
+      const calls = await renderNotes('/library/7?page=2')
+      expect(await screen.findByTestId('library-bookmark')).toHaveTextContent(/Page 3\s*Fuses/)
 
       await userEvent.click(screen.getByRole('button', { name: 'Bookmark this page' }))
       await userEvent.type(screen.getByRole('textbox', { name: 'Bookmark label' }), 'Rear lights')
@@ -466,6 +460,7 @@ describe('DocumentViewer', () => {
       expect(screen.getByRole('button', { name: 'Remove bookmark' })).toBeInTheDocument()
 
       // The bookmark list jumps to its page.
+      screen.getByRole('region', { name: 'PDF reading area' }).scrollIntoView = vi.fn()
       await userEvent.click(screen.getByRole('button', { name: /Page 3\s*Fuses/ }))
       expect(screen.getByTestId('location')).toHaveTextContent('/library/7?page=3')
 
@@ -475,7 +470,7 @@ describe('DocumentViewer', () => {
     })
 
     it('shows captions and bookmarks read-only without can_edit', async () => {
-      renderNotes('/library/7?page=3', { canEdit: false })
+      await renderNotes('/library/7?page=3', { canEdit: false })
       expect(await screen.findByText('fuse box')).toBeInTheDocument()
       expect(await screen.findByTestId('library-bookmark')).toBeInTheDocument()
       expect(screen.queryByRole('textbox', { name: 'Caption' })).toBeNull()
@@ -485,7 +480,7 @@ describe('DocumentViewer', () => {
     })
 
     it('hides write controls in the demo', async () => {
-      renderNotes('/library/7?page=1', { session: { ...testSession, instance: { ...testSession.instance, demo_mode: true } } })
+      await renderNotes('/library/7?page=1', { session: { ...testSession, instance: { ...testSession.instance, demo_mode: true } } })
       expect(await screen.findByTestId('library-bookmark')).toBeInTheDocument()
       expect(screen.queryByRole('textbox', { name: 'Caption' })).toBeNull()
       expect(screen.queryByRole('button', { name: 'Bookmark this page' })).toBeNull()

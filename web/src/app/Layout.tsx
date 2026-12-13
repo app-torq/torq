@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { matchPath, NavLink, Outlet, useLocation } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { LogOut, Menu, Plus, Search, X } from 'lucide-react'
@@ -30,6 +30,7 @@ export function Layout() {
   const { allowed } = useAllowedQuickActions()
   const canCreate = quickActions.some((a) => a.creates === true && allowed(a))
   const location = useLocation()
+  const isLibraryReader = matchPath('/library/:id', location.pathname) !== null
   // Leaving a page leaves its input behind, so a pending update can load now.
   useEffect(() => {
     markClean()
@@ -145,7 +146,7 @@ export function Layout() {
           </div>
         )}
 
-        <main key={location.pathname.split('/')[1]} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-8">
+        <main key={location.pathname.split('/')[1]} className={`mx-auto w-full flex-1 ${isLibraryReader ? 'px-2 py-3 md:px-4' : 'max-w-6xl px-4 py-6 md:px-8 md:py-8'}`}>
           <Outlet />
         </main>
         <footer className="px-4 pb-6 empty:hidden md:px-8">

@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Bookmark, BookmarkMinus, BookmarkPlus, Pencil, Trash2 } from 'lucide-react'
+import { Bookmark, BookmarkMinus, BookmarkPlus, ChevronRight, Pencil, Trash2 } from 'lucide-react'
 import { Button, IconButton } from '../../components/Button'
 import { inputClass } from '../../components/Field'
 import { ErrorBanner } from '../../components/ui'
@@ -24,31 +24,39 @@ interface PagePanelProps {
   onJump: (page: number) => void
 }
 
-/** The current page's caption and the document's bookmarks, next to (or below) the page. */
+/** The current page's caption and the document's bookmarks. */
 export function PagePanel({ doc, page, pageInfo, bookmarks, bookmarksError, canWrite, onJump }: PagePanelProps) {
   const { t } = useTranslation('library')
   return (
-    <aside aria-label={t('panel.label')} className="space-y-4 lg:w-72 lg:shrink-0">
-      <CaptionSection
-        key={`${String(page)}:${pageInfo?.caption ?? ''}`}
-        documentId={doc.id}
-        page={page}
-        pageInfo={pageInfo}
-        canWrite={canWrite}
-      />
-      <BookmarkSection
-        documentId={doc.id}
-        page={page}
-        bookmarks={bookmarks}
-        error={bookmarksError}
-        canWrite={canWrite}
-        onJump={onJump}
-      />
+    <aside aria-label={t('panel.label')}>
+      <details className="group rounded-lg border border-zinc-800 bg-zinc-900">
+        <summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800 [&::-webkit-details-marker]:hidden">
+          {t('panel.label')}
+          <ChevronRight size={16} aria-hidden className="shrink-0 text-zinc-400 group-open:rotate-90" />
+        </summary>
+        <div className="grid divide-y divide-zinc-800 border-t border-zinc-800 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <CaptionSection
+            key={`${String(page)}:${pageInfo?.caption ?? ''}`}
+            documentId={doc.id}
+            page={page}
+            pageInfo={pageInfo}
+            canWrite={canWrite}
+          />
+          <BookmarkSection
+            documentId={doc.id}
+            page={page}
+            bookmarks={bookmarks}
+            error={bookmarksError}
+            canWrite={canWrite}
+            onJump={onJump}
+          />
+        </div>
+      </details>
     </aside>
   )
 }
 
-const sectionClass = 'space-y-2 rounded-lg border border-zinc-800 bg-zinc-900 p-3'
+const sectionClass = 'min-w-0 space-y-2 p-3'
 
 function CaptionSection({ documentId, page, pageInfo, canWrite }: { documentId: number; page: number; pageInfo: LibraryPage | undefined; canWrite: boolean }) {
   const { t } = useTranslation(['library', 'common'])
@@ -56,10 +64,17 @@ function CaptionSection({ documentId, page, pageInfo, canWrite }: { documentId: 
   const saved = pageInfo?.caption ?? ''
   const [draft, setDraft] = useState(saved)
   const save = useSaveCaption(documentId)
+  const hintId = useId()
+  const countId = useId()
 
   return (
     <section className={sectionClass}>
-      <h2 className="text-sm font-semibold text-zinc-100">{t('caption.title', { page })}</h2>
+      <div className="text-sm">
+        <h2 className="inline font-semibold text-zinc-100">{t('caption.title', { page })}</h2>
+        {canWrite && pageInfo && (
+          <span id={hintId} className="text-xs text-zinc-400"> ({t('caption.hint')})</span>
+        )}
+      </div>
       {!canWrite && <p className="whitespace-pre-line text-sm text-zinc-300 [overflow-wrap:anywhere]">{saved || <span className="text-zinc-400">{t('caption.none')}</span>}</p>}
       {canWrite && !pageInfo && <p className="text-sm text-zinc-400">{t('caption.notIndexed')}</p>}
       {canWrite && pageInfo && (
@@ -70,29 +85,31 @@ function CaptionSection({ documentId, page, pageInfo, canWrite }: { documentId: 
             save.mutate({ page, caption: draft.trim() })
           }}
         >
-          <textarea
-            aria-label={t('caption.label', { page })}
-            rows={3}
-            maxLength={maxCaption}
-            value={draft}
-            placeholder={t('caption.placeholder')}
-            onChange={(e) => { setDraft(e.target.value) }}
-            className={`${inputClass} resize-y`}
-          />
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs tabular-nums text-zinc-400">{t('caption.count', { count: draft.length, max: maxCaption })}</span>
-            <div className="flex gap-2">
-              {saved !== '' && (
-                <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => { save.mutate({ page, caption: '' }) }}>
-                  {t('common:actions.clear')}
-                </Button>
-              )}
-              <Button size="sm" type="submit" variant="primary" disabled={save.isPending || draft.trim() === saved}>
-                {t('common:actions.save')}
-              </Button>
+          <div className="rounded-md border border-zinc-700 bg-zinc-950 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-sky-400">
+            <textarea
+              aria-label={t('caption.label', { page })}
+              aria-describedby={`${hintId} ${countId}`}
+              rows={1}
+              maxLength={maxCaption}
+              value={draft}
+              placeholder={t('caption.placeholder')}
+              onChange={(e) => { setDraft(e.target.value) }}
+              className="block min-h-8 w-full resize-y bg-transparent px-3 py-1.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-400"
+            />
+            <div id={countId} className="px-3 pb-1 text-right text-xs tabular-nums text-zinc-400">
+              {t('caption.count', { count: draft.length, max: maxCaption })}
             </div>
           </div>
-          <p className="text-xs text-zinc-400">{t('caption.hint')}</p>
+          <div className="flex gap-2">
+            {saved !== '' && (
+              <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => { save.mutate({ page, caption: '' }) }}>
+                {t('common:actions.clear')}
+              </Button>
+            )}
+            <Button size="sm" type="submit" variant="primary" disabled={save.isPending || draft.trim() === saved}>
+              {t('common:actions.save')}
+            </Button>
+          </div>
         </form>
       )}
       {save.isError && <ErrorBanner message={errorText(save.error)} />}
@@ -166,7 +183,7 @@ function BookmarkSection({ documentId, page, bookmarks, error, canWrite, onJump 
 
       {bookmarks.length === 0 && !error && <p className="text-sm text-zinc-400">{t('bookmarks.empty')}</p>}
       {bookmarks.length > 0 && (
-        <ul className="divide-y divide-zinc-800" aria-label={t('bookmarks.title')}>
+        <ul className="max-h-32 divide-y divide-zinc-800 overflow-y-auto" aria-label={t('bookmarks.title')}>
           {bookmarks.map((b) => (
             <li key={b.id} className="flex items-center gap-1 py-1" data-testid="library-bookmark">
               {editing?.id === b.id ? (
