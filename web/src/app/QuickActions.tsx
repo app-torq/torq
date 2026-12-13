@@ -158,7 +158,7 @@ function Palette({ onClose, mode }: { onClose: () => void; mode: QuickActionsMod
             key,
             hit,
             run: () => {
-              void navigate(searchHitPath(hit))
+              void navigate(searchHitPath(hit, debouncedQuery))
               onClose()
             },
           })
@@ -175,7 +175,7 @@ function Palette({ onClose, mode }: { onClose: () => void; mode: QuickActionsMod
       })
     }
     return list
-  }, [actionItems, showSearch, groupedHits, navigate, onClose, t, trimmedQuery])
+  }, [actionItems, showSearch, groupedHits, navigate, onClose, t, trimmedQuery, debouncedQuery])
 
   const clampedActive = flatItems.length === 0 ? 0 : Math.min(active, flatItems.length - 1)
   const indexByKey = new Map(flatItems.map((it, idx) => [it.key, idx]))

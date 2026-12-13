@@ -3,6 +3,7 @@
 // document is opened.
 
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
+import type { TextRun } from './textMatches'
 
 type PdfJs = typeof import('pdfjs-dist')
 
@@ -95,6 +96,55 @@ export function renderPage(handle: PdfHandle, pageNumber: number, canvas: HTMLCa
     cancel: () => {
       cancelled = true
       task?.cancel()
+    },
+  }
+}
+
+/** A page's text layer: its runs of text and the span of each run (#191). */
+export interface TextLayerResult {
+  runs: TextRun[]
+  spans: (HTMLElement | undefined)[]
+}
+
+/**
+ * Renders the page's selectable text layer into container (a .textLayer
+ * element over the canvas), at the same cssWidth as renderPage. Resolves with
+ * null when cancelled.
+ */
+export function renderTextLayer(handle: PdfHandle, pageNumber: number, container: HTMLElement, cssWidth: number): PdfJob<TextLayerResult | null> {
+  let layer: { cancel: () => void } | null = null
+  let cancelled = false
+  const isCancelled = () => cancelled
+  const promise = loadPdfJs().then(async (lib) => {
+    if (isCancelled()) return null
+    const page = await handle.doc.getPage(pageNumber)
+    if (isCancelled()) return null
+    const content = await page.getTextContent()
+    if (isCancelled()) return null
+    // CSS pixels, without the devicePixelRatio: the layer lies over the canvas's CSS box.
+    const viewport = page.getViewport({ scale: cssWidth / page.getViewport({ scale: 1 }).width })
+    container.replaceChildren()
+    container.style.setProperty('--total-scale-factor', String(viewport.scale))
+    const textLayer = new lib.TextLayer({ textContentSource: content, container, viewport })
+    layer = textLayer
+    try {
+      await textLayer.render()
+    } catch (err) {
+      if (isCancelled()) return null
+      throw err
+    }
+    if (isCancelled()) return null
+    const runs: TextRun[] = []
+    for (const item of content.items) {
+      if ('str' in item) runs.push({ str: item.str, eol: item.hasEOL })
+    }
+    return { runs, spans: textLayer.textDivs }
+  })
+  return {
+    promise,
+    cancel: () => {
+      cancelled = true
+      layer?.cancel()
     },
   }
 }

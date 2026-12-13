@@ -15,7 +15,7 @@ import { queryKeys } from '../../lib/queryKeys'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
 import { useFormat } from '../../lib/useFormat'
 import { vehicleName, type LibraryDocument, type LibrarySearchHit, type Vehicle } from '../../lib/types'
-import { HighlightExcerpt } from '../search/highlight'
+import { HighlightExcerpt, libraryHitPath } from '../search/highlight'
 import { useVehicles } from '../vehicles/hooks'
 import { EditDocumentDialog, UploadDialog, useLibraryTargets } from './DocumentDialogs'
 import { useLibraryDocuments, useLibrarySearch, useReindex } from './hooks'
@@ -278,7 +278,7 @@ function SearchResults({ hits, query, truncated, pending, error, onRetry, vehicl
           return (
             <li key={`${String(h.document_id)}-${String(h.page)}`}>
               <Link
-                to={`/library/${String(h.document_id)}?page=${String(h.page)}`}
+                to={libraryHitPath(h.document_id, h.page, query)}
                 className="focus-ring block space-y-1 px-4 py-3 hover:bg-zinc-800/60"
                 data-testid="library-hit"
               >

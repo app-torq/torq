@@ -11,6 +11,7 @@ import { openPdf, renderPage } from './pdf'
 vi.mock('./pdf', () => ({
   openPdf: vi.fn(() => ({ promise: Promise.resolve({ numPages: 3, doc: {} }), cancel: vi.fn() })),
   renderPage: vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() })),
+  renderTextLayer: vi.fn(() => ({ promise: Promise.resolve({ runs: [], spans: [] }), cancel: vi.fn() })),
 }))
 
 function vehicle(id: number, model: string, permissions: Permission[]): Vehicle {
@@ -103,7 +104,7 @@ describe('LibraryPage', () => {
     renderWithApp(<MemoryRouter initialEntries={['/library?vehicle=4']}><LibraryListPage /></MemoryRouter>)
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search the library' }), 'caliper')
     const hit = await screen.findByTestId('library-hit')
-    expect(hit).toHaveAttribute('href', '/library/1?page=412')
+    expect(hit).toHaveAttribute('href', '/library/1?page=412&q=caliper')
     expect(within(hit).getByText('Page 412')).toBeInTheDocument()
     expect(within(hit).getByText('Caption')).toBeInTheDocument()
     expect(within(hit).getByText('caliper').tagName).toBe('MARK')
@@ -262,6 +263,24 @@ describe('DocumentViewer', () => {
   it('points to reindexing when OCR is available', async () => {
     renderViewer('/library/7?page=2', { ...testSession, instance: { ...testSession.instance, ocr: true } })
     expect(await screen.findByText(/This page has no text/)).toHaveTextContent(/Index again/)
+  })
+
+  it('shows the highlighted term while flipping pages and clears it', async () => {
+    renderViewer('/library/7?page=1&q=blinker')
+    const control = await screen.findByTestId('library-highlight')
+    expect(control).toHaveTextContent('Highlighting: blinker')
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/library/7?page=2&q=blinker')
+    expect(screen.getByTestId('library-highlight')).toBeInTheDocument()
+    await userEvent.click(within(control).getByRole('button', { name: 'Clear highlighting' }))
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/library\/7\?page=2$/)
+    expect(screen.queryByTestId('library-highlight')).toBeNull()
+  })
+
+  it('shows no highlighting control without a query', async () => {
+    renderViewer('/library/7?page=1')
+    expect(await screen.findByText('of 3')).toBeInTheDocument()
+    expect(screen.queryByTestId('library-highlight')).toBeNull()
   })
 
   it('clamps a page beyond the end', async () => {

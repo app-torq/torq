@@ -23,6 +23,15 @@ describe('searchHitPath', () => {
     expect(searchHitPath(makeHit('accessory', 88, 7))).toBe('/vehicles/7/accessories/88')
     expect(searchHitPath(makeHit('spec', 7, 7))).toBe('/vehicles/7/specs')
   })
+
+  it('opens library hits on their page with the query to highlight', () => {
+    const hit: SearchHit = { ...makeHit('library', 3), page: 12 }
+    expect(searchHitPath(hit)).toBe('/library/3?page=12')
+    expect(searchHitPath(hit, '  ')).toBe('/library/3?page=12')
+    expect(searchHitPath(hit, ' "brake pads" ')).toBe('/library/3?page=12&q=%22brake+pads%22')
+    expect(searchHitPath(makeHit('library', 3), 'blinker')).toBe('/library/3?q=blinker')
+    expect(searchHitPath(makeHit('service', 42), 'blinker')).toBe('/service/42')
+  })
 })
 
 describe('highlightRanges', () => {

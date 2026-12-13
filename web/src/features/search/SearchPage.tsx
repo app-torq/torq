@@ -276,7 +276,7 @@ export function SearchPage() {
             {items.map((hit, idx) => (
               <li key={`${hit.kind}:${hit.id}:${hit.matched_field}:${idx}`}>
                 <Link
-                  to={searchHitPath(hit)}
+                  to={searchHitPath(hit, effectiveQ)}
                   className="focus-ring block rounded-lg border border-zinc-800 bg-zinc-900 p-4 transition-colors hover:border-zinc-700"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">

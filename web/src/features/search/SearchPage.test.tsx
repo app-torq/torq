@@ -276,14 +276,14 @@ describe('SearchPage', () => {
     renderSearch('/search?q=trailer')
 
     const general = await screen.findByRole('link', { name: /Wiring diagrams/ })
-    expect(general).toHaveAttribute('href', '/library/3?page=88')
+    expect(general).toHaveAttribute('href', '/library/3?page=88&q=trailer')
     expect(within(general).getByText('Library')).toBeInTheDocument()
     expect(within(general).getByText('Page 88')).toBeInTheDocument()
     expect(within(general).getByText('Caption')).toBeInTheDocument()
     expect(within(general).getByText('All vehicles')).toBeInTheDocument()
 
     const manual = screen.getByRole('link', { name: /Golf workshop manual/ })
-    expect(manual).toHaveAttribute('href', '/library/4?page=412')
+    expect(manual).toHaveAttribute('href', '/library/4?page=412&q=trailer')
     expect(within(manual).getByText('Page 412')).toBeInTheDocument()
     expect(within(manual).queryByText('Caption')).toBeNull()
     expect(within(manual).getByText('VW Golf')).toBeInTheDocument()

@@ -82,7 +82,10 @@
     "noText": "Kein Text",
     "noTextHint": "Diese Seite hat keinen Text, daher findet die Suche sie nicht.",
     "bookmarked": "Mit Lesezeichen",
-    "hasCaption": "Hat eine Beschriftung"
+    "hasCaption": "Hat eine Beschriftung",
+    "highlighting": "Hervorgehoben: {{term}}",
+    "clearHighlight": "Hervorhebung entfernen",
+    "noMatchesOnPage": "Keine Treffer auf dieser Seite"
   },
   "panel": {
     "label": "Beschriftung und Lesezeichen"

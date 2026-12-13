@@ -82,7 +82,10 @@
     "noText": "No text",
     "noTextHint": "This page has no text, so the search can't find it.",
     "bookmarked": "Bookmarked",
-    "hasCaption": "Has a caption"
+    "hasCaption": "Has a caption",
+    "highlighting": "Highlighting: {{term}}",
+    "clearHighlight": "Clear highlighting",
+    "noMatchesOnPage": "No matches on this page"
   },
   "panel": {
     "label": "Caption and bookmarks"

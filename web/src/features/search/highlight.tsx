@@ -6,11 +6,12 @@ export interface HighlightRange {
   end: number
 }
 
-/** Returns the app route for a search hit; library hits open the viewer on their page. */
-export function searchHitPath(hit: SearchHit): string {
-  if (hit.kind === 'library') {
-    return `/library/${String(hit.id)}${hit.page !== undefined ? `?page=${String(hit.page)}` : ''}`
-  }
+/**
+ * Returns the app route for a search hit; library hits open the viewer on
+ * their page, with query to highlight its matches there (#191).
+ */
+export function searchHitPath(hit: SearchHit, query?: string): string {
+  if (hit.kind === 'library') return libraryHitPath(hit.id, hit.page, query)
   if (hit.kind === 'service') return `/service/${String(hit.id)}`
   if (hit.kind === 'project') return `/repairs/${String(hit.id)}`
   // The remaining kinds always name their vehicle.
@@ -23,6 +24,16 @@ export function searchHitPath(hit: SearchHit): string {
     case 'spec':
       return `/vehicles/${String(hit.vehicle.id)}/specs`
   }
+}
+
+/** Returns the viewer route for a library search hit: /library/:id?page=N&q=query. */
+export function libraryHitPath(documentId: number, page?: number, query?: string): string {
+  const params = new URLSearchParams()
+  if (page !== undefined) params.set('page', String(page))
+  const q = query?.trim()
+  if (q) params.set('q', q)
+  const search = params.toString()
+  return `/library/${String(documentId)}${search ? `?${search}` : ''}`
 }
 
 function normalizePart(s: string): string {

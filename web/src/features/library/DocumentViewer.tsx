@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { Bookmark, ChevronLeft, ChevronRight, Download, FileX, ListOrdered, MessageSquareText, RefreshCw } from 'lucide-react'
+import { Bookmark, ChevronLeft, ChevronRight, Download, FileX, ListOrdered, MessageSquareText, RefreshCw, X } from 'lucide-react'
 import { useSession } from '../../app/session'
 import { BackLink } from '../../components/BackLink'
 import { Button, IconButton } from '../../components/Button'
@@ -13,8 +13,9 @@ import { vehicleName, type LibraryPage } from '../../lib/types'
 import { useVehicles } from '../vehicles/hooks'
 import { useLibraryBookmarks, useLibraryDocument, useLibraryPages, useReindex } from './hooks'
 import { PagePanel } from './PagePanel'
-import { openPdf, renderPage, type PdfHandle } from './pdf'
+import { openPdf, renderPage, renderTextLayer, type PdfHandle } from './pdf'
 import { StatusBadge } from './StatusBadge'
+import { markMatches, matchRuns } from './textMatches'
 
 const linkButtonClass = 'focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-md border border-zinc-700 bg-zinc-900 px-4 text-sm font-medium text-zinc-100 hover:bg-zinc-800'
 
@@ -27,7 +28,10 @@ function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 }
 
-/** Shows a library document page by page (#170); /library/:id?page=N opens page N. */
+/**
+ * Shows a library document page by page (#170); /library/:id?page=N opens page N,
+ * and &q= highlights the search matches on the page (#191).
+ */
 export function DocumentViewer() {
   const { t } = useTranslation(['library', 'common'])
   const errorText = useErrorText()
@@ -35,6 +39,7 @@ export function DocumentViewer() {
   const id = Number(useParams().id)
   const [params, setParams] = useSearchParams()
   const requested = readPage(params.get('page'))
+  const q = params.get('q')?.trim() ?? ''
 
   const docQuery = useLibraryDocument(id)
   const doc = docQuery.data
@@ -79,6 +84,14 @@ export function DocumentViewer() {
     }, { replace: true })
   }, [setParams])
 
+  const clearHighlight = () => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.delete('q')
+      return next
+    }, { replace: true })
+  }
+
   // Keep the URL on a page that exists.
   useEffect(() => {
     if (total > 0 && requested > total) goTo(total)
@@ -87,6 +100,7 @@ export function DocumentViewer() {
   // Fit width: follow the width of the page area.
   const areaRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const textRef = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   useEffect(() => {
     const el = areaRef.current
@@ -115,6 +129,32 @@ export function DocumentViewer() {
     })
     return () => { active = false; job.cancel() }
   }, [pdf, page, width])
+
+  // The selectable text layer over the canvas, with the matches of q marked.
+  // null while it renders; the first match scrolls into view once per page and query.
+  const [matchCount, setMatchCount] = useState<number | null>(null)
+  const scrolledTo = useRef('')
+  useEffect(() => {
+    const layer = textRef.current
+    if (!pdf || !layer || width <= 0) return
+    setMatchCount(null)
+    let active = true
+    const job = renderTextLayer(pdf, page, layer, width)
+    job.promise.then((result) => {
+      if (!active || !result || !q) return
+      const matches = matchRuns(result.runs, q)
+      const first = markMatches(result.spans, matches)
+      setMatchCount(matches.length)
+      const key = `${String(page)}|${q}`
+      if (first && scrolledTo.current !== key) {
+        scrolledTo.current = key
+        first.scrollIntoView({ block: 'center' })
+      }
+    }, (err: unknown) => {
+      if (active) console.warn(`torq: text layer of page ${String(page)} failed to render`, err)
+    })
+    return () => { active = false; job.cancel() }
+  }, [pdf, page, width, q])
 
   // ← and → flip pages unless the user is typing.
   useEffect(() => {
@@ -199,6 +239,15 @@ export function DocumentViewer() {
         <IconButton aria-label={t('viewer.next')} disabled={total === 0 || page >= total} onClick={() => { goTo(page + 1) }}>
           <ChevronRight size={18} />
         </IconButton>
+        {q && (
+          <span className="flex min-w-0 items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 py-1 pl-3 pr-1 text-sm text-amber-200" data-testid="library-highlight">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{t('viewer.highlighting', { term: q })}</span>
+            {matchCount === 0 && <span className="text-amber-300/80">{t('viewer.noMatchesOnPage')}</span>}
+            <IconButton aria-label={t('viewer.clearHighlight')} onClick={clearHighlight}>
+              <X size={16} />
+            </IconButton>
+          </span>
+        )}
       </div>
 
       {current && !current.has_text && (
@@ -239,7 +288,10 @@ export function DocumentViewer() {
               <div className="flex items-center gap-2 py-8 text-sm text-zinc-400" role="status">{t('viewer.loading')}</div>
             )}
             {renderError && <ErrorBanner message={t('viewer.loadFailed')} />}
-            <canvas ref={canvasRef} className={`${pdf ? 'block' : 'hidden'} max-w-full rounded bg-white shadow`} />
+            <div className={`${pdf ? 'block' : 'hidden'} relative w-fit max-w-full`}>
+              <canvas ref={canvasRef} className="block max-w-full rounded bg-white shadow" />
+              <div ref={textRef} className="textLayer" />
+            </div>
           </div>
         </div>
         <PagePanel
