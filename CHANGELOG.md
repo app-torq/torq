@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.35.0](https://github.com/app-torq/torq/compare/v1.34.0...v1.35.0) (2026-12-15)
+
+
+### Features
+
+* condition reports and inspections ([#206](https://github.com/app-torq/torq/issues/206)) ([9b47b6f](https://github.com/app-torq/torq/commit/9b47b6f57936964cd9c60b0fcb4e9abac6765a42))
+* fuel logging and fuel economy per vehicle ([#203](https://github.com/app-torq/torq/issues/203)) ([415c53a](https://github.com/app-torq/torq/commit/415c53a747656b676c8a1a06a26198bbf307c271))
+* tool inventory with storage, repair links and QR labels ([#205](https://github.com/app-torq/torq/issues/205)) ([5891662](https://github.com/app-torq/torq/commit/5891662821e30a4d76338f9d3bccb0a394ce6cac))
+
 ## [1.34.0](https://github.com/app-torq/torq/compare/v1.33.2...v1.34.0) (2026-12-13)
 
 
