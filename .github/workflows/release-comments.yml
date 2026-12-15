@@ -1,0 +1,64 @@
+name: release-comments
+
+# Tells the subscribers of every issue that shipped in a release. Issues close
+# when their PR merges; this comments "Released in vX.Y.Z" on the closed
+# issues of the release's milestone (named after the tag, e.g. v1.35.0). A
+# release candidate (vX.Y.Z-rc.N) comments on the issues of milestone vX.Y.Z
+# that are closed so far. Each tag comments at most once per issue, so rerunning
+# the workflow is safe.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to comment for (e.g. v1.35.0)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+            echo "Tag $TAG is not vX.Y.Z or vX.Y.Z-rc.N, nothing to do."
+            exit 0
+          fi
+          milestone_title="${TAG%%-rc.*}"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          if [[ "$TAG" == *-rc.* ]]; then
+            text="A preview with this change is available in [$TAG]($url)."
+          else
+            text="Released in [$TAG]($url)."
+          fi
+          marker="<!-- release-comment:$TAG -->"
+
+          number=$(gh api --paginate "repos/$GITHUB_REPOSITORY/milestones?state=all&per_page=100" \
+            --jq ".[] | select(.title == \"$milestone_title\") | .number")
+          if [ -z "$number" ]; then
+            echo "No milestone named $milestone_title, nothing to do."
+            exit 0
+          fi
+
+          # Closed as completed only: not_planned and duplicates didn't ship.
+          issues=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?milestone=$number&state=closed&per_page=100" \
+            --jq '.[] | select(.pull_request == null and .state_reason == "completed") | .number')
+          for issue in $issues; do
+            bodies=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$issue/comments?per_page=100" --jq '.[].body')
+            if grep -qF "$marker" <<<"$bodies"; then
+              echo "#$issue already has the $TAG comment."
+              continue
+            fi
+            gh api "repos/$GITHUB_REPOSITORY/issues/$issue/comments" \
+              -f body="$text"$'\n\n'"$marker" >/dev/null
+            echo "Commented on #$issue."
+          done
