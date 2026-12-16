@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.35.1](https://github.com/app-torq/torq/compare/v1.35.0...v1.35.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* hide the storage location of mounted tyre sets and explain the unmount on swaps ([#218](https://github.com/app-torq/torq/issues/218)) ([916ec16](https://github.com/app-torq/torq/commit/916ec16990621aa4e8c712f5eeb59cfb18ce2601))
+
 ## [1.35.0](https://github.com/app-torq/torq/compare/v1.34.0...v1.35.0) (2026-12-15)
 
 
