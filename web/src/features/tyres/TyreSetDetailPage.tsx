@@ -136,7 +136,8 @@ export function TyreSetDetailPage() {
         ]
       : [{ label: t('fields.dot'), value: (set.dot_front || set.dot_rear) ? <DotAgeDisplay dot={set.dot_front || set.dot_rear} /> : none }]),
     { label: t('fields.wheelDetails'), value: set.wheel_details || none },
-    { label: t('fields.storageLocation'), value: set.storage_location || none },
+    // A mounted set is on the vehicle; its storage location applies again once it is unmounted.
+    { label: t('fields.storageLocation'), value: set.mounted ? t('status.mounted') : (set.storage_location || none) },
     ...(vehicle.has_odometer
       ? [{ label: t('fields.distance'), value: <span className="tabular-nums">{set.distance_km !== null ? fmt.distance(set.distance_km, vehicle.odometer_unit) : none}</span> }]
       : []),

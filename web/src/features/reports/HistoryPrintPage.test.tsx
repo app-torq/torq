@@ -251,7 +251,8 @@ describe('HistoryPrintPage service plan and parts (#28)', () => {
     expect(screen.getByText(/680\.00/)).toBeInTheDocument()
     expect(screen.getByText(/225\/40 R18 \/ 255\/35 R18/)).toBeInTheDocument()
     expect(screen.getByText(/DOT 1424 \/ 1524/)).toBeInTheDocument()
-    expect(screen.getByText(/Garage rack/)).toBeInTheDocument()
+    // The set is mounted, so its storage location stays out (#213).
+    expect(screen.queryByText(/Garage rack/)).toBeNull()
     expect(screen.getByText(/12,400 km driven/)).toBeInTheDocument()
     expect(screen.getByText(/Latest tread \(2026-09-15\): FL 6\.2 mm · FR 6\.1 mm · RL 5\.8 mm · RR 5\.9 mm/)).toBeInTheDocument()
     expect(screen.getByText('Balanced with black weights')).toBeInTheDocument()

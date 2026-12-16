@@ -29,7 +29,8 @@ export function tyreSetDetails(ts: TyreSetSummary, hasOdometer: boolean, odomete
     size ? `${t('tyres:fields.size')}: ${size}` : null,
     ts.wheel_details ? `${t('tyres:fields.wheelDetails')}: ${ts.wheel_details}` : null,
     dot ? `DOT ${dot}` : null,
-    ts.storage_location ? `${t('tyres:fields.storageLocation')}: ${ts.storage_location}` : null,
+    // A mounted set is on the vehicle, not in storage.
+    !ts.mounted && ts.storage_location ? `${t('tyres:fields.storageLocation')}: ${ts.storage_location}` : null,
     ts.purchase_date ? `${t('tyres:fields.purchaseDate')}: ${fmt.date(ts.purchase_date)}` : null,
     ts.distance_km != null && hasOdometer ? t('tyres:distance', { distance: fmt.distance(ts.distance_km, odometerUnit) }) : null,
   ].filter(Boolean).join(' · ')

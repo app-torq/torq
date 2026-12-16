@@ -108,6 +108,7 @@
     "deleteBody": "Delete the swap from {{date}}? Mounted status and distance are recalculated from the remaining swaps.",
     "mountedSet": "Mounted set",
     "unmountedSet": "Unmounted set",
+    "replacesMounted": "{{name}} is mounted and will be unmounted: only one set can be mounted at a time.",
     "mountedLabel": "Mounted: {{name}}",
     "unmountedLabel": "Unmounted: {{name}}",
     "noneOption": "None",

@@ -512,7 +512,8 @@ func Layout(in PDFInput) Document {
 				}
 				details = append(details, t("pdf.tyres.dot", "value", dot))
 			}
-			if ts.StorageLocation != "" {
+			// A mounted set is on the vehicle, not in storage.
+			if !ts.Mounted && ts.StorageLocation != "" {
 				details = append(details, t("pdf.tyres.storage", "location", ts.StorageLocation))
 			}
 			if ts.PurchaseDate != nil && *ts.PurchaseDate != "" {

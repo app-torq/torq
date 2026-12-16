@@ -58,6 +58,12 @@ function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initial
     enabled: open && !propSets,
   })
   const sets = propSets ?? setsQuery.data ?? []
+  // Only a new swap needs the history: the server fills in the mounted set as unmounted.
+  const swapsQuery = useQuery({
+    queryKey: queryKeys.tyreSwaps(vehicle.id),
+    queryFn: () => api.get<{ items: TyreSwap[] }>(`/vehicles/${vehicle.id}/tyre-swaps`).then((r) => r.items),
+    enabled: open && !swap,
+  })
   // The newest entries of the vehicle; the server lists them newest first.
   const logsQuery = useQuery({
     queryKey: queryKeys.serviceLogList({ vehicle_id: vehicle.id, limit: SERVICE_LOG_LIMIT }),
@@ -141,6 +147,17 @@ function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initial
     ...sets.map((s) => ({ value: String(s.id), label: s.name })),
   ]
 
+  // A new mount without an unmounted set, on or after the latest swap, unmounts the
+  // currently mounted set on the server (only one set can be mounted); say so up front.
+  const currentlyMounted = swap ? undefined : sets.find((s) => s.mounted)
+  const latestSwap = swapsQuery.data?.[0]
+  const replacesMounted =
+    currentlyMounted !== undefined &&
+    mountedSetId !== '' &&
+    mountedSetId !== String(currentlyMounted.id) &&
+    unmountedSetId === '' &&
+    (latestSwap === undefined || swappedOn >= latestSwap.swapped_on)
+
   const catById = new Map((categories.data?.items ?? []).map((c) => [c.id, c]))
   const logs = logsQuery.data?.items ?? []
   const serviceLogOptions = [
@@ -191,6 +208,7 @@ function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initial
           value={unmountedSetId}
           onChange={setUnmountedSetId}
           options={unmountOptions}
+          hint={replacesMounted ? t('swaps.replacesMounted', { name: currentlyMounted.name }) : undefined}
           error={fe.unmounted_set_id}
         />
         <DateField

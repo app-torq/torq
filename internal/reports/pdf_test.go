@@ -71,13 +71,26 @@ func TestLayoutShowsHistory(t *testing.T) {
 		"1 × Glow plug 12238591328 — €24.90", "Removed intake manifold cover",
 		"Tow bar · Westfalia 305", "Fitted 2025-04-01 · 180,000 km · Warranty until 2027-04-01", "€890.00",
 		"Tyre and wheel sets", "Summer 18 · Michelin Pilot Sport 5 · Summer · Mounted",
-		"Size: 225/40 R18", "DOT 1225", "Storage: Garage rack", "Distance: 4,500 km",
+		"Size: 225/40 R18", "DOT 1225", "Distance: 4,500 km",
 		"Tread depth (2026-10-01): FL 6.5 mm · FR 6.4 mm", "€1,200.00", "Balanced at shop",
 		"Tyre swaps", "2026-04-01 · 210,500 km", "Mounted: Summer 18 · Unmounted: Winter 17", "Torqued to 140 Nm",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q", want)
 		}
+	}
+}
+
+// TestLayoutTyreStorage shows the storage location only while a set is in
+// storage: a mounted set is on the vehicle (#213).
+func TestLayoutTyreStorage(t *testing.T) {
+	h := sampleHistory()
+	if text := Layout(input(h)).Text(); strings.Contains(text, "Storage:") || strings.Contains(text, "Garage rack") {
+		t.Error("mounted set shows its storage location")
+	}
+	h.TyreSets[0].Mounted = false
+	if text := Layout(input(h)).Text(); !strings.Contains(text, "Storage: Garage rack") {
+		t.Error("stored set misses its storage location")
 	}
 }
 

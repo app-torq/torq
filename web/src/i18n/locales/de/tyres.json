@@ -108,6 +108,7 @@
     "deleteBody": "Den Reifenwechsel vom {{date}} löschen? Montierter Satz und Laufleistung werden aus den übrigen Wechseln neu berechnet.",
     "mountedSet": "Montierter Satz",
     "unmountedSet": "Demontierter Satz",
+    "replacesMounted": "{{name}} ist montiert und wird demontiert: Es kann nur ein Satz gleichzeitig montiert sein.",
     "mountedLabel": "Montiert: {{name}}",
     "unmountedLabel": "Demontiert: {{name}}",
     "noneOption": "Keiner",

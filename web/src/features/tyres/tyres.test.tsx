@@ -459,6 +459,34 @@ describe('SwapDialog & TyreSetForm', () => {
     expect(JSON.parse(put?.[1]?.body as string)).not.toHaveProperty('service_log_id')
     expect(fetchSpy.mock.calls.some(([url]) => typeof url === 'string' && url.startsWith('/api/v1/service-logs'))).toBe(false)
   })
+
+  it('says the mounted set gets unmounted when a different set is mounted with no unmounted set', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+      if (url.endsWith('/tyre-swaps')) return Promise.resolve(json({ items: [makeSwap({ mounted_set_id: 2, mounted_set_name: 'Winter 17', unmounted_set_id: null, swapped_on: '2025-11-01' })] }))
+      return Promise.resolve(json({ items: [] }))
+    })
+    const sets = [makeSet({ id: 1 }), makeSet({ id: 2, name: 'Winter 17', mounted: true })]
+    const v = makeVehicle(['tyres.write'])
+    inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={sets} initialMountedSetId={1} />)
+
+    const hint = 'Winter 17 is mounted and will be unmounted: only one set can be mounted at a time.'
+    expect(screen.getByText(hint)).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Unmounted set'), '2')
+    expect(screen.queryByText(hint)).toBeNull()
+  })
+
+  it('shows no unmount hint when the mounted set is chosen as unmounted or a swap is edited', () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ items: [] }))
+    const sets = [makeSet({ id: 1 }), makeSet({ id: 2, name: 'Winter 17', mounted: true })]
+    const v = makeVehicle(['tyres.write'])
+    const { unmount } = inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={sets} initialMountedSetId={1} initialUnmountedSetId={2} />)
+    expect(screen.queryByText(/is mounted and will be unmounted/)).toBeNull()
+    unmount()
+
+    inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={sets} swap={makeSwap({ mounted_set_id: 1, unmounted_set_id: null })} />)
+    expect(screen.queryByText(/is mounted and will be unmounted/)).toBeNull()
+  })
 })
 
 describe('TyreSetDetailPage', () => {
@@ -494,5 +522,37 @@ describe('TyreSetDetailPage', () => {
     expect(screen.getByText('Invoices and photos')).toBeInTheDocument()
     expect(screen.getAllByText('invoice.pdf').length).toBeGreaterThan(0)
     expect(await screen.findByRole('link', { name: 'Service entry' })).toHaveAttribute('href', '/service/77')
+  })
+
+  it('shows the storage location of a stored set and "Mounted" for a mounted one', async () => {
+    const render = async (set: TyreSet) => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+        const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+        if (url.endsWith('/tyre-sets/1')) return Promise.resolve(json({ tyre_set: set }))
+        if (url.endsWith('/tyre-sets')) return Promise.resolve(json({ items: [set] }))
+        return Promise.resolve(json({ items: [] }))
+      })
+      const v = makeVehicle(['tyres.write'])
+      const r = renderWithApp(
+        <MemoryRouter initialEntries={['/vehicles/4/tyres/1']}>
+          <Routes>
+            <Route element={<Outlet context={v} />}>
+              <Route path="/vehicles/:vehicleId/tyres/:setId" element={<TyreSetDetailPage />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>,
+      )
+      const row = (await screen.findByText('Storage location')).parentElement as HTMLElement
+      return { r, value: within(row).getByRole('definition').textContent }
+    }
+
+    const stored = await render(makeSet({ mounted: false, storage_location: 'Garage rack' }))
+    expect(stored.value).toBe('Garage rack')
+    stored.r.unmount()
+    vi.restoreAllMocks()
+
+    const mounted = await render(makeSet({ mounted: true, storage_location: 'Garage rack' }))
+    expect(mounted.value).toBe('Mounted')
+    expect(screen.queryByText('Garage rack')).toBeNull()
   })
 })
