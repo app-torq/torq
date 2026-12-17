@@ -5,6 +5,7 @@ import { api } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { fieldErrors, useErrorText } from '../../lib/errors'
 import type { AccessLevel, ListResponse, Locale, Vehicle } from '../../lib/types'
+import { languageOptions } from '../../i18n'
 import { useSession } from '../../app/session'
 import { useRoles } from './RolesPage'
 import { Button } from '../../components/Button'
@@ -117,9 +118,9 @@ export function InviteUserDialog({ onClose, onInvited }: { onClose: () => void; 
         <SelectField
           label={t('users.invite.language')}
           value={locale}
-          onChange={(v) => { setLocale(v as Locale) }}
+          onChange={(v) => { setLocale(v) }}
           error={fe.locale}
-          options={[{ value: 'en', label: t('preferences.languages.en') }, { value: 'de', label: t('preferences.languages.de') }, { value: 'ca', label: t('preferences.languages.ca') }]}
+          options={languageOptions}
         />
       </div>
     </Dialog>

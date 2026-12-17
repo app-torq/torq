@@ -9,6 +9,7 @@ import { Button } from '../../components/Button'
 import { SelectField, TextField } from '../../components/Field'
 import { ErrorBanner } from '../../components/ui'
 import { UNIT_PRESETS, type UnitPreset } from '../../lib/units'
+import { browserLang } from '../../i18n'
 import { AuthCard } from './AuthCard'
 
 export function SetupPage() {
@@ -23,7 +24,7 @@ export function SetupPage() {
   const setup = useMutation({
     mutationFn: () =>
       api.post<MeResponse>('/setup', {
-        username, display_name: displayName, password, locale: i18n.language.startsWith('de') ? 'de' : i18n.language.startsWith('ca') ? 'ca' : 'en',
+        username, display_name: displayName, password, locale: browserLang(i18n.language),
         // The chosen units become the defaults for everyone added later.
         ...UNIT_PRESETS[preset],
       }),

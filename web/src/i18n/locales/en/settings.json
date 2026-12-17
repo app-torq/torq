@@ -11,11 +11,6 @@
     "currencySymbol": "Custom currency symbol",
     "currencySymbolHint": "Optional, up to 5 characters. Overrides the symbol shown for the currency.",
     "preview": "Preview",
-    "languages": {
-      "en": "English",
-      "de": "Deutsch",
-      "ca": "Català"
-    },
     "currencies": {
       "EUR": "Euro (EUR)",
       "USD": "US dollar (USD)",

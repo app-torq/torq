@@ -1,6 +1,7 @@
 // API types mirroring contracts/rest-api.md.
 
-export type Locale = 'en' | 'de' | 'ca'
+/** A language code: one of `languages` in `i18n/index.ts`. */
+export type Locale = string
 import type { DisplacementUnit, DistanceUnit, FuelEconomyUnit, LengthUnit, PowerUnit, PressureUnit, QuantityUnit, TorqueUnit, VolumeUnit } from './units'
 
 export type { DisplacementUnit, DistanceUnit, FuelEconomyUnit, LengthUnit, PowerUnit, PressureUnit, QuantityUnit, TorqueUnit, VolumeUnit }

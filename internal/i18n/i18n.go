@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/json"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,14 +15,25 @@ import (
 	"golang.org/x/text/number"
 )
 
-//go:embed en.json de.json ca.json
+// Every <lang>.json file in this directory is a language: adding one needs no
+// code change here (the web app's locales are picked up the same way).
+//
+//go:embed *.json
 var files embed.FS
 
 var catalogs = map[string]map[string]string{}
 
+// languages lists the codes of the embedded catalogs, sorted.
+var languages []string
+
 func init() {
-	for _, lang := range []string{"en", "de", "ca"} {
-		b, err := files.ReadFile(lang + ".json")
+	entries, err := files.ReadDir(".")
+	if err != nil {
+		panic(err)
+	}
+	for _, e := range entries {
+		lang := strings.TrimSuffix(e.Name(), ".json")
+		b, err := files.ReadFile(e.Name())
 		if err != nil {
 			panic(err)
 		}
@@ -30,7 +42,45 @@ func init() {
 			panic(err)
 		}
 		catalogs[lang] = m
+		languages = append(languages, lang)
 	}
+}
+
+// Languages returns the codes of all supported languages, sorted.
+func Languages() []string { return slices.Clone(languages) }
+
+// Supported reports whether lang is a supported language.
+func Supported(lang string) bool {
+	_, ok := catalogs[lang]
+	return ok
+}
+
+// FromAcceptLanguage returns the first supported language of an
+// Accept-Language header value (regional variants match their language), or
+// "en" when none is supported.
+func FromAcceptLanguage(header string) string {
+	for part := range strings.SplitSeq(header, ",") {
+		tag := strings.ToLower(strings.TrimSpace(strings.SplitN(part, ";", 2)[0]))
+		if Supported(tag) {
+			return tag
+		}
+		if base, _, ok := strings.Cut(tag, "-"); ok && Supported(base) {
+			return base
+		}
+	}
+	return "en"
+}
+
+// Translations returns key in every language that has it, e.g. to stop a
+// custom name from taking a built-in's name in any language.
+func Translations(key string) []string {
+	var out []string
+	for _, lang := range languages {
+		if s, ok := catalogs[lang][key]; ok {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // Keys returns all keys of a locale (for tests).
@@ -44,7 +94,7 @@ func Keys(locale string) []string {
 
 // Locale formats text, numbers and dates for one user.
 type Locale struct {
-	Lang         string // "en", "de" or "ca"
+	Lang         string // a code from Languages()
 	DateFormat   string // "DD.MM.YYYY", "YYYY-MM-DD" or "MM/DD/YYYY"
 	NumberFormat string // "point" or "comma"
 	// Units, CurrencyCode and CurrencySymbol shape printed values (units.go);

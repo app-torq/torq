@@ -6,15 +6,28 @@ import (
 )
 
 func TestCatalogParity(t *testing.T) {
-	en, de := Keys("en"), Keys("de")
+	en := Keys("en")
 	sort.Strings(en)
-	sort.Strings(de)
-	if len(en) != len(de) {
-		t.Fatalf("en has %d keys, de has %d", len(en), len(de))
+	for _, lang := range Languages() {
+		other := Keys(lang)
+		sort.Strings(other)
+		if len(en) != len(other) {
+			t.Fatalf("en has %d keys, %s has %d", len(en), lang, len(other))
+		}
+		for i := range en {
+			if en[i] != other[i] {
+				t.Fatalf("key mismatch: %s vs %s (%s)", en[i], other[i], lang)
+			}
+		}
 	}
-	for i := range en {
-		if en[i] != de[i] {
-			t.Fatalf("key mismatch: %s vs %s", en[i], de[i])
+}
+
+func TestFromAcceptLanguage(t *testing.T) {
+	for header, want := range map[string]string{
+		"de-DE,de;q=0.9,en;q=0.8": "de", "ca-ES": "ca", "fr, ca;q=0.5": "ca", "fr": "en", "": "en",
+	} {
+		if got := FromAcceptLanguage(header); got != want {
+			t.Errorf("FromAcceptLanguage(%q) = %q, want %q", header, got, want)
 		}
 	}
 }

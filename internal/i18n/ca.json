@@ -203,5 +203,8 @@
   "pdf.none": "—",
   "email.history.subject": "Historial del vehicle: {vehicle}",
   "email.history.intro": "Adjuntem l’historial de {vehicle} en PDF, tal com l’has demanat a torq.",
-  "email.history.footer": "Reps aquest correu perquè t’has enviat l’historial del vehicle a tu mateix."
+  "email.history.footer": "Reps aquest correu perquè t’has enviat l’historial del vehicle a tu mateix.",
+  "role.admin": "Administrador",
+  "role.member": "Membre",
+  "role.viewer": "Observador"
 }

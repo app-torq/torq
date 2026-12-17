@@ -9,6 +9,7 @@ import (
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/auth/oidc"
 	"github.com/app-torq/torq/internal/clock"
+	"github.com/app-torq/torq/internal/i18n"
 	"github.com/app-torq/torq/internal/store"
 )
 
@@ -21,7 +22,7 @@ const maxUsernameTries = 100
 // language. The address is kept only when the provider verified it and no
 // other account uses it: it never links accounts.
 func (u *Users) CreateFromIdentity(ctx context.Context, c oidc.Claims, roleName, locale string) (User, int64, error) {
-	if locale != "de" && locale != "ca" {
+	if !i18n.Supported(locale) {
 		locale = "en"
 	}
 	var out User

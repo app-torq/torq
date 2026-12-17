@@ -166,7 +166,7 @@ func (s *Server) getSharedRecordPDF(w http.ResponseWriter, r *http.Request) erro
 	}
 	defaults := auth.DefaultsFromStore(settings)
 	lang := r.URL.Query().Get("lang")
-	if lang != "en" && lang != "de" && lang != "ca" {
+	if !i18n.Supported(lang) {
 		lang = shareLang(r)
 	}
 	loc := i18n.Locale{Lang: lang, DateFormat: defaults.DateFormat, NumberFormat: defaults.NumberFormat,

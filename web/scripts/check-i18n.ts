@@ -1,5 +1,5 @@
 // i18n gate (Constitution V):
-//  1. every key in the English reference locale exists in German and vice versa;
+//  1. every key in the English reference locale exists in every other locale and vice versa;
 //  2. every API error code the Go backend can return has a translation in the
 //     errors namespace, so no raw codes ever reach the UI.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -26,9 +26,9 @@ function keys(locale: string): Map<string, Set<string>> {
 
 const problems: string[] = []
 const en = keys('en')
-const de = keys('de')
-const ca = keys('ca')
-for (const [loc, tr] of [['de', de], ['ca', ca]] as const) {
+// Every other locale folder is checked against en.
+const others = new Map(readdirSync(localesDir).filter((l) => l !== 'en' && statSync(join(localesDir, l)).isDirectory()).map((l) => [l, keys(l)]))
+for (const [loc, tr] of others) {
   for (const [ns, enKeys] of en) {
     const trKeys = tr.get(ns)
     if (!trKeys) {
@@ -61,8 +61,8 @@ for (const file of goFiles(goRoot)) {
   const src = readFileSync(file, 'utf8')
   for (const re of codePatterns) for (const m of src.matchAll(re)) if (m[1]) codes.add(m[1])
 }
-for (const locale of ['en', 'de', 'ca'] as const) {
-  const errorKeys = (locale === 'en' ? en : locale === 'de' ? de : ca).get('errors') ?? new Set<string>()
+for (const [locale, tr] of [['en', en], ...others] as const) {
+  const errorKeys = tr.get('errors') ?? new Set<string>()
   for (const code of codes) if (!errorKeys.has(code)) problems.push(`${locale}: errors:${code} missing (returned by the API)`)
 }
 
@@ -73,4 +73,4 @@ if (problems.length > 0) {
 }
 let total = 0
 for (const s of en.values()) total += s.size
-console.log(`i18n OK: ${en.size} namespaces, ${total} keys in en, de and ca; ${codes.size} API error codes translated`)
+console.log(`i18n OK: ${en.size} namespaces, ${total} keys in en and ${others.size} other locale(s); ${codes.size} API error codes translated`)

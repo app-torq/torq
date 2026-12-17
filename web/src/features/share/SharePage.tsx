@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Download, ExternalLink, LogIn } from 'lucide-react'
-import i18n from '../../i18n'
+import i18n, { browserLang } from '../../i18n'
 import { API_BASE, api, isApiError } from '../../lib/api'
 import { createFormatter, powerW, type UnitKey } from '../../lib/format'
 import { queryKeys } from '../../lib/queryKeys'
@@ -34,7 +34,7 @@ export function shareToken(pathname: string): string {
  * browser and formats the instance defaults. Nothing here can change data.
  */
 export function SharePage({ token }: { token: string }) {
-  const lang = navigator.languages[0]?.toLowerCase().startsWith('de') ? 'de' : navigator.languages[0]?.toLowerCase().startsWith('ca') ? 'ca' : 'en'
+  const lang = browserLang(navigator.languages[0])
   useEffect(() => {
     document.documentElement.lang = lang
     if (i18n.language !== lang) void i18n.changeLanguage(lang)

@@ -11,11 +11,6 @@
     "currencySymbol": "Símbol de moneda personalitzat",
     "currencySymbolHint": "Opcional, fins a 5 caràcters. Substitueix el símbol que es mostra per a la moneda.",
     "preview": "Previsualització",
-    "languages": {
-      "en": "English",
-      "de": "Deutsch",
-      "ca": "Català"
-    },
     "currencies": {
       "EUR": "Euro (EUR)",
       "USD": "Dòlar dels EUA (USD)",

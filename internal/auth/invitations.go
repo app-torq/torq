@@ -13,6 +13,7 @@ import (
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/auth/local"
 	"github.com/app-torq/torq/internal/clock"
+	"github.com/app-torq/torq/internal/i18n"
 	"github.com/app-torq/torq/internal/store"
 )
 
@@ -58,7 +59,7 @@ func InvitationExpiry(invitedAt string) (time.Time, error) {
 // administrator entered it.
 func (u *Users) Invite(ctx context.Context, q *store.Queries, in NewInvitation) (User, error) {
 	var v apperr.Validation
-	v.Check(in.Locale != "en" && in.Locale != "de" && in.Locale != "ca", "locale", "validation.invalid_choice")
+	v.Check(!i18n.Supported(in.Locale), "locale", "validation.invalid_choice")
 	v.Check(in.Role != "" && in.Role != RoleAdmin && in.Role != RoleMember, "role", "validation.invalid_choice")
 	v.Check(strings.TrimSpace(in.Email) == "", "email", "validation.required")
 	if err := v.Err(); err != nil {

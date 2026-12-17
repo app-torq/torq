@@ -1,5 +1,5 @@
 import { WifiOff } from 'lucide-react'
-import i18n from '../../i18n'
+import i18n, { browserLang } from '../../i18n'
 import { TorqLogo } from '../../components/Logo'
 import { Button } from '../../components/Button'
 
@@ -9,7 +9,7 @@ import { Button } from '../../components/Button'
  * screen follows the browser's language.
  */
 export function OfflineScreen({ onRetry }: { onRetry: () => void }) {
-  const lang = navigator.languages[0]?.toLowerCase().startsWith('de') ? 'de' : navigator.languages[0]?.toLowerCase().startsWith('ca') ? 'ca' : 'en'
+  const lang = browserLang(navigator.languages[0])
   const t = i18n.getFixedT(lang, 'common')
   return (
     <div lang={lang} className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6 text-center">

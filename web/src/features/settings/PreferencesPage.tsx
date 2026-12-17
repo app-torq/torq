@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import type { Formats, Locale, MeResponse, PriorityDisplay, User } from '../../lib/types'
+import { languageOptions } from '../../i18n'
 import { createFormatter } from '../../lib/format'
 import { fieldErrors, useErrorText } from '../../lib/errors'
 import { useSession } from '../../app/session'
@@ -79,12 +80,8 @@ export function PreferencesPage() {
             <SelectField
               label={t('preferences.language')}
               value={locale}
-              onChange={(v) => { setLocale(v as Locale) }}
-              options={[
-                { value: 'en', label: t('preferences.languages.en') },
-                { value: 'de', label: t('preferences.languages.de') },
-                { value: 'ca', label: t('preferences.languages.ca') },
-              ]}
+              onChange={(v) => { setLocale(v) }}
+              options={languageOptions}
               error={fe.locale}
             />
             <FormatFields value={formats} onChange={patch} errors={fe} />

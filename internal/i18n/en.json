@@ -203,5 +203,8 @@
   "pdf.none": "—",
   "email.history.subject": "Vehicle history: {vehicle}",
   "email.history.intro": "Attached is the history of {vehicle} as a PDF, as you requested it in torq.",
-  "email.history.footer": "You get this email because you sent the vehicle history to yourself."
+  "email.history.footer": "You get this email because you sent the vehicle history to yourself.",
+  "role.admin": "Administrator",
+  "role.member": "Member",
+  "role.viewer": "Viewer"
 }

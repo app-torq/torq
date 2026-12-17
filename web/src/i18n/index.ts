@@ -1,5 +1,6 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
+import type { Locale } from '../lib/types'
 
 const modules = import.meta.glob<{ default: Record<string, unknown> }>('./locales/*/*.json', { eager: true })
 
@@ -39,6 +40,21 @@ export const namespaces = [
   'library',
   'tools',
 ] as const
+
+/** Language codes, one per `locales/<code>/` folder: adding a language needs no code change. English first. */
+export const languages = Object.keys(resources).sort((a, b) => (a === 'en' ? -1 : b === 'en' ? 1 : a.localeCompare(b)))
+
+/** Options for a language picker; each language shows under its own name (`languageName` in its common.json). */
+export const languageOptions = languages.map((code) => {
+  const name = resources[code]?.common?.languageName
+  return { value: code, label: typeof name === 'string' ? name : code }
+})
+
+/** The supported language closest to a BCP 47 tag such as a browser language (`de-AT` gives `de`); English when none. */
+export function browserLang(tag: string | undefined): Locale {
+  const primary = tag?.toLowerCase().split('-')[0] ?? ''
+  return languages.includes(primary) ? primary : 'en'
+}
 
 void i18n.use(initReactI18next).init({
   resources,

@@ -396,18 +396,7 @@ type publicRecordJSON struct {
 
 // shareLang picks the language of category names from Accept-Language.
 func shareLang(r *http.Request) string {
-	for part := range strings.SplitSeq(r.Header.Get("Accept-Language"), ",") {
-		tag := strings.ToLower(strings.TrimSpace(strings.SplitN(part, ";", 2)[0]))
-		switch {
-		case strings.HasPrefix(tag, "de"):
-			return "de"
-		case strings.HasPrefix(tag, "ca"):
-			return "ca"
-		case strings.HasPrefix(tag, "en"):
-			return "en"
-		}
-	}
-	return "en"
+	return i18n.FromAcceptLanguage(r.Header.Get("Accept-Language"))
 }
 
 // setShareHeaders keeps shared pages out of caches, search engines and

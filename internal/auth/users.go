@@ -13,6 +13,7 @@ import (
 	"github.com/app-torq/torq/internal/auth/local"
 	"github.com/app-torq/torq/internal/clock"
 	"github.com/app-torq/torq/internal/db"
+	"github.com/app-torq/torq/internal/i18n"
 	"github.com/app-torq/torq/internal/store"
 )
 
@@ -58,7 +59,7 @@ func validateNewUser(in NewUser) error {
 		v.Check(code != "", "password", code)
 	}
 	v.Check(in.Role != "" && in.Role != RoleAdmin && in.Role != RoleMember, "role", "validation.invalid_choice")
-	v.Check(in.Locale != "en" && in.Locale != "de" && in.Locale != "ca", "locale", "validation.invalid_choice")
+	v.Check(!i18n.Supported(in.Locale), "locale", "validation.invalid_choice")
 	return v.Err()
 }
 
@@ -494,7 +495,7 @@ func (u *Users) UpdatePreferences(ctx context.Context, userID int64, p Preferenc
 		next.DisplayName = strings.TrimSpace(*p.DisplayName)
 	}
 	if p.Locale != nil {
-		v.Check(*p.Locale != "en" && *p.Locale != "de" && *p.Locale != "ca", "locale", "validation.invalid_choice")
+		v.Check(!i18n.Supported(*p.Locale), "locale", "validation.invalid_choice")
 		next.Locale = *p.Locale
 	}
 	if p.CurrencySymbol != nil {

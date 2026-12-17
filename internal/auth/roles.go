@@ -10,6 +10,7 @@ import (
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/clock"
 	"github.com/app-torq/torq/internal/db"
+	"github.com/app-torq/torq/internal/i18n"
 	"github.com/app-torq/torq/internal/store"
 )
 
@@ -19,14 +20,6 @@ const (
 	builtinMember = "member"
 	builtinViewer = "viewer"
 )
-
-// builtinNames are the translated names of the built-in roles, used for the
-// API's name field and so a custom role can't take a built-in's name.
-var builtinNames = map[string]map[string]string{
-	builtinAdmin:  {"en": "Administrator", "de": "Administrator", "ca": "Administrador"},
-	builtinMember: {"en": "Member", "de": "Mitglied", "ca": "Membre"},
-	builtinViewer: {"en": "Viewer", "de": "Betrachter", "ca": "Observador"},
-}
 
 // RoleInfo is a role with its permissions and number of users.
 type RoleInfo struct {
@@ -43,11 +36,7 @@ func RoleName(r store.Role, locale string) string {
 	if r.CustomName.Valid {
 		return r.CustomName.String
 	}
-	names := builtinNames[r.BuiltinKey.String]
-	if n, ok := names[locale]; ok {
-		return n
-	}
-	return names["en"]
+	return i18n.Locale{Lang: locale}.T("role."+r.BuiltinKey.String, nil)
 }
 
 // RoleInput creates or edits a role. On update nil fields stay unchanged; an
@@ -166,7 +155,7 @@ func validateRoleName(ctx context.Context, q *store.Queries, id int64, name stri
 		}
 		taken := r.CustomName.Valid && strings.EqualFold(r.CustomName.String, name)
 		if !r.CustomName.Valid {
-			for _, translated := range builtinNames[r.BuiltinKey.String] {
+			for _, translated := range i18n.Translations("role." + r.BuiltinKey.String) {
 				taken = taken || strings.EqualFold(translated, name)
 			}
 		}
@@ -567,7 +556,7 @@ func FindRoleByName(ctx context.Context, q *store.Queries, name string) (store.R
 		if strings.EqualFold(r.BuiltinKey.String, name) {
 			return r, nil
 		}
-		for _, n := range builtinNames[r.BuiltinKey.String] {
+		for _, n := range i18n.Translations("role." + r.BuiltinKey.String) {
 			if strings.EqualFold(n, name) {
 				return r, nil
 			}
