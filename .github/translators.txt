@@ -1,0 +1,6 @@
+# Translators of the optional languages: one line per language, the code
+# followed by the GitHub logins of its translators (without @). When a merged
+# pull request changes English text, .github/workflows/translators.yml
+# mentions them on it. English and German are kept up to date with every
+# change and aren't listed here.
+ca ArnyminerZ

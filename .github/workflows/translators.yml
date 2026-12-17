@@ -1,0 +1,57 @@
+name: translators
+
+# Languages other than English and German are optional: a missing key shows
+# English and doesn't fail the build. When a merged pull request changed
+# English text, this mentions the translators listed in .github/translators.txt
+# on it, so they can catch up. pull_request_target lets it comment on pull
+# requests from forks too; it never checks out or runs their code, and reads
+# translators.txt from the base branch. It comments once per pull request.
+on:
+  pull_request_target:
+    types: [closed]
+    paths:
+      - web/src/i18n/locales/en/**
+      - internal/i18n/en.json
+
+permissions:
+  contents: read
+
+jobs:
+  mention:
+    if: github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          marker="<!-- translators -->"
+
+          list=$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/translators.txt?ref=$BASE" \
+            -H "Accept: application/vnd.github.raw" 2>/dev/null || true)
+          lines=$(awk '!/^[[:space:]]*#/ && NF >= 2 {
+            s = ""
+            for (i = 2; i <= NF; i++) s = s (i > 2 ? " " : "") "@" $i
+            print "- `" $1 "`: " s
+          }' <<<"$list")
+          if [ -z "$lines" ]; then
+            echo "No translators listed, nothing to do."
+            exit 0
+          fi
+
+          bodies=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq '.[].body')
+          if grep -qF "$marker" <<<"$bodies"; then
+            echo "#$PR already mentions the translators."
+            exit 0
+          fi
+
+          text="This pull request changed English text, so these languages may need new or updated translations:"
+          text+=$'\n\n'"$lines"$'\n\n'
+          text+="\`npm run i18n:check --prefix web\` lists the keys a language is missing; changed wording only shows in this pull request's changes to \`web/src/i18n/locales/en/\` and \`internal/i18n/en.json\`."
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$text"$'\n\n'"$marker" >/dev/null
+          echo "Mentioned the translators on #$PR."
