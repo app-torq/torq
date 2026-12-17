@@ -14,13 +14,13 @@ import (
 	"golang.org/x/text/number"
 )
 
-//go:embed en.json de.json
+//go:embed en.json de.json ca.json
 var files embed.FS
 
 var catalogs = map[string]map[string]string{}
 
 func init() {
-	for _, lang := range []string{"en", "de"} {
+	for _, lang := range []string{"en", "de", "ca"} {
 		b, err := files.ReadFile(lang + ".json")
 		if err != nil {
 			panic(err)
@@ -44,7 +44,7 @@ func Keys(locale string) []string {
 
 // Locale formats text, numbers and dates for one user.
 type Locale struct {
-	Lang         string // "en" or "de"
+	Lang         string // "en", "de" or "ca"
 	DateFormat   string // "DD.MM.YYYY", "YYYY-MM-DD" or "MM/DD/YYYY"
 	NumberFormat string // "point" or "comma"
 	// Units, CurrencyCode and CurrencySymbol shape printed values (units.go);

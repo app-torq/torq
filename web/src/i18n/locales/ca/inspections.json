@@ -1,0 +1,68 @@
+{
+  "title": "Inspeccions",
+  "intro": "Inspeccions tècniques periòdiques d’aquest vehicle, amb un recordatori abans que toqui la propera.",
+  "record": "Registra una inspecció",
+  "nextDue": "Propera",
+  "latest": "Última",
+  "never": "Encara no n’hi ha cap de registrada",
+  "files": "Informes i fotos",
+  "detailTitle": "{{type}} del {{date}}",
+  "deleteTitle": "Vols suprimir la inspecció?",
+  "deleteBody": "S’eliminen la inspecció {{type}} del {{date}} amb els seus defectes, fitxers i lectura del comptaquilòmetres. Els projectes de reparació creats a partir d’ella es conserven.",
+  "due": {
+    "due_soon": "Venç aviat",
+    "overdue": "Vençuda"
+  },
+  "results": {
+    "passed": "Favorable",
+    "passed_with_defects": "Favorable amb defectes",
+    "failed": "Desfavorable"
+  },
+  "types": {
+    "label": "Tipus d’inspecció",
+    "empty": "Afegeix un tipus d’inspecció per començar, amb el nom i l’interval de la inspecció que necessita el teu vehicle.",
+    "add": "Afegeix un tipus d’inspecció",
+    "edit": "Edita el tipus d’inspecció",
+    "editNamed": "Edita {{name}}",
+    "delete": "Suprimeix el tipus d’inspecció",
+    "deleteNamed": "Suprimeix {{name}}",
+    "name": "Nom",
+    "nameHint": "El nom que té la inspecció allà on vius.",
+    "interval": "Interval (mesos)",
+    "intervalHint": "De 1 a 120 mesos.",
+    "leadDays": "Avisa amb dies d’antelació",
+    "leadDaysHint": "El recordatori passa a «venç aviat» tants dies abans de la data de venciment (de 0 a 365).",
+    "every_one": "Cada mes",
+    "every_other": "Cada {{count}} mesos",
+    "deleteTitle": "Vols suprimir el tipus d’inspecció?",
+    "deleteBody": "S’eliminen {{name}} i el seu recordatori.",
+    "deleteBodyInspections_one": "S’eliminen {{name}} amb el seu recordatori i la seva {{count}} inspecció, incloent-hi defectes, fitxers i lectures del comptaquilòmetres. Els projectes de reparació creats a partir de defectes es conserven.",
+    "deleteBodyInspections_other": "S’eliminen {{name}} amb el seu recordatori i les seves {{count}} inspeccions, incloent-hi defectes, fitxers i lectures del comptaquilòmetres. Els projectes de reparació creats a partir de defectes es conserven."
+  },
+  "list": {
+    "label": "Inspeccions registrades",
+    "empty": "Encara no hi ha inspeccions registrades."
+  },
+  "form": {
+    "addTitle": "Registra una inspecció",
+    "editTitle": "Edita la inspecció",
+    "type": "Tipus d’inspecció",
+    "date": "Data",
+    "odometer": "Comptaquilòmetres",
+    "odometerHint": "Comptaquilòmetres actual: {{value}}",
+    "result": "Resultat",
+    "notes": "Notes",
+    "nextDue": "Propera",
+    "nextDueHint": "La data més l’interval, tret que la canviïs, p. ex. per a una nova inspecció."
+  },
+  "defects": {
+    "title": "Defectes",
+    "none": "Cap defecte registrat.",
+    "label": "Defecte {{n}}",
+    "add": "Afegeix un defecte",
+    "remove": "Elimina el defecte {{n}}",
+    "count_one": "{{count}} defecte",
+    "count_other": "{{count}} defectes",
+    "createRepair": "Crea un projecte de reparació"
+  }
+}

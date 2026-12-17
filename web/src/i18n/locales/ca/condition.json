@@ -1,0 +1,127 @@
+{
+  "title": "Estat",
+  "intro": "Fes la volta al vehicle: valora cada zona, anota el que vegis i afegeix-hi fotos.",
+  "add": "Informe nou",
+  "edit": "Edita l’informe",
+  "empty": "Encara no hi ha informes d’estat.",
+  "untitled": "Informe d’estat del {{date}}",
+  "photos": "Fotos",
+  "deleteTitle": "Vols suprimir l’informe d’estat?",
+  "deleteBody": "S’elimina l’informe del {{date}} amb les seves valoracions, troballes, fotos i lectura del comptaquilòmetres. Els projectes de reparació creats a partir d’ell es conserven.",
+  "list": {
+    "label": "Informes d’estat"
+  },
+  "fields": {
+    "date": "Data",
+    "odometer": "Comptaquilòmetres",
+    "odometerHint": "Comptaquilòmetres actual: {{value}}",
+    "title": "Títol",
+    "titlePlaceholder": "p. ex. Abans de l’hivern",
+    "notes": "Notes",
+    "areas": "Zones",
+    "areaNote": "Nota",
+    "ratingOf": "Valoració de {{area}}",
+    "noteOf": "Nota sobre {{area}}"
+  },
+  "areas": {
+    "body_paint": "Carrosseria i pintura",
+    "interior": "Interior",
+    "underbody_rust": "Baixos i rovell",
+    "leaks": "Fuites",
+    "tyres": "Pneumàtics",
+    "brakes": "Frens"
+  },
+  "ratings": {
+    "good": "Bo",
+    "fair": "Acceptable",
+    "poor": "Dolent",
+    "not_checked": "No revisat"
+  },
+  "summary": {
+    "good_one": "{{count}} bo",
+    "good_other": "{{count}} bons",
+    "fair_one": "{{count}} acceptable",
+    "fair_other": "{{count}} acceptables",
+    "poor_one": "{{count}} dolent",
+    "poor_other": "{{count}} dolents",
+    "nothingChecked": "Encara no s’ha revisat res",
+    "openFindings_one": "{{count}} troballa oberta",
+    "openFindings_other": "{{count}} troballes obertes",
+    "findingsState_one": "{{count}} troballa, {{open}} oberta",
+    "findingsState_other": "{{count}} troballes, {{open}} obertes"
+  },
+  "findings": {
+    "title": "Troballes",
+    "none": "Cap troballa.",
+    "add": "Afegeix una troballa",
+    "edit": "Edita la troballa",
+    "delete": "Suprimeix la troballa",
+    "description": "Troballa",
+    "descriptionPlaceholder": "p. ex. Rovell al passarrodes posterior esquerre",
+    "fixed": "Resolta",
+    "open": "Oberta",
+    "markFixed": "Marca com a resolta",
+    "reopen": "No resolta",
+    "createRepair": "Crea un projecte de reparació",
+    "photoPhase": "Les fotos noves són",
+    "deleteTitle": "Vols suprimir la troballa?",
+    "deleteBody": "S’eliminen la troballa i les seves fotos.",
+    "deleteBodyRepair": "S’eliminen la troballa i les seves fotos. El projecte de reparació creat a partir d’ella es conserva."
+  },
+  "phases": {
+    "before": "Abans",
+    "after": "Després"
+  },
+  "measurements": {
+    "title": "Mesures",
+    "groups": {
+      "tread": "Profunditat del dibuix",
+      "pad": "Gruix de les pastilles",
+      "disc": "Gruix dels discos"
+    },
+    "positions": {
+      "frontLeft": "Davanter esquerre",
+      "frontRight": "Davanter dret",
+      "rearLeft": "Posterior esquerre",
+      "rearRight": "Posterior dret",
+      "front": "Davanter",
+      "rear": "Posterior"
+    },
+    "fieldLabel": "{{measurement}}, {{position}}",
+    "value": "{{position}} {{value}}",
+    "rangeHint": "De 0 a {{range}}"
+  },
+  "wear": {
+    "title": "Desgast",
+    "needMore": "Mesura en almenys dos informes per veure el desgast al llarg del temps.",
+    "chartLabel": "{{measurement}} al llarg del temps",
+    "legend": "Llegenda de {{chart}}",
+    "seriesValue": "{{series}}: {{value}}",
+    "keyboardHint": "Fes servir les tecles de fletxa esquerra i dreta per recórrer els informes.",
+    "announce": "{{date}}: {{values}}"
+  },
+  "compare": {
+    "action": "Compara",
+    "title": "Compara informes",
+    "first": "Informe",
+    "second": "Compara amb",
+    "same": "Tria dos informes diferents.",
+    "invalid": "Tria dos informes diferents per comparar.",
+    "older": "Més antic",
+    "newer": "Més nou",
+    "sideLabel": "{{side}} · {{date}}",
+    "distance": "Distància recorreguda: {{distance}}",
+    "measurement": "Mesura",
+    "difference": "Diferència",
+    "increase": "+{{value}}",
+    "decrease": "−{{value}}",
+    "notMeasured": "–",
+    "new": "Nou",
+    "trend": {
+      "better": "Millor",
+      "worse": "Pitjor",
+      "unchanged": "Sense canvis",
+      "not_comparable": "No comparable"
+    }
+  }
+}

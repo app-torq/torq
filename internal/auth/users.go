@@ -58,7 +58,7 @@ func validateNewUser(in NewUser) error {
 		v.Check(code != "", "password", code)
 	}
 	v.Check(in.Role != "" && in.Role != RoleAdmin && in.Role != RoleMember, "role", "validation.invalid_choice")
-	v.Check(in.Locale != "en" && in.Locale != "de", "locale", "validation.invalid_choice")
+	v.Check(in.Locale != "en" && in.Locale != "de" && in.Locale != "ca", "locale", "validation.invalid_choice")
 	return v.Err()
 }
 
@@ -494,7 +494,7 @@ func (u *Users) UpdatePreferences(ctx context.Context, userID int64, p Preferenc
 		next.DisplayName = strings.TrimSpace(*p.DisplayName)
 	}
 	if p.Locale != nil {
-		v.Check(*p.Locale != "en" && *p.Locale != "de", "locale", "validation.invalid_choice")
+		v.Check(*p.Locale != "en" && *p.Locale != "de" && *p.Locale != "ca", "locale", "validation.invalid_choice")
 		next.Locale = *p.Locale
 	}
 	if p.CurrencySymbol != nil {

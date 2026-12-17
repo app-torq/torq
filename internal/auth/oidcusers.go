@@ -21,7 +21,7 @@ const maxUsernameTries = 100
 // language. The address is kept only when the provider verified it and no
 // other account uses it: it never links accounts.
 func (u *Users) CreateFromIdentity(ctx context.Context, c oidc.Claims, roleName, locale string) (User, int64, error) {
-	if locale != "de" {
+	if locale != "de" && locale != "ca" {
 		locale = "en"
 	}
 	var out User

@@ -83,6 +83,7 @@ export function PreferencesPage() {
               options={[
                 { value: 'en', label: t('preferences.languages.en') },
                 { value: 'de', label: t('preferences.languages.de') },
+                { value: 'ca', label: t('preferences.languages.ca') },
               ]}
               error={fe.locale}
             />

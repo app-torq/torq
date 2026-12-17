@@ -14,7 +14,7 @@ so we can agree on the approach before you put time into it.
 ## Checklist
 
 - [ ] `make build-web check test` passes, and `make e2e` (the whole suite) for changes to the web app
-- [ ] New or changed text and API error codes have English and German keys (`npm run i18n:check --prefix web`)
+- [ ] New or changed text and API error codes have English, German and Catalan keys (`npm run i18n:check --prefix web`)
 - [ ] API changes are additive and in `openapi.yaml`, with `APIVersion` and `info.version` raised (see `docs/api.md`)
 - [ ] New settings are in `.env.example` (and the README table if common)
 - [ ] Screenshots for visible changes, also at phone width

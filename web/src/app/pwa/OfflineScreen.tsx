@@ -9,7 +9,7 @@ import { Button } from '../../components/Button'
  * screen follows the browser's language.
  */
 export function OfflineScreen({ onRetry }: { onRetry: () => void }) {
-  const lang = navigator.languages[0]?.toLowerCase().startsWith('de') ? 'de' : 'en'
+  const lang = navigator.languages[0]?.toLowerCase().startsWith('de') ? 'de' : navigator.languages[0]?.toLowerCase().startsWith('ca') ? 'ca' : 'en'
   const t = i18n.getFixedT(lang, 'common')
   return (
     <div lang={lang} className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6 text-center">

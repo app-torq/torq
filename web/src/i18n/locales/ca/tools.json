@@ -1,0 +1,171 @@
+{
+  "title": "Eines",
+  "intro": "On viu cada eina: ubicacions, caixes d’eines i calaixos.",
+  "breadcrumb": "Ruta de navegació",
+  "notStored": "Sense guardar",
+  "notStoredIntro": "Eines sense lloc en una ubicació, un moble o un compartiment.",
+  "notStoredCount_one": "{{count}} eina sense guardar",
+  "notStoredCount_other": "{{count}} eines sense guardar",
+  "toolCount_one": "{{count}} eina",
+  "toolCount_other": "{{count}} eines",
+  "unitCount_one": "{{count}} moble",
+  "unitCount_other": "{{count}} mobles",
+  "compartmentCount_one": "{{count}} compartiment",
+  "compartmentCount_other": "{{count}} compartiments",
+  "layout": "{{columns}} × {{rows}}",
+  "empty": "Encara no hi ha eines ni espais d’emmagatzematge. Comença per una ubicació com el teu garatge.",
+  "emptyReadOnly": "L’inventari d’eines és buit.",
+  "noTools": "Encara no hi ha eines aquí.",
+  "noUnits": "Encara no hi ha mobles en aquesta ubicació.",
+  "notFound": {
+    "title": "Aquest espai ja no existeix",
+    "body": "Potser s’ha suprimit. Les seves eines es conserven com a «Sense guardar».",
+    "toolTitle": "Aquesta eina ja no existeix",
+    "back": "Ves a Eines"
+  },
+  "search": {
+    "label": "Cerca eines",
+    "placeholder": "Cerca per nom, categoria, marca, mida…",
+    "clear": "Neteja la cerca",
+    "none": "Cap eina coincideix.",
+    "results_one": "{{count}} eina",
+    "results_other": "{{count}} eines"
+  },
+  "filter": {
+    "label": "Filtra per estat",
+    "all": "Totes",
+    "lent": "Prestades",
+    "borrowed": "Manllevades",
+    "missing": "Perdudes"
+  },
+  "actions": {
+    "addLocation": "Afegeix una ubicació",
+    "addUnit": "Afegeix un moble",
+    "addCompartment": "Afegeix un compartiment",
+    "addTool": "Afegeix una eina",
+    "addToolHere": "Afegeix una eina aquí",
+    "editLocation": "Edita la ubicació",
+    "editUnit": "Edita el moble",
+    "editCompartment": "Edita el compartiment",
+    "editTool": "Edita l’eina",
+    "moveUp": "Mou {{name}} amunt",
+    "moveDown": "Mou {{name}} avall",
+    "addCompartmentAt": "Afegeix un compartiment a la columna {{col}}, fila {{row}}",
+    "printLabel": "Imprimeix l’etiqueta",
+    "printLabels": "Imprimeix les etiquetes"
+  },
+  "delete": {
+    "location": "Vols suprimir la ubicació?",
+    "unit": "Vols suprimir el moble?",
+    "compartment": "Vols suprimir el compartiment?",
+    "tool": "Vols suprimir l’eina?",
+    "locationBody": "S’eliminaran «{{name}}» i tots els mobles i compartiments que conté.",
+    "unitBody": "S’eliminaran «{{name}}» i els seus compartiments.",
+    "compartmentBody": "S’eliminarà «{{name}}».",
+    "keptTools_one": "{{count}} eina que hi ha a dins es conservarà com a Sense guardar.",
+    "keptTools_other": "{{count}} eines que hi ha a dins es conservaran com a Sense guardar.",
+    "toolBody": "S’eliminarà «{{name}}» i es traurà de qualsevol projecte de reparació que la necessiti."
+  },
+  "unitKinds": {
+    "toolbox": "Caixa d’eines",
+    "cabinet": "Armari",
+    "shelving": "Prestatgeria",
+    "wall": "Paret / panell perforat",
+    "other": "Altres"
+  },
+  "compartmentKinds": {
+    "drawer": "Calaix",
+    "shelf": "Prestatge",
+    "bin": "Cubeta",
+    "other": "Altres"
+  },
+  "powerSources": {
+    "none": "Cap",
+    "manual": "Manual",
+    "battery": "Bateria",
+    "corded": "Amb cable",
+    "air": "Aire",
+    "hydraulic": "Hidràulica"
+  },
+  "standards": {
+    "none": "Cap",
+    "metric": "Mètric",
+    "sae": "SAE (polzades)"
+  },
+  "statuses": {
+    "available": "Disponible",
+    "lent": "Prestada",
+    "borrowed": "Manllevada",
+    "missing": "Perduda"
+  },
+  "status": {
+    "lentTo": "Prestada a {{person}}",
+    "borrowedFrom": "Manllevada de {{person}}",
+    "since": "des del {{date}}"
+  },
+  "fields": {
+    "name": "Nom",
+    "notes": "Notes",
+    "kind": "Tipus",
+    "columns": "Columnes",
+    "rows": "Files",
+    "layoutHint": "La quadrícula del moble, d’1 a 50 cel·les en cada direcció.",
+    "location": "Ubicació",
+    "unit": "Moble",
+    "compartment": "Compartiment",
+    "column": "Columna",
+    "row": "Fila",
+    "width": "Amplada (cel·les)",
+    "height": "Alçada (cel·les)",
+    "positionHint": "Les columnes es compten des de l’esquerra i les files des de dalt.",
+    "category": "Categoria",
+    "powerSource": "Font d’energia",
+    "standard": "Estàndard",
+    "size": "Mida",
+    "sizeUnit": "Unitat de mida",
+    "sizeHint": "Les polzades també com a fraccions, p. ex. 3/8 o 1 1/4.",
+    "brand": "Marca",
+    "modelNumber": "Número de model",
+    "voltage": "Voltatge",
+    "material": "Material",
+    "place": "Lloc",
+    "status": "Estat",
+    "statusPerson": "Persona",
+    "statusDate": "Data",
+    "chooseUnit": "Tria un moble",
+    "onUnit": "Al moble mateix",
+    "notStored": "Sense guardar"
+  },
+  "units": {
+    "volt": "V"
+  },
+  "sections": {
+    "details": "Detalls",
+    "grid": "Distribució",
+    "onUnit": "Eines al moble",
+    "tools": "Eines",
+    "repairs": "Projectes de reparació"
+  },
+  "repairsIntro": "Projectes que necessiten aquesta eina.",
+  "labels": {
+    "titleOne": "Imprimeix l’etiqueta",
+    "titleSheet": "Imprimeix les etiquetes",
+    "back": "Enrere",
+    "print": "Imprimeix",
+    "size": "Mida de l’etiqueta",
+    "sizes": {
+      "small": "Petita (2,5 cm)",
+      "medium": "Mitjana (4 cm)",
+      "large": "Gran (7 cm)"
+    },
+    "paper": "Paper",
+    "papers": {
+      "a4": "A4",
+      "letter": "Carta"
+    },
+    "include": "Etiquetes per imprimir",
+    "none": "No hi ha cap etiqueta seleccionada.",
+    "sheet": "Etiquetes",
+    "qr": "Codi QR de {{name}}"
+  }
+}

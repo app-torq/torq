@@ -19,7 +19,7 @@ a goal, not a claim of conformance. Barriers are treated as bugs.
 - **Dialogs** use the browser's native modal dialog: focus moves into the dialog, stays there, and Esc closes it.
 - **Small screens and zoom:** pages reflow down to 360 px wide without scrolling sideways (checked by the
   end-to-end tests), and pinch zoom is never disabled. Wide tables scroll inside their own box.
-- **Language:** the page language follows the user's language (English or German), so screen readers pronounce
+- **Language:** the page language follows the user's language (English, German or Catalan), so screen readers pronounce
   the text correctly. Public vehicle links use the language the visitor picks.
 - **Messages:** notices and form errors are text, not just color, and status messages are announced
   (`role="status"`). API errors are shown as translated sentences, never as codes.
@@ -62,4 +62,4 @@ The checklist for changes to the web app:
 - Check new screens with the keyboard only and at 360 px wide; `web/e2e/v9-mobile-a11y.spec.ts` covers the main
   pages, add yours there.
 - Prefer `text-zinc-400` or lighter for small text on the dark background; `text-zinc-500` is below 4.5:1.
-- Every visible text, including `aria-label`s, needs English and German translations.
+- Every visible text, including `aria-label`s, needs English, German and Catalan translations.

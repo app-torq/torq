@@ -1,0 +1,97 @@
+{
+  "server": {
+    "title": "Servidor de correu",
+    "intro": "Envia els correus de recordatori a través d’un servidor de correu que ja tinguis (SMTP). Cada usuari tria els correus que rep a Notificacions per correu.",
+    "settings": "Servidor de correu",
+    "enabled": "Envia correus",
+    "enabledHint": "Independent dels webhooks. Mentre estigui desactivat, no s’envia cap correu.",
+    "fromEnv": "El servidor es defineix amb les variables d’entorn TORQ_SMTP_* i no es pot canviar aquí. Tot i així, pots activar i desactivar el correu i enviar correus de prova.",
+    "host": "Servidor SMTP",
+    "port": "Port",
+    "security": "Xifratge",
+    "username": "Nom d’usuari",
+    "password": "Contrasenya",
+    "passwordSet": "Contrasenya definida",
+    "passwordChange": "Canvia",
+    "passwordRemove": "Elimina",
+    "passwordWillRemove": "La contrasenya s’eliminarà quan desis.",
+    "fromAddress": "Adreça del remitent",
+    "fromName": "Nom del remitent",
+    "fromNameHint": "Si es deixa buit, es fa servir el nom del taller.",
+    "lastSuccess": "Últim correu enviat {{time}}.",
+    "lastError": "Últim error {{time}}: {{error}}",
+    "reset": "Permet restablir la contrasenya per correu",
+    "resetHint": "Els usuaris amb una adreça confirmada poden triar una contrasenya nova amb un enllaç que se’ls envia. Els comptes sense adreça continuen necessitant un administrador.",
+    "resetNeedsEmail": "Disponible quan el correu estigui configurat i activat.",
+    "resetNeedsBaseUrl": "Necessita l’adreça pública d’aquest servidor (TORQ_BASE_URL) per als enllaços dels correus."
+  },
+  "security": {
+    "starttls": "STARTTLS (normalment port 587)",
+    "tls": "SSL/TLS (normalment port 465)",
+    "none": "Cap (només xarxa local)"
+  },
+  "securityHint": {
+    "starttls": "Es connecta sense xifrar i passa a TLS. Es comprova el certificat del servidor.",
+    "tls": "Xifrat des de l’inici. Es comprova el certificat del servidor.",
+    "none": "Sense xifrar. Només per a un servidor de la teva pròpia xarxa; no permet l’autenticació."
+  },
+  "test": {
+    "title": "Correu de prova",
+    "intro": "Envia un correu a l’instant amb la configuració desada. Desa primer els canvis.",
+    "introOff": "Envia un correu a l’instant amb la configuració desada, també si el correu està desactivat. Desa primer els canvis.",
+    "to": "Destinatari",
+    "send": "Envia un correu de prova",
+    "sending": "Enviant…",
+    "ok": "El servidor de correu ha acceptat el correu. Mira la safata d’entrada (i la carpeta de correu brossa)."
+  },
+  "log": {
+    "title": "Correus recents",
+    "empty": "Encara no s’ha enviat cap correu.",
+    "time": "Hora",
+    "recipient": "Destinatari",
+    "kind": "Correu",
+    "result": "Resultat",
+    "attempts": "Intents"
+  },
+  "kinds": {
+    "reminder_due_soon": "Recordatori a punt de vèncer",
+    "reminder_overdue": "Recordatori vençut",
+    "digest_weekly": "Resum setmanal",
+    "digest_monthly": "Resum mensual",
+    "test": "Prova",
+    "password_reset": "Restabliment de contrasenya",
+    "email_confirm": "Confirmació d’adreça",
+    "password_changed": "Contrasenya canviada",
+    "email_changed": "Adreça canviada",
+    "invitation": "Invitació",
+    "history": "Historial del vehicle"
+  },
+  "status": {
+    "pending": "En cua",
+    "succeeded": "Enviat",
+    "failed": "Ha fallat"
+  },
+  "mine": {
+    "title": "Notificacions per correu",
+    "intro": "Rep els recordatoris per correu. Només tu tries quins correus reps.",
+    "unavailable": "El correu encara no està configurat en aquest servidor. Un administrador el pot configurar a Configuració → Servidor de correu.",
+    "address": "Adreça de correu",
+    "send": "Envia’m un correu quan",
+    "kinds": {
+      "due_soon": "un recordatori estigui a punt de vèncer",
+      "overdue": "un recordatori hagi vençut",
+      "weekly": "setmanalment: un resum dels recordatoris pendents",
+      "monthly": "mensualment: un resum dels recordatoris pendents"
+    },
+    "visibility": "Els correus només inclouen els vehicles i els detalls que pots veure a torq. Els resums s’ometen quan no hi ha res pendent.",
+    "test": "Envia’m un correu de prova",
+    "confirmed": "Confirmada",
+    "unconfirmed": "Sense confirmar",
+    "confirmHint": "Confirma la teva adreça amb l’enllaç que hi hem enviat. Els correus de recordatori només s’envien a adreces confirmades, i la podràs fer servir per restablir una contrasenya oblidada.",
+    "resend": "Envia el correu de confirmació",
+    "resent": "S’ha enviat el correu de confirmació. Mira la safata d’entrada.",
+    "unconfirmedBanner": "La teva adreça de correu {{email}} no està confirmada. Confirma-la per continuar rebent els correus de recordatori.",
+    "askAdmin": "La teva adreça de correu {{email}} no està confirmada, de manera que no reps cap correu de recordatori. Demana a un administrador que introdueixi la teva adreça a Usuaris.",
+    "settingsLink": "Configuració del correu"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "title": "Combustible",
+  "intro": "Repostatges, costos de combustible i consum entre dipòsits plens.",
+  "add": "Registra un repostatge",
+  "edit": "Edita el repostatge",
+  "empty": "Encara no hi ha repostatges. Registra’n un al sortidor per mantenir el comptaquilòmetres al dia i veure el teu consum.",
+  "deleteTitle": "Vols suprimir aquest repostatge?",
+  "deleteBody": "S’eliminen el repostatge del {{date}} i la lectura del comptaquilòmetres que va registrar.",
+  "summary": {
+    "label": "Resum de combustible",
+    "economy": "Consum mitjà",
+    "cost": "Gastat en combustible",
+    "volume": "Combustible afegit",
+    "distance": "Distància mesurada",
+    "count_one": "{{count}} repostatge",
+    "count_other": "{{count}} repostatges",
+    "needsTwoFull": "El consum necessita dos repostatges plens amb lectures del comptaquilòmetres."
+  },
+  "chart": {
+    "title": "Consum al llarg del temps",
+    "label": "Consum per repostatge",
+    "keyboardHint": "Fes servir les tecles de fletxa esquerra i dreta per recórrer els repostatges.",
+    "announce": "{{date}}: {{value}}"
+  },
+  "list": {
+    "label": "Repostatges",
+    "date": "Data",
+    "odometer": "Comptaquilòmetres",
+    "volume": "Quantitat",
+    "price": "Preu",
+    "total": "Total",
+    "economy": "Consum",
+    "notes": "Notes",
+    "actions": "Accions",
+    "none": "—"
+  },
+  "markers": {
+    "partial": "Parcial",
+    "missedPrevious": "Repostatge anterior no registrat"
+  },
+  "fields": {
+    "date": "Data",
+    "odometer": "Comptaquilòmetres",
+    "odometerHint": "Comptaquilòmetres actual: {{value}}",
+    "volume": "Quantitat",
+    "price": "Preu per {{unit}}",
+    "total": "Total",
+    "totalHint": "Es calcula a partir del preu i la quantitat. Escriu-hi el total si només saps què has pagat.",
+    "fullTank": "Dipòsit ple",
+    "fullTankHint": "El consum es mesura d’un dipòsit ple al següent.",
+    "missedPrevious": "M’he deixat un repostatge abans d’aquest",
+    "missedPreviousHint": "No es calcula cap consum a través del buit.",
+    "notes": "Notes",
+    "notesPlaceholder": "p. ex. gasolinera, tipus de combustible, viatge"
+  }
+}

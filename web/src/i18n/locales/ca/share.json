@@ -1,0 +1,27 @@
+{
+  "title": "Registre de manteniment",
+  "readOnly": "Només lectura. Compartit pel propietari mitjançant torq.",
+  "profile": "Vehicle",
+  "reminders": "Manteniment proper",
+  "noReminders": "No hi ha cap manteniment programat.",
+  "services": "Historial de manteniment",
+  "noServices": "Encara no s’ha registrat cap manteniment.",
+  "accessories": "Accessoris",
+  "repairs": "Projectes de reparació",
+  "symptom": "Símptoma",
+  "rootCause": "Causa",
+  "tyreSets": "Jocs de pneumàtics i rodes",
+  "tyreSwaps": "Canvis de pneumàtics",
+  "includeTyres": "Jocs de pneumàtics",
+  "includeTyresHint": "Mostra els jocs de pneumàtics i rodes, l’última profunditat del dibuix i l’historial de canvis, sense costos de compra ni notes.",
+  "specs": "Especificacions",
+  "noSpecs": "Encara no hi ha especificacions registrades.",
+  "signIn": "Inicia la sessió a torq",
+  "openInTorq": "Obre a torq",
+  "error": "No s’ha pogut carregar el registre.",
+  "notFound": {
+    "title": "Enllaç no trobat",
+    "body": "Aquest enllaç no existeix o el propietari l’ha desactivat."
+  },
+  "downloadPdf": "Baixa el PDF"
+}

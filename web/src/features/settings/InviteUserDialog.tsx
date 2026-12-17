@@ -119,7 +119,7 @@ export function InviteUserDialog({ onClose, onInvited }: { onClose: () => void; 
           value={locale}
           onChange={(v) => { setLocale(v as Locale) }}
           error={fe.locale}
-          options={[{ value: 'en', label: t('preferences.languages.en') }, { value: 'de', label: t('preferences.languages.de') }]}
+          options={[{ value: 'en', label: t('preferences.languages.en') }, { value: 'de', label: t('preferences.languages.de') }, { value: 'ca', label: t('preferences.languages.ca') }]}
         />
       </div>
     </Dialog>

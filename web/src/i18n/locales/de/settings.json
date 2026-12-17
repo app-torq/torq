@@ -13,7 +13,8 @@
     "preview": "Vorschau",
     "languages": {
       "en": "English",
-      "de": "Deutsch"
+      "de": "Deutsch",
+      "ca": "Català"
     },
     "currencies": {
       "EUR": "Euro (EUR)",

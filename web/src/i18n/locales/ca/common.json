@@ -1,0 +1,163 @@
+{
+  "nav": {
+    "dashboard": "Tauler",
+    "vehicles": "Vehicles",
+    "serviceLog": "Quadern de manteniment",
+    "repairs": "Projectes d’autoreparació",
+    "accessories": "Accessoris",
+    "library": "Biblioteca",
+    "tools": "Eines",
+    "reminders": "Recordatoris",
+    "reports": "Informes",
+    "settings": "Configuració",
+    "preferences": "Preferències",
+    "notifications": "Notificacions per correu",
+    "devices": "Dispositius",
+    "apiTokens": "Testimonis d’API",
+    "users": "Usuaris",
+    "categories": "Categories de manteniment",
+    "webhooks": "Webhooks",
+    "emailServer": "Servidor de correu",
+    "instance": "Instància",
+    "openMenu": "Obre el menú",
+    "closeMenu": "Tanca el menú",
+    "main": "Navegació principal",
+    "about": "Quant a i fonts de dades",
+    "home": "{{brand}} – ves al tauler",
+    "priorities": "Prioritats dels projectes",
+    "tags": "Etiquetes dels projectes",
+    "roles": "Rols",
+    "security": "Inici de sessió i seguretat"
+  },
+  "actions": {
+    "save": "Desa",
+    "saving": "Desant…",
+    "cancel": "Cancel·la",
+    "delete": "Suprimeix",
+    "edit": "Edita",
+    "add": "Afegeix",
+    "create": "Crea",
+    "close": "Tanca",
+    "confirm": "Confirma",
+    "back": "Enrere",
+    "retry": "Torna-ho a provar",
+    "search": "Cerca",
+    "clear": "Neteja",
+    "moveUp": "Mou amunt",
+    "moveDown": "Mou avall",
+    "remove": "Elimina",
+    "loadMore": "Carrega’n més",
+    "logout": "Tanca la sessió",
+    "changePassword": "Canvia la contrasenya",
+    "quickActions": "Accions ràpides",
+    "new": "Nou"
+  },
+  "units": {
+    "h": "h",
+    "min": "min",
+    "km": "km",
+    "mi": "mi",
+    "l": "L",
+    "ml": "mL",
+    "qt": "qt",
+    "gal": "gal",
+    "fl_oz": "fl oz",
+    "nm": "Nm",
+    "lbft": "lb-ft",
+    "bar": "bar",
+    "psi": "psi",
+    "kpa": "kPa",
+    "cc": "cm³",
+    "ci": "ci",
+    "kw": "kW",
+    "ps": "PS",
+    "hp": "hp",
+    "mm": "mm",
+    "cm": "cm",
+    "m": "m",
+    "in": "in",
+    "ft": "ft",
+    "l_per_100km": "L/100 km",
+    "km_per_l": "km/L",
+    "mpg": "mpg"
+  },
+  "state": {
+    "loading": "Carregant…",
+    "empty": "Encara no hi ha res.",
+    "error": "Alguna cosa ha anat malament.",
+    "saved": "Desat",
+    "optional": "opcional",
+    "none": "—",
+    "yes": "Sí",
+    "no": "No",
+    "all": "Tots"
+  },
+  "confirm": {
+    "typeToConfirm": "Escriu <strong>{{value}}</strong> per confirmar."
+  },
+  "quick": {
+    "placeholder": "Cerca al garatge o escriu una acció…",
+    "searchLabel": "Cerca o accions ràpides",
+    "noResults": "Cap acció coincident",
+    "hint": "Prem Intro per executar, Esc per tancar",
+    "pickVehicle": "Tria un vehicle"
+  },
+  "dates": {
+    "today": "Avui"
+  },
+  "pagination": {
+    "showing": "Es mostren {{count}} de {{total}}"
+  },
+  "attachments": {
+    "drop": "Deixa els fitxers aquí o fes clic per triar-los",
+    "types": "JPEG, PNG, WebP, HEIC o PDF, fins a {{mb}} MB",
+    "typesWithZip": "JPEG, PNG, WebP, HEIC, PDF o ZIP, fins a {{mb}} MB",
+    "uploading": "Pujant… {{percent}} %",
+    "caption": "Llegenda",
+    "download": "Baixa",
+    "deleteTitle": "Suprimeix l’adjunt",
+    "deleteBody": "Vols suprimir «{{name}}»?",
+    "empty": "Encara no hi ha adjunts.",
+    "tooLarge": "{{name}} és més gran que {{mb}} MB.",
+    "photo": "Foto",
+    "changePhoto": "Canvia la foto",
+    "removePhoto": "Elimina la foto",
+    "preview": "Previsualització",
+    "pending": "Fitxers per pujar",
+    "pendingHint": "Els fitxers es pugen quan desis.",
+    "removePending": "Elimina {{name}}",
+    "uploadFailed": "No s’ha pogut pujar {{name}} ({{reason}}). Torna a afegir-lo a sota."
+  },
+  "update": {
+    "available": "Hi ha una versió nova de torq disponible.",
+    "reloadNow": "Recarrega ara"
+  },
+  "offline": {
+    "title": "No es pot arribar al teu servidor torq",
+    "body": "torq a {{host}} no respon. Comprova la connexió o si el servidor està en marxa.",
+    "retry": "Torna-ho a provar"
+  },
+  "install": {
+    "title": "Fes servir torq com una aplicació",
+    "hint": "Posa torq a la pantalla d’inici: s’obre en una finestra pròpia i arrenca a l’instant.",
+    "ios": "Al Safari, toca Comparteix i després «Afegeix a la pantalla d’inici».",
+    "android": "Obre el menú del navegador ⋮ i tria «Instal·la l’aplicació» o «Afegeix a la pantalla d’inici».",
+    "desktop": "Al Chrome o a l’Edge, fes clic a la icona d’instal·lació de la barra d’adreces o tria «Instal·la torq» al menú del navegador.",
+    "iosNote": "A l’iPhone i l’iPad, l’aplicació de la pantalla d’inici té el seu propi inici de sessió: torna a iniciar sessió un cop afegida.",
+    "httpsNote": "La instal·lació i l’arrencada sense connexió necessiten que s’accedeixi a torq per HTTPS. Amb HTTP simple, afegir-lo a la pantalla d’inici continua funcionant com a drecera.",
+    "install": "Instal·la",
+    "dismiss": "Descarta"
+  },
+  "legal": {
+    "nav": "Informació legal",
+    "notice": "Avís legal",
+    "privacy": "Política de privadesa"
+  },
+  "dateInput": {
+    "pick": "Tria una data",
+    "dmy": "DD.MM.AAAA",
+    "mdy": "MM/DD/AAAA",
+    "ymd": "AAAA-MM-DD"
+  },
+  "markdownHint": "Markdown: **negreta**, *cursiva*, ~~barrat~~, llistes, `codi`"
+}

@@ -1,0 +1,148 @@
+{
+  "title": "Biblioteca",
+  "intro": "Manuals de taller, esquemes elèctrics i butlletins de servei, amb cerca pàgina per pàgina.",
+  "empty": "Guarda aquí els PDF amb què treballes: manuals de taller, esquemes elèctrics, butlletins de servei, manuals d’usuari. Les seves pàgines esdevenen cercables, de manera que el parell de collada d’aquell cargol de la pinça és a una cerca de distància.",
+  "emptyFiltered": "Cap document per a aquesta selecció.",
+  "allVehicles": "Tots els vehicles",
+  "filter": {
+    "label": "Vehicle",
+    "all": "Tots els vehicles",
+    "general": "Només per a tots els vehicles"
+  },
+  "docFilter": {
+    "title": "Cerca als documents",
+    "hint": "Cerca només als documents que marquis. Si no en marques cap, es cerca a tots.",
+    "all": "Tots els documents",
+    "some_one": "{{count}} document",
+    "some_other": "{{count}} documents",
+    "chosen": "Documents cercats",
+    "remove": "Treu {{title}} de la cerca",
+    "find": "Cerca un document",
+    "noMatch": "Cap document coincideix.",
+    "clear": "Neteja",
+    "done": "Fet"
+  },
+  "search": {
+    "label": "Cerca a la biblioteca",
+    "placeholder": "Cerca al text de les pàgines i a les llegendes…",
+    "minChars": "Escriu almenys 2 caràcters per cercar.",
+    "noResults": "Cap pàgina coincideix.",
+    "page": "Pàgina {{page}}",
+    "inCaption": "Llegenda",
+    "truncated": "Es mostren les millors coincidències. Afina la cerca per veure’n d’altres.",
+    "clear": "Neteja la cerca"
+  },
+  "document": {
+    "pages_one": "{{formatted}} pàgina",
+    "pages_other": "{{formatted}} pàgines",
+    "withoutText": "{{count}} de {{total}} pàgines no tenen text",
+    "addedOn": "Afegit el {{date}}"
+  },
+  "source": {
+    "upload": "Pujat",
+    "webdav": "Importat per WebDAV"
+  },
+  "status": {
+    "queued": "Esperant la indexació",
+    "indexing": "Indexant…",
+    "ocr": "Reconeixent el text…",
+    "ready": "A punt",
+    "failed": "No s’ha pogut llegir"
+  },
+  "actions": {
+    "upload": "Puja un PDF",
+    "download": "Baixa",
+    "edit": "Edita",
+    "delete": "Suprimeix",
+    "reindex": "Indexa de nou"
+  },
+  "form": {
+    "file": "Fitxer PDF",
+    "title": "Títol",
+    "note": "Nota",
+    "vehicle": "Vehicle",
+    "maxSize": "Fins a {{max_mb}} MB.",
+    "progress": "Progrés de la pujada"
+  },
+  "upload": {
+    "title": "Puja un PDF",
+    "submit": "Puja",
+    "noFile": "Tria un fitxer PDF."
+  },
+  "edit": {
+    "title": "Edita el document",
+    "submit": "Desa"
+  },
+  "delete": {
+    "title": "Vols suprimir el document?",
+    "body": "S’elimina «{{title}}» amb el seu índex de pàgines, llegendes i marcadors.",
+    "confirm": "Suprimeix"
+  },
+  "ocr": {
+    "available": "El reconeixement de text està disponible en aquest servidor: fes servir «Indexa de nou» per reconèixer les pàgines sense text.",
+    "unavailable": "El reconeixement de text no està disponible en aquest servidor. Passa els escanejats per una eina com OCRmyPDF abans de pujar-los, perquè se’n puguin trobar les pàgines."
+  },
+  "viewer": {
+    "loading": "Carregant el document…",
+    "loadFailed": "No s’ha pogut mostrar el PDF.",
+    "outline": "Esquema del document",
+    "readingArea": "Àrea de lectura del PDF",
+    "zoomIn": "Amplia",
+    "zoomOut": "Redueix",
+    "fitWidth": "Ajusta a l’amplada",
+    "fitWidthAtZoom": "Ajusta a l’amplada (zoom actual {{zoom}}%)",
+    "zoomPercent": "{{zoom}}%",
+    "prev": "Pàgina anterior",
+    "next": "Pàgina següent",
+    "pageNumber": "Número de pàgina",
+    "of": "de {{total}}",
+    "pageLabel": "Pàgina {{page}}",
+    "noTextHint": "Aquesta pàgina no té text, de manera que la cerca no la pot trobar.",
+    "highlighting": "Ressaltant: {{term}}",
+    "clearHighlight": "Treu el ressaltat",
+    "noMatchesOnPage": "Cap coincidència en aquesta pàgina"
+  },
+  "panel": {
+    "label": "Llegenda i marcadors"
+  },
+  "caption": {
+    "title": "Llegenda de la pàgina {{page}}",
+    "label": "Llegenda",
+    "placeholder": "Què mostra aquesta pàgina? Per exemple: cablejat del llum posterior, endoll del remolc",
+    "none": "Cap llegenda.",
+    "hint": "Les llegendes són cercables, de manera que també es poden trobar els esquemes sense text.",
+    "count": "{{count}} / {{max}}",
+    "notIndexed": "Es poden afegir llegendes un cop el document s’hagi indexat."
+  },
+  "bookmarks": {
+    "title": "Marcadors",
+    "empty": "Encara no hi ha marcadors.",
+    "add": "Marca aquesta pàgina",
+    "remove": "Elimina el marcador",
+    "label": "Etiqueta del marcador",
+    "labelPlaceholder": "Etiqueta (opcional)",
+    "save": "Afegeix el marcador",
+    "labelFor": "Etiqueta del marcador de la pàgina {{page}}",
+    "edit": "Edita el marcador de la pàgina {{page}}",
+    "delete": "Suprimeix el marcador de la pàgina {{page}}"
+  },
+  "webdav": {
+    "open": "Importa de {{name}}",
+    "title": "Importa de {{name}}",
+    "notConfigured": "Connecta primer el teu compte de {{name}} a Configuració → Inici de sessió i seguretat.",
+    "openSettings": "Obre la configuració",
+    "breadcrumb": "Carpeta",
+    "up": "Amunt",
+    "emptyFolder": "No hi ha carpetes ni PDF aquí.",
+    "import_one": "Importa {{count}} fitxer",
+    "import_other": "Importa {{count}} fitxers",
+    "results": "Resultats de la importació",
+    "summary_one": "{{done}} de {{count}} fitxer importat.",
+    "summary_other": "{{done}} de {{count}} fitxers importats.",
+    "state": {
+      "pending": "Esperant",
+      "importing": "Important…",
+      "done": "Importat"
+    }
+  }
+}

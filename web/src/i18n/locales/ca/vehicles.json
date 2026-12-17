@@ -1,0 +1,304 @@
+{
+  "title": "Vehicles",
+  "subtitle": "El teu garatge",
+  "add": "Afegeix un vehicle",
+  "edit": "Edita el vehicle",
+  "import": "Importa",
+  "importRecords": "Importa registres",
+  "empty": "Encara no hi ha vehicles. Afegeix el teu primer cotxe per començar.",
+  "filter": {
+    "active": "Actius",
+    "archived": "Arxivats",
+    "all": "Tots"
+  },
+  "archivedBadge": "Arxivat",
+  "fields": {
+    "make": "Marca",
+    "model": "Model",
+    "chassisCode": "Generació / codi de xassís",
+    "chassisCodeHint": "p. ex. W203, E46, Golf IV (1J)",
+    "modelYear": "Any del model",
+    "engineCode": "Codi del motor",
+    "engineCodeHint": "p. ex. OM646",
+    "vin": "VIN",
+    "licensePlate": "Matrícula",
+    "odometer": "Comptaquilòmetres actual",
+    "hsn": "HSN (2.1)",
+    "tsn": "TSN (2.2)",
+    "displacement": "Cilindrada",
+    "power": "Potència",
+    "fuelType": "Tipus de combustible",
+    "notSet": "Sense definir",
+    "engineTrim": "Motor / acabat",
+    "engineTrimHint": "Tria un motor per omplir el codi del motor, la potència, la cilindrada i el combustible.",
+    "hsnTsn": "HSN / TSN",
+    "odometerUnit": "Unitat del comptaquilòmetres",
+    "odometerUnitHint": "El que mostra el comptaquilòmetres. Les distàncies d’aquest vehicle es mostren i s’introdueixen en aquesta unitat.",
+    "displacementUnit": "Unitat de cilindrada",
+    "powerUnit": "Unitat de potència",
+    "unitPreference": "La meva preferència ({{unit}})",
+    "vehicleUnitHint": "Es mostra i s’introdueix en aquestes unitats per a tothom. Deixa la teva preferència per seguir la configuració de cada persona.",
+    "trackBy": "Fes el seguiment per",
+    "trackByHint": "Els tractors i la maquinària sense comptaquilòmetres fan servir només hores. Una autocaravana amb generador pot fer el seguiment de tots dos.",
+    "trackByEditHint": "Amb només hores, el comptaquilòmetres s’amaga; el seu historial es conserva.",
+    "vehicleType": "Tipus de vehicle",
+    "version": "Versió",
+    "versionHint": "Tria una versió per omplir la cilindrada i la potència.",
+    "frameCodeHint": "Codi de bastidor, p. ex. RC46"
+  },
+  "tabs": {
+    "overview": "Resum",
+    "specs": "Fitxa tècnica",
+    "service": "Manteniment",
+    "fuel": "Combustible",
+    "reminders": "Recordatoris",
+    "repairs": "Reparacions",
+    "condition": "Estat",
+    "inspections": "Inspeccions",
+    "accessories": "Accessoris",
+    "tyres": "Pneumàtics",
+    "history": "Historial"
+  },
+  "actions": {
+    "archive": "Arxiva",
+    "unarchive": "Restaura",
+    "delete": "Suprimeix el vehicle"
+  },
+  "archiveHint": "Els vehicles arxivats (p. ex. venuts) s’amaguen del tauler i els seus recordatoris queden en pausa. L’historial i les exportacions continuen disponibles.",
+  "deleteTitle": "Suprimeix el vehicle",
+  "deleteBody": "Això elimina de manera permanent {{name}} amb totes les entrades de manteniment, projectes de reparació, recordatoris, lectures i adjunts. Considera arxivar-lo en comptes de suprimir-lo.",
+  "odometer": {
+    "title": "Comptaquilòmetres",
+    "update": "Actualitza el comptaquilòmetres",
+    "newValue": "Lectura nova del comptaquilòmetres",
+    "date": "Data de la lectura",
+    "current": "Actual: {{value}}",
+    "updated": "Comptaquilòmetres actualitzat.",
+    "decreaseTitle": "Vols reduir el comptaquilòmetres?",
+    "decreaseBody": "La lectura actual és {{current}}. Vols definir-la a {{next}}? Fes-ho servir per corregir un error de tecleig, o després de canviar el quadre d’instruments o el motor. Una nota ho explica a l’historial.",
+    "jumpTitle": "Salt gran",
+    "jumpBody": "{{next}} és un salt gran respecte a {{current}}. És correcte?",
+    "history": "Historial de lectures",
+    "sources": {
+      "initial": "Inicial",
+      "quick_update": "Actualització manual",
+      "service_log": "Entrada de manteniment",
+      "repair_completion": "Reparació completada",
+      "reminder_done": "Revisió feta",
+      "fuel_fill_up": "Repostatge",
+      "condition_report": "Informe d’estat",
+      "inspection": "Inspecció"
+    }
+  },
+  "switcher": {
+    "label": "Vehicle",
+    "all": "Tots els vehicles"
+  },
+  "details": "Detalls",
+  "dashboard": {
+    "title": "Tauler",
+    "garage": "Garatge",
+    "noVehicles": "Afegeix un vehicle per veure’l aquí.",
+    "attention": "Requereix atenció",
+    "allGood": "Res no venç. Tots els recordatoris són futurs.",
+    "openRepairs": "Projectes de reparació oberts",
+    "noOpenRepairs": "No hi ha projectes oberts."
+  },
+  "quick": {
+    "logOdometer": "Registra una lectura del comptaquilòmetres",
+    "addVehicle": "Afegeix un vehicle"
+  },
+  "fuel": {
+    "diesel": "Dièsel",
+    "petrol": "Gasolina",
+    "hybrid": "Híbrid",
+    "electric": "Elèctric",
+    "lpg": "GLP",
+    "cng": "GNC",
+    "other": "Altres"
+  },
+  "quickFill": {
+    "title": "Emplenament ràpid amb HSN/TSN (Fahrzeugschein)",
+    "intro": "Introdueix el camp 2.1 i els tres primers caràcters del camp 2.2 del certificat de matriculació.",
+    "hsn": "HSN (2.1)",
+    "tsn": "TSN (2.2)",
+    "searching": "Cercant…",
+    "notFound": "HSN/TSN no trobat al catàleg local: selecciona o introdueix les dades manualment a sota.",
+    "filled": "Omplert a partir del catàleg local. Revisa els camps ressaltats.",
+    "chooseVariant_one": "Tria la variant:",
+    "chooseVariant_other": "{{count}} variants comparteixen aquesta clau. Tria la teva:",
+    "undo": "Desfés l’emplenament",
+    "dismiss": "Cap d’aquestes"
+  },
+  "body": {
+    "AA": "Berlina",
+    "AB": "Hatchback",
+    "AC": "Familiar",
+    "AD": "Cupè",
+    "AE": "Descapotable",
+    "AF": "Monovolum",
+    "AG": "Familiar de càrrega"
+  },
+  "catalogBody": {
+    "sedan": "Berlina",
+    "hatchback": "Hatchback",
+    "estate": "Familiar",
+    "coupe": "Cupè",
+    "cabriolet": "Descapotable",
+    "roadster": "Roadster",
+    "sportback": "Sportback"
+  },
+  "combobox": {
+    "useCustom": "Fes servir el personalitzat: «{{value}}»",
+    "loading": "Carregant suggeriments…"
+  },
+  "vinWarning": {
+    "nonStandard": "No és un VIN estàndard de 17 caràcters. Correcte per a números de xassís de vehicles antics o JDM; en cas contrari, comprova si hi ha errors de tecleig.",
+    "checkDigit": "El dígit de control (novè caràcter) no coincideix. Comprova si hi ha errors de tecleig."
+  },
+  "odometerUnits": {
+    "km": "Quilòmetres (km)",
+    "mi": "Milles (mi)"
+  },
+  "trackBy": {
+    "odometer": "Comptaquilòmetres",
+    "hours": "Només hores",
+    "both": "Comptaquilòmetres i hores"
+  },
+  "hours": {
+    "title": "Comptahores",
+    "add": "Afegeix un comptahores",
+    "addHint": "Per a equips que es mantenen per hores de funcionament, com un generador.",
+    "name": "Nom del comptahores",
+    "nameHint": "p. ex. Hores del motor o Generador",
+    "defaultName": "Hores del motor",
+    "current": "Hores actuals",
+    "named": "{{name}}: {{hours}}",
+    "update": "Actualitza les hores",
+    "newValue": "Lectura nova ({{name}})",
+    "decreaseTitle": "Vols reduir les hores?",
+    "decreaseBody": "La lectura actual és {{current}}. Vols definir-la a {{next}}? Fes-ho servir per corregir un error de tecleig, o després de canviar el comptador o el motor. Una nota ho explica a l’historial.",
+    "jumpTitle": "Salt gran",
+    "jumpBody": "{{next}} és un salt gran respecte a {{current}}. És correcte?",
+    "rename": "Reanomena el comptahores",
+    "remove": "Elimina el comptahores",
+    "removeTitle": "Vols eliminar {{name}}?",
+    "removeBody": "S’elimina el seu historial de lectures. Els recordatoris que també fan servir distància o temps continuen funcionant sense hores.",
+    "inUse": "Entrades de manteniment, reparacions o recordatoris fan servir aquest comptahores, de manera que no es pot eliminar. En canvi, el pots reanomenar."
+  },
+  "vehicleType": {
+    "car": "Cotxe",
+    "motorcycle": "Motocicleta"
+  },
+  "qr": {
+    "title": "Codi QR",
+    "label": "Codi QR de {{name}}",
+    "intro": "Imprimeix-lo i enganxa’l al vehicle, p. ex. al compartiment del motor. En escanejar-lo, s’obre aquest vehicle a torq, on pots veure l’historial i registrar feina nova. Cal iniciar la sessió.",
+    "localAddress": "Aquesta adreça només funciona en aquest ordinador. Obre torq amb una adreça que el teu telèfon pugui assolir (p. ex. la seva adreça IP o un domini) abans d’imprimir el codi.",
+    "download": "Baixa el PNG",
+    "downloadFailed": "No s’ha pogut crear el PNG.",
+    "print": "Imprimeix l’etiqueta",
+    "back": "Torna al vehicle",
+    "printNow": "Imprimeix",
+    "scanHint": "Escaneja per obrir a torq",
+    "codeFor": "Codi QR de",
+    "codeApp": "Obre a torq",
+    "codePublic": "Enllaç públic",
+    "introPublic": "Qui escanegi aquest codi veurà el registre de manteniment sense iniciar la sessió.",
+    "scanHintPublic": "Escaneja per veure el registre de manteniment"
+  },
+  "share": {
+    "title": "Enllaç públic",
+    "intro": "Una pàgina de només lectura amb l’historial de manteniment, el manteniment proper i les especificacions d’aquest vehicle, p. ex. per a un taller o un comprador. Qualsevol persona amb l’enllaç la pot obrir sense iniciar la sessió. Les notes, els adjunts i els noms d’usuari no es mostren mai.",
+    "turnOn": "Activa",
+    "on": "Qualsevol persona amb aquest enllaç pot veure el registre de manteniment. Les notes, els adjunts i els noms d’usuari no es mostren mai. Els accessoris, quan es mostren, apareixen sense costos ni concessionari. Els projectes de reparació, quan es mostren, apareixen sense notes ni passos.",
+    "archived": "El vehicle està arxivat, de manera que l’enllaç està en pausa. En restaurar el vehicle, es torna a activar.",
+    "copy": "Copia",
+    "copied": "Copiat",
+    "alsoShow": "Mostra també",
+    "options": {
+      "include_costs": "Costos",
+      "include_license_plate": "Matrícula",
+      "include_vin": "VIN",
+      "include_accessories": "Accessoris",
+      "include_tyres": "Jocs de pneumàtics",
+      "include_repairs": "Projectes de reparació (només els completats)",
+      "include_repair_diagnosis": "Amb símptoma i causa",
+      "include_photo": "Foto del vehicle"
+    },
+    "lastOpened": "Obert per última vegada el {{date}}",
+    "neverOpened": "Encara no s’ha obert",
+    "renew": "Renova l’enllaç",
+    "renewTitle": "Vols renovar l’enllaç?",
+    "renewBody": "L’adreça actual i els codis QR impresos deixen de funcionar a l’instant. Comparteix l’enllaç nou i torna a imprimir l’etiqueta.",
+    "turnOff": "Desactiva",
+    "offTitle": "Vols desactivar l’enllaç públic?",
+    "offBody": "L’enllaç deixa de funcionar a l’instant. Si el tornes a activar, es crea una adreça nova.",
+    "loadFailed": "No s’ha pogut carregar l’enllaç públic.",
+    "noLink": "Aquest vehicle no té cap enllaç públic. Activa’l primer a la pàgina del vehicle."
+  },
+  "access": {
+    "title": "Accés",
+    "intro": "Qui pot veure aquest vehicle i si el pot canviar.",
+    "viaRole": "Tots els vehicles (rol)",
+    "level": {
+      "view": "Veure",
+      "edit": "Editar"
+    },
+    "manage": "Gestiona usuaris i accés",
+    "origin": {
+      "created": "Va afegir el vehicle",
+      "shared": "Compartit per {{name}}"
+    }
+  },
+  "sharedWith": {
+    "title": "Compartit amb",
+    "intro": "Dona accés a aquest vehicle a altres usuaris d’aquest torq. El que poden canviar també depèn del seu rol.",
+    "username": "Nom d’usuari",
+    "usernameHint": "El seu nom d’usuari exacte; demana-li.",
+    "level": "Accés",
+    "add": "Comparteix",
+    "empty": "Encara no està compartit amb ningú.",
+    "remove": "Retira",
+    "removeLabel": "Retira l’accés a {{name}}",
+    "levelLabel": "Accés de {{name}}",
+    "noPermission": "El teu rol ja no permet compartir. Encara pots retirar el que has compartit.",
+    "sharedByYou": "{{name}} l’ha compartit amb tu"
+  },
+  "readings": {
+    "edit": "Corregeix la lectura",
+    "delete": "Suprimeix la lectura",
+    "editTitle": "Corregeix la lectura",
+    "editHint": "Corregeix un error de tecleig en el valor o la data. La lectura actual es torna a calcular a partir de l’historial.",
+    "value": "Valor",
+    "deleteTitle": "Vols suprimir la lectura?",
+    "deleteBody": "Vols suprimir la lectura de {{value}} del {{date}}? Ja no es tindrà en compte enlloc.",
+    "decreaseTitle": "Vols reduir la lectura actual?",
+    "decreaseBody": "Aquest canvi redueix la lectura actual de {{current}}. Vols continuar?",
+    "jumpBody": "Aquest canvi augmenta molt la lectura actual respecte a {{current}}. És correcte?",
+    "lastReading": "Un vehicle conserva almenys una lectura. Corregeix-la en comptes de suprimir-la.",
+    "corrected": "Corregida",
+    "deleted": "Suprimida",
+    "openService": "Obre l’entrada de manteniment per canviar aquesta lectura",
+    "openRepair": "Obre el projecte per canviar aquesta lectura",
+    "correctedDetail": "Era {{value}} el {{date}}, corregida el {{at}}.",
+    "showCorrection": "Mostra la lectura original",
+    "belowPrevious": "{{value}} és inferior a la lectura anterior, {{previous}} el {{date}}. Si és correcte, per exemple després de canviar el quadre d’instruments, el comptador o el motor, afegeix una nota perquè l’historial ho expliqui.",
+    "note": "Nota",
+    "notePlaceholder": "p. ex. S’ha canviat el quadre d’instruments",
+    "belowPreviousTitle": "Inferior a la lectura anterior?",
+    "openFillUp": "Obre el repostatge a la pestanya Combustible per canviar aquesta lectura",
+    "openConditionReport": "Obre l’informe d’estat per canviar aquesta lectura",
+    "openInspection": "Obre la inspecció per canviar aquesta lectura"
+  },
+  "fuelLogging": {
+    "label": "Registre de combustible",
+    "hint": "Registra els repostatges i consulta el consum. Deixa-ho desactivat per a equips que no repostes a mà.",
+    "noPermission": "El teu rol no pot activar el registre de combustible d’aquest vehicle."
+  },
+  "inspectionTracking": {
+    "label": "Inspeccions",
+    "hint": "Registra les inspeccions tècniques periòdiques com la ITV, TÜV/HU, MOT o §57a, amb un recordatori abans que toqui la propera.",
+    "noPermission": "El teu rol no pot activar les inspeccions d’aquest vehicle."
+  }
+}

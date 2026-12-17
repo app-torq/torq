@@ -1,6 +1,6 @@
 // API types mirroring contracts/rest-api.md.
 
-export type Locale = 'en' | 'de'
+export type Locale = 'en' | 'de' | 'ca'
 import type { DisplacementUnit, DistanceUnit, FuelEconomyUnit, LengthUnit, PowerUnit, PressureUnit, QuantityUnit, TorqueUnit, VolumeUnit } from './units'
 
 export type { DisplacementUnit, DistanceUnit, FuelEconomyUnit, LengthUnit, PowerUnit, PressureUnit, QuantityUnit, TorqueUnit, VolumeUnit }

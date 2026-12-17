@@ -27,16 +27,19 @@ function keys(locale: string): Map<string, Set<string>> {
 const problems: string[] = []
 const en = keys('en')
 const de = keys('de')
-for (const [ns, enKeys] of en) {
-  const deKeys = de.get(ns)
-  if (!deKeys) {
-    problems.push(`de: missing namespace ${ns}`)
-    continue
+const ca = keys('ca')
+for (const [loc, tr] of [['de', de], ['ca', ca]] as const) {
+  for (const [ns, enKeys] of en) {
+    const trKeys = tr.get(ns)
+    if (!trKeys) {
+      problems.push(`${loc}: missing namespace ${ns}`)
+      continue
+    }
+    for (const k of enKeys) if (!trKeys.has(k)) problems.push(`${loc}: missing ${ns}:${k}`)
+    for (const k of trKeys) if (!enKeys.has(k)) problems.push(`en: missing ${ns}:${k} (present in ${loc})`)
   }
-  for (const k of enKeys) if (!deKeys.has(k)) problems.push(`de: missing ${ns}:${k}`)
-  for (const k of deKeys) if (!enKeys.has(k)) problems.push(`en: missing ${ns}:${k} (present in de)`)
+  for (const ns of tr.keys()) if (!en.has(ns)) problems.push(`en: missing namespace ${ns}`)
 }
-for (const ns of de.keys()) if (!en.has(ns)) problems.push(`en: missing namespace ${ns}`)
 
 // Collect error codes from Go sources: apperr constructors and Validation.Add/Check.
 function goFiles(dir: string): string[] {
@@ -58,8 +61,8 @@ for (const file of goFiles(goRoot)) {
   const src = readFileSync(file, 'utf8')
   for (const re of codePatterns) for (const m of src.matchAll(re)) if (m[1]) codes.add(m[1])
 }
-for (const locale of ['en', 'de'] as const) {
-  const errorKeys = (locale === 'en' ? en : de).get('errors') ?? new Set<string>()
+for (const locale of ['en', 'de', 'ca'] as const) {
+  const errorKeys = (locale === 'en' ? en : locale === 'de' ? de : ca).get('errors') ?? new Set<string>()
   for (const code of codes) if (!errorKeys.has(code)) problems.push(`${locale}: errors:${code} missing (returned by the API)`)
 }
 
@@ -70,4 +73,4 @@ if (problems.length > 0) {
 }
 let total = 0
 for (const s of en.values()) total += s.size
-console.log(`i18n OK: ${en.size} namespaces, ${total} keys in en and de; ${codes.size} API error codes translated`)
+console.log(`i18n OK: ${en.size} namespaces, ${total} keys in en, de and ca; ${codes.size} API error codes translated`)

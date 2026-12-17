@@ -1,0 +1,265 @@
+{
+  "generic": "Alguna cosa ha anat malament. Torna-ho a provar.",
+  "internal": "El servidor ha tingut un problema. Torna-ho a provar.",
+  "not_found": "Aquest element ja no existeix.",
+  "network": {
+    "unreachable": "No es pot arribar a torq. Comprova la connexió."
+  },
+  "request": {
+    "malformed": "No s’ha pogut entendre la sol·licitud.",
+    "too_large": "La sol·licitud és massa gran.",
+    "failed": "La sol·licitud ha fallat."
+  },
+  "csrf": {
+    "missing_header": "La sol·licitud s’ha bloquejat per motius de seguretat. Recarrega la pàgina.",
+    "origin_mismatch": "La sol·licitud s’ha bloquejat per motius de seguretat. Recarrega la pàgina."
+  },
+  "auth": {
+    "unauthenticated": "Torna a iniciar la sessió.",
+    "forbidden": "No tens permís per fer això.",
+    "invalid_credentials": "Nom d’usuari o contrasenya incorrectes.",
+    "throttled": "Massa intents. Torna-ho a provar d’aquí a {{retry_after_s}} s.",
+    "mfa_required": "Aquest compte fa servir l’inici de sessió en dos passos. Actualitza l’aplicació per iniciar la sessió.",
+    "mfa_invalid": "Aquest codi no ha funcionat.",
+    "mfa_challenge_expired": "L’inici de sessió ha caducat. Torna a iniciar la sessió.",
+    "mfa_setup_required": "Configura primer l’inici de sessió en dos passos.",
+    "link_invalid": "Aquest enllaç ja no és vàlid. Els enllaços només funcionen una vegada i caduquen al cap d’un temps.",
+    "device_link_invalid": "Aquest codi d’aparellament ja no és vàlid. Els codis només funcionen una vegada i caduquen al cap de dos minuts. Mostra un codi nou a Configuració → Dispositius.",
+    "throttled_later": "Massa intents. Torna-ho a provar d’aquí a uns minuts.",
+    "oidc_not_configured": "L’inici de sessió únic no està configurat en aquest servidor.",
+    "oidc_unavailable": "Ara mateix no es pot arribar al proveïdor d’inici de sessió. Torna-ho a provar més tard.",
+    "oidc_failed": "L’inici de sessió amb el proveïdor ha fallat. Torna-ho a provar.",
+    "oidc_cancelled": "S’ha cancel·lat l’inici de sessió.",
+    "oidc_expired": "L’inici de sessió ha trigat massa o ja s’havia fet servir. Torna a començar.",
+    "oidc_not_linked": "Cap compte de torq està enllaçat amb aquesta identitat. Inicia la sessió amb la contrasenya i enllaça-la a Configuració → Inici de sessió i seguretat, o demana-ho a un administrador.",
+    "oidc_not_allowed": "El teu compte al proveïdor d’inici de sessió no pertany a cap grup que pugui fer servir torq. Demana-ho a un administrador.",
+    "oidc_already_linked": "Aquesta identitat ja està enllaçada amb un compte de torq, o el teu compte ja té un enllaç.",
+    "oidc_last_method": "Aquesta és l’única manera que tens d’iniciar la sessió, de manera que no es pot eliminar.",
+    "local_signin_disabled": "En aquest servidor s’inicia la sessió mitjançant l’inici de sessió únic, de manera que no es poden fer servir contrasenyes ni claus d’accés."
+  },
+  "setup": {
+    "already_completed": "Aquesta instància ja està configurada."
+  },
+  "demo": {
+    "accounts_locked": "Els comptes no es poden canviar a la demostració.",
+    "webhooks_locked": "Els webhooks estan desactivats a la demostració.",
+    "uploads_locked": "Les pujades estan desactivades a la demostració.",
+    "branding_locked": "El nom i el logotip no es poden canviar a la demostració.",
+    "shares_locked": "Els enllaços públics no es poden canviar a la demostració.",
+    "legal_locked": "Els enllaços legals no es poden canviar a la demostració.",
+    "email_locked": "El correu està desactivat a la demostració.",
+    "imports_locked": "Les importacions estan desactivades a la demostració."
+  },
+  "user": {
+    "last_admin": "Cal almenys un administrador actiu.",
+    "cannot_delete_self": "No pots suprimir el teu propi compte.",
+    "cannot_disable_self": "No pots desactivar el teu propi compte.",
+    "username_taken": "Aquest nom d’usuari ja està en ús.",
+    "email_taken": "Un altre compte ja fa servir aquesta adreça de correu.",
+    "invitation_pending": "Aquest usuari encara no ha acceptat la invitació. Revoca-la i torna a convidar-lo.",
+    "not_invited": "Aquest usuari ja ha acceptat la invitació."
+  },
+  "validation": {
+    "failed": "Revisa els camps ressaltats.",
+    "required": "Obligatori.",
+    "username_format": "De 3 a 32 caràcters: lletres, dígits, punt, guió i guió baix.",
+    "password_too_short": "Almenys 10 caràcters.",
+    "password_too_long": "Massa llarga.",
+    "length": "Massa curt o massa llarg.",
+    "invalid_choice": "Tria una de les opcions.",
+    "invalid": "Valor no vàlid.",
+    "currency_code": "Fes servir un codi de tres lletres com EUR.",
+    "number": "Introdueix un nombre vàlid.",
+    "positive": "Ha de ser més gran que zero.",
+    "non_negative": "No pot ser negatiu.",
+    "range": "Fora de l’interval permès.",
+    "date": "Introdueix una data vàlida.",
+    "future_date": "No pot ser en el futur.",
+    "url": "Introdueix una adreça http(s) completa.",
+    "vin": "De 1 a 32 lletres, dígits o guions.",
+    "header_name": "No és un nom de capçalera permès.",
+    "duplicate": "Entrada duplicada.",
+    "header_value": "Els valors de capçalera no poden contenir salts de línia.",
+    "email": "Introdueix una adreça de correu com nom@exemple.com (sense nom ni caràcters especials).",
+    "requires_tls": "L’autenticació necessita SSL/TLS o STARTTLS.",
+    "out_of_bounds": "Fora de la quadrícula del moble."
+  },
+  "vehicle": {
+    "confirm_name_mismatch": "El nom no coincideix.",
+    "odometer_use_quick_update": "Fes servir l’actualització del comptaquilòmetres per canviar la lectura.",
+    "hsn_invalid": "L’HSN ha de tenir exactament 4 dígits.",
+    "tsn_invalid": "El TSN ha de tenir exactament 3 lletres o dígits.",
+    "displacement_out_of_range": "La cilindrada està fora de l’interval.",
+    "power_out_of_range": "La potència està fora de l’interval.",
+    "fuel_type_invalid": "Tria un tipus de combustible de la llista.",
+    "tracking_required": "Un vehicle necessita un comptaquilòmetres, un comptahores o ambdós."
+  },
+  "odometer": {
+    "decrease_requires_confirmation": "Reduir el comptaquilòmetres necessita confirmació.",
+    "large_jump_requires_confirmation": "Aquest salt gran necessita confirmació.",
+    "reading_linked": "Aquesta lectura pertany a una entrada de manteniment o a un projecte. Canvia-la allà.",
+    "last_reading": "Un vehicle conserva almenys una lectura del comptaquilòmetres."
+  },
+  "spec_entries": {
+    "order_mismatch": "La llista ha canviat mentrestant. Recarrega i torna-ho a provar."
+  },
+  "service_log": {
+    "items_required": "Afegeix almenys un element.",
+    "duplicate_category": "Cada categoria només pot aparèixer una vegada per entrada.",
+    "category_archived": "Aquesta categoria està arxivada."
+  },
+  "category": {
+    "in_use": "Aquesta categoria la fan servir entrades de manteniment o recordatoris. Arxiva-la en comptes de suprimir-la.",
+    "builtin_readonly": "Les categories integrades no es poden canviar d’aquesta manera."
+  },
+  "reminder": {
+    "interval_required": "Defineix un interval de distància o de temps.",
+    "months_and_days_exclusive": "Fes servir mesos o dies, no tots dos.",
+    "title_required": "Una revisió independent necessita un títol.",
+    "lead_exceeds_interval": "Ha de ser més petit que l’interval.",
+    "linked_use_service_log": "Registra una entrada de manteniment per reiniciar aquest recordatori."
+  },
+  "attachment": {
+    "too_large": "El fitxer és més gran que {{max_mb}} MB.",
+    "type_not_allowed": "Només es permeten imatges JPEG, PNG, WebP i HEIC i fitxers PDF, i arxius ZIP en les entrades d’especificació.",
+    "empty": "El fitxer és buit.",
+    "missing_file": "No s’ha enviat cap fitxer.",
+    "not_image": "Aquí només es permeten imatges JPEG, PNG, WebP i HEIC."
+  },
+  "repair": {
+    "completed_before_started": "La finalització no pot ser anterior a la data d’inici.",
+    "torque_spec_invalid": "Cada parell de collada necessita una etiqueta i un valor superior a 0 Nm.",
+    "status_use_status_endpoint": "Canvia l’estat amb el menú d’estat.",
+    "vehicle_immutable": "Un projecte no es pot moure a un altre vehicle.",
+    "tag_invalid": "Les etiquetes no poden contenir comes ni cometes dobles.",
+    "too_many_tags": "Un projecte pot tenir com a màxim 50 etiquetes.",
+    "work_log_wrong_project": "Aquesta entrada del registre de feina no pertany a aquest projecte."
+  },
+  "parts": {
+    "order_mismatch": "La llista de peces ha canviat mentrestant. Recarrega i torna-ho a provar."
+  },
+  "report": {
+    "invalid_range": "La data d’inici ha de ser anterior a la data de finalització."
+  },
+  "catalog": {
+    "hsn_invalid": "L’HSN ha de tenir exactament 4 dígits.",
+    "tsn_invalid": "El TSN ha de tenir exactament 3 lletres o dígits.",
+    "updates_disabled": "Les actualitzacions en línia del catàleg estan desactivades en aquest servidor (TORQ_CATALOG_ONLINE_UPDATES).",
+    "update_running": "Ja hi ha una actualització del catàleg en curs."
+  },
+  "specs": {
+    "autofill_disabled": "La cerca automàtica de dades no està configurada en aquest servidor (GEMINI_API_KEY i TAVILY_API_KEY).",
+    "autofill_failed": "La cerca automàtica ha fallat: la cerca web o Gemini no han respost. Torna-ho a provar més tard.",
+    "autofill_model_unavailable": "El model de Gemini configurat ja no està disponible. Un administrador ha de definir GEMINI_MODEL amb un model actual (per defecte: gemini-3.5-flash).",
+    "autofill_quota": "S’ha esgotat la quota de Gemini d’aquesta clau d’API. Comprova els límits a ai.dev/rate-limit i torna-ho a provar més tard.",
+    "autofill_key_invalid": "Google ha rebutjat la clau d’API. Un administrador ha de comprovar GEMINI_API_KEY.",
+    "autofill_search_quota": "S’han esgotat els crèdits de cerca de Tavily (el pla gratuït en inclou 1.000 al mes). Torna-ho a provar el mes vinent o comprova el teu pla a app.tavily.com.",
+    "autofill_search_key_invalid": "Tavily ha rebutjat la clau d’API. Un administrador ha de comprovar TAVILY_API_KEY.",
+    "autofill_timeout": "La cerca ha trigat més de 3 minuts i s’ha aturat. Probablement el model de Gemini respon lentament; un administrador pot definir-ne un de més ràpid amb GEMINI_MODEL (per defecte: gemini-3.5-flash).",
+    "autofill_busy": "Gemini està sobrecarregat ara mateix (Google informa d’una demanda alta). Torna-ho a provar d’aquí a un minut."
+  },
+  "priority": {
+    "order_mismatch": "La llista de prioritats ha canviat mentrestant. Recarrega i torna-ho a provar."
+  },
+  "hour_meter": {
+    "limit_reached": "Aquest vehicle ja té un comptahores.",
+    "in_use": "Entrades de manteniment, reparacions o recordatoris fan servir aquest comptahores. Reanomena’l en comptes de suprimir-lo.",
+    "required": "Un vehicle sense comptaquilòmetres necessita el seu comptahores.",
+    "decrease_requires_confirmation": "Reduir les hores necessita confirmació.",
+    "large_jump_requires_confirmation": "Aquest salt gran necessita confirmació.",
+    "reading_linked": "Aquesta lectura pertany a una entrada de manteniment o a un projecte. Canvia-la allà.",
+    "last_reading": "Un comptahores conserva almenys una lectura."
+  },
+  "instance": {
+    "logo_type_not_allowed": "El logotip ha de ser una imatge PNG, JPEG o SVG.",
+    "logo_too_large": "El logotip és més gran que {{max_mb}} MB."
+  },
+  "share": {
+    "disabled": "Els enllaços públics estan desactivats en aquest servidor."
+  },
+  "role": {
+    "builtin_locked": "Els rols integrats no es poden suprimir, i el rol d’administrador no es pot canviar.",
+    "move_to_invalid": "Tria un altre rol per als usuaris d’aquest rol."
+  },
+  "mfa": {
+    "code_invalid": "Aquest codi no ha funcionat. Comprova l’hora del telèfon i prova el codi actual.",
+    "required": "El teu compte requereix l’inici de sessió en dos passos, de manera que no pots eliminar el teu darrer mètode.",
+    "no_factor": "Configura primer l’inici de sessió en dos passos.",
+    "no_setup": "Torna a començar la configuració.",
+    "totp_enabled": "Ja hi ha una aplicació d’autenticació configurada."
+  },
+  "passkey": {
+    "unavailable": "Les claus d’accés necessiten que es defineixi l’adreça del servidor (TORQ_BASE_URL).",
+    "invalid": "No s’ha pogut verificar la clau d’accés.",
+    "verification_required": "Aquesta clau d’accés no pot iniciar la sessió sense contrasenya perquè no et verifica (PIN o biometria)."
+  },
+  "sharing": {
+    "refused": "Aquest vehicle no es pot compartir amb aquest usuari. Comprova el nom d’usuari."
+  },
+  "email": {
+    "auth_failed": "El servidor de correu ha rebutjat el nom d’usuari o la contrasenya.",
+    "unreachable": "No es pot arribar al servidor de correu. Comprova el nom del servidor i el port.",
+    "tls_failed": "No hi ha connexió segura amb el servidor de correu (certificat o configuració de xifratge).",
+    "rejected": "El servidor de correu ha rebutjat el correu o l’adreça.",
+    "temporary": "El servidor de correu està ocupat o ha ajornat el correu; es tornarà a provar més tard.",
+    "failed": "L’enviament ha fallat.",
+    "not_configured": "El correu no està configurat o està desactivat.",
+    "managed_by_environment": "El servidor de correu es defineix amb variables d’entorn.",
+    "reset_unavailable": "En aquest servidor no es poden enviar enllaços per correu: demana a l’administrador que configuri el correu i l’adreça pública.",
+    "link_expired": "L’enllaç ha caducat abans que es pogués enviar el correu.",
+    "recipient_changed": "No enviat: el destinatari s’ha desactivat o suprimit, ha canviat d’adreça o ha perdut l’accés abans que es pogués enviar.",
+    "invitations_unavailable": "Les invitacions necessiten que el correu estigui activat i que TORQ_BASE_URL estigui definit.",
+    "address_unconfirmed": "Confirma primer la teva adreça de correu: obre l’enllaç que t’ha enviat torq, o demana a un administrador que defineixi la teva adreça."
+  },
+  "import": {
+    "unsupported_schema": "Aquest fitxer no fa servir un format d’exportació de torq compatible (torq.vehicle-history/v1).",
+    "empty_batch": "Selecciona almenys un registre per importar.",
+    "too_many_records": "Un lot d’importació pot contenir com a màxim 5.000 registres.",
+    "attachments_not_restored": "Els adjunts no s’inclouen a les exportacions JSON i no s’han restaurat.",
+    "category_fallback_other": "Algunes categories no s’han pogut crear i s’han assignat a Altres.",
+    "vehicle_ids_omitted": "S’han omès el VIN i la matrícula perquè el teu rol no pot veure els identificadors del vehicle.",
+    "duplicate_entry": "Ja existeix una entrada coincident."
+  },
+  "tyres": {
+    "dot_invalid": "Introdueix un codi DOT SSAA de 4 dígits amb la setmana 01–53.",
+    "cannot_retire_mounted": "Desmunta aquest joc de pneumàtics abans de retirar-lo.",
+    "cannot_mount_retired": "Un joc de pneumàtics retirat no es pot muntar.",
+    "already_mounted": "Aquest joc de pneumàtics ja està muntat."
+  },
+  "fuel": {
+    "logging_off": "El registre de combustible està desactivat per a aquest vehicle. Activa’l a Edita el vehicle per canviar els repostatges."
+  },
+  "condition": {
+    "finding_has_repair": "Ja s’ha creat un projecte de reparació a partir d’aquesta troballa."
+  },
+  "inspections": {
+    "tracking_off": "Les inspeccions estan desactivades per a aquest vehicle.",
+    "type_name_taken": "Ja existeix una inspecció amb aquest nom per a aquest vehicle.",
+    "defect_has_repair": "Ja s’ha creat un projecte de reparació a partir d’aquest defecte.",
+    "next_due_before_inspection": "La data de la propera inspecció no pot ser anterior a la data de la inspecció."
+  },
+  "reminders": {
+    "inspection_managed": "Aquest recordatori segueix les inspeccions del vehicle. Registra una inspecció per actualitzar-lo."
+  },
+  "tools": {
+    "cells_taken": "Un altre compartiment ja fa servir aquestes cel·les.",
+    "layout_too_small": "Alguns compartiments ja no hi caben: {{compartments}}. Mou-los o canvia’ls de mida primer."
+  },
+  "library": {
+    "not_pdf": "Només es poden afegir fitxers PDF a la biblioteca.",
+    "too_large": "El PDF és més gran que {{max_mb}} MB.",
+    "not_indexed": "Les pàgines del document encara no s’han indexat.",
+    "unreadable": "No es pot llegir el PDF.",
+    "encrypted": "El PDF està protegit amb contrasenya. Treu-li la contrasenya i torna’l a pujar.",
+    "timeout": "La lectura del PDF ha trigat massa.",
+    "file_missing": "Falta el fitxer al directori de dades del servidor."
+  },
+  "webdav": {
+    "disabled": "La importació per WebDAV no està activada en aquest servidor.",
+    "not_configured": "Connecta primer el teu compte de WebDAV.",
+    "credentials_invalid": "El servidor WebDAV ha rebutjat el nom d’usuari o la contrasenya.",
+    "unreachable": "No es pot arribar al servidor WebDAV. Torna-ho a provar més tard.",
+    "path_invalid": "Aquesta ruta no és vàlida.",
+    "listing_too_large": "Aquesta carpeta té massa entrades per mostrar-les."
+  }
+}

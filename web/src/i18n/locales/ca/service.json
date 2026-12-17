@@ -1,0 +1,105 @@
+{
+  "title": "Quadern de manteniment",
+  "subtitle": "Manteniment rutinari per intervals",
+  "add": "Registra un manteniment",
+  "edit": "Edita l’entrada de manteniment",
+  "detail": "Entrada de manteniment",
+  "empty": "Encara no hi ha entrades de manteniment.",
+  "categories": {
+    "engine_oil": "Oli i filtre del motor",
+    "transmission_fluid": "Oli de la transmissió",
+    "brake_fluid": "Líquid de frens",
+    "coolant": "Refrigerant",
+    "differential_fluid": "Oli del diferencial",
+    "air_filter": "Filtre d’aire",
+    "cabin_filter": "Filtre de l’habitacle",
+    "fuel_filter": "Filtre de combustible",
+    "spark_glow_plugs": "Bugies / bugies d’incandescència",
+    "brake_pads_rotors": "Pastilles i discos de fre",
+    "timing_belt_chain": "Corretja / cadena de distribució",
+    "chain_maintenance": "Cadena: netejar, greixar i ajustar",
+    "chain_sprockets": "Cadena i pinyons",
+    "valve_clearance": "Revisió del joc de vàlvules",
+    "fork_oil": "Oli de la forquilla",
+    "final_drive_oil": "Oli de la transmissió final",
+    "drive_belt": "Corretja de transmissió",
+    "fork_service": "Manteniment de la forquilla",
+    "rear_shock_service": "Manteniment de l’amortidor posterior",
+    "tyres": "Pneumàtics",
+    "other": "Altres"
+  },
+  "fields": {
+    "vehicle": "Vehicle",
+    "date": "Data",
+    "odometer": "Comptaquilòmetres",
+    "notes": "Notes",
+    "extraCost": "Altres costos",
+    "extraCostLabel": "Descripció",
+    "extraCostHint": "p. ex. material de taller, taxa de gestió de residus",
+    "category": "Categoria",
+    "brand": "Marca",
+    "specification": "Especificació utilitzada",
+    "quantity": "Quantitat",
+    "unit": "Unitat",
+    "oemPart": "Número de peça OEM",
+    "aftermarketPart": "Número de peça de recanvi",
+    "cost": "Cost",
+    "costType": "Tipus de cost",
+    "total": "Total",
+    "reading": "Lectura"
+  },
+  "costTypes": {
+    "parts": "Peces",
+    "fluids": "Fluids i consumibles"
+  },
+  "axle": {
+    "label": "Eix",
+    "both": "Davanter i posterior",
+    "front": "Davanter",
+    "rear": "Posterior",
+    "split": "Davanter / posterior per separat"
+  },
+  "items": {
+    "title": "Feina feta",
+    "add": "Afegeix un element",
+    "remove": "Elimina l’element",
+    "sameAsLast": "Igual que l’última vegada",
+    "fromPlan": "Omplert a partir del pla de manteniment",
+    "undoFill": "Desfés"
+  },
+  "filters": {
+    "allVehicles": "Tots els vehicles",
+    "allCategories": "Totes les categories",
+    "from": "Des de",
+    "to": "Fins a",
+    "search": "Cerca notes, marques, números de peça"
+  },
+  "deleteTitle": "Suprimeix l’entrada de manteniment",
+  "deleteBody": "Vols suprimir aquesta entrada de manteniment? Els recordatoris enllaçats es tornaran a calcular.",
+  "warnings": {
+    "odometer": {
+      "inconsistent_with_history": "La lectura del comptaquilòmetres no encaixa amb l’ordre de les altres entrades de manteniment. S’ha desat igualment; comprova de nou la data i la lectura del comptaquilòmetres."
+    }
+  },
+  "categoryAdmin": {
+    "title": "Categories de manteniment",
+    "intro": "Les categories integrades es tradueixen automàticament. Afegeix-ne de personalitzades per a qualsevol altra cosa que mantinguis de manera rutinària.",
+    "builtin": "Integrada",
+    "custom": "Personalitzada",
+    "add": "Afegeix una categoria",
+    "name": "Nom",
+    "isFluid": "Fluid / consumible (tipus de cost per defecte)",
+    "defaultIntervalKm": "Interval per defecte",
+    "defaultIntervalMonths": "Interval per defecte (mesos)",
+    "archive": "Arxiva",
+    "unarchive": "Restaura",
+    "archived": "Arxivada",
+    "deleteTitle": "Suprimeix la categoria",
+    "deleteBody": "Vols suprimir la categoria «{{name}}»?",
+    "editTitle": "Edita la categoria"
+  },
+  "quick": {
+    "newService": "Entrada de manteniment nova"
+  },
+  "count": "{{count}} entrades"
+}

@@ -1,0 +1,170 @@
+{
+  "title": "Recordatoris",
+  "subtitle": "Què toca fer ara",
+  "add": "Afegeix un recordatori",
+  "edit": "Edita el recordatori",
+  "empty": "Encara no hi ha recordatoris.",
+  "states": {
+    "upcoming": "Pròxim",
+    "due_soon": "Venç aviat",
+    "overdue": "Vençut"
+  },
+  "paused": "En pausa",
+  "kind": {
+    "linked": "Categoria de manteniment",
+    "standalone": "Revisió independent"
+  },
+  "fields": {
+    "vehicle": "Vehicle",
+    "category": "Categoria de manteniment",
+    "title": "Títol",
+    "titleHint": "p. ex. Revisar els manguitos de la transmissió",
+    "intervalKm": "Cada",
+    "intervalTime": "Cada",
+    "timeUnit": "Unitat de temps",
+    "months": "mesos",
+    "days": "dies",
+    "leadKm": "Venç aviat a partir de",
+    "leadDays": "Venç aviat a partir de",
+    "leadHint": "Avisa amb aquesta antelació abans del punt de venciment.",
+    "startDate": "Última vegada (data)",
+    "startOdometer": "Última vegada (comptaquilòmetres)",
+    "startHint": "Deixa-ho buit per comptar des d’avui. Es fa servir fins que hi hagi una entrada de manteniment coincident.",
+    "lastDoneUnknown": "Mai fet / desconegut",
+    "lastDoneUnknownHint": "El recordatori venç de seguida fins que registris la feina.",
+    "kind": "Tipus",
+    "intervalHours": "Cada ({{name}})",
+    "leadHours": "Venç aviat a partir de",
+    "leadHoursHint": "Hores abans del punt de venciment. Per defecte: una desena part de l’interval.",
+    "startHours": "Última vegada ({{name}})"
+  },
+  "due": {
+    "km": "als {{km}}",
+    "date": "el {{date}}",
+    "remainingKm": "Queden {{value}}",
+    "overKm": "{{value}} de més",
+    "remainingDays_one": "Queda {{count}} dia",
+    "remainingDays_other": "Queden {{count}} dies",
+    "overDays_one": "{{count}} dia de més",
+    "overDays_other": "{{count}} dies de més",
+    "dueToday": "venç avui",
+    "trigger": {
+      "km": "per distància",
+      "time": "per temps",
+      "hours": "per hores"
+    },
+    "interval": "Cada {{value}}",
+    "intervalMonths_one": "{{count}} mes",
+    "intervalMonths_other": "{{count}} mesos",
+    "intervalDays_one": "{{count}} dia",
+    "intervalDays_other": "{{count}} dies",
+    "or": "o",
+    "whicheverFirst": "el que arribi primer",
+    "baseline": "Última vegada el {{date}} als {{km}}",
+    "baselineStart": "Comptant des del {{date}} als {{km}}",
+    "neverDone": "Venç ara: no hi ha cap registre de quan es va fer per darrera vegada",
+    "hours": "a les {{hours}}",
+    "remainingHours": "Queden {{value}}",
+    "overHours": "{{value}} de més"
+  },
+  "actions": {
+    "markDone": "Marca com a fet",
+    "pause": "Posa en pausa",
+    "resume": "Reprèn",
+    "logService": "Registra un manteniment",
+    "recordInspection": "Registra una inspecció"
+  },
+  "markDone": {
+    "title": "Marca la revisió com a feta",
+    "date": "Feta el",
+    "odometer": "Comptaquilòmetres"
+  },
+  "deleteTitle": "Suprimeix el recordatori",
+  "deleteBody": "Vols suprimir aquest recordatori?",
+  "showPaused": "Mostra els recordatoris en pausa",
+  "plan": {
+    "title": "Pla de manteniment",
+    "intro": "Els intervals del manual d’usuari, introduïts una sola vegada. Els recordatoris nous d’aquestes categories parteixen d’ells.",
+    "back": "Torna als recordatoris",
+    "card": {
+      "title": "Pla de manteniment",
+      "empty": "Encara no hi ha pla: introdueix una sola vegada els intervals del teu manual.",
+      "count_one": "{{count}} element del manual d’usuari",
+      "count_other": "{{count}} elements del manual d’usuari",
+      "open": "Obre el pla",
+      "edit": "Edita el pla"
+    },
+    "overview": {
+      "show": "Mostra el pla",
+      "hide": "Amaga el pla",
+      "lastDone": "Última vegada el {{date}}",
+      "lastDoneAt": "Última vegada el {{date}} a {{reading}}",
+      "neverDone": "Mai fet"
+    },
+    "empty": "Encara no hi ha elements. Afegeix les categories del programa de manteniment del teu manual.",
+    "add": "Afegeix una categoria",
+    "addCategory": "Categoria per afegir",
+    "fields": {
+      "category": "Categoria",
+      "distance": "Cada (distància)",
+      "months": "Cada (mesos)",
+      "hours": "Cada (hores)",
+      "note": "Nota",
+      "notePlaceholder": "p. ex. revisar, ajustar si cal"
+    },
+    "parts": {
+      "title": "Peces",
+      "hint": "S’omplen a les entrades de manteniment noves d’aquesta categoria."
+    },
+    "specSheet": {
+      "values": "Fitxa tècnica: {{values}}",
+      "fill": "De la fitxa tècnica",
+      "fillAll": "Omple-ho tot de la fitxa tècnica",
+      "perLeg": "{{quantity}} per tub de forquilla"
+    },
+    "notForType": "No és per a aquest tipus de vehicle",
+    "archived": "Categoria arxivada",
+    "remove": "Elimina {{name}}",
+    "save": "Desa el pla",
+    "saved": "Pla desat.",
+    "unsaved": "Desa el pla abans de crear recordatoris.",
+    "readOnly": "Pots veure aquest pla però no canviar-lo.",
+    "reminder": {
+      "none": "Encara no hi ha recordatori",
+      "matches": "El recordatori coincideix amb el pla",
+      "differs": "Recordatori: {{interval}}",
+      "paused": "en pausa",
+      "apply": "Aplica al recordatori",
+      "applied": "Recordatori actualitzat."
+    },
+    "create": {
+      "button": "Crea recordatoris",
+      "hint": "Crea un recordatori per a cada element que encara no en tingui. Els recordatoris existents es queden tal com són.",
+      "created_one": "S’ha creat {{count}} recordatori.",
+      "created_other": "S’han creat {{count}} recordatoris.",
+      "none": "No s’ha creat cap recordatori.",
+      "skipped": "Omesos:"
+    },
+    "reasons": {
+      "exists": "ja té un recordatori",
+      "existsPaused": "ja té un recordatori (en pausa)",
+      "category_unavailable": "la categoria està arxivada",
+      "no_odometer": "el vehicle no té comptaquilòmetres",
+      "no_hour_meter": "el vehicle no té comptahores",
+      "other": "no és possible"
+    },
+    "autofill": {
+      "button": "Cerca intervals",
+      "running": "Cercant a la web…",
+      "unavailable": "No està configurat en aquest servidor: un administrador ha de definir GEMINI_API_KEY i TAVILY_API_KEY.",
+      "title": "Intervals suggerits",
+      "intro": "Intervals que una font web indica per a aquest vehicle. Marca els que coincideixin amb el teu manual; passen al formulari i no es desa res fins que desis el pla.",
+      "current": "Al teu pla: {{interval}}",
+      "notInPlan": "Encara no és al teu pla",
+      "none": "No s’ha trobat cap interval amb una font fiable.",
+      "apply_one": "Fes servir {{count}} suggeriment",
+      "apply_other": "Fes servir {{count}} suggeriments",
+      "source": "Font: {{name}}"
+    }
+  }
+}

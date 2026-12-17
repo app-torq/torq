@@ -1,0 +1,151 @@
+{
+  "title": "Importa dades",
+  "subtitle": "Restaura una còpia de seguretat d’un vehicle de torq o porta registres de manteniment, reparacions i accessoris d’un altre programa de seguiment.",
+  "modes": {
+    "torq": "Exportació JSON de torq",
+    "lubelogger": "LubeLogger",
+    "hammond": "Hammond",
+    "csv": "CSV genèric"
+  },
+  "presets": {
+    "label": "Format d’importació",
+    "lubelogger_service": "LubeLogger — Registres de manteniment",
+    "lubelogger_repair": "LubeLogger — Registres de reparació",
+    "lubelogger_upgrade": "LubeLogger — Registres de millores",
+    "hammond_json": "Hammond — Exportació JSON",
+    "hammond_csv": "Hammond — CSV",
+    "generic_csv": "CSV genèric"
+  },
+  "upload": {
+    "label": "Fitxer d’exportació",
+    "choose": "Tria un fitxer",
+    "dropHint": "Deixa un fitxer aquí o fes clic per triar-lo",
+    "maxSize": "Màxim 10 MB",
+    "selected": "Seleccionat: {{name}}",
+    "tooLarge": "El fitxer és més gran que 10 MB.",
+    "invalidJson": "El fitxer no conté JSON vàlid.",
+    "emptyCsv": "El fitxer CSV no té cap fila de dades.",
+    "noVehiclesInExport": "No s’ha trobat cap vehicle en aquesta exportació de Hammond."
+  },
+  "targetVehicle": {
+    "label": "Vehicle de destinació",
+    "placeholder": "Selecciona un vehicle",
+    "createsNewNote": "Crea un vehicle nou al teu garatge a partir de les dades exportades. Els vehicles existents no es modifiquen."
+  },
+  "hammondVehicle": {
+    "label": "Vehicle de l’exportació",
+    "placeholder": "Selecciona un vehicle de l’exportació"
+  },
+  "options": {
+    "title": "Opcions d’importació",
+    "delimiter": "Delimitador",
+    "delimiters": {
+      "auto": "Automàtic",
+      "comma": "Coma (,)",
+      "semicolon": "Punt i coma (;)"
+    },
+    "dateFormat": "Format de data",
+    "dateFormats": {
+      "auto": "Automàtic",
+      "ymd": "AAAA-MM-DD",
+      "dmy": "DD.MM.AAAA",
+      "mdy": "MM/DD/AAAA"
+    },
+    "distanceUnit": "Unitat de distància",
+    "distanceUnits": {
+      "km": "Quilòmetres (km)",
+      "mi": "Milles (mi)"
+    },
+    "defaultType": "Tipus de registre per defecte",
+    "defaultTypes": {
+      "service": "Quadern de manteniment",
+      "repair": "Registre d’autoreparació",
+      "accessory": "Accessori"
+    },
+    "defaultCategory": "Categoria de manteniment per defecte"
+  },
+  "mapping": {
+    "title": "Assignació de columnes",
+    "notMapped": "Sense assignar",
+    "date": "Data",
+    "odometer": "Comptaquilòmetres",
+    "description": "Descripció / Títol",
+    "category": "Categoria",
+    "cost": "Cost",
+    "notes": "Notes",
+    "recordType": "Tipus de registre",
+    "brand": "Marca",
+    "specification": "Especificació",
+    "oemPartNumber": "Número de peça OEM",
+    "aftermarketPartNumber": "Número de peça de recanvi"
+  },
+  "preview": {
+    "title": "Previsualització",
+    "vehicleInfo": "Vehicle",
+    "counts": {
+      "specsPopulated": "Especificacions tècniques",
+      "specEntries": "Entrades d’especificació personalitzades",
+      "servicePlan": "Elements del pla de manteniment",
+      "serviceLogs": "Entrades de manteniment",
+      "repairs": "Reparacions completades",
+      "accessories": "Accessoris",
+      "attachmentsSkipped": "Adjunts no restaurats",
+      "skippedFuel": "Registres de combustible omesos",
+      "skippedCompliance": "Registres de conformitat omesos",
+      "duplicates": "Possibles duplicats",
+      "errors": "Errors de fila"
+    },
+    "odometerUpdate": "El comptaquilòmetres del vehicle s’actualitzarà a {{value}}",
+    "skippedExplanation": "Els registres de combustible i de conformitat (impostos, assegurança, matriculació, inspecció, peatges) s’ometen a propòsit perquè torq se centra en el manteniment i les reparacions.",
+    "warnings": "Avisos"
+  },
+  "categories": {
+    "title": "Resolució de categories",
+    "source": "Categoria d’origen",
+    "resolvedTo": "Resolta com a",
+    "status": "Resolució",
+    "matched": "Coincident",
+    "willCreate": "Es crearà",
+    "fallbackOther": "Es farà servir Altres"
+  },
+  "table": {
+    "row": "Fila",
+    "type": "Tipus",
+    "date": "Data",
+    "odometer": "Comptaquilòmetres",
+    "description": "Descripció",
+    "category": "Categoria",
+    "cost": "Cost",
+    "status": "Estat",
+    "types": {
+      "service": "Manteniment",
+      "repair": "Reparació",
+      "accessory": "Accessori",
+      "skip": "Omet"
+    },
+    "skipAllDuplicates": "Omet tots els duplicats",
+    "badges": {
+      "duplicate": "Duplicat",
+      "invalid": "No vàlid",
+      "fuelSkipped": "Combustible omès",
+      "complianceSkipped": "Conformitat omesa",
+      "ready": "A punt",
+      "skipped": "Omès"
+    }
+  },
+  "actions": {
+    "preview": "Previsualitza la importació",
+    "confirm": "Confirma la importació",
+    "importing": "Important…",
+    "startOver": "Torna a començar",
+    "openVehicle": "Obre el vehicle",
+    "cancel": "Cancel·la"
+  },
+  "result": {
+    "title": "Importació completada",
+    "summary": "S’han importat els teus registres.",
+    "createdVehicle": "Vehicle creat",
+    "openVehicle": "Obre el vehicle"
+  },
+  "demoNotice": "Les importacions estan desactivades en mode demostració."
+}

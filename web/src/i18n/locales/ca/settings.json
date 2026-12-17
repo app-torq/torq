@@ -1,0 +1,565 @@
+{
+  "preferences": {
+    "title": "Preferències",
+    "intro": "L’idioma, els formats i les unitats només s’apliquen a tu. torq desa els valors en unitats mètriques i els converteix en mostrar-los.",
+    "language": "Idioma",
+    "dateFormat": "Format de data",
+    "numberFormat": "Format de nombre",
+    "numberPoint": "1,234.5 (punt decimal)",
+    "numberComma": "1.234,5 (coma decimal)",
+    "currency": "Moneda",
+    "currencySymbol": "Símbol de moneda personalitzat",
+    "currencySymbolHint": "Opcional, fins a 5 caràcters. Substitueix el símbol que es mostra per a la moneda.",
+    "preview": "Previsualització",
+    "languages": {
+      "en": "English",
+      "de": "Deutsch",
+      "ca": "Català"
+    },
+    "currencies": {
+      "EUR": "Euro (EUR)",
+      "USD": "Dòlar dels EUA (USD)",
+      "GBP": "Lliura esterlina (GBP)",
+      "CHF": "Franc suís (CHF)"
+    },
+    "timeFormat": "Format d’hora",
+    "timeFormats": {
+      "24h": "24 hores (21:05)",
+      "12h": "12 hores (9:05 PM)"
+    },
+    "units": "Unitats",
+    "unitsHint": "Com es mostren i s’introdueixen les distàncies, els fluids, el parell de collada, la pressió, la cilindrada i la potència.",
+    "unitPreset": "Predefinit",
+    "presets": {
+      "metric": "Mètric",
+      "us": "EUA",
+      "uk": "Regne Unit"
+    },
+    "distance_unit": {
+      "label": "Distància",
+      "hint": "S’utilitza per als vehicles nous. Cada vehicle té la seva pròpia unitat de comptaquilòmetres.",
+      "options": {
+        "km": "Quilòmetres (km)",
+        "mi": "Milles (mi)"
+      }
+    },
+    "volume_unit": {
+      "label": "Fluids",
+      "options": {
+        "l": "Litres (L, mL)",
+        "qt": "Quarts dels EUA (qt, gal, fl oz)"
+      }
+    },
+    "torque_unit": {
+      "label": "Parell de collada",
+      "options": {
+        "nm": "Newton-metres (Nm)",
+        "lbft": "Lliures-peu (lb-ft)"
+      }
+    },
+    "pressure_unit": {
+      "label": "Pressió dels pneumàtics",
+      "options": {
+        "bar": "bar",
+        "psi": "psi",
+        "kpa": "kPa"
+      }
+    },
+    "displacement_unit": {
+      "label": "Cilindrada",
+      "options": {
+        "cc": "Centímetres cúbics (cm³)",
+        "l": "Litres (L)",
+        "ci": "Polzades cúbiques (ci)"
+      }
+    },
+    "power_unit": {
+      "label": "Potència",
+      "options": {
+        "kw": "kW (quilowatt)",
+        "ps": "PS (cavall de vapor mètric)",
+        "hp": "hp (cavall de vapor)"
+      }
+    },
+    "length_unit": {
+      "label": "Longituds petites",
+      "hint": "Joc de vàlvules, separació de les bugies i enfonsament.",
+      "options": {
+        "mm": "Mil·límetres (mm)",
+        "in": "Polzades (in)"
+      }
+    },
+    "priorityDisplay": "Mostra les prioritats dels projectes com a",
+    "priorityDisplayHint": "Amb només color, el nom apareix en assenyalar-lo.",
+    "priorityDisplays": {
+      "both": "Color i nom",
+      "color": "Només color",
+      "name": "Només nom"
+    },
+    "cardTagLimit": "Etiquetes a les targetes dels projectes",
+    "cardTagLimitAll": "Totes",
+    "cardTagLimitHint": "Les etiquetes addicionals es mostren com a «+ n més».",
+    "fuel_economy_unit": {
+      "label": "Consum de combustible",
+      "options": {
+        "l_per_100km": "L/100 km",
+        "km_per_l": "km/L",
+        "mpg_us": "mpg (EUA)",
+        "mpg_uk": "mpg (Regne Unit)"
+      }
+    }
+  },
+  "users": {
+    "title": "Usuaris",
+    "intro": "Tothom comparteix un sol garatge. El rol de cada usuari decideix què pot canviar i quins vehicles veu; els administradors també gestionen usuaris, rols, webhooks i la configuració de la instància.",
+    "add": "Afegeix un usuari",
+    "role": "Rol",
+    "roles": {
+      "admin": "Administrador",
+      "member": "Membre"
+    },
+    "status": "Estat",
+    "active": "Actiu",
+    "disabled": "Desactivat",
+    "disable": "Desactiva",
+    "enable": "Activa",
+    "resetPassword": "Restableix la contrasenya",
+    "resetPasswordIntro": "Defineix una contrasenya nova per a {{name}}. Es tancaran totes les seves sessions.",
+    "passwordReset": "Contrasenya restablerta.",
+    "deleteTitle": "Suprimeix l’usuari",
+    "deleteBody": "Vols suprimir {{name}}? Els registres que ha creat es queden al garatge.",
+    "you": "tu",
+    "vehicles": "Vehicles",
+    "roleOf": "Rol de {{name}}",
+    "allVehicles": "Tots els vehicles",
+    "vehicleCount_one": "{{count}} vehicle",
+    "vehicleCount_other": "{{count}} vehicles",
+    "vehicleAccessTitle": "Vehicles de {{name}}",
+    "accessIntro": "Veure: veu el vehicle i tot el que hi té a veure. Editar: també pot fer els canvis que el rol permet.",
+    "allVehiclesNote": "El rol {{role}} veu tots els vehicles, de manera que aquestes assignacions no tenen cap efecte fins que el rol es limiti als vehicles assignats.",
+    "access": {
+      "none": "Cap",
+      "view": "Veure",
+      "edit": "Editar",
+      "origin": {
+        "created": "l’ha afegit",
+        "shared": "compartit per {{name}}"
+      }
+    },
+    "mfa": "Dos passos",
+    "mfaOn": "Activat",
+    "mfaOff": "Desactivat",
+    "mfaRequired": "Obligatori",
+    "mfaRequire": "Exigeix 2FA",
+    "mfaNotRequire": "No exigeixis 2FA",
+    "mfaReset": "Restableix l’inici de sessió en dos passos",
+    "mfaResetBody": "Vols eliminar l’aplicació d’autenticació, les claus d’accés i els codis de recuperació de {{name}} i tancar-li la sessió a tot arreu? Després iniciarà la sessió amb la contrasenya (i configurarà un mètode nou si se n’exigeix un).",
+    "email": "Correu",
+    "emailOf": "Adreça de correu de {{name}}",
+    "emailNone": "Afegeix",
+    "emailHint": "Per als correus de notificació i el restabliment de la contrasenya. Les adreces que defineixes per a altres compten com a confirmades; cada usuari tria quins correus de notificació rep.",
+    "emailUnconfirmed": "Sense confirmar",
+    "invite": {
+      "action": "Convida un usuari",
+      "title": "Convida un usuari",
+      "intro": "torq envia per correu un enllaç que funciona durant 7 dies. La persona convidada tria el seu nom d’usuari, el nom visible i la contrasenya; tu no veus mai la contrasenya.",
+      "unavailable": "Per convidar per correu, configura el servidor de correu i defineix TORQ_BASE_URL.",
+      "language": "Idioma del compte i del correu",
+      "mfaRequired": "Exigeix l’inici de sessió en dos passos",
+      "vehicles": "Vehicles",
+      "vehiclesNone": "Encara no hi ha vehicles. Els pots assignar més endavant.",
+      "send": "Envia la invitació",
+      "badge": "Convidat",
+      "expires": "L’enllaç caduca el {{date}}",
+      "expired": "L’enllaç ha caducat",
+      "resend": "Torna a enviar",
+      "resent": "S’ha tornat a enviar la invitació a {{email}}.",
+      "revoke": "Revoca",
+      "revokeTitle": "Revoca la invitació",
+      "revokeBody": "Vols revocar la invitació a {{email}}? L’enllaç deixa de funcionar i el compte preparat se suprimeix."
+    },
+    "oidc": {
+      "badge": "SSO",
+      "title": "Inicia la sessió amb {{name}} com a {{account}}",
+      "remove": "Elimina l’inici de sessió únic",
+      "removeBody": "Vols eliminar l’enllaç entre {{name}} i {{account}} a {{provider}}? Es tanquen les sessions iniciades amb ell.",
+      "removeLastMethod": "Aquest usuari no té contrasenya. Sense l’enllaç no podrà iniciar la sessió fins que li defineixis una contrasenya o torni a enllaçar-lo."
+    }
+  },
+  "devices": {
+    "title": "Dispositius",
+    "intro": "Tots els llocs on el teu compte té la sessió iniciada: navegadors i l’aplicació torq. Tanca la sessió d’un dispositiu que ja no facis servir o que hagis perdut.",
+    "browserOn": "{{browser}} a {{os}}",
+    "unknown": "Dispositiu desconegut",
+    "device": "Dispositiu",
+    "signedIn": "Sessió iniciada",
+    "lastActive": "Última activitat",
+    "ip": "Adreça IP",
+    "thisDevice": "Aquest dispositiu",
+    "revoke": "Tanca la sessió",
+    "revokeOthers": "Tanca la sessió a tots els altres dispositius",
+    "revokeTitle": "Tanca la sessió del dispositiu",
+    "revokeBody": "Vols tancar la sessió de {{name}}? Haurà de tornar a iniciar-la.",
+    "revokeCurrentBody": "Aquest és el dispositiu que estàs fent servir. Se’t tancarà la sessió.",
+    "revokeOthersTitle": "Tanca la sessió a tots els altres dispositius",
+    "revokeOthersBody": "Es tancarà la sessió a tots els dispositius excepte aquest.",
+    "none": "No hi ha cap altre dispositiu amb la sessió iniciada.",
+    "demo": "La llista de dispositius no està disponible a la demostració, perquè tots els visitants comparteixen el compte de demostració.",
+    "viaOidc": "mitjançant l’inici de sessió únic",
+    "pair": {
+      "button": "Aparella l’aplicació mòbil",
+      "title": "Aparella l’aplicació mòbil",
+      "intro": "Obre l’aplicació torq al telèfon, tria «Escaneja el codi QR» a la pantalla de connexió o d’inici de sessió i apunta la càmera a aquest codi. L’aplicació iniciarà la sessió com a tu.",
+      "qrLabel": "Codi QR per iniciar la sessió a l’aplicació torq",
+      "timeLeft": "Vàlid durant {{time}}",
+      "expired": "Aquest codi ha caducat. Obtén-ne un de nou per aparellar l’aplicació.",
+      "newCode": "Codi nou",
+      "done": "Fet",
+      "localAddress": "El teu telèfon no pot arribar a {{server}}: aquesta adreça només funciona en aquest ordinador. Obre torq amb la seva adreça de xarxa (per exemple, l’adreça IP o el nom d’amfitrió) i torna a aparellar, o demana a l’administrador que defineixi TORQ_BASE_URL."
+    }
+  },
+  "apiTokens": {
+    "title": "Testimonis d’API",
+    "intro": "Testimonis amb abast limitat per a Home Assistant, scripts i integracions. Cada testimoni es pot limitar a permisos concrets, vehicles i una data de caducitat.",
+    "create": "Crea un testimoni",
+    "demo": "Els testimonis d’API no estan disponibles a la demostració, perquè tots els visitants comparteixen el compte de demostració.",
+    "empty": "Encara no hi ha testimonis d’API.",
+    "secretTitle": "Testimoni creat: {{name}}",
+    "secretOnce": "Copia aquest testimoni ara. No el podràs tornar a veure.",
+    "copy": "Copia",
+    "copied": "Copiat",
+    "done": "Fet",
+    "allVehicles": "Tots els vehicles",
+    "noVehicles": "Cap vehicle",
+    "neverUsed": "Mai utilitzat",
+    "neverExpires": "Mai",
+    "expired": "Caducat",
+    "archived": "Arxivat",
+    "noVehiclesAvailable": "No hi ha vehicles disponibles.",
+    "revoke": "Revoca",
+    "revokeTitle": "Revoca el testimoni d’API",
+    "revokeBody": "Vols revocar {{name}}? Qualsevol script o integració que el faci servir deixarà de funcionar a l’instant.",
+    "columns": {
+      "name": "Nom",
+      "scopes": "Abast",
+      "vehicles": "Vehicles",
+      "lastUsed": "Darrer ús",
+      "expires": "Caduca"
+    },
+    "fields": {
+      "name": "Nom",
+      "namePlaceholder": "p. ex. Home Assistant",
+      "scopes": "Abast",
+      "vehicles": "Vehicles",
+      "allVehicles": "Tots els meus vehicles",
+      "selectedVehicles": "Vehicles seleccionats",
+      "expires": "Caducitat",
+      "customDate": "Data de caducitat"
+    },
+    "expiry": {
+      "never": "Mai",
+      "30d": "30 dies",
+      "90d": "90 dies",
+      "365d": "1 any",
+      "custom": "Data personalitzada"
+    },
+    "scopes": {
+      "readings_write": "Escriure lectures",
+      "reminders_read": "Llegir recordatoris",
+      "vehicles_read": "Llegir vehicles"
+    },
+    "scopeDesc": {
+      "readings_write": "Afegeix lectures del comptaquilòmetres i del comptahores",
+      "reminders_read": "Llista i llegeix els recordatoris de manteniment",
+      "vehicles_read": "Llista i llegeix els vehicles i l’historial de lectures"
+    }
+  },
+  "instance": {
+    "title": "Instància",
+    "intro": "Configuració que s’aplica a tota la instància de torq.",
+    "digests": "Calendari dels resums",
+    "weeklyDay": "Dia del resum setmanal",
+    "weeklyHour": "Hora del resum setmanal",
+    "monthlyDay": "Dia del resum mensual",
+    "monthlyHour": "Hora del resum mensual",
+    "monthlyDayHint": "1–28, perquè tots els mesos tinguin aquest dia.",
+    "about": "Quant a",
+    "version": "Versió",
+    "timeZone": "Zona horària",
+    "baseUrl": "URL base (TORQ_BASE_URL)",
+    "baseUrlSet": "Configurada — les notificacions enllacen de nou a torq",
+    "baseUrlUnset": "Sense definir — les notificacions no contenen enllaços",
+    "maxUpload": "Límit de pujada",
+    "weekdays": {
+      "1": "Dilluns",
+      "2": "Dimarts",
+      "3": "Dimecres",
+      "4": "Dijous",
+      "5": "Divendres",
+      "6": "Dissabte",
+      "7": "Diumenge"
+    },
+    "defaults": "Valors per defecte dels usuaris nous",
+    "defaultsIntro": "Els comptes nous comencen amb aquests formats i unitats. Els usuaris existents conserven els seus.",
+    "branding": {
+      "title": "Nom i logotip",
+      "intro": "Es mostren a la capçalera, a la pàgina d’inici de sessió, al títol del navegador i a l’historial imprès del vehicle. Les exportacions i les notificacions inclouen el nom.",
+      "logo": "Logotip",
+      "noLogo": "Sense logotip",
+      "uploadLogo": "Puja un logotip",
+      "replaceLogo": "Substitueix el logotip",
+      "removeLogo": "Elimina el logotip",
+      "logoHint": "PNG, JPEG o SVG, com a màxim {{max_mb}} MB. Substitueix el logotip de torq; qualsevol persona que pugui arribar a aquest servidor el veu a la pàgina d’inici de sessió. Els PDF de l’historial només mostren logotips PNG i JPEG.",
+      "name": "Nom",
+      "nameHint": "Es mostra al costat del logotip. Deixa-ho buit si el teu logotip ja conté el nom. Qualsevol persona que pugui arribar a aquest servidor el veu a la pàgina d’inici de sessió.",
+      "contact": "Dades de contacte",
+      "contactHint": "S’imprimeixen a la part superior de l’historial del vehicle. Només les veuen els usuaris amb la sessió iniciada.",
+      "address": "Adreça",
+      "phone": "Telèfon",
+      "email": "Correu",
+      "website": "Lloc web"
+    },
+    "legal": {
+      "title": "Avís legal i privadesa",
+      "intro": "Enllaços al teu avís legal i a la política de privadesa del teu propi lloc web. Quan estan activats, apareixen a la pàgina d’inici de sessió, al peu de totes les pàgines i a les pàgines públiques dels vehicles.",
+      "enabled": "Mostra els enllaços",
+      "extra": "Més enllaços",
+      "extraHint": "Opcional, per exemple condicions o contacte; fins a {{max}}. L’etiqueta es mostra tal com s’ha introduït.",
+      "label": "Etiqueta",
+      "url": "Adreça",
+      "add": "Afegeix un enllaç",
+      "remove": "Elimina l’enllaç {{label}}",
+      "tooMany": "Com a màxim {{max}} enllaços addicionals."
+    },
+    "publicLinks": {
+      "title": "Enllaços públics",
+      "intro": "Els membres poden compartir una pàgina de només lectura d’un vehicle amb persones que no tenen compte, p. ex. un taller o un comprador. Els enllaços es llisten aquí.",
+      "enabled": "Permet els enllaços públics",
+      "offNotice": "Tots els enllaços públics estan desactivats i responen «no trobat». Si ho tornes a activar, els enllaços existents tornen a funcionar.",
+      "empty": "Cap vehicle té un enllaç públic.",
+      "vehicle": "Vehicle",
+      "turnedOn": "Activat",
+      "lastOpened": "Darrera obertura",
+      "never": "Mai",
+      "paused": "En pausa (arxivat)",
+      "turnOff": "Desactiva",
+      "offTitle": "Vols desactivar l’enllaç de {{name}}?",
+      "offBody": "L’enllaç deixa de funcionar a l’instant. Si el tornes a activar, es crea una adreça nova."
+    },
+    "readingCorrections": {
+      "title": "Correccions de lectures",
+      "intro": "Les lectures del comptaquilòmetres i del comptahores es poden corregir o suprimir. Quan està activat, els historials mostren les lectures corregides amb el seu valor original i conserven les lectures suprimides, ratllades. També es mostren les correccions fetes abans.",
+      "enabled": "Marca les lectures corregides i suprimides"
+    }
+  },
+  "about": {
+    "title": "Quant a torq",
+    "intro": "Versió i dades obertes de vehicles que fa servir torq.",
+    "version": "Versió",
+    "datasets": "Fonts de dades de vehicles",
+    "offline": "Les cerques de vehicles (emplenament ràpid per HSN/TSN i suggeriments de marca/model) s’executen sempre sense connexió amb el catàleg desat a torq. Sense claus d’API ni serveis externs.",
+    "publisher": "Editor",
+    "license": "Llicència",
+    "source": "Font",
+    "stand": "Dades a data de",
+    "retrieved": "Obtingut",
+    "commit": "Commit d’origen",
+    "modified": "torq ha modificat aquestes dades (noms normalitzats, fonts fusionades). Consulta NOTICE.md al repositori per als detalls.",
+    "counts": "{{kba}} entrades HSN/TSN i {{vehicles}} entrades de marca/model/motor, {{motorcycles}} d’elles de motocicletes.",
+    "derived": "La base de dades combinada del catàleg es distribueix sota la llicència Open Database License (ODbL) 1.0.",
+    "empty": "No s’ha carregat cap catàleg de vehicles. Els vehicles es poden continuar introduint manualment.",
+    "catalogSource": "Catàleg",
+    "sources": {
+      "bundled": "Inclòs amb aquesta versió",
+      "online": "Actualitzat en línia"
+    },
+    "imported": "Importat",
+    "update": "Actualitza ara",
+    "updating": "Actualitzant…",
+    "updateHint": "Baixa la llista KBA FZ 6 actual, les dades de marques i models de vehicles i les dades de motocicletes del RDW, reconstrueix el catàleg i el substitueix d’una sola vegada. Això triga uns minuts; les cerques continuen funcionant mentrestant.",
+    "updateDisabled": "Les actualitzacions en línia estan desactivades en aquest servidor (TORQ_CATALOG_ONLINE_UPDATES=false).",
+    "updateStates": {
+      "running": "Actualització en curs des de {{time}}.",
+      "succeeded": "Catàleg actualitzat {{time}}.",
+      "unchanged": "Les fonts no han canviat des de l’última actualització ({{time}}).",
+      "failed": "L’actualització ha fallat {{time}}; encara es fa servir el catàleg anterior."
+    },
+    "installTitle": "Instal·la com a aplicació",
+    "installIOS": "iPhone i iPad",
+    "installAndroid": "Android",
+    "installDesktop": "Ordinador"
+  },
+  "roles": {
+    "title": "Rols",
+    "intro": "Un rol decideix què poden canviar els seus usuaris i quins vehicles veuen. Veure sempre està permès per als vehicles que un usuari veu.",
+    "add": "Afegeix un rol",
+    "name": "Nom",
+    "description": "Descripció",
+    "vehicles": "Vehicles",
+    "users": "Usuaris",
+    "builtin": "Integrat",
+    "editNamed": "Edita {{name}}",
+    "deleteNamed": "Suprimeix {{name}}",
+    "resetName": "Restableix el nom",
+    "allVehicles": "Tots els vehicles",
+    "assignedVehicles": "Vehicles assignats",
+    "allVehiclesHint": "Els usuaris amb aquest rol veuen tots els vehicles del garatge.",
+    "assignedVehiclesHint": "Els usuaris amb aquest rol només veuen els vehicles que se’ls han assignat a Usuaris; els vehicles que afegeixen se’ls assignen.",
+    "losingVehicles_one": "{{count}} usuari té aquest rol i només veurà els vehicles que se li han assignat.",
+    "losingVehicles_other": "{{count}} usuaris tenen aquest rol i només veuran els vehicles que se’ls han assignat.",
+    "adminOnly": "Usuaris, rols, accés als vehicles, webhooks i configuració de la instància sempre estan reservats als administradors.",
+    "deleteBody": "Vols suprimir aquest rol?",
+    "deleteMove_one": "{{count}} usuari té aquest rol. Tria el rol al qual passa.",
+    "deleteMove_other": "{{count}} usuaris tenen aquest rol. Tria el rol al qual passen.",
+    "moveTo": "Mou els usuaris a",
+    "scope": {
+      "vehicle": "Per vehicle",
+      "garage": "Per a tot el garatge",
+      "view": "Veu"
+    },
+    "scopeHint": {
+      "vehicle": "En els vehicles que l’usuari pot editar.",
+      "garage": "Configuració compartida per tot el garatge.",
+      "view": "El que els usuaris veuen en tots els vehicles que tenen visibles."
+    },
+    "permission": {
+      "vehicles.edit": "Editar vehicles (perfil, lectures, comptahores, foto, arxivar)",
+      "vehicles.delete": "Suprimir vehicles",
+      "specs.edit": "Editar la fitxa tècnica",
+      "service_logs.write": "Afegir i editar entrades de manteniment",
+      "service_logs.delete": "Suprimir entrades de manteniment",
+      "reminders.write": "Gestionar recordatoris",
+      "repairs.write": "Afegir i editar projectes",
+      "repairs.delete": "Suprimir projectes",
+      "condition_reports.write": "Escriure informes d’estat",
+      "condition_reports.delete": "Suprimir informes d’estat",
+      "accessories.write": "Afegir i editar accessoris",
+      "accessories.delete": "Suprimir accessoris",
+      "tyres.write": "Afegir i editar jocs de pneumàtics",
+      "tyres.delete": "Suprimir jocs de pneumàtics",
+      "fuel.write": "Registrar i editar repostatges",
+      "fuel.delete": "Suprimir repostatges",
+      "fuel_logging.manage": "Activar i desactivar el registre de combustible",
+      "inspections.write": "Registrar inspeccions",
+      "inspections.delete": "Suprimir inspeccions",
+      "inspection_tracking.manage": "Activar les inspeccions",
+      "library.write": "Afegir i editar documents de la biblioteca, llegendes de pàgina i marcadors",
+      "library.delete": "Suprimir documents de la biblioteca",
+      "shares.manage": "Gestionar enllaços públics",
+      "vehicle_access.share": "Compartir els vehicles propis amb altres usuaris",
+      "history.export": "Exportar i imprimir l’historial",
+      "vehicles.create": "Afegir vehicles",
+      "categories.manage": "Gestionar categories de manteniment",
+      "repair_lists.manage": "Gestionar prioritats i etiquetes dels projectes",
+      "library.manage": "Gestionar documents de la biblioteca de tots els vehicles",
+      "tools.write": "Afegir i editar eines i el seu emmagatzematge",
+      "tools.delete": "Suprimir eines i emmagatzematge",
+      "catalog.update": "Actualitzar el catàleg de vehicles en línia",
+      "service_logs.view": "Veure el quadern de manteniment",
+      "repairs.view": "Veure els projectes d’autoreparació",
+      "condition_reports.view": "Veure els informes d’estat",
+      "accessories.view": "Veure els accessoris",
+      "tyres.view": "Veure els jocs de pneumàtics",
+      "fuel.view": "Veure els repostatges i el consum",
+      "inspections.view": "Veure les inspeccions",
+      "reminders.view": "Veure els recordatoris",
+      "reports.view": "Veure els informes i l’historial del vehicle",
+      "costs.view": "Veure els costos",
+      "notes.view": "Veure les notes",
+      "attachments.view": "Veure els adjunts",
+      "library.view": "Veure la biblioteca",
+      "tools.view": "Veure l’inventari d’eines",
+      "vehicle_ids.view": "Veure el VIN i la matrícula"
+    },
+    "needsView": "Necessita «{{permission}}»",
+    "mfaBadge": "2FA obligatori",
+    "requireMfa": "Exigeix l’inici de sessió en dos passos",
+    "requireMfaHint": "Els usuaris amb aquest rol han de configurar una aplicació d’autenticació o una clau d’accés després del seu proper inici de sessió abans de poder fer res més.",
+    "requireMfaSelf": "Aquest és el teu rol i encara no tens cap segon factor: just després de desar només podràs configurar-ne un.",
+    "adminRole": "El rol d’administrador sempre ho pot fer tot. Aquí només hi pots exigir l’inici de sessió en dos passos.",
+    "permissionHint": {
+      "vehicle_access.share": "Els usuaris poden donar a altres usuaris Veure o Editar en els vehicles que ells mateixos poden editar, mitjançant el nom d’usuari. No poden cedir els vehicles que han compartit amb ells."
+    }
+  },
+  "security": {
+    "title": "Inici de sessió i seguretat",
+    "intro": "La teva contrasenya, l’inici de sessió en dos passos i les claus d’accés.",
+    "setupRequired": "El teu compte requereix l’inici de sessió en dos passos. Configura una aplicació d’autenticació o una clau d’accés per continuar.",
+    "on": "Activat",
+    "totp": {
+      "title": "Aplicació d’autenticació",
+      "intro": "Després de la contrasenya, torq et demana un codi de 6 dígits d’una aplicació com Aegis, 2FAS, Google Authenticator o el teu gestor de contrasenyes.",
+      "setUp": "Configura",
+      "step1": "Escaneja el codi QR amb l’aplicació d’autenticació o escriu la clau de configuració.",
+      "step2": "Introdueix el codi que mostra l’aplicació.",
+      "qr": "Codi QR per a l’aplicació d’autenticació",
+      "key": "Clau de configuració",
+      "code": "Codi de l’aplicació",
+      "confirm": "Activa",
+      "turnOff": "Desactiva l’aplicació d’autenticació",
+      "turnOffBody": "L’inici de sessió ja no et demanarà cap codi de l’aplicació."
+    },
+    "passkeys": {
+      "title": "Claus d’accés",
+      "intro": "Inicia la sessió amb l’empremta, la cara o el PIN del dispositiu en comptes d’una contrasenya. Una clau d’accés també serveix com a segon pas després de la contrasenya.",
+      "add": "Afegeix una clau d’accés",
+      "addIntro": "Posa un nom a la clau d’accés perquè la reconeguis més endavant, p. ex. el dispositiu on és. Després el navegador et demanarà que ho confirmis.",
+      "name": "Nom",
+      "namePlaceholder": "p. ex. iPhone",
+      "create": "Continua",
+      "cancelled": "No s’ha creat la clau d’accés.",
+      "unavailable": "Les claus d’accés no estan disponibles en aquest servidor: un administrador ha de definir l’adreça del servidor (TORQ_BASE_URL).",
+      "unsupported": "Aquest navegador no admet claus d’accés.",
+      "added": "Afegida el {{date}}",
+      "lastUsed": "darrer ús el {{date}}",
+      "neverUsed": "mai utilitzada",
+      "rename": "Reanomena {{name}}",
+      "remove": "Elimina {{name}}",
+      "removeTitle": "Elimina la clau d’accés",
+      "removeBody": "Vols eliminar {{name}}? Ja no es podrà fer servir per iniciar la sessió. Suprimeix-la també al dispositiu."
+    },
+    "recovery": {
+      "title": "Codis de recuperació",
+      "intro": "Si perds el telèfon, inicia la sessió amb un codi de recuperació. Cada codi només funciona una vegada.",
+      "left_one": "Queda {{count}} codi sense utilitzar.",
+      "left_other": "Queden {{count}} codis sense utilitzar.",
+      "low": "Et queden pocs codis de recuperació. Genera’n de nous.",
+      "renew": "Genera codis nous",
+      "renewBody": "Els teus codis de recuperació actuals deixen de funcionar.",
+      "newTitle": "Els teus codis de recuperació",
+      "newIntro": "Desa’ls en un lloc segur, p. ex. impresos o al gestor de contrasenyes. Només es mostren ara.",
+      "copy": "Copia",
+      "copied": "Copiat",
+      "print": "Imprimeix",
+      "saved": "Ja els he desat"
+    },
+    "oidc": {
+      "title": "Inici de sessió únic",
+      "intro": "Enllaça el teu compte amb {{name}} per iniciar-hi la sessió en comptes de fer-ho amb la contrasenya aquí.",
+      "link": "Enllaça {{name}}",
+      "linked": "El teu compte ja està enllaçat amb {{name}}.",
+      "linkedAs": "Enllaçat amb {{name}} com a {{account}}",
+      "since": "Enllaçat el {{date}}",
+      "lastUsed": "darrer ús el {{date}}",
+      "neverUsed": "encara no s’ha utilitzat",
+      "unlink": "Desenllaça",
+      "unlinkTitle": "Desenllaça {{name}}",
+      "unlinkBody": "Ja no podràs iniciar la sessió amb {{name}}. Es tanquen les sessions iniciades amb ell."
+    },
+    "webdav": {
+      "connected": "Connectat",
+      "intro": "El teu compte a {{name}}, que s’utilitza per importar PDF a la biblioteca. torq només es connecta al servidor que ha configurat l’administrador.",
+      "appPasswordHint": "Fes servir una contrasenya d’aplicació en comptes de la contrasenya principal, perquè la puguis revocar per separat. A Nextcloud: Configuració → Seguretat → Dispositius i sessions.",
+      "username": "Nom d’usuari",
+      "password": "Contrasenya d’aplicació",
+      "save": "Comprova i desa",
+      "checking": "Comprovant…",
+      "saved": "El servidor ha acceptat les credencials. Estan desades.",
+      "signedInAs": "Sessió iniciada com a {{account}}",
+      "verified": "Verificat el {{date}}",
+      "replace": "Substitueix",
+      "removeTitle": "Vols eliminar el compte de {{name}}?",
+      "removeBody": "torq elimina el nom d’usuari i la contrasenya desats. Els documents que ja has importat es queden a la biblioteca."
+    }
+  }
+}

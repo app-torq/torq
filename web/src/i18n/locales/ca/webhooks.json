@@ -1,0 +1,84 @@
+{
+  "title": "Webhooks",
+  "intro": "torq només envia notificacions mitjançant webhooks. Cada punt final fa servir l’idioma i els formats del seu propietari.",
+  "add": "Afegeix un punt final",
+  "edit": "Edita el punt final",
+  "empty": "Encara no hi ha punts finals.",
+  "presets": {
+    "discord": "Discord",
+    "ntfy": "ntfy",
+    "gotify": "Gotify",
+    "home_assistant": "Home Assistant",
+    "generic_json": "JSON genèric"
+  },
+  "presetHelp": {
+    "discord": "Enganxa l’URL del webhook del canal de Discord (Configuració del servidor → Integracions → Webhooks).",
+    "ntfy": "Fes servir l’URL complet del tema, p. ex. https://ntfy.example/torq. Afegeix una capçalera Authorization per als temes protegits.",
+    "gotify": "Fes servir https://gotify.example/message i afegeix el testimoni de l’aplicació com a capçalera X-Gotify-Key.",
+    "home_assistant": "Fes servir l’URL del disparador del webhook, p. ex. http://homeassistant.local:8123/api/webhook/<id>.",
+    "generic_json": "Qualsevol punt final que accepti un POST amb el cos JSON torq.notification/v1."
+  },
+  "fields": {
+    "name": "Nom",
+    "url": "URL",
+    "preset": "Format",
+    "enabled": "Activat",
+    "events": "Envia en",
+    "headers": "Capçaleres personalitzades",
+    "headerName": "Capçalera",
+    "headerValue": "Valor"
+  },
+  "events": {
+    "due_soon": "Un recordatori està a punt de vèncer",
+    "overdue": "Un recordatori ha vençut",
+    "weekly_digest": "Resum setmanal",
+    "monthly_digest": "Resum mensual"
+  },
+  "eventNames": {
+    "reminder_due_soon": "Venç aviat",
+    "reminder_overdue": "Vençut",
+    "digest_weekly": "Resum setmanal",
+    "digest_monthly": "Resum mensual",
+    "test": "Prova"
+  },
+  "headerSet": "••••• (definit)",
+  "replace": "Substitueix",
+  "addHeader": "Afegeix una capçalera",
+  "noEvents": "No hi ha cap esdeveniment seleccionat. Aquest punt final només rep notificacions de prova.",
+  "enabled": "Activat",
+  "disabled": "Desactivat",
+  "test": {
+    "send": "Envia una notificació de prova",
+    "sending": "Enviant…",
+    "status": "Estat",
+    "duration": "{{ms}} ms",
+    "response": "Resposta",
+    "error": "Error",
+    "noResponse": "(resposta buida)"
+  },
+  "errors": {
+    "disabled": "Webhook desactivat",
+    "timeout": "Temps d’espera esgotat",
+    "connection_refused": "Connexió refusada",
+    "dns": "No s’ha trobat el servidor",
+    "tls": "Error de TLS / certificat",
+    "other": "La sol·licitud ha fallat"
+  },
+  "log": {
+    "title": "Registre de lliuraments",
+    "empty": "Encara no hi ha lliuraments.",
+    "time": "Hora",
+    "event": "Esdeveniment",
+    "status": "Estat",
+    "attempts": "Intents",
+    "code": "Codi",
+    "nextAttempt": "Reintent {{time}}"
+  },
+  "deliveryStatus": {
+    "pending": "Reintentant",
+    "succeeded": "Lliurat",
+    "failed": "Ha fallat"
+  },
+  "deleteTitle": "Suprimeix el punt final",
+  "deleteBody": "Vols suprimir «{{name}}» i el seu registre de lliuraments?"
+}

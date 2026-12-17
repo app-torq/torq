@@ -401,6 +401,8 @@ func shareLang(r *http.Request) string {
 		switch {
 		case strings.HasPrefix(tag, "de"):
 			return "de"
+		case strings.HasPrefix(tag, "ca"):
+			return "ca"
 		case strings.HasPrefix(tag, "en"):
 			return "en"
 		}

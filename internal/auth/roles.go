@@ -23,9 +23,9 @@ const (
 // builtinNames are the translated names of the built-in roles, used for the
 // API's name field and so a custom role can't take a built-in's name.
 var builtinNames = map[string]map[string]string{
-	builtinAdmin:  {"en": "Administrator", "de": "Administrator"},
-	builtinMember: {"en": "Member", "de": "Mitglied"},
-	builtinViewer: {"en": "Viewer", "de": "Betrachter"},
+	builtinAdmin:  {"en": "Administrator", "de": "Administrator", "ca": "Administrador"},
+	builtinMember: {"en": "Member", "de": "Mitglied", "ca": "Membre"},
+	builtinViewer: {"en": "Viewer", "de": "Betrachter", "ca": "Observador"},
 }
 
 // RoleInfo is a role with its permissions and number of users.

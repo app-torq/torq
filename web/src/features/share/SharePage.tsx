@@ -34,7 +34,7 @@ export function shareToken(pathname: string): string {
  * browser and formats the instance defaults. Nothing here can change data.
  */
 export function SharePage({ token }: { token: string }) {
-  const lang = navigator.languages[0]?.toLowerCase().startsWith('de') ? 'de' : 'en'
+  const lang = navigator.languages[0]?.toLowerCase().startsWith('de') ? 'de' : navigator.languages[0]?.toLowerCase().startsWith('ca') ? 'ca' : 'en'
   useEffect(() => {
     document.documentElement.lang = lang
     if (i18n.language !== lang) void i18n.changeLanguage(lang)

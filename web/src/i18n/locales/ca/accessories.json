@@ -1,0 +1,57 @@
+{
+  "title": "Accessoris",
+  "intro": "Peces i ampliacions muntades després de la compra, separades del manteniment i dels projectes.",
+  "add": "Afegeix un accessori",
+  "edit": "Edita l’accessori",
+  "empty": "Encara no hi ha accessoris. Registra aquí un ganxo de remolc, llums addicionals, una baca o rodes noves, amb les factures i les fotos.",
+  "total": "Cost total de tots els accessoris",
+  "fitted": "Muntats",
+  "removed": "Retirats",
+  "noneFitted": "Ara mateix no hi ha res muntat.",
+  "installedOn": "Muntat el {{date}}",
+  "installedToRemoved": "Muntat el {{from}} – retirat el {{to}}",
+  "warrantyUntil": "Garantia fins al {{date}}",
+  "warrantyExpired": "La garantia va acabar el {{date}}",
+  "expired": "Caducada",
+  "attachments": "Documents i fotos",
+  "attachmentsHint": "Factures, manuals, documents d’homologació (PDF) i fotos de la peça i del seu muntatge.",
+  "deleteTitle": "Vols suprimir «{{name}}»?",
+  "deleteBody": "S’eliminen l’accessori i els seus documents i fotos. Per conservar-lo a l’historial, indica-hi una data de retirada.",
+  "fields": {
+    "name": "Nom",
+    "nameHint": "Per exemple, ganxo de remolc, llums auxiliars o baca.",
+    "manufacturer": "Fabricant",
+    "model": "Model",
+    "partNumber": "Número de peça",
+    "supplier": "Concessionari o proveïdor",
+    "purchasedOn": "Comprat el",
+    "installedOn": "Muntat el",
+    "removedOn": "Retirat el",
+    "removedHint": "Retirat o tornat a vendre: es conserva a l’historial.",
+    "warrantyUntil": "Garantia fins al",
+    "odometer": "Comptaquilòmetres en muntar-lo",
+    "hours": "{{name}} en muntar-lo",
+    "reading": "Lectura en muntar-lo",
+    "partCost": "Cost de la peça",
+    "installationCost": "Cost del muntatge",
+    "totalCost": "Total",
+    "notes": "Notes",
+    "removedOdometer": "Comptaquilòmetres en retirar-lo",
+    "removedHours": "{{name}} en retirar-lo",
+    "refund": "Import recuperat",
+    "refundHint": "Si l’has venut o retornat. Es descompta dels costos d’accessoris del mes en què es va retirar.",
+    "removedReading": "Lectura en retirar-lo"
+  },
+  "removal": {
+    "title": "Retirada"
+  },
+  "removedLine": "Retirat el {{date}}: {{details}}",
+  "refundBack": "recuperat {{amount}}",
+  "quick": {
+    "newAccessory": "Accessori nou"
+  },
+  "garage": {
+    "vehicle": "Vehicle",
+    "allVehicles": "Tots els vehicles"
+  }
+}

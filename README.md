@@ -14,7 +14,7 @@ Self-hosted · one small Docker container · your data stays on your server
 [![Container](https://img.shields.io/badge/container-ghcr.io-2496ED?logo=docker&logoColor=white)](https://github.com/app-torq/torq/pkgs/container/torq)
 [![Go](https://img.shields.io/github/go-mod/go-version/app-torq/torq?logo=go&logoColor=white)](go.mod)
 [![License: MIT](https://img.shields.io/github/license/app-torq/torq)](LICENSE)
-[![Languages](https://img.shields.io/badge/i18n-English%20%7C%20Deutsch-informational)](#)
+[![Languages](https://img.shields.io/badge/i18n-English%20%7C%20Deutsch%20%7C%20Catal%C3%A0-informational)](#)
 [![Demo](https://img.shields.io/badge/Demo-Available-green)](https://demo.torq-app.tech)
 [![Docs](https://img.shields.io/badge/Docs-docs.torq--app.tech-blue)](https://docs.torq-app.tech)
 
@@ -32,7 +32,7 @@ Self-hosted · one small Docker container · your data stays on your server
 > 
 > The Login is Username: `demo`, Password: `password123`
 
-torq is a free, open-source (MIT) web app for people who maintain their own vehicles: cars, motorcycles, and machinery tracked by operating hours. It keeps the service logbook, service plan, DIY repair projects, spec sheet, fuel economy, condition reports, inspections, tyres and accessories of every vehicle, a searchable library of your workshop manuals and an inventory of your tools, reminds you of due maintenance by webhook or email, and creates the service history as a PDF for a buyer or a warranty claim. A household, club or small shop can share one garage with roles, per-vehicle access, two-factor sign-in and single sign-on. It runs as one small Docker container with SQLite, offline and without any cloud service, in English and German, with metric, US or UK units, in the browser and in the Android app.
+torq is a free, open-source (MIT) web app for people who maintain their own vehicles: cars, motorcycles, and machinery tracked by operating hours. It keeps the service logbook, service plan, DIY repair projects, spec sheet, fuel economy, condition reports, inspections, tyres and accessories of every vehicle, a searchable library of your workshop manuals and an inventory of your tools, reminds you of due maintenance by webhook or email, and creates the service history as a PDF for a buyer or a warranty claim. A household, club or small shop can share one garage with roles, per-vehicle access, two-factor sign-in and single sign-on. It runs as one small Docker container with SQLite, offline and without any cloud service, in English, German and Catalan, with metric, US or UK units, in the browser and in the Android app.
 
 ## Features
 
@@ -65,7 +65,7 @@ torq is a free, open-source (MIT) web app for people who maintain their own vehi
 - 🪪 **Single sign-on** with the identity provider you already run (Authentik, Keycloak, Authelia, Pocket ID or any OpenID Connect provider): users link their account or get one at their first sign-in, groups can decide the role, and password sign-in can be limited to administrators.
 - 🔌 **REST API** for apps and scripts, documented in [`openapi.yaml`](openapi.yaml), [`docs/api.md`](docs/api.md) and the [API reference](https://docs.torq-app.tech/api/torq-api). Every user can create **API tokens** limited to chosen vehicles and tasks (e.g. odometer readings from Home Assistant or an OBD-II dongle), with an expiry date; signed-in devices are listed and can be signed out.
 - 💾 **Backups while it runs**: `torq backup` writes a consistent archive of the database, uploads and key, on demand or on a schedule.
-- 🌍 English and German; metric, US or UK units per user (each vehicle keeps its own km or mile odometer); multiple users per garage; optional Markdown in notes (`TORQ_MARKDOWN`).
+- 🌍 English, German and Catalan; metric, US or UK units per user (each vehicle keeps its own km or mile odometer); multiple users per garage; optional Markdown in notes (`TORQ_MARKDOWN`).
 
 ## Quick start
 
