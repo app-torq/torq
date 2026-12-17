@@ -78,9 +78,8 @@ torq ships in English (`en`, the reference), German (`de`) and Catalan (`ca`). T
 
 **Adding a language** (say `fr`):
 
-1. Copy `web/src/i18n/locales/en/` to `web/src/i18n/locales/fr/` and `internal/i18n/en.json` to `internal/i18n/fr.json`, and translate the values. Both are picked up by themselves: the web app lists every locale folder and the server every embedded `*.json`, and validation, the language pickers, browser-language detection and `Accept-Language` matching all follow. `languageName` in `common.json` is the name the language shows under in the pickers (in the language itself), and `role.*` in the server file names the built-in roles.
-2. Add a migration that rebuilds `users` with `'fr'` in the `locale` check, like `internal/db/migrations/00051_catalan_locale.sql`. SQLite can't change a `CHECK` in place, and migrations never change after release.
-3. Mention the language in `README.md` and the places in the docs that list the languages.
+1. Copy `web/src/i18n/locales/en/` to `web/src/i18n/locales/fr/` and `internal/i18n/en.json` to `internal/i18n/fr.json`, and translate the values. Both are picked up by themselves: the web app lists every locale folder and the server every embedded `*.json`, and validation, the language pickers, browser-language detection and `Accept-Language` matching all follow. The database doesn't list the languages, so no migration is needed. `languageName` in `common.json` is the name the language shows under in the pickers (in the language itself), and `role.*` in the server file names the built-in roles.
+2. Mention the language in `README.md` and the places in the docs that list the languages.
 
 Then run `make check` and `make test`, and open the app in the new language once. Catalog names (makes, models, engines) exist only in English and German; other languages see English there. A native speaker should review a new language before it is merged, so please say in the pull request whether one has.
 

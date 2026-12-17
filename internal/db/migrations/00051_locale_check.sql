@@ -1,8 +1,10 @@
 -- +goose NO TRANSACTION
 -- +goose Up
--- Catalan joins English and German as an interface language: users.locale
--- gets a looser CHECK, so the table is rebuilt as in 00013 (foreign keys off,
--- outside the transaction).
+-- users.locale no longer lists the languages in a CHECK: SQLite can't change
+-- a CHECK in place, so every new language would need a rebuild of users. The
+-- application validates the language against the ones it ships (i18n.Supported);
+-- the database only keeps it from being empty. The table is rebuilt once, as in
+-- 00013 (foreign keys off, outside the transaction).
 PRAGMA foreign_keys = OFF;
 
 BEGIN;
@@ -12,7 +14,7 @@ CREATE TABLE users_new (
     username          TEXT    NOT NULL UNIQUE COLLATE NOCASE,
     display_name      TEXT    NOT NULL,
     role              TEXT    NOT NULL CHECK (role IN ('admin', 'member')),
-    locale            TEXT    NOT NULL DEFAULT 'en' CHECK (locale IN ('en', 'de', 'ca')),
+    locale            TEXT    NOT NULL DEFAULT 'en' CHECK (length(locale) > 0),
     date_format       TEXT    NOT NULL DEFAULT 'YYYY-MM-DD' CHECK (date_format IN ('DD.MM.YYYY', 'YYYY-MM-DD', 'MM/DD/YYYY')),
     number_format     TEXT    NOT NULL DEFAULT 'point' CHECK (number_format IN ('point', 'comma')),
     currency_code     TEXT    NOT NULL DEFAULT 'EUR',
