@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.36.0](https://github.com/app-torq/torq/compare/v1.35.1...v1.36.0) (2026-12-18)
+
+
+### Features
+
+* add Catalan translations ([#226](https://github.com/app-torq/torq/issues/226)) ([c77c37d](https://github.com/app-torq/torq/commit/c77c37d5e45a7cc5651d6e00a1f38c438c5be639))
+* improve workflow for adding new languages ([#225](https://github.com/app-torq/torq/issues/225)) ([638bc5f](https://github.com/app-torq/torq/commit/638bc5f14d4bafea73c076ae0fd3884297ea8193))
+
 ## [1.35.1](https://github.com/app-torq/torq/compare/v1.35.0...v1.35.1) (2026-12-16)
 
 
