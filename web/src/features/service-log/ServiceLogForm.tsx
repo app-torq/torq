@@ -9,7 +9,7 @@ import { distanceField, hoursToInput, metricField, type MetricField, parseHours,
 import { QUANTITY, QUANTITY_UNITS, type QuantityUnit } from '../../lib/units'
 import { fieldErrors, useErrorText } from '../../lib/errors'
 import { canOn, useCan } from '../../lib/permissions'
-import { vehicleName, type CostType, type ServiceCategory, type ServiceItemAxle, type ServiceItemLast, type ServiceLog } from '../../lib/types'
+import { vehicleName, type CostType, type ServiceCategory, type ServiceItemAxle, type ServiceItemDefaults, type ServiceItemLast, type ServiceLog } from '../../lib/types'
 import { useFormat } from '../../lib/useFormat'
 import { useSession } from '../../app/session'
 import { Button, IconButton } from '../../components/Button'
@@ -20,7 +20,7 @@ import { Card, ErrorBanner, Loading, PageHeader } from '../../components/ui'
 import { PendingAttachments, usePendingAttachments } from '../../components/PendingAttachments'
 import { invalidateOdometerDependents, useOdometerUnit, useVehicles } from '../vehicles/hooks'
 import { appliesTo, categoryLabel, useCategories, useServiceItemDefaults } from './hooks'
-import { fillEmpty, filledAnything, hasFill, isAxleCategory, undoFill, type ItemDraft } from './itemDefaults'
+import { axleAllowed, fillEmpty, filledAnything, hasFill, isAxleCategory, lastForItem, padsCoverAxle, undoFill, type ItemDraft } from './itemDefaults'
 import { SpecHint } from './SpecHint'
 import { useMarkdownHint } from '../../components/RichText'
 
@@ -74,7 +74,7 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
   const meter = vehicle?.hour_meters[0]
   // What each category's item used last time on this vehicle, for "Same as last time".
   const defaults = useServiceItemDefaults(Number(vehicleId) || undefined, log?.id, vehicle !== undefined && canOn(vehicle, 'service_logs.write'))
-  const lastByCategory = new Map(defaults.data?.flatMap((d) => (d.last ? [[d.service_category_id, d.last] as const] : [])))
+  const defaultsByCategory = new Map<number, ServiceItemDefaults>(defaults.data?.map((d) => [d.service_category_id, d]))
   // The plan's parts per category, filled in when an item's category is chosen.
   const planByCategory = new Map(defaults.data?.flatMap((d) => (d.plan ? [[d.service_category_id, d.plan] as const] : [])))
   const [hours, setHours] = useState(() => hoursToInput(log?.meter_readings.find((r) => r.hour_meter_id === meter?.id)?.hours ?? log?.meter_readings[0]?.hours, nf))
@@ -136,26 +136,64 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
   }
   // Choosing a category fills its plan parts into the empty fields; a note
   // about an earlier fill no longer applies, but its values stay.
-  const chooseCategory = (key: number, categoryId: string) => {
+  const withCategory = (it: ItemDraft, categoryId: string, axle: ServiceItemAxle | ''): ItemDraft => {
     const plan = planByCategory.get(Number(categoryId))
+    const next: ItemDraft = { ...it, categoryId, axle, planFill: undefined, companionOf: undefined }
+    if (!hasFill(plan)) return next
+    const { draft, filled } = fillEmpty(next, plan, nf)
+    return filledAnything(filled) ? { ...draft, planFill: filled } : next
+  }
+  // New brake rotors usually come with new pads (issue #211): choosing rotors
+  // adds a pads item for the same axle unless the entry already has pads there.
+  const padsCategory = categories.data?.items.find((c) => c.builtin_key === 'brake_pads' && !c.archived && appliesTo(c, vehicle?.vehicle_type))
+  const chooseCategory = (key: number, categoryId: string) => {
+    setItems((prev) => {
+      const next = prev.map((it) => {
+        if (it.key === key) return withCategory(it, categoryId, defaultAxleForCategory(prev, key, categoryId))
+        // A pads item added for this one no longer follows it.
+        return it.companionOf === key ? { ...it, companionOf: undefined } : it
+      })
+      const idx = next.findIndex((x) => x.key === key)
+      const rotor = next[idx]
+      if (!rotor || !padsCategory || catById.get(Number(categoryId))?.builtin_key !== 'brake_rotors') return next
+      const padsId = String(padsCategory.id)
+      if (padsCoverAxle(next.filter((x) => x.categoryId === padsId), rotor.axle)) return next
+      const pads: ItemDraft = { ...withCategory(emptyItem(largeUnit), padsId, rotor.axle), companionOf: key }
+      return [...next.slice(0, idx + 1), pads, ...next.slice(idx + 1)]
+    })
+  }
+  // A pads item added for a rotor item follows its axle while that is allowed;
+  // changing the pads' own axle ends the link.
+  const chooseAxle = (key: number, axle: ServiceItemAxle | '') => {
     setItems((prev) => prev.map((it) => {
-      if (it.key !== key) return it
-      const next: ItemDraft = { ...it, categoryId, axle: defaultAxleForCategory(prev, key, categoryId), planFill: undefined }
-      if (!hasFill(plan)) return next
-      const { draft, filled } = fillEmpty(next, plan, nf)
-      return filledAnything(filled) ? { ...draft, planFill: filled } : next
+      if (it.key === key) return { ...it, axle, companionOf: undefined }
+      if (it.companionOf !== key) return it
+      const siblings = prev.filter((x) => x.key !== it.key && x.categoryId === it.categoryId)
+      return axleAllowed(siblings, axle) ? { ...it, axle } : { ...it, companionOf: undefined }
     }))
   }
   const splitAxle = (key: number) => {
     setItems((prev) => {
-      const idx = prev.findIndex((x) => x.key === key)
-      if (idx === -1) return prev
-      const cur = prev[idx]
+      const split = (cur: ItemDraft): [ItemDraft, ItemDraft] => [
+        { ...cur, axle: 'front' },
+        { ...emptyItem(largeUnit), categoryId: cur.categoryId, axle: 'rear' },
+      ]
+      const cur = prev.find((x) => x.key === key)
       if (!cur) return prev
-      const front: ItemDraft = { ...cur, axle: 'front' }
-      const rear: ItemDraft = { ...emptyItem(largeUnit), categoryId: cur.categoryId, axle: 'rear' }
-      return [...prev.slice(0, idx), front, rear, ...prev.slice(idx + 1)]
+      const [front, rear] = split(cur)
+      return prev.flatMap((it): ItemDraft[] => {
+        if (it.key === key) return [front, rear]
+        // The linked pads split with the rotors; each half follows its rotor half.
+        if (it.companionOf === key && it.axle === 'both') {
+          const [padsFront, padsRear] = split(it)
+          return [padsFront, { ...padsRear, companionOf: rear.key }]
+        }
+        return [it]
+      })
     })
+  }
+  const removeItem = (key: number) => {
+    setItems((prev) => prev.filter((x) => x.key !== key).map((x) => (x.companionOf === key ? { ...x, companionOf: undefined } : x)))
   }
   const undoPlanFill = (key: number) => {
     setItems((prev) => prev.map((it) => (it.key === key && it.planFill ? { ...undoFill(it, it.planFill), planFill: undefined } : it)))
@@ -280,7 +318,7 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
               const axleEnabled = isAxleCategory(cat)
               const siblings = it.categoryId ? items.filter((x) => x.key !== it.key && x.categoryId === it.categoryId) : []
               const canSplit = axleEnabled && it.axle === 'both' && siblings.length === 0
-              const last = lastByCategory.get(Number(it.categoryId))
+              const last = lastForItem(defaultsByCategory.get(Number(it.categoryId)), cat, it.axle)
               return (
                 <fieldset key={it.key} className="space-y-3 rounded-md border border-zinc-800 bg-zinc-950 p-3">
                   <div className="flex flex-wrap items-start gap-2">
@@ -296,13 +334,13 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
                       <SelectField
                         label={t('axle.label')}
                         value={it.axle}
-                        onChange={(v) => { update(it.key, { axle: v as ServiceItemAxle | '' }) }}
+                        onChange={(v) => { chooseAxle(it.key, v as ServiceItemAxle | '') }}
                         options={axleOptions(it.axle, siblings)}
                         error={fe[`${p}axle`]}
                         className="w-40 sm:w-44"
                       />
                     )}
-                    <IconButton aria-label={t('items.remove')} className="mt-7" disabled={items.length === 1} onClick={() => { setItems((prev) => prev.filter((x) => x.key !== it.key)) }}>
+                    <IconButton aria-label={t('items.remove')} className="mt-7" disabled={items.length === 1} onClick={() => { removeItem(it.key) }}>
                       <Trash2 size={15} />
                     </IconButton>
                   </div>

@@ -236,7 +236,9 @@ const BUILTIN_LABELS: Record<string, readonly string[]> = {
   cabin_filter: ['cabin filter', 'innenraumfilter'],
   fuel_filter: ['fuel filter', 'kraftstofffilter'],
   spark_glow_plugs: ['spark/glow plugs', 'zünd-/glühkerzen'],
-  brake_pads_rotors: ['brake pads/rotors', 'bremsbeläge/-scheiben'],
+  // The archived "Brake Pads/Rotors" (issue #211) can't take new entries; its labels map to pads.
+  brake_pads: ['brake pads', 'bremsbeläge', 'brake pads/rotors', 'bremsbeläge/-scheiben', 'brake_pads_rotors'],
+  brake_rotors: ['brake rotors', 'brake discs', 'bremsscheiben'],
   timing_belt_chain: ['timing belt/chain', 'zahnriemen/steuerkette'],
   chain_maintenance: ['chain: clean, lube, adjust', 'kette: reinigen, schmieren, spannen'],
   chain_sprockets: ['chain and sprockets', 'kettensatz'],
@@ -277,11 +279,9 @@ const KEYWORD_RULES: readonly KeywordRule[] = [
   { builtinKey: 'spark_glow_plugs', tokens: ['spark plug', 'spark plugs', 'glow plug', 'glow plugs', 'spark'], stems: ['zündkerz', 'glühkerz'] },
   { builtinKey: 'timing_belt_chain', tokens: ['timing belt', 'timing chain', 'cam belt', 'timing'], stems: ['zahnriemen', 'steuerkette'] },
   { builtinKey: 'drive_belt', tokens: ['drive belt', 'serpentine belt'], stems: ['keilriemen', 'rippenriemen'] },
-  {
-    builtinKey: 'brake_pads_rotors',
-    tokens: ['brake pad', 'brake pads', 'brake rotor', 'brake rotors', 'brake disc', 'brake discs', 'brakes', 'brake'],
-    stems: ['bremsbelag', 'bremsbeläge', 'bremsscheibe', 'bremse'],
-  },
+  { builtinKey: 'brake_rotors', tokens: ['brake rotor', 'brake rotors', 'brake disc', 'brake discs', 'rotor', 'rotors'], stems: ['bremsscheibe'] },
+  // Generic "brakes"/"Bremse" means pads, the part changed most often.
+  { builtinKey: 'brake_pads', tokens: ['brake pad', 'brake pads', 'brakes', 'brake'], stems: ['bremsbelag', 'bremsbeläge', 'bremsklotz', 'bremsklötz', 'bremse'] },
   { builtinKey: 'chain_sprockets', tokens: ['chain and sprocket', 'chain and sprockets', 'sprocket', 'sprockets'], stems: ['kettensatz'] },
   { builtinKey: 'chain_maintenance', tokens: ['chain'], stems: ['kette'] },
   { builtinKey: 'valve_clearance', tokens: ['valve clearance', 'valve', 'valves'], stems: ['ventilspiel', 'ventil'] },
@@ -302,8 +302,10 @@ export function matchCategory(text: string, categories: ServiceCategory[], fallb
   const q = text.trim().toLowerCase()
   if (q === '') return fallbackId
 
+  // Archived categories take no new entries.
+  const active = categories.filter((c) => !c.archived)
   const byBuiltinKey = new Map<string, ServiceCategory>()
-  for (const cat of categories) {
+  for (const cat of active) {
     if (cat.builtin_key) {
       const key = cat.builtin_key.toLowerCase()
       byBuiltinKey.set(key, cat)
@@ -324,7 +326,7 @@ export function matchCategory(text: string, categories: ServiceCategory[], fallb
     }
   }
 
-  for (const cat of categories) {
+  for (const cat of active) {
     if (cat.custom_name) {
       const name = cat.custom_name.trim().toLowerCase()
       if (name !== '' && containsKeyword(q, name)) {

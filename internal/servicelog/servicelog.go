@@ -105,8 +105,10 @@ func trimLen(v *apperr.Validation, s *string, field string, maxLen int) {
 }
 
 // validate checks the input against the vehicle and returns whether the
-// entry records a distance (false for vehicles without an odometer).
-func (s *Service) validate(ctx context.Context, q *store.Queries, in *Input) (bool, error) {
+// entry records a distance (false for vehicles without an odometer). Archived
+// categories are accepted only when kept holds them: the categories the
+// stored entry already has, so it stays editable after an archive.
+func (s *Service) validate(ctx context.Context, q *store.Queries, in *Input, kept map[int64]bool) (bool, error) {
 	veh, err := vehicles.Get(ctx, q, in.VehicleID)
 	if err != nil {
 		if e, ok := apperr.As(err); ok && e.Code == "not_found" {
@@ -125,10 +127,10 @@ func (s *Service) validate(ctx context.Context, q *store.Queries, in *Input) (bo
 	if err := vehicles.ValidateReadings(ctx, q, in.VehicleID, in.MeterReadings, !recorded, "meter_readings", &v); err != nil {
 		return false, err
 	}
-	return recorded, s.validateFields(ctx, q, in, &v)
+	return recorded, s.validateFields(ctx, q, in, kept, &v)
 }
 
-func (s *Service) validateFields(ctx context.Context, q *store.Queries, in *Input, v *apperr.Validation) error {
+func (s *Service) validateFields(ctx context.Context, q *store.Queries, in *Input, kept map[int64]bool, v *apperr.Validation) error {
 	if _, ok := vehicles.ParseDate(in.ServiceDate); !ok {
 		v.Add("service_date", "validation.date")
 	} else {
@@ -164,7 +166,7 @@ func (s *Service) validateFields(ctx context.Context, q *store.Queries, in *Inpu
 		if err != nil {
 			return err
 		}
-		if cat.ArchivedAt.Valid {
+		if cat.ArchivedAt.Valid && !kept[cat.ID] {
 			return apperr.Unprocessable("service_log.category_archived", map[string]any{"index": i})
 		}
 		if it.CostType == "" {
@@ -268,7 +270,7 @@ func (s *Service) Create(ctx context.Context, in Input, createdBy int64) (Log, [
 	var warnings []string
 	err := s.DB.WithTx(ctx, func(tx *sql.Tx) error {
 		q := store.New(tx)
-		recorded, err := s.validate(ctx, q, &in)
+		recorded, err := s.validate(ctx, q, &in, nil)
 		if err != nil {
 			return err
 		}
@@ -319,7 +321,15 @@ func (s *Service) Replace(ctx context.Context, id int64, in Input) (Log, []strin
 		if err != nil {
 			return err
 		}
-		recorded, err := s.validate(ctx, q, &in)
+		curItems, err := q.ListServiceLogItems(ctx, id)
+		if err != nil {
+			return err
+		}
+		kept := make(map[int64]bool, len(curItems))
+		for _, it := range curItems {
+			kept[it.CategoryID] = true
+		}
+		recorded, err := s.validate(ctx, q, &in, kept)
 		if err != nil {
 			return err
 		}

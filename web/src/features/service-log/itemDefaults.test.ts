@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { readMetricField } from '../../lib/format'
 import { QUANTITY } from '../../lib/units'
-import type { ServiceItemParts } from '../../lib/types'
-import { fillEmpty, filledAnything, hasFill, type ItemDraft, undoFill } from './itemDefaults'
+import type { ServiceCategory, ServiceItemDefaults, ServiceItemLast, ServiceItemParts } from '../../lib/types'
+import { axleAllowed, fillEmpty, filledAnything, hasFill, isAxleCategory, type ItemDraft, lastForItem, padsCoverAxle, undoFill } from './itemDefaults'
 
 const draft = (patch: Partial<ItemDraft> = {}): ItemDraft => ({
   key: 1, categoryId: '3', brand: '', specification: '', quantity: '', unit: 'L',
@@ -132,5 +132,60 @@ describe('hasFill', () => {
     expect(hasFill(source())).toBe(true)
     expect(hasFill(source({ brand: '', specification: '', oem_part_number: '', aftermarket_part_number: '', quantity_ml: null, quantity_unit: null }))).toBe(false)
     expect(hasFill(source({ brand: '', specification: '', oem_part_number: '', aftermarket_part_number: '' }))).toBe(true)
+  })
+})
+
+const category = (key: string | null): ServiceCategory => ({
+  id: 1, builtin_key: key, custom_name: key === null ? 'Own' : null, is_fluid: false,
+  default_interval_km: null, default_interval_months: null, archived: false, vehicle_type: null,
+})
+
+describe('isAxleCategory', () => {
+  it('is true for tyres, pads, rotors and the archived combined category', () => {
+    for (const key of ['tyres', 'brake_pads', 'brake_rotors', 'brake_pads_rotors']) expect(isAxleCategory(category(key))).toBe(true)
+    expect(isAxleCategory(category('engine_oil'))).toBe(false)
+    expect(isAxleCategory(category(null))).toBe(false)
+    expect(isAxleCategory(undefined)).toBe(false)
+  })
+})
+
+describe('lastForItem', () => {
+  const last = (brand: string, axle: ServiceItemLast['axle']): ServiceItemLast => ({
+    ...source({ brand }), service_log_id: 1, service_date: '2026-01-01', odometer_km: 1000, odometer_recorded: true, axle,
+  })
+  const defaults: ServiceItemDefaults = {
+    service_category_id: 1, plan: null, last: last('Rear', 'rear'),
+    last_by_axle: { front: last('Front', 'front'), rear: last('Rear', 'rear'), both: null },
+  }
+
+  it('takes the axle\'s last item when the category tracks axles', () => {
+    expect(lastForItem(defaults, category('brake_pads'), 'front')?.brand).toBe('Front')
+    expect(lastForItem(defaults, category('brake_rotors'), 'rear')?.brand).toBe('Rear')
+    expect(lastForItem(defaults, category('brake_pads'), 'both')).toBeNull()
+  })
+
+  it('takes the last item of any axle without an axle or axle category', () => {
+    expect(lastForItem(defaults, category('brake_pads'), '')?.brand).toBe('Rear')
+    expect(lastForItem(defaults, category('engine_oil'), 'front')?.brand).toBe('Rear')
+    expect(lastForItem(undefined, category('brake_pads'), 'front')).toBeNull()
+  })
+})
+
+describe('axleAllowed and padsCoverAxle', () => {
+  it('allows each axle once and both only alone', () => {
+    expect(axleAllowed([], 'both')).toBe(true)
+    expect(axleAllowed([draft({ axle: 'front' })], 'both')).toBe(false)
+    expect(axleAllowed([draft({ axle: 'front' })], 'rear')).toBe(true)
+    expect(axleAllowed([draft({ axle: 'front' })], 'front')).toBe(false)
+    expect(axleAllowed([draft({ axle: 'both' })], 'rear')).toBe(false)
+  })
+
+  it('tells whether pads cover a rotor axle', () => {
+    expect(padsCoverAxle([], 'front')).toBe(false)
+    expect(padsCoverAxle([draft({ axle: 'rear' })], 'front')).toBe(false)
+    expect(padsCoverAxle([draft({ axle: 'front' })], 'front')).toBe(true)
+    expect(padsCoverAxle([draft({ axle: 'both' })], 'rear')).toBe(true)
+    expect(padsCoverAxle([draft({ axle: '' })], 'rear')).toBe(true)
+    expect(padsCoverAxle([draft({ axle: 'rear' })], 'both')).toBe(true)
   })
 })

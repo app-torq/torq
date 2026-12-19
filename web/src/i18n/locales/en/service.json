@@ -16,6 +16,8 @@
     "fuel_filter": "Fuel Filter",
     "spark_glow_plugs": "Spark/Glow Plugs",
     "brake_pads_rotors": "Brake Pads/Rotors",
+    "brake_pads": "Brake Pads",
+    "brake_rotors": "Brake Rotors",
     "timing_belt_chain": "Timing Belt/Chain",
     "chain_maintenance": "Chain: Clean, Lube, Adjust",
     "chain_sprockets": "Chain and Sprockets",

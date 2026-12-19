@@ -32,7 +32,7 @@ test('V43: garage search, part-number normalization, fault codes, and restricted
   })
 
   const cats = ((await (await page.request.get('/api/v1/service-categories')).json()) as { items: Category[] }).items
-  const brakesCat = cats.find((c) => c.builtin_key === 'brake_pads_rotors')?.id ?? cats.find((c) => c.builtin_key === 'engine_oil')?.id
+  const brakesCat = cats.find((c) => c.builtin_key === 'brake_pads')?.id ?? cats.find((c) => c.builtin_key === 'engine_oil')?.id
   expect(brakesCat).toBeTruthy()
 
   const { service_log: svcA } = await apiPost<{ service_log: { id: number } }>(page.request, '/service-logs', {

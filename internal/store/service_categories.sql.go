@@ -88,6 +88,27 @@ func (q *Queries) GetCategory(ctx context.Context, id int64) (ServiceCategory, e
 	return i, err
 }
 
+const getCategoryByBuiltinKey = `-- name: GetCategoryByBuiltinKey :one
+SELECT id, builtin_key, custom_name, is_fluid, default_interval_km, default_interval_months, sort_order, archived_at, vehicle_type FROM service_categories WHERE builtin_key = ?
+`
+
+func (q *Queries) GetCategoryByBuiltinKey(ctx context.Context, builtinKey sql.NullString) (ServiceCategory, error) {
+	row := q.db.QueryRowContext(ctx, getCategoryByBuiltinKey, builtinKey)
+	var i ServiceCategory
+	err := row.Scan(
+		&i.ID,
+		&i.BuiltinKey,
+		&i.CustomName,
+		&i.IsFluid,
+		&i.DefaultIntervalKm,
+		&i.DefaultIntervalMonths,
+		&i.SortOrder,
+		&i.ArchivedAt,
+		&i.VehicleType,
+	)
+	return i, err
+}
+
 const listCategories = `-- name: ListCategories :many
 SELECT id, builtin_key, custom_name, is_fluid, default_interval_km, default_interval_months, sort_order, archived_at, vehicle_type FROM service_categories
 WHERE (CAST(?1 AS INTEGER) = 1 OR archived_at IS NULL)

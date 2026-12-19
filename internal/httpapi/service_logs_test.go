@@ -29,9 +29,10 @@ func categoryIDs(t *testing.T, c *client) map[string]int64 {
 		}
 	}
 	// 11 shared or car built-ins, 6 for motorcycles (migration 00019),
-	// fork service, rear shock service and tyres (00035), and other (00039).
-	if len(out) != 21 {
-		t.Fatalf("expected 21 built-in categories, got %d", len(out))
+	// fork service, rear shock service and tyres (00035), other (00039), and
+	// brake pads and brake rotors replacing the archived brake pads/rotors (00052).
+	if len(out) != 22 {
+		t.Fatalf("expected 22 built-in categories, got %d", len(out))
 	}
 	return out
 }
@@ -254,7 +255,7 @@ func TestServiceItemAxle(t *testing.T) {
 		t.Fatalf("single both item: %+v", both.ServiceLog.Items)
 	}
 
-	// 2. Front + rear pair for both tyres and brake_pads_rotors in one service entry,
+	// 2. Front + rear pair for both tyres and brake_pads in one service entry,
 	// plus a regular item without axle (null).
 	var pair serviceLogResp
 	c.call(http.MethodPost, "/service-logs", map[string]any{
@@ -262,8 +263,8 @@ func TestServiceItemAxle(t *testing.T) {
 		"items": []map[string]any{
 			{"category_id": cats["tyres"], "brand": "Pilot Sport 5", "specification": "225/40 R18", "axle": "front", "cost_cents": 34000},
 			{"category_id": cats["tyres"], "brand": "Pilot Sport 5", "specification": "255/35 R18", "axle": "rear", "cost_cents": 41000},
-			{"category_id": cats["brake_pads_rotors"], "brand": "ATE", "specification": "Front Ceramic", "oem_part_number": "34116850568", "axle": "front", "cost_cents": 18000},
-			{"category_id": cats["brake_pads_rotors"], "brand": "Brembo", "specification": "Rear Coated", "oem_part_number": "34216855007", "axle": "rear", "cost_cents": 14500},
+			{"category_id": cats["brake_pads"], "brand": "ATE", "specification": "Front Ceramic", "oem_part_number": "34116850568", "axle": "front", "cost_cents": 18000},
+			{"category_id": cats["brake_pads"], "brand": "Brembo", "specification": "Rear Coated", "oem_part_number": "34216855007", "axle": "rear", "cost_cents": 14500},
 			{"category_id": cats["brake_fluid"], "brand": "ATE SL.6", "quantity_ml": 1000, "quantity_unit": "L", "cost_cents": 1800},
 		},
 	}, http.StatusCreated, &pair)
@@ -294,7 +295,7 @@ func TestServiceItemAxle(t *testing.T) {
 		},
 		{
 			name:  "front+rear+both",
-			items: []map[string]any{{"category_id": cats["brake_pads_rotors"], "axle": "front"}, {"category_id": cats["brake_pads_rotors"], "axle": "rear"}, {"category_id": cats["brake_pads_rotors"], "axle": "both"}},
+			items: []map[string]any{{"category_id": cats["brake_pads"], "axle": "front"}, {"category_id": cats["brake_pads"], "axle": "rear"}, {"category_id": cats["brake_pads"], "axle": "both"}},
 			code:  "service_log.duplicate_category",
 		},
 		{
@@ -358,14 +359,14 @@ func TestServiceItemAxle(t *testing.T) {
 
 	// 6. Verify axle in PDF export (EN and DE).
 	pdfEN := pdfText(t, c.do(http.MethodGet, "/vehicles/"+itoa(v.ID)+"/history?format=pdf", nil))
-	for _, want := range []string{"Tires (Front)", "Tires (Rear)", "Tires (Front & rear)", "Brake Pads/Rotors (Front)", "Brake Pads/Rotors (Rear)"} {
+	for _, want := range []string{"Tires (Front)", "Tires (Rear)", "Tires (Front & rear)", "Brake Pads (Front)", "Brake Pads (Rear)"} {
 		if !strings.Contains(pdfEN, want) {
 			t.Errorf("EN PDF missing %q:\n%s", want, pdfEN)
 		}
 	}
 	c.call(http.MethodPatch, "/me/preferences", map[string]any{"locale": "de"}, http.StatusOK, nil)
 	pdfDE := pdfText(t, c.do(http.MethodGet, "/vehicles/"+itoa(v.ID)+"/history?format=pdf", nil))
-	for _, want := range []string{"Reifen (Vorne)", "Reifen (Hinten)", "Reifen (Vorne & hinten)", "Bremsbeläge/-scheiben (Vorne)", "Bremsbeläge/-scheiben (Hinten)"} {
+	for _, want := range []string{"Reifen (Vorne)", "Reifen (Hinten)", "Reifen (Vorne & hinten)", "Bremsbeläge (Vorne)", "Bremsbeläge (Hinten)"} {
 		if !strings.Contains(pdfDE, want) {
 			t.Errorf("DE PDF missing %q:\n%s", want, pdfDE)
 		}

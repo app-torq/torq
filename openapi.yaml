@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "37"
+  version: "38"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -3791,6 +3791,7 @@ paths:
     put:
       operationId: replaceServiceLog
       summary: Replace a service logbook entry
+      description: "Items may keep an archived category the entry already has (API level 38), so entries logged with a since-archived category stay editable; other archived categories answer service_log.category_archived."
       x-torq-access: member
       x-torq-see: service_logs.view
       x-torq-permission: service_logs.write
@@ -4100,7 +4101,7 @@ paths:
     get:
       operationId: getServiceItemDefaults
       summary: "Values to fill a new service entry item with (API level 25)"
-      description: "Per service category, the parts of the vehicle's service plan item (plan) and of its most recent service entry item with that category (last; latest by service_date, then odometer_km, then entry ID). Only categories with plan parts or such an entry item are listed, ordered by category ID. The plan's parts are included without reminders.view. Costs, cost type and notes (also the plan's) are never included."
+      description: "Per service category, the parts of the vehicle's service plan item (plan) and of its most recent service entry item with that category (last; latest by service_date, then odometer_km, then entry ID). Only categories with plan parts or such an entry item are listed, ordered by category ID. last_by_axle (API level 38) holds the most recent item per axle, for filling front and rear items separately. The plan's parts are included without reminders.view. Costs, cost type and notes (also the plan's) are never included."
       x-torq-access: member
       x-torq-see: service_logs.view
       x-torq-permission: service_logs.write
@@ -15325,6 +15326,7 @@ components:
               - service_category_id
               - plan
               - last
+              - last_by_axle
             properties:
               service_category_id:
                 type: integer
@@ -15338,6 +15340,26 @@ components:
                   - $ref: "#/components/schemas/ServiceItemLast"
                   - type: "null"
                 description: "The most recent other service entry item with this category, or null."
+              last_by_axle:
+                type: object
+                description: "API level 38. The most recent other service entry item with this category per axle, latest as for last. front and rear count items for that axle, for both axles or without an axle; both counts items for both axles or without an axle. Each is null without such an item."
+                required:
+                  - front
+                  - rear
+                  - both
+                properties:
+                  front:
+                    oneOf:
+                      - $ref: "#/components/schemas/ServiceItemLast"
+                      - type: "null"
+                  rear:
+                    oneOf:
+                      - $ref: "#/components/schemas/ServiceItemLast"
+                      - type: "null"
+                  both:
+                    oneOf:
+                      - $ref: "#/components/schemas/ServiceItemLast"
+                      - type: "null"
     ServiceItemParts:
       type: object
       description: "What was used for a service item: brand, specification, amount and part numbers. API level 25."
@@ -15371,6 +15393,7 @@ components:
       description: "The parts of a service entry item with the entry it belongs to. API level 25."
       required:
         - aftermarket_part_number
+        - axle
         - brand
         - oem_part_number
         - odometer_km
@@ -15383,6 +15406,11 @@ components:
       properties:
         aftermarket_part_number:
           type: string
+        axle:
+          type:
+            - string
+            - "null"
+          description: "both, front or rear (API level 38): which axle the item applies to, or null."
         brand:
           type: string
         oem_part_number:
@@ -15718,6 +15746,7 @@ components:
           type:
             - string
             - "null"
+          description: "Key of a built-in category (show its translated name), null for custom ones. Since API level 38 brake_pads and brake_rotors replace brake_pads_rotors, which is archived: items logged with it keep it."
         custom_name:
           type:
             - string

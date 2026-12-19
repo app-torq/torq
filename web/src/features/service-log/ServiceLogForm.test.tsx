@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import { vehiclePermissions } from '../../lib/permissions'
-import type { ServiceCategory, ServiceItemDefaults, Vehicle } from '../../lib/types'
+import type { ServiceCategory, ServiceItemDefaults, ServiceItemLast, ServiceLog, Vehicle } from '../../lib/types'
 import { renderWithApp } from '../../test/render'
 import { ServiceLogFormPage } from './ServiceLogForm'
 
@@ -23,6 +23,7 @@ const defaults: ServiceItemDefaults[] = [{
   service_category_id: 6,
   plan: { brand: 'Hiflo', specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: 'HF204' },
   last: null,
+  last_by_axle: { front: null, rear: null, both: null },
 }]
 
 afterEach(() => { vi.restoreAllMocks() })
@@ -208,5 +209,137 @@ describe('ServiceLogForm axle (#117)', () => {
     expect(postSpy).toHaveBeenCalledWith('/service-logs', expect.objectContaining({
       items: [expect.objectContaining({ category_id: 1, axle: null })],
     }))
+  })
+})
+
+describe('ServiceLogForm brake pads and rotors (#211)', () => {
+  const PADS = 11
+  const ROTORS = 12
+  const categories = [category(1, 'engine_oil'), category(PADS, 'brake_pads'), category(ROTORS, 'brake_rotors')]
+  const last = (brand: string, axle: ServiceItemLast['axle']): ServiceItemLast => ({
+    brand, specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: '',
+    service_log_id: 3, service_date: '2026-05-01', odometer_km: 20000, odometer_recorded: true, axle,
+  })
+
+  function setup(items: ServiceItemDefaults[] = []) {
+    vi.spyOn(api, 'get').mockImplementation((path: string) => {
+      if (path === '/vehicles') return Promise.resolve({ items: [vehicle], total: 1 })
+      if (path === '/service-categories') return Promise.resolve({ items: categories, total: categories.length })
+      if (path === '/vehicles/7/service-item-defaults') return Promise.resolve({ items })
+      return Promise.reject(new Error(`unexpected ${path}`))
+    })
+    renderWithApp(
+      <MemoryRouter initialEntries={['/service/new?vehicle=7']}>
+        <Routes><Route path="/service/new" element={<ServiceLogFormPage />} /></Routes>
+      </MemoryRouter>,
+    )
+  }
+  const pickers = () => screen.getAllByRole('combobox', { name: 'Category' })
+  const values = (els: HTMLElement[]) => els.map((el) => (el as HTMLSelectElement).value)
+  const categoryValues = () => values(pickers())
+  const axleValues = () => values(screen.queryAllByRole('combobox', { name: 'Axle' }))
+  const nth = <T,>(list: T[], i: number): T => {
+    const el = list[i]
+    if (el === undefined) throw new Error(`no element ${String(i)}`)
+    return el
+  }
+  async function ready() {
+    await screen.findByRole('option', { name: 'Brake Rotors' })
+    await waitFor(() => { expect(vi.mocked(api.get)).toHaveBeenCalledWith('/vehicles/7/service-item-defaults', expect.anything()) })
+  }
+
+  it('adds a pads item for the rotors\' axle that follows the rotors', async () => {
+    const user = userEvent.setup()
+    setup()
+    await ready()
+    await user.selectOptions(nth(pickers(), 0), 'Brake Rotors')
+    expect(categoryValues()).toEqual([String(ROTORS), String(PADS)])
+    expect(axleValues()).toEqual(['both', 'both'])
+
+    await user.selectOptions(nth(screen.getAllByRole('combobox', { name: 'Axle' }), 0), 'front')
+    expect(axleValues()).toEqual(['front', 'front'])
+
+    // Changing the pads' own axle ends the link.
+    await user.selectOptions(nth(screen.getAllByRole('combobox', { name: 'Axle' }), 1), 'rear')
+    await user.selectOptions(nth(screen.getAllByRole('combobox', { name: 'Axle' }), 0), 'both')
+    expect(axleValues()).toEqual(['both', 'rear'])
+  })
+
+  it('splits the linked pads with the rotors', async () => {
+    const user = userEvent.setup()
+    setup()
+    await ready()
+    await user.selectOptions(nth(pickers(), 0), 'Brake Rotors')
+    await user.click(nth(screen.getAllByRole('button', { name: 'Split front / rear' }), 0))
+    expect(categoryValues()).toEqual([String(ROTORS), String(ROTORS), String(PADS), String(PADS)])
+    expect(axleValues()).toEqual(['front', 'rear', 'front', 'rear'])
+    // The rear pads follow the rear rotors.
+    await user.click(nth(screen.getAllByRole('button', { name: 'Remove item' }), 0))
+    await user.click(nth(screen.getAllByRole('button', { name: 'Remove item' }), 1))
+    expect(categoryValues()).toEqual([String(ROTORS), String(PADS)])
+    await user.selectOptions(nth(screen.getAllByRole('combobox', { name: 'Axle' }), 0), 'front')
+    expect(axleValues()).toEqual(['front', 'front'])
+  })
+
+  it('adds no pads when the entry has pads for the axle, or for pads alone', async () => {
+    const user = userEvent.setup()
+    setup()
+    await ready()
+    await user.selectOptions(nth(pickers(), 0), 'Brake Pads')
+    expect(categoryValues()).toEqual([String(PADS)])
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    await user.selectOptions(nth(pickers(), 1), 'Brake Rotors')
+    expect(categoryValues()).toEqual([String(PADS), String(ROTORS)])
+  })
+
+  it('removes the added pads without bringing them back', async () => {
+    const user = userEvent.setup()
+    setup()
+    await ready()
+    await user.selectOptions(nth(pickers(), 0), 'Brake Rotors')
+    await user.click(nth(screen.getAllByRole('button', { name: 'Remove item' }), 1))
+    expect(categoryValues()).toEqual([String(ROTORS)])
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Axle' }), 'front')
+    expect(categoryValues()).toEqual([String(ROTORS)])
+  })
+
+  it('offers the parts used last time on the item\'s axle', async () => {
+    const user = userEvent.setup()
+    setup([{
+      service_category_id: PADS, plan: null, last: last('TRW', 'rear'),
+      last_by_axle: { front: last('Brembo', 'front'), rear: last('TRW', 'rear'), both: null },
+    }])
+    await ready()
+    await user.selectOptions(nth(pickers(), 0), 'Brake Pads')
+    expect(screen.queryByRole('button', { name: /^Same as last time/ })).toBeNull()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Axle' }), 'front')
+    await user.click(await screen.findByRole('button', { name: /^Same as last time.*Brembo/ }))
+    expect(screen.getByRole('textbox', { name: /^Brand/ })).toHaveValue('Brembo')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Axle' }), 'rear')
+    expect(screen.getByRole('button', { name: /^Same as last time.*TRW/ })).toBeInTheDocument()
+  })
+
+  it('keeps an old entry\'s archived Brake Pads/Rotors with its axle', async () => {
+    const log: ServiceLog = {
+      id: 5, vehicle_id: 7, service_date: '2025-04-01', odometer_km: 20000, odometer_recorded: true, meter_readings: [], notes: '',
+      extra_cost_cents: 0, extra_cost_label: '', total_cents: 0, created_at: 'x', updated_at: 'x',
+      items: [{ id: 50, category_id: 10, brand: 'ATE', specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: '', cost_cents: null, cost_type: 'parts', axle: 'front' }],
+    }
+    const all = [...categories, { ...category(10, 'brake_pads_rotors'), archived: true }]
+    vi.spyOn(api, 'get').mockImplementation((path: string) => {
+      if (path === '/vehicles') return Promise.resolve({ items: [vehicle], total: 1 })
+      if (path === '/service-categories') return Promise.resolve({ items: all, total: all.length })
+      if (path === '/service-logs/5') return Promise.resolve({ service_log: log })
+      if (path === '/vehicles/7/service-item-defaults') return Promise.resolve({ items: [] })
+      return Promise.reject(new Error(`unexpected ${path}`))
+    })
+    renderWithApp(
+      <MemoryRouter initialEntries={['/service/5/edit']}>
+        <Routes><Route path="/service/:id/edit" element={<ServiceLogFormPage />} /></Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('option', { name: 'Brake Pads/Rotors' })
+    expect(categoryValues()).toEqual(['10'])
+    expect(axleValues()).toEqual(['front'])
   })
 })

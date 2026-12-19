@@ -136,10 +136,43 @@ func priorHours(r store.Reminder) int64 {
 	return r.StartHoursTenths.Int64
 }
 
+// legacyBrakeKey is the archived combined brake category that brake pads and
+// brake rotors replaced (#211).
+const legacyBrakeKey = "brake_pads_rotors"
+
+// latestService is the vehicle's latest service entry with the category. For
+// brake pads and rotors without an entry of their own, the latest entry of
+// the legacy combined category counts.
+func latestService(ctx context.Context, q *store.Queries, p store.LatestServiceForCategoryParams) (store.LatestServiceForCategoryRow, error) {
+	row, err := q.LatestServiceForCategory(ctx, p)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return row, err
+	}
+	c, cerr := q.GetCategory(ctx, p.CategoryID)
+	if cerr != nil {
+		if errors.Is(cerr, sql.ErrNoRows) {
+			return row, err
+		}
+		return row, cerr
+	}
+	if c.BuiltinKey.String != "brake_pads" && c.BuiltinKey.String != "brake_rotors" {
+		return row, err
+	}
+	legacy, lerr := q.GetCategoryByBuiltinKey(ctx, sql.NullString{String: legacyBrakeKey, Valid: true})
+	if lerr != nil {
+		if errors.Is(lerr, sql.ErrNoRows) {
+			return row, err
+		}
+		return row, lerr
+	}
+	p.CategoryID = legacy.ID
+	return q.LatestServiceForCategory(ctx, p)
+}
+
 // resolveBaseline returns the effective baseline (data-model §6) and its source.
 func resolveBaseline(ctx context.Context, q *store.Queries, r store.Reminder) (engine.Baseline, string, error) {
 	if r.ServiceCategoryID.Valid {
-		row, err := q.LatestServiceForCategory(ctx, store.LatestServiceForCategoryParams{
+		row, err := latestService(ctx, q, store.LatestServiceForCategoryParams{
 			VehicleID: r.VehicleID, CategoryID: r.ServiceCategoryID.Int64, HourMeterID: r.HourMeterID,
 		})
 		switch {

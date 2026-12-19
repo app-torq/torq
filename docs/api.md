@@ -937,6 +937,22 @@ corrected or deleted.
 - **Permissions:** `condition_reports.view/write/delete` (copied from `repairs.*`), `inspections.view/write/delete`
   (copied from `service_logs.*`), `inspection_tracking.manage` (granted to roles with `vehicles.edit`).
 
+### Brake pads and rotors (API level 38)
+
+- **Two built-in categories (#211):** `brake_pads` and `brake_rotors` replace `brake_pads_rotors` and sort where it
+  sat. Show their translated names like the other built-ins.
+- **The combined category is archived:** `brake_pads_rotors` is listed only with `include_archived=true`. Items
+  logged with it keep it, so the history stays as recorded, and an entry holding it stays editable: `PUT
+  /service-logs/{id}` accepts an archived category the entry already has. New entries, and entries without it, still
+  answer `422 service_log.category_archived`. Reminders and service plan items on it moved to `brake_pads`.
+- **Reminders and the plan fall back:** for `brake_pads` and `brake_rotors`, until the vehicle has an entry with the
+  category, the latest `brake_pads_rotors` entry counts as the last time it was done (baseline source
+  `service_log`, the plan's `last_done`).
+- **Defaults per axle:** in `GET /vehicles/{id}/service-item-defaults`, `last` carries `axle` (`both`, `front`,
+  `rear` or `null`), and each item has `last_by_axle` with `front`, `rear` and `both`: the most recent item for that
+  axle, counting items for both axles or without an axle for each of them (`null` without such an item). `last` stays
+  the most recent item of any axle. Fill a front and a rear item from `front` and `rear`.
+
 Errors are JSON with a dotted code and never prose, so each client translates them:
 
 ```json

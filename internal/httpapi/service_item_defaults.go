@@ -18,17 +18,25 @@ type serviceItemPartsJSON struct {
 }
 
 type serviceItemLastJSON struct {
-	ServiceLogID     int64  `json:"service_log_id"`
-	ServiceDate      string `json:"service_date"`
-	OdometerKm       int64  `json:"odometer_km"`
-	OdometerRecorded bool   `json:"odometer_recorded"`
+	ServiceLogID     int64   `json:"service_log_id"`
+	ServiceDate      string  `json:"service_date"`
+	OdometerKm       int64   `json:"odometer_km"`
+	OdometerRecorded bool    `json:"odometer_recorded"`
+	Axle             *string `json:"axle"`
 	serviceItemPartsJSON
 }
 
+type serviceItemLastByAxleJSON struct {
+	Front *serviceItemLastJSON `json:"front"`
+	Rear  *serviceItemLastJSON `json:"rear"`
+	Both  *serviceItemLastJSON `json:"both"`
+}
+
 type serviceItemDefaultsJSON struct {
-	ServiceCategoryID int64                 `json:"service_category_id"`
-	Plan              *serviceItemPartsJSON `json:"plan"`
-	Last              *serviceItemLastJSON  `json:"last"`
+	ServiceCategoryID int64                     `json:"service_category_id"`
+	Plan              *serviceItemPartsJSON     `json:"plan"`
+	Last              *serviceItemLastJSON      `json:"last"`
+	LastByAxle        serviceItemLastByAxleJSON `json:"last_by_axle"`
 }
 
 func toServiceItemPartsJSON(p servicelog.Parts) serviceItemPartsJSON {
@@ -39,6 +47,21 @@ func toServiceItemPartsJSON(p servicelog.Parts) serviceItemPartsJSON {
 	if p.QuantityMl != nil && p.QuantityUnit != "" {
 		u := p.QuantityUnit
 		j.QuantityUnit = &u
+	}
+	return j
+}
+
+func toServiceItemLastJSON(l *servicelog.LastItem) *serviceItemLastJSON {
+	if l == nil {
+		return nil
+	}
+	j := &serviceItemLastJSON{
+		ServiceLogID: l.ServiceLogID, ServiceDate: l.ServiceDate, OdometerKm: l.OdometerKm,
+		OdometerRecorded: l.OdometerRecorded, serviceItemPartsJSON: toServiceItemPartsJSON(l.Parts),
+	}
+	if l.Axle != "" {
+		a := l.Axle
+		j.Axle = &a
 	}
 	return j
 }
@@ -72,11 +95,11 @@ func (s *Server) getServiceItemDefaults(w http.ResponseWriter, r *http.Request) 
 			p := toServiceItemPartsJSON(*d.Plan)
 			j.Plan = &p
 		}
-		if l := d.Last; l != nil {
-			j.Last = &serviceItemLastJSON{
-				ServiceLogID: l.ServiceLogID, ServiceDate: l.ServiceDate, OdometerKm: l.OdometerKm,
-				OdometerRecorded: l.OdometerRecorded, serviceItemPartsJSON: toServiceItemPartsJSON(l.Parts),
-			}
+		j.Last = toServiceItemLastJSON(d.Last)
+		j.LastByAxle = serviceItemLastByAxleJSON{
+			Front: toServiceItemLastJSON(d.LastByAxle.Front),
+			Rear:  toServiceItemLastJSON(d.LastByAxle.Rear),
+			Both:  toServiceItemLastJSON(d.LastByAxle.Both),
 		}
 		out = append(out, j)
 	}

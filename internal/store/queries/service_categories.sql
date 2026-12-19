@@ -9,6 +9,9 @@ ORDER BY builtin_key IS NULL, sort_order, custom_name COLLATE NOCASE;
 -- name: GetCategory :one
 SELECT * FROM service_categories WHERE id = ?;
 
+-- name: GetCategoryByBuiltinKey :one
+SELECT * FROM service_categories WHERE builtin_key = ?;
+
 -- name: CreateCustomCategory :one
 INSERT INTO service_categories (custom_name, is_fluid, default_interval_km, default_interval_months, sort_order)
 VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM service_categories))

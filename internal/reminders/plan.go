@@ -187,14 +187,14 @@ func (s *Service) Plan(ctx context.Context, vehicleID int64) ([]PlanItem, error)
 	return out, nil
 }
 
-// planLastDone is the latest service entry of the vehicle with the category,
-// or nil when there is none.
+// planLastDone is the latest service entry of the vehicle with the category
+// (see latestService), or nil when there is none.
 func planLastDone(ctx context.Context, q *store.Queries, veh store.Vehicle, meter *store.HourMeter, categoryID int64) (*PlanLastDone, error) {
 	params := store.LatestServiceForCategoryParams{VehicleID: veh.ID, CategoryID: categoryID}
 	if meter != nil {
 		params.HourMeterID = sql.NullInt64{Int64: meter.ID, Valid: true}
 	}
-	row, err := q.LatestServiceForCategory(ctx, params)
+	row, err := latestService(ctx, q, params)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

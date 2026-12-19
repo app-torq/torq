@@ -304,7 +304,7 @@ func TestSearchPartNumberNormalization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	catID := findBuiltinCategoryID(t, e.sl, "brake_pads_rotors")
+	catID := findBuiltinCategoryID(t, e.sl, "brake_pads")
 
 	dashedSL, _, err := e.sl.Create(ctx, servicelog.Input{
 		VehicleID:   v.ID,

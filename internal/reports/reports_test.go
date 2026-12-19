@@ -268,11 +268,21 @@ func TestHistoryExport(t *testing.T) {
 	}
 
 	// Service items with axle (#117): front + rear pair in JSON and CSV without changing CSV column count.
+	cats, err := f.svc.ListCategories(f.ctx, false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pads int64
+	for _, c := range cats {
+		if c.BuiltinKey.String == "brake_pads" {
+			pads = c.ID
+		}
+	}
 	if _, _, err := f.svc.Create(f.ctx, servicelog.Input{
 		VehicleID: f.vid, ServiceDate: "2026-07-01", OdometerKm: 217000,
 		Items: []servicelog.ItemInput{
-			{CategoryID: 10, Brand: "ATE", Specification: "Front", Axle: servicelog.AxleFront, CostCents: i64(15000)},
-			{CategoryID: 10, Brand: "Brembo", Specification: "Rear", Axle: servicelog.AxleRear, CostCents: i64(12000)},
+			{CategoryID: pads, Brand: "ATE", Specification: "Front", Axle: servicelog.AxleFront, CostCents: i64(15000)},
+			{CategoryID: pads, Brand: "Brembo", Specification: "Rear", Axle: servicelog.AxleRear, CostCents: i64(12000)},
 		},
 	}, 0); err != nil {
 		t.Fatal(err)
@@ -297,10 +307,10 @@ func TestHistoryExport(t *testing.T) {
 		if len(r) != len(CSVHeader) {
 			t.Fatalf("CSV column count %d, want %d", len(r), len(CSVHeader))
 		}
-		if r[0] == "service" && r[4] == "Brake Pads/Rotors (front)" && r[5] == "ATE" {
+		if r[0] == "service" && r[4] == "Brake Pads (front)" && r[5] == "ATE" {
 			sawFront = true
 		}
-		if r[0] == "service" && r[4] == "Brake Pads/Rotors (rear)" && r[5] == "Brembo" {
+		if r[0] == "service" && r[4] == "Brake Pads (rear)" && r[5] == "Brembo" {
 			sawRear = true
 		}
 	}

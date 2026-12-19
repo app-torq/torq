@@ -191,11 +191,15 @@ func seedArchived(ctx context.Context, d featureDeps) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	pads, err := store.New(d.db.Reader).GetCategoryByBuiltinKey(ctx, sql.NullString{String: "brake_pads", Valid: true})
+	if err != nil {
+		return 0, err
+	}
 	for _, in := range []servicelog.Input{
 		{VehicleID: id, ServiceDate: "2020-04-18", OdometerKm: 196500,
 			Items: []servicelog.ItemInput{{CategoryID: 1, Brand: "Castrol", Specification: "VW 505.01", QuantityMl: i64(4300), QuantityUnit: "L", CostCents: i64(5200)}}},
 		{VehicleID: id, ServiceDate: "2021-07-14", OdometerKm: 214200, Notes: "Front brake pads replaced.",
-			Items: []servicelog.ItemInput{{CategoryID: 10, Brand: "ATE", OEMPartNumber: "1K0-698-151", AftermarketPartNumber: "13.0460-7117.2", CostCents: i64(6800)}}},
+			Items: []servicelog.ItemInput{{CategoryID: pads.ID, Axle: servicelog.AxleFront, Brand: "ATE", OEMPartNumber: "1K0-698-151", AftermarketPartNumber: "13.0460-7117.2", CostCents: i64(6800)}}},
 		{VehicleID: id, ServiceDate: "2022-09-10", OdometerKm: 231800, Notes: "Timing belt with water pump.",
 			Items: []servicelog.ItemInput{{CategoryID: 11, Brand: "Contitech", AftermarketPartNumber: "CT1028WP2", CostCents: i64(18900)}}},
 	} {

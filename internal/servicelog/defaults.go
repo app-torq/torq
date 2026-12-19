@@ -77,7 +77,15 @@ type LastItem struct {
 	ServiceDate      string
 	OdometerKm       int64
 	OdometerRecorded bool
+	Axle             string // one of Axles, or empty
 	Parts
+}
+
+// AxleLast holds the most recent entry item of a category per axle: Front
+// and Rear count items for that axle, both axles or no axle; Both counts
+// items for both axles or no axle. Each is nil without such an item.
+type AxleLast struct {
+	Front, Rear, Both *LastItem
 }
 
 // CategoryDefaults are the values a new entry item of a category can be
@@ -86,6 +94,7 @@ type CategoryDefaults struct {
 	ServiceCategoryID int64
 	Plan              *Parts    // the plan item's parts; nil without them
 	Last              *LastItem // nil when no other entry has the category
+	LastByAxle        AxleLast
 }
 
 // Defaults returns, per category, the parts of the vehicle's service plan
@@ -101,15 +110,13 @@ func (s *Service) Defaults(ctx context.Context, vehicleID, excludeLogID int64) (
 		return nil, err
 	}
 	byCategory := map[int64]*CategoryDefaults{}
-	for _, r := range rows {
-		if _, ok := byCategory[r.CategoryID]; ok {
-			continue // rows are newest first
-		}
+	for _, r := range rows { // rows are newest first
 		last := &LastItem{
 			ServiceLogID:     r.ServiceLogID,
 			ServiceDate:      r.ServiceDate,
 			OdometerKm:       r.OdometerKm,
 			OdometerRecorded: r.OdometerRecorded != 0,
+			Axle:             r.Axle.String,
 			Parts: Parts{
 				Brand:                 r.Brand,
 				Specification:         r.Specification,
@@ -122,7 +129,21 @@ func (s *Service) Defaults(ctx context.Context, vehicleID, excludeLogID int64) (
 			last.QuantityMl = &ml
 			last.QuantityUnit = r.QuantityUnit.String
 		}
-		byCategory[r.CategoryID] = &CategoryDefaults{ServiceCategoryID: r.CategoryID, Last: last}
+		d, ok := byCategory[r.CategoryID]
+		if !ok {
+			d = &CategoryDefaults{ServiceCategoryID: r.CategoryID, Last: last}
+			byCategory[r.CategoryID] = d
+		}
+		whole := last.Axle == "" || last.Axle == AxleBoth
+		if d.LastByAxle.Front == nil && (whole || last.Axle == AxleFront) {
+			d.LastByAxle.Front = last
+		}
+		if d.LastByAxle.Rear == nil && (whole || last.Axle == AxleRear) {
+			d.LastByAxle.Rear = last
+		}
+		if d.LastByAxle.Both == nil && whole {
+			d.LastByAxle.Both = last
+		}
 	}
 	plan, err := q.ListServicePlanItems(ctx, vehicleID)
 	if err != nil {

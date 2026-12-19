@@ -798,13 +798,17 @@ export interface ServiceItemLast extends ServiceItemParts {
   service_date: string
   odometer_km: number
   odometer_recorded: boolean
+  axle: ServiceItemAxle | null
 }
 
 /** Prefill sources for one category of a vehicle; plan is always null for now. */
 export interface ServiceItemDefaults {
   service_category_id: number
   plan: ServiceItemParts | null
+  /** The most recent item of any axle. */
   last: ServiceItemLast | null
+  /** The most recent item per axle; an item without an axle counts for every axle. */
+  last_by_axle: { front: ServiceItemLast | null; rear: ServiceItemLast | null; both: ServiceItemLast | null }
 }
 
 export interface ServiceLog {

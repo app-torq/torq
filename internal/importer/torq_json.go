@@ -261,6 +261,11 @@ func (s *Service) CommitTorqJSON(ctx context.Context, doc reports.History, opt T
 			if err != nil {
 				return err
 			}
+			// The plan moved from the archived combined brake category to
+			// brake pads (#211); logged items keep it.
+			if pads, ok := resolver.byKey["brake_pads"]; ok && cat.BuiltinKey.String == "brake_pads_rotors" {
+				cat = pads
+			}
 			if seenPlanCat[cat.ID] {
 				continue
 			}

@@ -3,11 +3,36 @@
 
 import { metricField, type MetricField } from '../../lib/format'
 import { QUANTITY, type QuantityUnit } from '../../lib/units'
-import type { CostType, NumberFormat, ServiceCategory, ServiceItemAxle, ServiceItemParts } from '../../lib/types'
+import type { CostType, NumberFormat, ServiceCategory, ServiceItemAxle, ServiceItemDefaults, ServiceItemLast, ServiceItemParts } from '../../lib/types'
+
+// brake_pads_rotors is archived (issue #211) but old items still carry an axle.
+const AXLE_CATEGORIES = new Set(['tyres', 'brake_pads', 'brake_rotors', 'brake_pads_rotors'])
 
 /** Whether items in this category track front/rear axle position. */
 export function isAxleCategory(cat: ServiceCategory | undefined): boolean {
-  return cat?.builtin_key === 'tyres' || cat?.builtin_key === 'brake_pads_rotors'
+  return cat?.builtin_key != null && AXLE_CATEGORIES.has(cat.builtin_key)
+}
+
+/**
+ * The parts "Same as last time" offers for an item: the last item on the same
+ * axle when the category tracks axles and one is chosen, else the last of any axle.
+ */
+export function lastForItem(defaults: ServiceItemDefaults | undefined, cat: ServiceCategory | undefined, axle: ServiceItemAxle | ''): ServiceItemLast | null {
+  if (!defaults) return null
+  if (isAxleCategory(cat) && axle !== '') return defaults.last_by_axle[axle]
+  return defaults.last
+}
+
+/** Whether an item on axle may join siblings of the same category (no axle twice, both only alone). */
+export function axleAllowed(siblings: ItemDraft[], axle: ServiceItemAxle | ''): boolean {
+  if (axle === '' || axle === 'both') return siblings.length === 0
+  return !siblings.some((s) => s.axle === axle || s.axle === 'both')
+}
+
+/** Whether pads items already cover the axle of a rotor item; an item without an axle counts as both. */
+export function padsCoverAxle(pads: ItemDraft[], axle: ServiceItemAxle | ''): boolean {
+  if (axle === '' || axle === 'both') return pads.length > 0
+  return pads.some((p) => p.axle === axle || p.axle === 'both' || p.axle === '')
 }
 
 /** One item of the service form as typed. */
@@ -29,6 +54,8 @@ export interface ItemDraft {
   id?: number
   /** What the service plan filled in when the category was chosen, for undo. */
   planFill?: FilledFields | undefined
+  /** The key of the brake rotor item this pads item was added for; it follows that item's axle. Not sent. */
+  companionOf?: number | undefined
 }
 
 type TextKey = 'brand' | 'specification' | 'oemPart' | 'aftermarketPart'

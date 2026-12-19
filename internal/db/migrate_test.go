@@ -520,9 +520,10 @@ func TestMotorcyclesMigration(t *testing.T) {
 			t.Errorf("%s = %q, want %q", k, types[k], v)
 		}
 	}
-	// 17 after this migration, 3 more from 00035, 1 more from 00039.
-	if len(types) != 21 {
-		t.Errorf("%d built-ins, want 21", len(types))
+	// 17 after this migration, 3 more from 00035, 1 more from 00039, 2 more
+	// from 00052.
+	if len(types) != 23 {
+		t.Errorf("%d built-ins, want 23", len(types))
 	}
 
 	for _, stmt := range []string{
@@ -2670,5 +2671,105 @@ func TestConditionInspectionsMigration(t *testing.T) {
 	}
 	if n := count(`SELECT count(*) FROM inspection_types`); n != 0 {
 		t.Fatalf("%d inspection types survived their vehicle", n)
+	}
+}
+
+// TestBrakePadsRotorsMigration covers migration 00052: brake pads and brake
+// rotors sort where the combined category sat, which is archived; its
+// reminders and plan items move to brake pads, logged items keep it.
+func TestBrakePadsRotorsMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 51); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		// A reordered list: the combined category moved to the top.
+		`UPDATE service_categories SET sort_order = sort_order + 1 WHERE sort_order < 10`,
+		`UPDATE service_categories SET sort_order = 1 WHERE builtin_key = 'brake_pads_rotors'`,
+		`INSERT INTO service_categories (id, custom_name, is_fluid, sort_order) VALUES (100, 'Wipers', 0, 50)`,
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (1, 'VW', 'Golf', 100000, 'x', 'x')`,
+		`INSERT INTO service_logs (id, vehicle_id, service_date, odometer_km, created_at, updated_at) VALUES (7, 1, '2026-10-01', 99000, 'x', 'x')`,
+		`INSERT INTO service_log_items (id, service_log_id, category_id, cost_type, sort_order, axle) VALUES (3, 7, 10, 'parts', 0, 'front')`,
+		`INSERT INTO reminders (id, vehicle_id, service_category_id, interval_km, start_date, start_odometer_km, state_changed_at, created_at, updated_at)
+			VALUES (4, 1, 10, 40000, '2026-01-01', 90000, 'x', 'x', 'x')`,
+		`INSERT INTO service_plan_items (id, vehicle_id, service_category_id, interval_km, sort_order, created_at, updated_at) VALUES (5, 1, 10, 40000, 0, 'x', 'x')`,
+	} {
+		if _, err := d.Writer.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	var keys []string
+	rows, err := d.Reader.QueryContext(ctx, `SELECT COALESCE(builtin_key, custom_name) FROM service_categories ORDER BY sort_order, id LIMIT 4`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			t.Fatal(err)
+		}
+		keys = append(keys, k)
+	}
+	if err := rows.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(keys, ",") != "brake_pads_rotors,brake_pads,brake_rotors,engine_oil" {
+		t.Fatalf("order %v", keys)
+	}
+	var wipers int64
+	if err := d.Reader.QueryRowContext(ctx, `SELECT sort_order FROM service_categories WHERE id = 100`).Scan(&wipers); err != nil {
+		t.Fatal(err)
+	}
+	if wipers != 52 {
+		t.Fatalf("custom category sort_order %d", wipers)
+	}
+
+	var legacyArchived, padsArchived, rotorsArchived sql.NullString
+	var padsID, padsFluid int64
+	var padsKm, padsMonths, padsType sql.NullString
+	if err := d.Reader.QueryRowContext(ctx, `SELECT archived_at FROM service_categories WHERE builtin_key = 'brake_pads_rotors'`).Scan(&legacyArchived); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Reader.QueryRowContext(ctx, `SELECT id, archived_at, is_fluid, default_interval_km, default_interval_months, vehicle_type
+		FROM service_categories WHERE builtin_key = 'brake_pads'`).Scan(&padsID, &padsArchived, &padsFluid, &padsKm, &padsMonths, &padsType); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Reader.QueryRowContext(ctx, `SELECT archived_at FROM service_categories WHERE builtin_key = 'brake_rotors'`).Scan(&rotorsArchived); err != nil {
+		t.Fatal(err)
+	}
+	if !legacyArchived.Valid || padsArchived.Valid || rotorsArchived.Valid || padsFluid != 0 || padsKm.Valid || padsMonths.Valid || padsType.Valid {
+		t.Fatalf("archived %v %v %v, pads %d %v %v %v", legacyArchived, padsArchived, rotorsArchived, padsFluid, padsKm, padsMonths, padsType)
+	}
+
+	var itemCat, reminderCat, planCat int64
+	if err := d.Reader.QueryRowContext(ctx, `SELECT category_id FROM service_log_items WHERE id = 3`).Scan(&itemCat); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Reader.QueryRowContext(ctx, `SELECT service_category_id FROM reminders WHERE id = 4`).Scan(&reminderCat); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Reader.QueryRowContext(ctx, `SELECT service_category_id FROM service_plan_items WHERE id = 5`).Scan(&planCat); err != nil {
+		t.Fatal(err)
+	}
+	if itemCat != 10 || reminderCat != padsID || planCat != padsID {
+		t.Fatalf("item %d, reminder %d, plan item %d, brake pads %d", itemCat, reminderCat, planCat, padsID)
 	}
 }

@@ -38,11 +38,13 @@ const CATEGORIES: ServiceCategory[] = [
   makeCat(6, 'cabin_filter'),
   makeCat(7, 'fuel_filter'),
   makeCat(8, 'spark_glow_plugs'),
-  makeCat(9, 'brake_pads_rotors'),
+  { ...makeCat(9, 'brake_pads_rotors'), archived: true },
   makeCat(10, 'timing_belt_chain'),
   makeCat(11, 'tyres'),
   makeCat(12, 'other'),
   makeCat(13, null, 'Battery'),
+  makeCat(14, 'brake_pads'),
+  makeCat(15, 'brake_rotors'),
 ]
 
 const OTHER_ID = 12
@@ -109,6 +111,29 @@ describe('parse utilities', () => {
     expect(matchCategory('Reifen wechseln', CATEGORIES, OTHER_ID)).toBe(11)
     expect(matchCategory('12V Battery replacement', CATEGORIES, OTHER_ID)).toBe(13)
     expect(matchCategory('Unrelated misc task', CATEGORIES, OTHER_ID)).toBe(OTHER_ID)
+  })
+
+  it('matches brake pads and rotors separately and never the archived Brake Pads/Rotors', () => {
+    expect(matchCategory('Brake Pads', CATEGORIES, OTHER_ID)).toBe(14)
+    expect(matchCategory('Brake Rotors', CATEGORIES, OTHER_ID)).toBe(15)
+    expect(matchCategory('Replaced front brake discs', CATEGORIES, OTHER_ID)).toBe(15)
+    expect(matchCategory('Rotors resurfaced', CATEGORIES, OTHER_ID)).toBe(15)
+    expect(matchCategory('Front brake pad swap', CATEGORIES, OTHER_ID)).toBe(14)
+    expect(matchCategory('Brakes', CATEGORIES, OTHER_ID)).toBe(14)
+    expect(matchCategory('Brake fluid flush', CATEGORIES, OTHER_ID)).toBe(3)
+    expect(matchCategory('Bremsscheiben vorne', CATEGORIES, OTHER_ID)).toBe(15)
+    expect(matchCategory('Bremsbeläge hinten', CATEGORIES, OTHER_ID)).toBe(14)
+    expect(matchCategory('Bremsklötze erneuert', CATEGORIES, OTHER_ID)).toBe(14)
+    expect(matchCategory('Bremse geprüft', CATEGORIES, OTHER_ID)).toBe(14)
+    // The legacy label and key go to pads, not to the archived category.
+    expect(matchCategory('Brake Pads/Rotors', CATEGORIES, OTHER_ID)).toBe(14)
+    expect(matchCategory('Bremsbeläge/-scheiben', CATEGORIES, OTHER_ID)).toBe(14)
+    expect(matchCategory('brake_pads_rotors', CATEGORIES, OTHER_ID)).toBe(14)
+  })
+
+  it('skips archived categories, custom ones included', () => {
+    const cats = [...CATEGORIES, { ...makeCat(16, null, 'Wiper blades'), archived: true }]
+    expect(matchCategory('Wiper blades', cats, OTHER_ID)).toBe(OTHER_ID)
   })
 })
 

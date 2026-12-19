@@ -1095,3 +1095,45 @@ func TestBatchImportBoundsAndMissingVehicle(t *testing.T) {
 		t.Fatalf("expected %s, got %v", ErrTooManyRecords, err)
 	}
 }
+
+// TestTorqJSONLegacyBrakeCategory covers #211: logged items with the archived
+// brake pads/rotors category keep it, a plan item on it moves to brake pads.
+func TestTorqJSONLegacyBrakeCategory(t *testing.T) {
+	f := newTestFX(t)
+	v, err := f.veh.Create(f.ctx, vehicles.Profile{Make: "VW", Model: "Golf"}, 100000, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cats := categoryMap(t, f.svc)
+	if _, _, err := f.svc.Create(f.ctx, servicelog.Input{
+		VehicleID: v.ID, ServiceDate: "2026-05-01", OdometerKm: 99000,
+		Items: []servicelog.ItemInput{{CategoryID: cats["brake_pads"], Axle: servicelog.AxleFront}},
+	}, 0); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := f.rep.History(f.ctx, v.ID, reports.ExportOptions{Locale: i18n.Locale{Lang: "en"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As exported before the split.
+	doc.Services[0].Items[0].CategoryKey = "brake_pads_rotors"
+	doc.Services[0].Items[0].Category = "Brake Pads/Rotors"
+	doc.ServicePlan = []reports.HistoryPlanItem{{CategoryKey: "brake_pads_rotors", CategoryName: "Brake Pads/Rotors", IntervalKm: ptr(int64(40000))}}
+
+	res, err := f.imp.CommitTorqJSON(f.ctx, doc, TorqImportOptions{CanManageCategories: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logs, _, err := f.svc.List(f.ctx, servicelog.Filter{VehicleID: res.VehicleID, Limit: 10})
+	if err != nil || len(logs) != 1 || len(logs[0].Items) != 1 || logs[0].Items[0].CategoryID != cats["brake_pads_rotors"] {
+		t.Fatalf("imported logs = %+v, err = %v", logs, err)
+	}
+	plan, err := f.rem.Plan(f.ctx, res.VehicleID)
+	if err != nil || len(plan) != 1 || plan[0].ServiceCategoryID != cats["brake_pads"] {
+		t.Fatalf("imported plan = %+v, err = %v", plan, err)
+	}
+	// The legacy entry counts as the last time the pads were done.
+	if plan[0].LastDone == nil || plan[0].LastDone.ServiceLogID != logs[0].ID {
+		t.Fatalf("plan last done = %+v", plan[0].LastDone)
+	}
+}
