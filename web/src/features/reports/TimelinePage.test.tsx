@@ -48,6 +48,7 @@ describe('TimelinePage', () => {
         title: 'Summer 18"',
         subtitle: 'Winter 17"',
         entity_id: 5,
+        axle: 'all',
         total_cents: 0,
         odometer_recorded: true,
         meter_readings: [],
@@ -69,5 +70,16 @@ describe('TimelinePage', () => {
     expect(screen.getByRole('link', { name: /Summer 18"/ })).toHaveAttribute('href', '/vehicles/4/tyres/5')
     expect(screen.getByRole('link', { name: /110,000 km.*Winter 17"/ })).toHaveAttribute('href', '/vehicles/4/tyres')
     expect(screen.queryByText(/0\.00/)).toBeNull()
+    expect(screen.queryByText(/axle/i)).toBeNull()
+  })
+
+  it('names the axle of a tyre swap on one axle (#237)', async () => {
+    respond([
+      { kind: 'tyre_swap', id: 13, date: '2026-05-01', odometer_km: 119000, title: 'CrossClimate III', entity_id: 6, axle: 'front', total_cents: 0, odometer_recorded: true, meter_readings: [] },
+      { kind: 'tyre_swap', id: 14, date: '2026-04-01', odometer_km: 118500, title: 'CrossClimate II', entity_id: 7, axle: 'rear', total_cents: 0, odometer_recorded: true, meter_readings: [] },
+    ])
+    renderTimeline()
+    expect(await screen.findByRole('link', { name: /CrossClimate III\s*·\s*Front axle/ })).toHaveAttribute('href', '/vehicles/4/tyres/6')
+    expect(screen.getByRole('link', { name: /CrossClimate II\s*·\s*Rear axle/ })).toBeInTheDocument()
   })
 })

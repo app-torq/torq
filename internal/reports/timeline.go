@@ -31,6 +31,7 @@ type TimelineItem struct {
 	Title       string  // repairs, accessories, and tyre swaps
 	Subtitle    string  // tyre swaps: unmounted set name when both sets are recorded
 	EntityID    *int64  // tyre swaps: mounted set ID if present, else unmounted set ID
+	Axle        string  // tyre swaps: tyres.AxleAll, AxleFront or AxleRear (#237)
 	CategoryIDs []int64 // services
 	TotalCents  int64
 	// OdometerRecorded is false for entries of a vehicle without an odometer.
@@ -218,6 +219,7 @@ func (s *Service) tyreSwapItems(ctx context.Context, vehicleID int64, lo, hi str
 			Title:            title,
 			Subtitle:         subtitle,
 			EntityID:         entityID,
+			Axle:             sw.Axle,
 			MeterReadings:    readings,
 		})
 	}

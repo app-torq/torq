@@ -557,7 +557,7 @@ func TestTyresInReportsAndExports(t *testing.T) {
 		t.Fatal(err)
 	}
 	if total != 1 || items[0].Kind != KindTyreSwap || items[0].Title != "Summer 18" || items[0].Subtitle != "Winter 17" ||
-		items[0].EntityID == nil || *items[0].EntityID != summer.ID || items[0].OdometerKm != 206000 {
+		items[0].EntityID == nil || *items[0].EntityID != summer.ID || items[0].OdometerKm != 206000 || items[0].Axle != tyres.AxleAll {
 		t.Fatalf("timeline = %+v", items)
 	}
 	hiddenTL, _, err := f.r.Timeline(f.ctx, f.vid, "", "", 50, 0, TimelineKinds{Services: true, Repairs: true, Accessories: true})

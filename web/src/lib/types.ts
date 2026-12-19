@@ -1162,6 +1162,8 @@ export interface TimelineItem {
   title?: string
   subtitle?: string
   entity_id?: number
+  /** Tyre swaps since API level 38: the axle of the swap (#237). */
+  axle?: TyreAxle
   category_ids?: number[]
   total_cents: number
   odometer_recorded: boolean

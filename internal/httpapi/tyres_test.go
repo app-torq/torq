@@ -593,7 +593,7 @@ func TestTyresInReportsHistoryAndShares(t *testing.T) {
 	adm.call(http.MethodGet, base+"/timeline", nil, http.StatusOK, &tl)
 	if tl.Total != 1 || tl.Items[0].Kind != "tyre_swap" || tl.Items[0].Title != "Summer Pilot" ||
 		tl.Items[0].Subtitle != "Winter TS870" || tl.Items[0].EntityID == nil || *tl.Items[0].EntityID != summer.TyreSet.ID ||
-		tl.Items[0].OdometerKm != 84500 || !tl.Items[0].OdometerRecorded {
+		tl.Items[0].OdometerKm != 84500 || !tl.Items[0].OdometerRecorded || tl.Items[0].Axle != "all" {
 		t.Fatalf("timeline = %+v", tl)
 	}
 	noTyres.call(http.MethodGet, base+"/timeline", nil, http.StatusOK, &tl)
@@ -736,6 +736,12 @@ func TestTyreSwapAxles(t *testing.T) {
 	}, http.StatusCreated, &sw)
 	if sw.TyreSwap.Axle != "front" || sw.TyreSwap.UnmountedSetID != nil {
 		t.Fatalf("front swap = %+v", sw.TyreSwap)
+	}
+	// The timeline names each swap's axle (#237).
+	var tl listResponse[timelineJSON]
+	adm.call(http.MethodGet, "/vehicles/"+itoa(v.ID)+"/timeline", nil, http.StatusOK, &tl)
+	if tl.Total != 2 || tl.Items[0].Axle != "front" || tl.Items[0].Title != "CrossClimate III" || tl.Items[1].Axle != "rear" {
+		t.Fatalf("timeline axles = %+v", tl.Items)
 	}
 	adm.call(http.MethodPost, "/vehicles/"+itoa(v.ID)+"/odometer", map[string]any{"odometer_km": 55000}, http.StatusOK, nil)
 
