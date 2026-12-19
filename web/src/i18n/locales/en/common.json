@@ -80,7 +80,9 @@
     "ft": "ft",
     "l_per_100km": "L/100 km",
     "km_per_l": "km/L",
-    "mpg": "mpg"
+    "mpg": "mpg",
+    "kmh": "km/h",
+    "mph": "mph"
   },
   "state": {
     "loading": "Loading…",

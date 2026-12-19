@@ -409,6 +409,10 @@ var accessRoutes = []accessRoute{
 	{pattern: "PUT /tyre-sets/{id}", path: id("/tyre-sets/", tyreSetOf, ""), body: func(garageFixture) any {
 		return map[string]any{"name": "Summer set", "season": "summer"}
 	}},
+	{pattern: "GET /vehicles/{id}/spare-wheel", path: id("/vehicles/", vehicleOf, "/spare-wheel")},
+	{pattern: "PUT /vehicles/{id}/spare-wheel", path: id("/vehicles/", vehicleOf, "/spare-wheel"), body: func(garageFixture) any {
+		return map[string]any{"kind": "space_saver", "max_speed_kmh": 80}
+	}},
 	{pattern: "GET /vehicles/{id}/tyre-swaps", path: id("/vehicles/", vehicleOf, "/tyre-swaps")},
 	{pattern: "POST /vehicles/{id}/tyre-swaps", path: id("/vehicles/", vehicleOf, "/tyre-swaps"), body: func(f garageFixture) any {
 		return map[string]any{"unmounted_set_id": f.tyreSet, "swapped_on": "2026-10-02"}
@@ -526,6 +530,7 @@ var accessRoutes = []accessRoute{
 	{pattern: "DELETE /condition-reports/{id}", path: id("/condition-reports/", condRepOf, "")},
 	{pattern: "DELETE /inspections/{id}", path: id("/inspections/", inspOf, "")},
 	{pattern: "DELETE /inspection-types/{id}", path: id("/inspection-types/", inspTypeOf, "")},
+	{pattern: "DELETE /vehicles/{id}/spare-wheel", path: id("/vehicles/", vehicleOf, "/spare-wheel")},
 	{pattern: "DELETE /tyre-tread/{id}", path: id("/tyre-tread/", tyreTreadOf, "")},
 	{pattern: "DELETE /tyre-swaps/{id}", path: id("/tyre-swaps/", tyreSwapOf, "")},
 	{pattern: "DELETE /tyre-sets/{id}", path: id("/tyre-sets/", tyreSetOf, "")},

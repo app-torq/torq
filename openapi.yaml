@@ -5936,6 +5936,86 @@ paths:
           description: Deleted.
         default:
           $ref: "#/components/responses/Error"
+  "/vehicles/{id}/spare-wheel":
+    get:
+      operationId: getTyreSpareWheel
+      summary: Get a vehicle's spare wheel
+      description: "The vehicle's spare wheel, or null when none is recorded. Since API level 38."
+      x-torq-access: member
+      x-torq-see: tyres.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - spare_wheel
+                properties:
+                  spare_wheel:
+                    oneOf:
+                      - $ref: "#/components/schemas/TyreSpareWheel"
+                      - type: "null"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putTyreSpareWheel
+      summary: Record or replace a vehicle's spare wheel
+      description: "Creates the vehicle's spare wheel (201) or replaces all its fields (200). Kind none clears the tyre and wheel details and keeps cost, check date and notes; max_speed_kmh is kept only for a space_saver. Purchase cost and notes that the caller's role doesn't see keep their stored values. Since API level 38."
+      x-torq-access: member
+      x-torq-see: tyres.view
+      x-torq-permission: tyres.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TyreSpareWheelInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Replaced.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TyreSpareWheelResponse"
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TyreSpareWheelResponse"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteTyreSpareWheel
+      summary: Delete a vehicle's spare wheel
+      description: "Answers not_found when none is recorded. Since API level 38."
+      x-torq-access: member
+      x-torq-see: tyres.view
+      x-torq-permission: tyres.delete
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
   "/vehicles/{id}/tyre-swaps":
     get:
       operationId: listTyreSwaps
@@ -9556,6 +9636,177 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TyreSet"
+    TyreSpareWheel:
+      type: object
+      description: "A vehicle's spare wheel (API level 38): one per vehicle, not a tyre set (no axles, swaps or tread history)."
+      required:
+        - id
+        - vehicle_id
+        - kind
+        - brand
+        - model
+        - size
+        - dot
+        - tread_mm
+        - wheel_type
+        - wheel_size
+        - location
+        - pressure_bar
+        - max_speed_kmh
+        - purchase_date
+        - purchase_cost_cents
+        - last_checked_on
+        - notes
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+        vehicle_id:
+          type: integer
+        kind:
+          type: string
+          description: "full_size, space_saver or none (no spare: repair kit or run-flat tyres). Since API level 38."
+        brand:
+          type: string
+        model:
+          type: string
+        size:
+          type: string
+          description: Tyre size; empty for kind none.
+        dot:
+          type: string
+          description: "4-digit WWYY DOT production code or empty."
+        tread_mm:
+          type:
+            - number
+            - "null"
+          description: Tread depth in mm.
+        wheel_type:
+          type:
+            - string
+            - "null"
+          description: "steel, alloy or other; null when not recorded."
+        wheel_size:
+          type: string
+          description: "Free text such as 6.5Jx16 ET42."
+        location:
+          type:
+            - string
+            - "null"
+          description: "Where it is stowed: trunk, underneath, tailgate, roof or other; null when not recorded."
+        pressure_bar:
+          type:
+            - number
+            - "null"
+          description: Inflation pressure in bar.
+        max_speed_kmh:
+          type:
+            - integer
+            - "null"
+          description: Speed limit of a space saver in km/h; null for other kinds.
+        purchase_date:
+          type:
+            - string
+            - "null"
+          format: date
+        purchase_cost_cents:
+          type:
+            - integer
+            - "null"
+          description: "Purchase cost in minor currency units, counted as tyres in the cost report; null without costs.view."
+        last_checked_on:
+          type:
+            - string
+            - "null"
+          format: date
+          description: When the spare (or repair kit) was last checked.
+        notes:
+          type: string
+          description: Empty without notes.view.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    TyreSpareWheelResponse:
+      type: object
+      required:
+        - spare_wheel
+      properties:
+        spare_wheel:
+          $ref: "#/components/schemas/TyreSpareWheel"
+    TyreSpareWheelInput:
+      type: object
+      description: "The complete spare wheel (PUT semantics): omitted fields are cleared. Since API level 38."
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          description: "full_size, space_saver or none (no spare: repair kit or run-flat tyres); validation.invalid_choice otherwise."
+        brand:
+          type: string
+          description: Up to 120 characters; cleared for kind none.
+        model:
+          type: string
+          description: Up to 120 characters; cleared for kind none.
+        size:
+          type: string
+          description: Up to 64 characters; cleared for kind none.
+        dot:
+          type: string
+          description: "Empty or 4-digit WWYY code with week 01–53 (tyres.dot_invalid); cleared for kind none."
+        tread_mm:
+          type:
+            - number
+            - "null"
+          description: "0–50 mm (validation.range); cleared for kind none."
+        wheel_type:
+          type:
+            - string
+            - "null"
+          description: "steel, alloy or other (validation.invalid_choice); cleared for kind none."
+        wheel_size:
+          type: string
+          description: Up to 60 characters; cleared for kind none.
+        location:
+          type:
+            - string
+            - "null"
+          description: "trunk, underneath, tailgate, roof or other (validation.invalid_choice); cleared for kind none."
+        pressure_bar:
+          type:
+            - number
+            - "null"
+          description: "Above 0 and up to 10 bar (validation.range); cleared for kind none."
+        max_speed_kmh:
+          type:
+            - integer
+            - "null"
+          description: "1–400 km/h (validation.range); kept only for kind space_saver."
+        purchase_date:
+          type:
+            - string
+            - "null"
+          format: date
+          description: Not in the future.
+        purchase_cost_cents:
+          type:
+            - integer
+            - "null"
+          description: "0 or more (validation.non_negative); kept as stored without costs.view."
+        last_checked_on:
+          type:
+            - string
+            - "null"
+          format: date
+          description: Not in the future.
+        notes:
+          type: string
+          description: "Up to 10000 characters; kept as stored without notes.view."
+      additionalProperties: false
     TyreSwap:
       type: object
       description: A tyre mount, swap, or unmount event for a vehicle (API level 27).
@@ -11599,7 +11850,7 @@ components:
             type: integer
         by_source:
           type: object
-          description: "routine_service_cents, self_repair_cents, since API level 15 accessories_cents (since API level 21 less accessory_refunds_cents), since API level 27 tyres_cents, and since API level 35 fuel_cents (fill-ups' total cost, also counted in by_cost_type.other_cents)."
+          description: "routine_service_cents, self_repair_cents, since API level 15 accessories_cents (since API level 21 less accessory_refunds_cents), since API level 27 tyres_cents (since API level 38 including the spare wheel), and since API level 35 fuel_cents (fill-ups' total cost, also counted in by_cost_type.other_cents)."
           additionalProperties:
             type: integer
         by_vehicle:
@@ -11866,6 +12117,9 @@ components:
           description: "Seasonal tyre swap history for the vehicle (API level 27); omitted when empty or without tyres.view."
           items:
             $ref: "#/components/schemas/HistoryTyreSwap"
+        spare_wheel:
+          $ref: "#/components/schemas/HistorySpareWheel"
+          description: "The vehicle's spare wheel. Since API level 38; omitted when none is recorded or without tyres.view."
         vehicle:
           $ref: "#/components/schemas/HistoryVehicle"
     HistoryPlanItem:
@@ -12113,6 +12367,82 @@ components:
           description: API level 31. The set's photos and PDFs; empty when attachments are left out.
           items:
             $ref: "#/components/schemas/HistoryAttachment"
+    HistorySpareWheel:
+      type: object
+      description: "The vehicle's spare wheel (API level 38). Values are metric."
+      required:
+        - kind
+        - brand
+        - model
+        - size
+        - dot
+        - tread_mm
+        - wheel_type
+        - wheel_size
+        - location
+        - pressure_bar
+        - max_speed_kmh
+        - purchase_date
+        - last_checked_on
+      properties:
+        kind:
+          type: string
+          description: "full_size, space_saver or none (no spare: repair kit or run-flat tyres)."
+        brand:
+          type: string
+        model:
+          type: string
+        size:
+          type: string
+          description: Tyre size; empty for kind none.
+        dot:
+          type: string
+          description: "4-digit WWYY DOT production code or empty."
+        tread_mm:
+          type:
+            - number
+            - "null"
+          description: Tread depth in mm.
+        wheel_type:
+          type:
+            - string
+            - "null"
+          description: "steel, alloy or other; null when not recorded."
+        wheel_size:
+          type: string
+        location:
+          type:
+            - string
+            - "null"
+          description: "Where it is stowed: trunk, underneath, tailgate, roof or other; null when not recorded."
+        pressure_bar:
+          type:
+            - number
+            - "null"
+          description: Inflation pressure in bar.
+        max_speed_kmh:
+          type:
+            - integer
+            - "null"
+          description: Speed limit of a space saver in km/h; null for other kinds.
+        purchase_date:
+          type:
+            - string
+            - "null"
+          format: date
+        purchase_cost_cents:
+          type:
+            - integer
+            - "null"
+          description: Only when costs are included.
+        last_checked_on:
+          type:
+            - string
+            - "null"
+          format: date
+        notes:
+          type: string
+          description: Only when notes are included.
     HistoryTyreSwap:
       type: object
       required:
@@ -14154,6 +14484,74 @@ components:
           oneOf:
             - $ref: "#/components/schemas/PublicTyreTread"
             - type: "null"
+    PublicTyreSpareWheel:
+      type: object
+      description: "The vehicle's spare wheel on a public link (API level 38): never purchase cost or notes."
+      required:
+        - kind
+        - brand
+        - model
+        - size
+        - dot
+        - tread_mm
+        - wheel_type
+        - wheel_size
+        - location
+        - pressure_bar
+        - max_speed_kmh
+        - purchase_date
+        - last_checked_on
+      properties:
+        kind:
+          type: string
+          description: "full_size, space_saver or none (no spare: repair kit or run-flat tyres)."
+        brand:
+          type: string
+        model:
+          type: string
+        size:
+          type: string
+          description: Tyre size; empty for kind none.
+        dot:
+          type: string
+          description: "4-digit WWYY DOT production code or empty."
+        tread_mm:
+          type:
+            - number
+            - "null"
+          description: Tread depth in mm.
+        wheel_type:
+          type:
+            - string
+            - "null"
+          description: "steel, alloy or other; null when not recorded."
+        wheel_size:
+          type: string
+        location:
+          type:
+            - string
+            - "null"
+          description: "Where it is stowed: trunk, underneath, tailgate, roof or other; null when not recorded."
+        pressure_bar:
+          type:
+            - number
+            - "null"
+          description: Inflation pressure in bar.
+        max_speed_kmh:
+          type:
+            - integer
+            - "null"
+          description: Speed limit of a space saver in km/h; null for other kinds.
+        purchase_date:
+          type:
+            - string
+            - "null"
+          format: date
+        last_checked_on:
+          type:
+            - string
+            - "null"
+          format: date
     PublicTyreSwap:
       type: object
       required:
@@ -14308,6 +14706,11 @@ components:
           description: "Empty unless the owner included tyres; never notes. API level 27."
           items:
             $ref: "#/components/schemas/PublicTyreSwap"
+        spare_wheel:
+          description: "The vehicle's spare wheel; null unless the owner included tyres and one is recorded. Since API level 38."
+          oneOf:
+            - $ref: "#/components/schemas/PublicTyreSpareWheel"
+            - type: "null"
         formats:
           $ref: "#/components/schemas/Formats"
           description: The instance defaults, for showing values to a visitor.

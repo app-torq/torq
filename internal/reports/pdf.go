@@ -471,9 +471,11 @@ func Layout(in PDFInput) Document {
 		}
 	}
 
-	// Tyre and wheel sets, when the reader sees any (#104).
-	if len(h.TyreSets) > 0 {
+	// Tyre and wheel sets and the spare wheel, when the reader sees any (#104, #236).
+	if len(h.TyreSets) > 0 || h.SpareWheel != nil {
 		add(Block{Kind: BlockHeading, Text: t("pdf.tyres.title")})
+	}
+	if len(h.TyreSets) > 0 {
 		for _, ts := range h.TyreSets {
 			statusKey := "pdf.tyres.status.stored"
 			if ts.Mounted {
@@ -567,6 +569,10 @@ func Layout(in PDFInput) Document {
 		}
 	}
 
+	if sp := h.SpareWheel; sp != nil {
+		add(Block{Kind: BlockEntry, Entry: spareEntry(*sp, l, v.OdometerUnit, t)})
+	}
+
 	// Tyre swaps, when the reader sees any (#104).
 	if len(h.TyreSwaps) > 0 {
 		add(Block{Kind: BlockHeading, Text: t("pdf.tyres.swapsTitle")})
@@ -596,6 +602,61 @@ func Layout(in PDFInput) Document {
 		}
 	}
 	return doc
+}
+
+// spareEntry lays out the vehicle's spare wheel (#236): the kind as the
+// title, then the tyre, the wheel and where it is stowed, then the dates.
+// The speed limit of a space saver is in the vehicle's odometer unit.
+func spareEntry(sp HistorySpareWheel, l i18n.Locale, odometerUnit string, t func(string, ...string) string) Entry {
+	title := join(t("pdf.tyres.spare.title"), t("pdf.tyres.spare.kind."+sp.Kind))
+	var tyre []string
+	if name := strings.TrimSpace(sp.Brand + " " + sp.Model); name != "" {
+		tyre = append(tyre, name)
+	}
+	if sp.Size != "" {
+		tyre = append(tyre, t("pdf.tyres.size", "value", sp.Size))
+	}
+	if sp.Dot != "" {
+		tyre = append(tyre, t("pdf.tyres.dot", "value", sp.Dot))
+	}
+	if sp.TreadMM != nil {
+		tyre = append(tyre, t("pdf.tyres.spare.tread", "value", l.LengthRange(*sp.TreadMM, nil, "tread")))
+	}
+	var wheel []string
+	if sp.WheelType != nil || sp.WheelSize != "" {
+		wt := ""
+		if sp.WheelType != nil {
+			wt = t("pdf.tyres.spare.wheelType." + *sp.WheelType)
+		}
+		wheel = append(wheel, t("pdf.tyres.wheels", "value", join(wt, sp.WheelSize)))
+	}
+	if sp.Location != nil {
+		wheel = append(wheel, t("pdf.tyres.spare.location", "value", t("pdf.tyres.spare.locations."+*sp.Location)))
+	}
+	if sp.PressureBar != nil {
+		wheel = append(wheel, t("pdf.tyres.spare.pressure", "value", l.Pressure(*sp.PressureBar)))
+	}
+	if sp.MaxSpeedKmh != nil && sp.Kind == "space_saver" {
+		wheel = append(wheel, t("pdf.tyres.spare.maxSpeed", "value", l.Speed(float64(*sp.MaxSpeedKmh), odometerUnit)))
+	}
+	var dates []string
+	if sp.PurchaseDate != nil && *sp.PurchaseDate != "" {
+		dates = append(dates, t("pdf.tyres.purchased", "date", l.Date(*sp.PurchaseDate)))
+	}
+	if sp.LastCheckedOn != nil && *sp.LastCheckedOn != "" {
+		dates = append(dates, t("pdf.tyres.spare.lastChecked", "date", l.Date(*sp.LastCheckedOn)))
+	}
+	var lines []string
+	for _, parts := range [][]string{tyre, wheel, dates} {
+		if len(parts) > 0 {
+			lines = append(lines, join(parts...))
+		}
+	}
+	amount := ""
+	if sp.PurchaseCostCents != nil {
+		amount = l.Money(*sp.PurchaseCostCents)
+	}
+	return Entry{Title: title, Amount: amount, Lines: lines, Notes: sp.Notes}
 }
 
 // fineLength formats a clearance or gap range in mm in the reader's length

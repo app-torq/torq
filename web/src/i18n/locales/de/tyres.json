@@ -130,5 +130,48 @@
     "serviceLogHint": "Montagekosten und Rechnung stehen im Serviceeintrag.",
     "serviceLogLinked": "Verknüpfter Serviceeintrag",
     "serviceLogLink": "Serviceeintrag"
+  },
+  "spare": {
+    "title": "Reserverad",
+    "empty": "Kein Reserverad erfasst.",
+    "add": "Reserverad erfassen",
+    "edit": "Reserverad bearbeiten",
+    "deleteTitle": "Reserverad löschen?",
+    "deleteBody": "Damit werden die Angaben zum Reserverad dieses Fahrzeugs gelöscht.",
+    "noneLine": "Kein Reserverad – Reparaturset oder Runflat-Reifen",
+    "noneHint": "Ohne Reserverad bleiben nur Kauf, Prüfdatum und Notizen erhalten, z. B. für ein Reparaturset.",
+    "maxSpeedValue": "Max. {{speed}}",
+    "maxSpeedHint": "Noträder sind meist auf {{speed}} begrenzt.",
+    "kinds": {
+      "full_size": "Vollwertiges Reserverad",
+      "space_saver": "Notrad (Platzsparrad)",
+      "none": "Kein Reserverad (Reparaturset oder Runflat-Reifen)"
+    },
+    "wheelTypes": {
+      "steel": "Stahlfelge",
+      "alloy": "Alufelge",
+      "other": "Sonstiges"
+    },
+    "locations": {
+      "trunk": "Kofferraummulde",
+      "underneath": "Unter dem Fahrzeug",
+      "tailgate": "Heckklappe",
+      "roof": "Dach",
+      "other": "Sonstiges"
+    },
+    "fields": {
+      "kind": "Art",
+      "tread": "Profiltiefe",
+      "wheel": "Felge",
+      "wheelType": "Felgenart",
+      "wheelSize": "Felgengröße",
+      "wheelSizePlaceholder": "z. B. 4Jx16 ET40",
+      "location": "Unterbringung",
+      "pressure": "Luftdruck",
+      "maxSpeed": "Höchstgeschwindigkeit",
+      "purchaseCost": "Kaufpreis",
+      "lastChecked": "Zuletzt geprüft",
+      "notes": "Notizen"
+    }
   }
 }

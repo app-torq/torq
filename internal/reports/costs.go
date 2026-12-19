@@ -72,7 +72,7 @@ type Costs struct {
 	// AccessoryRefundsCents is what was received back, already subtracted.
 	AccessoryRefundsCents int64
 	// TyresCents is the purchase cost of tyre and wheel sets (#104): tyres plus
-	// wheels (#146).
+	// wheels (#146), and of the spare wheel (#236).
 	TyresCents int64
 	// FuelCents is the fill-ups' total cost (#184); by cost type it counts
 	// as other.
@@ -224,6 +224,15 @@ func (s *Service) CostReportFrom(ctx context.Context, vehicleID int64, from, to 
 			return CostReport{}, err
 		}
 		for _, r := range tyr {
+			c := get(r.VehicleID)
+			c.TyresCents += r.PurchaseCents
+			c.PartsCents += r.PurchaseCents
+		}
+		spares, err := q.TyreSpareWheelCosts(ctx, store.TyreSpareWheelCostsParams{VehicleID: vehicleID, FromDate: lo, ToDate: hi})
+		if err != nil {
+			return CostReport{}, err
+		}
+		for _, r := range spares {
 			c := get(r.VehicleID)
 			c.TyresCents += r.PurchaseCents
 			c.PartsCents += r.PurchaseCents

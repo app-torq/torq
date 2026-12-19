@@ -14,6 +14,7 @@ import { AccessoryFormPage } from '../features/accessories/AccessoryFormPage'
 import { TyresTab } from '../features/tyres/TyresTab'
 import { TyreSetDetailPage } from '../features/tyres/TyreSetDetailPage'
 import { TyreSetFormPage } from '../features/tyres/TyreSetFormPage'
+import { SpareWheelFormPage } from '../features/tyres/SpareWheelFormPage'
 import { FuelPage } from '../features/fuel/FuelPage'
 import { ConditionPage } from '../features/condition/ConditionPage'
 import { ReportPage as ConditionReportPage } from '../features/condition/ReportPage'
@@ -53,6 +54,7 @@ export const vehicleChildRoutes: RouteObject[] = [
   { path: 'accessories/:accessoryId/edit', element: <RequirePermission permission="accessories.view"><AccessoryFormPage /></RequirePermission> },
   { path: 'tyres', element: <RequirePermission permission="tyres.view"><TyresTab /></RequirePermission> },
   { path: 'tyres/new', element: <RequirePermission permission="tyres.view"><TyreSetFormPage /></RequirePermission> },
+  { path: 'tyres/spare', element: <RequirePermission permission="tyres.view"><SpareWheelFormPage /></RequirePermission> },
   { path: 'tyres/:setId', element: <RequirePermission permission="tyres.view"><TyreSetDetailPage /></RequirePermission> },
   { path: 'tyres/:setId/edit', element: <RequirePermission permission="tyres.view"><TyreSetFormPage /></RequirePermission> },
   { path: 'history', element: <RequirePermission permission="reports.view"><TimelinePage /></RequirePermission> },

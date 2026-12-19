@@ -265,6 +265,37 @@ describe('HistoryPrintPage service plan and parts (#28)', () => {
   })
 })
 
+describe('HistoryPrintPage spare wheel (#236)', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('renders the spare wheel with its cost and notes', async () => {
+    respond(() => ({
+      ...history,
+      vehicle: { ...history.vehicle, odometer_unit: 'mi' },
+      spare_wheel: {
+        kind: 'space_saver', brand: 'Continental', model: 'sContact', size: 'T125/70 R16', dot: '1219', tread_mm: 4,
+        wheel_type: 'steel', wheel_size: '4Jx16', location: 'trunk', pressure_bar: 4.2, max_speed_kmh: 80,
+        purchase_date: null, purchase_cost_cents: 12000, last_checked_on: '2026-08-01', notes: 'Never used',
+      },
+    }))
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Spare wheel' })).toBeInTheDocument()
+    expect(screen.getByText('Space-saver spare · Continental sContact')).toBeInTheDocument()
+    expect(screen.getByText(/120\.00/)).toBeInTheDocument()
+    expect(screen.getByText(
+      'Size: T125/70 R16 · DOT 1219 · Tread depth: 4 mm · Wheel: Steel wheel 4Jx16 · Location: Trunk well · Pressure: 4.2 bar · Max. 50 mph · Last checked: 2026-08-01',
+    )).toBeInTheDocument()
+    expect(screen.getByText('Never used')).toBeInTheDocument()
+  })
+
+  it('leaves the section out without a spare wheel', async () => {
+    respond(() => history)
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'BMW 320d' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Spare wheel' })).toBeNull()
+  })
+})
+
 describe('HistoryPrintPage additional costs (#140)', () => {
   const log = {
     id: 11, service_date: '2026-05-02', odometer_km: 210000, odometer_recorded: true, meter_readings: [], notes: '', total_cents: 13000,

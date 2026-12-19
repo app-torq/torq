@@ -105,3 +105,47 @@ FROM tyre_tread_measurements m
 JOIN tyre_sets s ON s.id = m.tyre_set_id
 WHERE s.vehicle_id = ?
 ORDER BY m.tyre_set_id, m.measured_on DESC, m.id DESC;
+
+-- name: GetTyreSpareWheel :one
+SELECT * FROM tyre_spare_wheels WHERE vehicle_id = ?;
+
+-- name: CreateTyreSpareWheel :one
+INSERT INTO tyre_spare_wheels (vehicle_id, kind, brand, model, size, dot, tread_mm, wheel_type, wheel_size,
+                               location, pressure_bar, max_speed_kmh, purchase_date, purchase_cost_cents,
+                               last_checked_on, notes, created_by, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING *;
+
+-- name: UpdateTyreSpareWheel :one
+UPDATE tyre_spare_wheels
+SET kind = ?, brand = ?, model = ?, size = ?, dot = ?, tread_mm = ?, wheel_type = ?, wheel_size = ?,
+    location = ?, pressure_bar = ?, max_speed_kmh = ?, purchase_date = ?, purchase_cost_cents = ?,
+    last_checked_on = ?, notes = ?, updated_at = ?
+WHERE vehicle_id = ?
+RETURNING *;
+
+-- name: DeleteTyreSpareWheel :execrows
+DELETE FROM tyre_spare_wheels WHERE vehicle_id = ?;
+
+-- name: TyreSpareWheelCosts :many
+-- Spare wheel purchase costs per vehicle (#236), counted with tyres; same
+-- date rule as TyreSetCosts (vehicle_id 0 = all vehicles).
+WITH params AS (
+    SELECT CAST(sqlc.arg(vehicle_id) AS INTEGER) AS vid,
+           CAST(sqlc.arg(from_date) AS TEXT)     AS from_d,
+           CAST(sqlc.arg(to_date) AS TEXT)       AS to_d
+)
+SELECT t.vehicle_id,
+       CAST(COALESCE(SUM(t.purchase_cost_cents), 0) AS INTEGER) AS purchase_cents
+FROM tyre_spare_wheels t, params p
+WHERE (p.vid = 0 OR t.vehicle_id = p.vid)
+  AND t.purchase_cost_cents IS NOT NULL
+  AND (
+    (t.purchase_date IS NOT NULL
+      AND (p.from_d = '' OR t.purchase_date >= p.from_d)
+      AND (p.to_d = '' OR t.purchase_date <= p.to_d))
+    OR (t.purchase_date IS NULL
+      AND p.from_d IN ('', '0000-01-01')
+      AND p.to_d IN ('', '9999-12-31'))
+  )
+GROUP BY t.vehicle_id;

@@ -3,11 +3,12 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import type { ReactNode } from 'react'
-import type { Permission, ServiceLog, TyreSet, TyreSwap, TyreTreadMeasurement, Vehicle } from '../../lib/types'
+import type { Permission, ServiceLog, TyreSet, TyreSpareWheel, TyreSwap, TyreTreadMeasurement, Vehicle } from '../../lib/types'
 import { renderWithApp, testSession } from '../../test/render'
 import { parseDotAge, treadStatus } from './dot'
 import { SwapDialog } from './SwapDialog'
 import { TreadDialog } from './TreadDialog'
+import { SpareWheelForm } from './SpareWheelFormPage'
 import { TyreSetDetailPage } from './TyreSetDetailPage'
 import { TyreSetForm } from './TyreSetFormPage'
 import { TyresTab } from './TyresTab'
@@ -671,5 +672,174 @@ describe('TyreSetDetailPage', () => {
 
     const rear = await render(makeSet({ mounted: true, mounted_axle: 'rear', storage_location: 'Garage rack' }))
     expect(rear.value).toBe('Mounted · rear axle')
+  })
+})
+
+function makeSpare(overrides: Partial<TyreSpareWheel> = {}): TyreSpareWheel {
+  return {
+    id: 3,
+    vehicle_id: 4,
+    kind: 'full_size',
+    brand: 'Michelin',
+    model: 'Primacy 4',
+    size: '205/55 R16',
+    dot: '2024',
+    tread_mm: 7.2,
+    wheel_type: 'steel',
+    wheel_size: '6.5Jx16 ET42',
+    location: 'trunk',
+    pressure_bar: 2.5,
+    max_speed_kmh: null,
+    purchase_date: '2024-05-01',
+    purchase_cost_cents: 9000,
+    last_checked_on: '2026-10-01',
+    notes: 'Jack under the floor',
+    created_at: 'x',
+    updated_at: 'x',
+    ...overrides,
+  }
+}
+
+function mockTab(spare: TyreSpareWheel | null, sets: TyreSet[] = []) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+    if (url.endsWith('/tyre-sets')) return Promise.resolve(json({ items: sets }))
+    if (url.endsWith('/tyre-swaps')) return Promise.resolve(json({ items: [] }))
+    if (url.endsWith('/spare-wheel')) return Promise.resolve(json({ spare_wheel: spare }))
+    return Promise.resolve(json({}))
+  })
+}
+
+describe('Spare wheel', () => {
+  it('says none is recorded and offers to record one', async () => {
+    mockTab(null)
+    inVehicle(makeVehicle(['tyres.write', 'tyres.delete']), <TyresTab />)
+    const region = await screen.findByRole('region', { name: 'Spare wheel' })
+    expect(await within(region).findByText('No spare wheel recorded.')).toBeInTheDocument()
+    expect(within(region).getByRole('link', { name: /Record spare wheel/ })).toHaveAttribute('href', '/vehicles/4/tyres/spare')
+  })
+
+  it('offers no record link without tyres.write', async () => {
+    mockTab(null)
+    const session = {
+      ...testSession,
+      user: { ...testSession.user, role: 'member' as const, permissions: ['tyres.view' as Permission] },
+    }
+    inVehicle(makeVehicle([]), <TyresTab />, session)
+    expect(await screen.findByText('No spare wheel recorded.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Record spare wheel/ })).toBeNull()
+  })
+
+  it('shows a full-size spare with DOT age and the pressure in psi, with edit and delete', async () => {
+    mockTab(makeSpare(), [makeSet()])
+    const psi = { ...testSession, user: { ...testSession.user, pressure_unit: 'psi' as const } }
+    inVehicle(makeVehicle(['tyres.write', 'tyres.delete']), <TyresTab />, psi)
+    const region = await screen.findByRole('region', { name: 'Spare wheel' })
+    expect(await within(region).findByText('Full-size spare')).toBeInTheDocument()
+    expect(within(region).getByText('Michelin Primacy 4')).toBeInTheDocument()
+    expect(within(region).getByText('205/55 R16')).toBeInTheDocument()
+    expect(within(region).getByText(/^DOT 2024 \(/)).toBeInTheDocument()
+    expect(within(region).getByText('Tread depth: 7.2 mm')).toBeInTheDocument()
+    expect(within(region).getByText('Wheel: Steel wheel 6.5Jx16 ET42')).toBeInTheDocument()
+    expect(within(region).getByText('Location: Trunk well')).toBeInTheDocument()
+    expect(within(region).getByText('Pressure: 36.3 psi')).toBeInTheDocument()
+    expect(within(region).getByText(/Purchase cost: €90\.00/)).toBeInTheDocument()
+    expect(within(region).getByText('Last checked: 2026-10-01')).toBeInTheDocument()
+    expect(within(region).getByText('Jack under the floor')).toBeInTheDocument()
+    expect(within(region).queryByText(/Max\./)).toBeNull()
+    expect(within(region).getByRole('link', { name: 'Edit spare wheel' })).toHaveAttribute('href', '/vehicles/4/tyres/spare')
+
+    await userEvent.click(within(region).getByRole('button', { name: 'Delete' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Delete the spare wheel?')).toBeInTheDocument()
+  })
+
+  it('shows the speed limit of a space-saver in mph for a vehicle in miles', async () => {
+    mockTab(makeSpare({ kind: 'space_saver', max_speed_kmh: 80 }))
+    inVehicle(makeVehicle([], { odometer_unit: 'mi' }), <TyresTab />)
+    const region = await screen.findByRole('region', { name: 'Spare wheel' })
+    expect(await within(region).findByText('Space-saver spare')).toBeInTheDocument()
+    expect(within(region).getByText('Max. 50 mph')).toBeInTheDocument()
+  })
+
+  it('shows "no spare wheel" with what is still recorded', async () => {
+    mockTab(makeSpare({
+      kind: 'none', brand: '', model: '', size: '', dot: '', tread_mm: null, wheel_type: null, wheel_size: '', location: null, pressure_bar: null,
+      purchase_cost_cents: 2500, last_checked_on: '2026-09-01',
+    }))
+    inVehicle(makeVehicle([]), <TyresTab />)
+    const region = await screen.findByRole('region', { name: 'Spare wheel' })
+    expect(await within(region).findByText('No spare wheel — repair kit or run-flat tyres')).toBeInTheDocument()
+    expect(within(region).getByText('Last checked: 2026-09-01')).toBeInTheDocument()
+    expect(within(region).queryByText(/Pressure/)).toBeNull()
+  })
+
+  it('hides the tyre fields for kind none and the max speed unless it is a space-saver', async () => {
+    const v = makeVehicle(['tyres.write'])
+    inVehicle(v, <SpareWheelForm vehicle={v} />)
+    const kind = screen.getByLabelText<HTMLSelectElement>(/^Type/)
+    expect(kind.value).toBe('full_size')
+    expect(screen.getByLabelText(/^Brand/)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Max speed/)).toBeNull()
+
+    await userEvent.selectOptions(kind, 'space_saver')
+    expect(screen.getByLabelText(/^Max speed/)).toBeInTheDocument()
+    expect(screen.getByText('Space-savers are usually limited to 80 km/h.')).toBeInTheDocument()
+
+    await userEvent.selectOptions(kind, 'none')
+    expect(screen.queryByLabelText(/^Brand/)).toBeNull()
+    expect(screen.queryByLabelText(/^Pressure/)).toBeNull()
+    expect(screen.queryByLabelText(/^Max speed/)).toBeNull()
+    expect(screen.getByLabelText(/^Last checked/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Purchase cost/)).toBeInTheDocument()
+  })
+
+  it('sends metric values and keeps untouched converted values unchanged', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ spare_wheel: makeSpare() }))
+    const session = { ...testSession, user: { ...testSession.user, pressure_unit: 'psi' as const, length_unit: 'in' as const } }
+    const v = makeVehicle(['tyres.write'], { odometer_unit: 'mi' })
+    inVehicle(v, <SpareWheelForm vehicle={v} spareWheel={makeSpare({ kind: 'space_saver', max_speed_kmh: 80 })} />, session)
+
+    expect(screen.getByLabelText<HTMLInputElement>(/^Max speed/).value).toBe('50')
+    expect(screen.getByLabelText<HTMLInputElement>(/^Tread depth/).value).toBe('0.28')
+    const pressure = screen.getByLabelText<HTMLInputElement>(/^Pressure/)
+    expect(pressure.value).toBe('36.3')
+    await userEvent.clear(pressure)
+    await userEvent.type(pressure, '60')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const put = fetchSpy.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(put?.[0]).toBe('/api/v1/vehicles/4/spare-wheel')
+    expect(JSON.parse(put?.[1]?.body as string)).toEqual({
+      kind: 'space_saver',
+      brand: 'Michelin',
+      model: 'Primacy 4',
+      size: '205/55 R16',
+      dot: '2024',
+      tread_mm: 7.2,
+      wheel_type: 'steel',
+      wheel_size: '6.5Jx16 ET42',
+      location: 'trunk',
+      pressure_bar: 4.1369,
+      max_speed_kmh: 80,
+      purchase_date: '2024-05-01',
+      last_checked_on: '2026-10-01',
+      purchase_cost_cents: 9000,
+      notes: 'Jack under the floor',
+    })
+  })
+
+  it('sends the tyre fields empty for kind none', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ spare_wheel: makeSpare({ kind: 'none' }) }))
+    const v = makeVehicle(['tyres.write'])
+    inVehicle(v, <SpareWheelForm vehicle={v} spareWheel={makeSpare()} />)
+    await userEvent.selectOptions(screen.getByLabelText(/^Type/), 'none')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const put = fetchSpy.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(put?.[1]?.body as string)).toMatchObject({
+      kind: 'none', brand: '', model: '', size: '', dot: '', tread_mm: null, wheel_type: null, wheel_size: '', location: null,
+      pressure_bar: null, max_speed_kmh: null, purchase_date: '2024-05-01', purchase_cost_cents: 9000, last_checked_on: '2026-10-01',
+    })
   })
 })

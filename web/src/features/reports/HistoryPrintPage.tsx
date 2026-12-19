@@ -17,7 +17,7 @@ import { useSession } from '../../app/session'
 import { entryReading } from '../vehicles/readings'
 import { useVehicle } from '../vehicles/hooks'
 import { motorcycleSpecLines, partsSpecLines, suspensionSpecLines } from '../vehicles/specLines'
-import { tyreSetDetails, tyreSetTitle, tyreSwapSetsLine, tyreTreadLine } from './tyreLines'
+import { spareWheelDetails, spareWheelTitle, tyreSetDetails, tyreSetTitle, tyreSwapSetsLine, tyreTreadLine } from './tyreLines'
 import { useCan } from '../../lib/permissions'
 import { RichText } from '../../components/RichText'
 
@@ -73,6 +73,7 @@ export function HistoryPrintPage() {
     ...(motorcycle ? [...motorcycleSpecLines(h.specs, fmt, t), ...suspensionSpecLines(h.specs, fmt, t)].map(splitSpecLine) : []),
     ...h.spec_entries.map((e): [string, string] => [e.label, e.value]),
   ] : []
+  const spareDetails = h?.spare_wheel ? spareWheelDetails(h.spare_wheel, h.vehicle.odometer_unit, fmt, t) : ''
   const planHasNotes = (h?.service_plan ?? []).some((it) => it.note)
   // The short interval of the PDF: "10,000 km / 12 months"; intervals in days aren't shown.
   const planInterval = (it: NonNullable<VehicleHistory['service_plan']>[number]) => {
@@ -352,6 +353,18 @@ export function HistoryPrintPage() {
                   </div>
                 )
               })}
+            </div>
+          </section>}
+
+          {h.spare_wheel && <section>
+            <h2 className="mb-2 text-base font-semibold">{t('tyres:spare.title')}</h2>
+            <div className="break-inside-avoid border-b border-zinc-800 pb-2 print:border-gray-400">
+              <div className="flex justify-between gap-3 font-medium">
+                <span>{spareWheelTitle(h.spare_wheel, t)}</span>
+                {h.spare_wheel.purchase_cost_cents != null && <span className="tabular-nums">{fmt.money(h.spare_wheel.purchase_cost_cents)}</span>}
+              </div>
+              {spareDetails && <p>{spareDetails}</p>}
+              {h.spare_wheel.notes && <RichText text={h.spare_wheel.notes} className="mt-1 text-zinc-400 print:text-black" />}
             </div>
           </section>}
 

@@ -109,3 +109,14 @@ func TestSharedFormatCases(t *testing.T) {
 		}
 	}
 }
+
+// TestSpeed formats a speed in km/h in a vehicle's odometer unit (#236).
+func TestSpeed(t *testing.T) {
+	l := Locale{Lang: "en"}
+	if got := l.Speed(80, "km"); got != "80 km/h" {
+		t.Errorf("Speed(80, km) = %q", got)
+	}
+	if got := l.Speed(80, "mi"); got != "50 mph" {
+		t.Errorf("Speed(80, mi) = %q", got)
+	}
+}

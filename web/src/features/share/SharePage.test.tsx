@@ -158,6 +158,33 @@ describe('SharePage', () => {
     expect(screen.queryByText(/€/)).toBeNull()
   })
 
+  it('shows the spare wheel in the reader\'s pressure unit', async () => {
+    respond(200, {
+      ...record,
+      formats: { ...record.formats, pressure_unit: 'psi' },
+      spare_wheel: {
+        kind: 'full_size', brand: '', model: '', size: '205/55 R16', dot: '', tread_mm: null, wheel_type: 'alloy', wheel_size: '',
+        location: 'underneath', pressure_bar: 2.5, max_speed_kmh: null, purchase_date: null, last_checked_on: null,
+      },
+    })
+    renderWithApp(<SharePage token="tok" />)
+    expect(await screen.findByRole('heading', { name: 'Spare wheel' })).toBeInTheDocument()
+    expect(screen.getByText('Full-size spare')).toBeInTheDocument()
+    expect(screen.getByText('Size: 205/55 R16 · Wheel: Alloy wheel · Location: Under the vehicle · Pressure: 36.3 psi')).toBeInTheDocument()
+  })
+
+  it('shows "no spare wheel" for kind none', async () => {
+    respond(200, {
+      ...record,
+      spare_wheel: {
+        kind: 'none', brand: '', model: '', size: '', dot: '', tread_mm: null, wheel_type: null, wheel_size: '',
+        location: null, pressure_bar: null, max_speed_kmh: null, purchase_date: null, last_checked_on: null,
+      },
+    })
+    renderWithApp(<SharePage token="tok" />)
+    expect(await screen.findByText('No spare wheel (repair kit or run-flat tyres)')).toBeInTheDocument()
+  })
+
   it('shows completed repair projects with symptom, cause and part costs when included', async () => {
     respond(200, {
       ...record,

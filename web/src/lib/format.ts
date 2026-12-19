@@ -12,6 +12,7 @@ import {
   POWER,
   PRESSURE,
   QUANTITY,
+  SPEED,
   TORQUE,
   VOLUME,
   economyIn,
@@ -77,6 +78,8 @@ export interface Formatter {
   dateTime: (iso: string) => string
   /** A distance in km shown in the given unit (a vehicle's odometer unit), e.g. "133,595 mi". */
   distance: (km: number, unit: DistanceUnit) => string
+  /** A speed in km/h shown in the given unit (a vehicle's odometer unit), e.g. "80 km/h" or "50 mph". */
+  speed: (kmh: number, unit: DistanceUnit) => string
   /** A capacity in mL in the preferred volume unit, e.g. "6.5 L" or "6.87 qt". */
   volume: (ml: number) => string
   /** Formats a fluid quantity the way the user entered it. */
@@ -204,6 +207,7 @@ export function createFormatter(prefs: FormatPrefs, unit: UnitLabel): Formatter 
       return `${formatDate(local)} ${timeFormat.format(d)}`
     },
     distance: (km, u) => inUnit(km, DISTANCE[u]),
+    speed: (kmh, u) => inUnit(kmh, SPEED[u]),
     volume: (ml) => inUnit(ml, VOLUME[prefs.volumeUnit ?? 'l']),
     quantity: (ml, u) => inUnit(ml, QUANTITY[u]),
     torque: (nm) => inUnit(nm, TORQUE[prefs.torqueUnit ?? 'nm']),

@@ -681,6 +681,29 @@ type TyreSet struct {
 	WheelsCostCents   sql.NullInt64
 }
 
+type TyreSpareWheel struct {
+	ID                int64
+	VehicleID         int64
+	Kind              string
+	Brand             string
+	Model             string
+	Size              string
+	Dot               string
+	TreadMm           sql.NullFloat64
+	WheelType         sql.NullString
+	WheelSize         string
+	Location          sql.NullString
+	PressureBar       sql.NullFloat64
+	MaxSpeedKmh       sql.NullInt64
+	PurchaseDate      sql.NullString
+	PurchaseCostCents sql.NullInt64
+	LastCheckedOn     sql.NullString
+	Notes             string
+	CreatedBy         sql.NullInt64
+	CreatedAt         string
+	UpdatedAt         string
+}
+
 type TyreSwap struct {
 	ID             int64
 	VehicleID      int64

@@ -9,6 +9,7 @@ const pdf = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n')
 // #146: tyres and wheels cost, an invoice on the set, and a swap linked to
 // the service entry that holds the fitting cost.
 // #214: a mixed setup with one set on each axle.
+// #236: the vehicle's spare wheel.
 test('V46: tyre and wheel sets', async ({ page }) => {
   await login(page)
   const { vehicle } = await apiPost<{ vehicle: { id: number } }>(page.request, '/vehicles', {
@@ -154,4 +155,35 @@ test('V46: tyre and wheel sets', async ({ page }) => {
   await expect(rearSwap).toContainText('Mounted: Summer Alloys')
   await expect(rearSwap).toContainText('Unmounted: Winter Steels')
   await expect(rearSwap).toContainText('Rear axle')
+
+  // Spare wheel (#236): record a space-saver, see it on the tab, then change it to none.
+  const spare = page.getByRole('region', { name: 'Spare wheel' })
+  await expect(spare).toContainText('No spare wheel recorded.')
+  await spare.getByRole('link', { name: 'Record spare wheel' }).click()
+  await expect(page).toHaveURL(new RegExp(`/vehicles/${vid}/tyres/spare$`))
+  await page.getByLabel(/^Type/).selectOption('space_saver')
+  await page.getByLabel(/^Size\b/).fill('T125/70 R16')
+  await page.getByLabel('DOT code').fill('1219')
+  await page.getByLabel(/^Location/).selectOption('trunk')
+  await page.getByLabel(/^Pressure/).fill('4.2')
+  await page.getByLabel(/^Max speed/).fill('80')
+  await page.getByRole('button', { name: 'Save' }).click()
+
+  await expect(page).toHaveURL(new RegExp(`/vehicles/${vid}/tyres$`))
+  await expect(spare).toContainText('Space-saver spare')
+  await expect(spare).toContainText('T125/70 R16')
+  await expect(spare).toContainText('DOT 1219')
+  await expect(spare).toContainText('Location: Trunk well')
+  await expect(spare).toContainText('Pressure: 4.2 bar')
+  await expect(spare).toContainText('Max. 80 km/h')
+
+  await spare.getByRole('link', { name: 'Edit spare wheel' }).click()
+  await page.getByLabel(/^Type/).selectOption('none')
+  await expect(page.getByLabel(/^Pressure/)).toBeHidden()
+  await page.getByLabel(/^Last checked/).fill(new Date().toISOString().slice(0, 10))
+  await page.getByRole('button', { name: 'Save' }).click()
+
+  await expect(spare).toContainText('No spare wheel — repair kit or run-flat tyres')
+  await expect(spare).not.toContainText('T125/70 R16')
+  await expect(spare).toContainText('Last checked')
 })

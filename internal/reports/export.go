@@ -47,6 +47,8 @@ type History struct {
 	// TyreSets and TyreSwaps belong to the vehicle (#104).
 	TyreSets  []HistoryTyreSet  `json:"tyre_sets,omitempty"`
 	TyreSwaps []HistoryTyreSwap `json:"tyre_swaps,omitempty"`
+	// SpareWheel is the vehicle's spare wheel, if recorded (#236).
+	SpareWheel *HistorySpareWheel `json:"spare_wheel,omitempty"`
 }
 
 // HistoryPlanItem is one item of the vehicle's service plan. CategoryKey is
@@ -263,6 +265,26 @@ type HistoryTyreSet struct {
 	LatestTread       *HistoryTyreTread   `json:"latest_tread"`
 	Notes             string              `json:"notes,omitempty"`
 	Attachments       []HistoryAttachment `json:"attachments"`
+}
+
+// HistorySpareWheel is the vehicle's spare wheel (#236). Kind, WheelType and
+// Location are the stored keys; values are metric.
+type HistorySpareWheel struct {
+	Kind              string   `json:"kind"`
+	Brand             string   `json:"brand"`
+	Model             string   `json:"model"`
+	Size              string   `json:"size"`
+	Dot               string   `json:"dot"`
+	TreadMM           *float64 `json:"tread_mm"`
+	WheelType         *string  `json:"wheel_type"`
+	WheelSize         string   `json:"wheel_size"`
+	Location          *string  `json:"location"`
+	PressureBar       *float64 `json:"pressure_bar"`
+	MaxSpeedKmh       *int64   `json:"max_speed_kmh"`
+	PurchaseDate      *string  `json:"purchase_date"`
+	PurchaseCostCents *int64   `json:"purchase_cost_cents,omitempty"`
+	LastCheckedOn     *string  `json:"last_checked_on"`
+	Notes             string   `json:"notes,omitempty"`
 }
 
 // HistoryTyreSwap is a seasonal mount, swap, or unmount event (#104).
@@ -626,6 +648,32 @@ func (s *Service) addTyres(ctx context.Context, q *store.Queries, vehicleID int6
 		}
 		h.TyreSwaps = append(h.TyreSwaps, hs)
 	}
+	spare, err := s.Tyres.GetSpare(ctx, vehicleID)
+	if err != nil || spare == nil {
+		return err
+	}
+	sw := &HistorySpareWheel{
+		Kind:          spare.Kind,
+		Brand:         spare.Brand,
+		Model:         spare.Model,
+		Size:          spare.Size,
+		Dot:           spare.Dot,
+		TreadMM:       ptrFloat(spare.TreadMm),
+		WheelType:     ptrS(spare.WheelType),
+		WheelSize:     spare.WheelSize,
+		Location:      ptrS(spare.Location),
+		PressureBar:   ptrFloat(spare.PressureBar),
+		MaxSpeedKmh:   ptrI(spare.MaxSpeedKmh),
+		PurchaseDate:  ptrS(spare.PurchaseDate),
+		LastCheckedOn: ptrS(spare.LastCheckedOn),
+	}
+	if opt.IncludeCosts {
+		sw.PurchaseCostCents = ptrI(spare.PurchaseCostCents)
+	}
+	if opt.IncludeNotes {
+		sw.Notes = spare.Notes
+	}
+	h.SpareWheel = sw
 	return nil
 }
 
@@ -890,6 +938,16 @@ func WriteCSV(w io.Writer, h History) error {
 		}
 		if err := write([]string{"tyre_swap", sw.SwappedOn, intOr(sw.OdometerKm), title, unmounted, "", "",
 			"", "", "", "", "", "", status, sw.Notes}, sw.Hours); err != nil {
+			return err
+		}
+	}
+	// The spare wheel (#236): its kind as the title, the tyre size and wheel
+	// as the specification, the DOT code in the part number column and where
+	// it is stowed as the status.
+	if sp := h.SpareWheel; sp != nil {
+		spec := join(sp.Size, strOr(sp.WheelType), sp.WheelSize)
+		if err := write([]string{"spare_wheel", strOr(sp.PurchaseDate), "", sp.Kind, sp.Model, sp.Brand, spec,
+			"", "", sp.Dot, "", money(sp.PurchaseCostCents), "parts", strOr(sp.Location), sp.Notes}, nil); err != nil {
 			return err
 		}
 	}

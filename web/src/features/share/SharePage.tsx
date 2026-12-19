@@ -15,7 +15,7 @@ import { RichText } from '../../components/RichText'
 import { dueText, remainingText, stateTone } from '../reminders/dueText'
 import { entryReading } from '../vehicles/readings'
 import { specLines } from '../vehicles/specLines'
-import { tyreSetDetails, tyreSetTitle, tyreSwapSetsLine, tyreTreadLine } from '../reports/tyreLines'
+import { spareWheelDetails, spareWheelTitle, tyreSetDetails, tyreSetTitle, tyreSwapSetsLine, tyreTreadLine } from '../reports/tyreLines'
 
 /** The share token from a /s/<token> path. */
 export function shareToken(pathname: string): string {
@@ -91,6 +91,7 @@ function Record({ record, pdfUrl }: { record: PublicVehicleRecord; pdfUrl: strin
     ...v.hour_meters.map((m) => `${m.name}: ${fmt.hours(m.current_hours)}`),
   ].filter(Boolean).join(' · ')
   const lines = specLines(record.specs, motorcycle, fmt, t, v.fuel_type)
+  const spareDetails = record.spare_wheel ? spareWheelDetails(record.spare_wheel, unit, fmt, t) : ''
   const profile = [
     [t('vehicles:fields.vehicleType'), t(`vehicles:vehicleType.${motorcycle ? 'motorcycle' : 'car'}`)],
     [t('vehicles:fields.modelYear'), v.model_year ?? none],
@@ -276,6 +277,16 @@ function Record({ record, pdfUrl }: { record: PublicVehicleRecord; pdfUrl: strin
               )
             })}
           </ul>
+        </section>
+      )}
+
+      {record.spare_wheel && (
+        <section aria-labelledby="share-spare-wheel">
+          <h2 id="share-spare-wheel" className="mb-2 text-base font-semibold text-zinc-100 print:text-black">{t('tyres:spare.title')}</h2>
+          <div className="break-inside-avoid border-b border-zinc-800 pb-2 print:border-gray-400">
+            <div className="font-medium text-zinc-100 print:text-black">{spareWheelTitle(record.spare_wheel, t)}</div>
+            {spareDetails && <p className="tabular-nums text-zinc-400 print:text-black">{spareDetails}</p>}
+          </div>
         </section>
       )}
 

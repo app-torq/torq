@@ -99,6 +99,9 @@ describe('createFormatter', () => {
       units,
     )
     expect(nbsp(us.distance(215000, 'mi'))).toBe('133,595 mi')
+    // Speeds follow the vehicle's odometer unit.
+    expect(nbsp(us.speed(80, 'mi'))).toBe('50 mph')
+    expect(nbsp(us.speed(80, 'km'))).toBe('80 kmh')
     expect(us.date('2026-10-15')).toBe('10/15/2026')
     expect(nbsp(us.dateTime('2026-10-31T21:05:00'))).toBe('10/31/2026 9:05 PM')
     expect(nbsp(us.volume(6500))).toBe('6.87 qt')

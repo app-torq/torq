@@ -711,3 +711,48 @@ func TestRenderPDFTagged(t *testing.T) {
 		})
 	}
 }
+
+// TestLayoutSpareWheel covers #236: the spare wheel follows the tyre sets,
+// under the tyres heading even without sets, with its values in the
+// reader's units and the speed limit in the vehicle's odometer unit.
+func TestLayoutSpareWheel(t *testing.T) {
+	h := sampleHistory()
+	h.SpareWheel = &HistorySpareWheel{Kind: "space_saver", Brand: "Continental", Model: "sContact", Size: "T125/70 R17", Dot: "2319",
+		TreadMM: p(7.5), WheelType: p("steel"), WheelSize: "4Jx17", Location: p("trunk"), PressureBar: p(4.2), MaxSpeedKmh: p(int64(80)),
+		PurchaseDate: p("2026-02-01"), PurchaseCostCents: p(int64(9900)), LastCheckedOn: p("2026-09-01"), Notes: "Check before trips"}
+	text := Layout(input(h)).Text()
+	for _, want := range []string{"Spare wheel · Space-saver (temporary)", "€99.00",
+		"Continental sContact · Size: T125/70 R17 · DOT 2319 · Tread depth: 7.5 mm",
+		"Wheels: Steel · 4Jx17 · Stowed: Trunk well · Pressure: 4.2 bar · Max. speed: 80 km/h",
+		"Purchased 2026-02-01 · Last checked 2026-09-01", "Check before trips"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in\n%s", want, text)
+		}
+	}
+
+	// Without sets the tyres heading still shows; without costs no amount.
+	h.TyreSets, h.TyreSwaps = nil, nil
+	h.SpareWheel.PurchaseCostCents, h.SpareWheel.Notes = nil, ""
+	h.Vehicle.OdometerUnit = "mi"
+	in := input(h)
+	in.Locale = i18n.Locale{Lang: "de", DateFormat: "DD.MM.YYYY", NumberFormat: "comma", CurrencyCode: "EUR",
+		Units: i18n.Units{Pressure: "psi", Length: "in"}}
+	text = Layout(in).Text()
+	for _, want := range []string{"Reifen- und Radsätze", "Reserverad · Notrad", "Profiltiefe: 0,3 in",
+		"Felgen: Stahlfelge · 4Jx17 · Verstaut: Kofferraummulde · Luftdruck: 60,9 psi · Höchstgeschwindigkeit: 50 mph",
+		"Gekauft 01.02.2026 · Zuletzt geprüft 01.09.2026"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "99,00") {
+		t.Error("spare wheel cost shown without costs")
+	}
+
+	// No spare: only the kind and the dates.
+	h.SpareWheel = &HistorySpareWheel{Kind: "none", LastCheckedOn: p("2026-09-01")}
+	text = Layout(input(h)).Text()
+	if !strings.Contains(text, "Spare wheel · No spare (repair kit or run-flats)") || !strings.Contains(text, "Last checked 2026-09-01") {
+		t.Errorf("no-spare entry wrong in\n%s", text)
+	}
+}

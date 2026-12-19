@@ -664,12 +664,26 @@ func TestTyreSetWheelsCostAndAttachments(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The spare wheel's cost counts with tyres too (#236).
+	if _, _, err := f.tyr.PutSpare(f.ctx, f.vid, tyres.SpareInput{
+		Kind: tyres.SpareFullSize, PurchaseDate: ptr("2026-06-01"), PurchaseCostCents: i64(5000),
+	}, 0); err != nil {
+		t.Fatal(err)
+	}
+
 	rep, err := f.r.CostReport(f.ctx, f.vid, "2026-01-01", "2026-12-31", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.TyresCents != 125000 || rep.TotalCents != 125000 || rep.PartsCents != 125000 {
+	if rep.TyresCents != 130000 || rep.TotalCents != 130000 || rep.PartsCents != 130000 {
 		t.Fatalf("cost report = %+v", rep.Costs)
+	}
+	before, err := f.r.CostReport(f.ctx, f.vid, "2025-01-01", "2025-12-31", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before.TyresCents != 0 {
+		t.Fatalf("2025 cost report = %+v", before.Costs)
 	}
 
 	h, err := f.r.History(f.ctx, f.vid, ExportOptions{IncludeCosts: true, Locale: i18n.Default})
@@ -742,5 +756,73 @@ func TestFuelInCostReport(t *testing.T) {
 	}
 	if noFuel.FuelCents != 0 || noFuel.TotalCents != 0 {
 		t.Fatalf("cost report without Fuel source = %+v", noFuel.Costs)
+	}
+}
+
+// The spare wheel is part of the history (#236): costs and notes only when
+// included, gone with the tyres, and a row of its own in the CSV.
+func TestSpareWheelInHistory(t *testing.T) {
+	f := setup(t)
+	h, err := f.r.History(f.ctx, f.vid, ExportOptions{IncludeCosts: true, IncludeNotes: true, Locale: i18n.Default})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.SpareWheel != nil {
+		t.Fatalf("spare wheel without one recorded: %+v", h.SpareWheel)
+	}
+	if raw, _ := json.Marshal(h); strings.Contains(string(raw), "spare_wheel") {
+		t.Fatalf("history without a spare names one: %s", raw)
+	}
+
+	tread, pressure := 7.5, 4.2
+	if _, _, err := f.tyr.PutSpare(f.ctx, f.vid, tyres.SpareInput{
+		Kind: tyres.SpareSpaceSaver, Brand: "Continental", Model: "sContact", Size: "T125/70 R17", Dot: "2319",
+		TreadMM: &tread, WheelType: ptr(tyres.SpareWheelSteel), WheelSize: "4Jx17", Location: ptr(tyres.SpareLocationTrunk),
+		PressureBar: &pressure, MaxSpeedKmh: i64(80), PurchaseDate: ptr("2026-02-01"), PurchaseCostCents: i64(9900),
+		LastCheckedOn: ptr("2026-09-01"), Notes: "Private spare note",
+	}, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	h, err = f.r.History(f.ctx, f.vid, ExportOptions{IncludeCosts: true, IncludeNotes: true, Locale: i18n.Default})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sp := h.SpareWheel
+	if sp == nil || sp.Kind != tyres.SpareSpaceSaver || sp.Brand != "Continental" || sp.Size != "T125/70 R17" || sp.Dot != "2319" ||
+		sp.TreadMM == nil || *sp.TreadMM != 7.5 || sp.WheelType == nil || *sp.WheelType != "steel" || sp.WheelSize != "4Jx17" ||
+		sp.Location == nil || *sp.Location != "trunk" || sp.PressureBar == nil || *sp.PressureBar != 4.2 ||
+		sp.MaxSpeedKmh == nil || *sp.MaxSpeedKmh != 80 || sp.PurchaseDate == nil || *sp.PurchaseDate != "2026-02-01" ||
+		sp.PurchaseCostCents == nil || *sp.PurchaseCostCents != 9900 || sp.LastCheckedOn == nil || *sp.LastCheckedOn != "2026-09-01" ||
+		sp.Notes != "Private spare note" {
+		t.Fatalf("history spare wheel = %+v", sp)
+	}
+
+	var buf bytes.Buffer
+	if err := WriteCSV(&buf, h); err != nil {
+		t.Fatal(err)
+	}
+	if want := "spare_wheel,2026-02-01,,space_saver,sContact,Continental,T125/70 R17 · steel · 4Jx17,,,2319,,99.00,parts,trunk,Private spare note"; !strings.Contains(buf.String(), want) {
+		t.Fatalf("CSV missing %q:\n%s", want, buf.String())
+	}
+
+	clean, err := f.r.History(f.ctx, f.vid, ExportOptions{Locale: i18n.Default})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if clean.SpareWheel == nil || clean.SpareWheel.PurchaseCostCents != nil || clean.SpareWheel.Notes != "" {
+		t.Fatalf("spare wheel without costs and notes = %+v", clean.SpareWheel)
+	}
+	raw, _ := json.Marshal(clean)
+	if strings.Contains(string(raw), "9900") || strings.Contains(string(raw), "Private spare note") || strings.Contains(string(raw), "purchase_cost_cents") {
+		t.Fatalf("history leaked the spare's cost or note: %s", raw)
+	}
+
+	omit, err := f.r.History(f.ctx, f.vid, ExportOptions{IncludeCosts: true, IncludeNotes: true, OmitTyres: true, Locale: i18n.Default})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if omit.SpareWheel != nil {
+		t.Fatalf("OmitTyres kept the spare wheel: %+v", omit.SpareWheel)
 	}
 }

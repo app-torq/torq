@@ -21,7 +21,7 @@ export const FUEL_ECONOMY_UNITS: readonly FuelEconomyUnit[] = ['l_per_100km', 'k
 export type FuelVolumeUnit = 'l' | 'gal'
 
 /** Keys under common:units. */
-export type UnitKey = 'km' | 'mi' | 'l' | 'ml' | 'qt' | 'gal' | 'fl_oz' | 'nm' | 'lbft' | 'bar' | 'psi' | 'kpa' | 'cc' | 'ci' | 'kw' | 'ps' | 'hp' | 'h' | 'min' | 'mm' | 'cm' | 'm' | 'in' | 'ft' | 'l_per_100km' | 'km_per_l' | 'mpg'
+export type UnitKey = 'km' | 'mi' | 'l' | 'ml' | 'qt' | 'gal' | 'fl_oz' | 'nm' | 'lbft' | 'bar' | 'psi' | 'kpa' | 'cc' | 'ci' | 'kw' | 'ps' | 'hp' | 'h' | 'min' | 'mm' | 'cm' | 'm' | 'in' | 'ft' | 'l_per_100km' | 'km_per_l' | 'mpg' | 'kmh' | 'mph'
 
 /** A display unit: how many stored metric units one of it is, and its decimals. */
 export interface UnitSpec {
@@ -35,6 +35,12 @@ export interface UnitSpec {
 export const DISTANCE: Record<DistanceUnit, UnitSpec> = {
   km: { factor: 1, decimals: 0, label: 'km' },
   mi: { factor: 1.609344, decimals: 0, label: 'mi' },
+}
+
+/** Speeds, stored in km/h and shown in a vehicle's odometer unit (km/h or mph). */
+export const SPEED: Record<DistanceUnit, UnitSpec> = {
+  km: { factor: 1, decimals: 0, label: 'kmh' },
+  mi: { factor: 1.609344, decimals: 0, label: 'mph' },
 }
 
 /** Capacities, stored in mL. */

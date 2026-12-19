@@ -43,6 +43,10 @@ func TestHiddenFieldsNeverLeave(t *testing.T) {
 	e, adm, _, _, _, a, _ := accessUsers(t)
 	c := roleUser(t, e, adm, "Helper", without(auth.PermCostsView, auth.PermNotesView, auth.PermAttachmentsView, auth.PermVehicleIDsView))
 	markers := []string{"43219", "77713", "Alpha notes", "Alpha procedure", "Alpha work log", "Alpha.pdf", "Alpha-PLATE", "AVWZZZ1KZAW123456"}
+	// A spare wheel with a cost and notes (#236), for the spare wheel route and the export.
+	adm.call(http.MethodPut, "/vehicles/"+itoa(a.vehicle)+"/spare-wheel", map[string]any{
+		"kind": "full_size", "purchase_cost_cents": 77713, "notes": "Alpha notes",
+	}, http.StatusCreated, nil)
 
 	// Lists and garage-wide reads.
 	paths := []string{"/vehicles?archived=all", "/dashboard", "/service-logs", "/repairs?status=planned&status=in_progress&status=waiting_on_parts&status=completed", "/reminders"}

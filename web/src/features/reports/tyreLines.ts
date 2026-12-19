@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { Formatter } from '../../lib/format'
-import type { DistanceUnit, HistoryTyreSet, HistoryTyreTread, PublicTyreSet, PublicTyreTread, TyreAxle } from '../../lib/types'
+import type { DistanceUnit, HistoryTyreSet, HistoryTyreTread, PublicSpareWheel, PublicTyreSet, PublicTyreTread, TyreAxle } from '../../lib/types'
 
 type TyreSetSummary = Pick<
   HistoryTyreSet | PublicTyreSet,
@@ -77,4 +77,28 @@ export function tyreSwapSetsLine(sw: { mounted_set_name: string; unmounted_set_n
   ].filter(Boolean)
   if (sets.length === 0) return ''
   return [...sets, tyreSwapAxleLabel(sw.axle, t)].filter(Boolean).join(' · ')
+}
+
+/** Title of a spare wheel in history exports and public share pages: its kind, brand and model. */
+export function spareWheelTitle(sw: Pick<PublicSpareWheel, 'kind' | 'brand' | 'model'>, t: TFunction): string {
+  return [t(`tyres:spare.kinds.${sw.kind}`), [sw.brand, sw.model].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
+}
+
+/**
+ * Single-line summary of a spare wheel: size, DOT, tread, wheel, location,
+ * pressure, speed limit (in the vehicle's odometer unit), purchase and check dates.
+ */
+export function spareWheelDetails(sw: PublicSpareWheel, odometerUnit: DistanceUnit, fmt: Formatter, t: TFunction): string {
+  const wheel = [sw.wheel_type ? t(`tyres:spare.wheelTypes.${sw.wheel_type}`) : null, sw.wheel_size || null].filter(Boolean).join(' ')
+  return [
+    sw.size ? `${t('tyres:fields.size')}: ${sw.size}` : null,
+    sw.dot ? `DOT ${sw.dot}` : null,
+    sw.tread_mm !== null ? `${t('tyres:spare.fields.tread')}: ${fmt.lengthRange(sw.tread_mm, null, 'tread')}` : null,
+    wheel ? `${t('tyres:spare.fields.wheel')}: ${wheel}` : null,
+    sw.location ? `${t('tyres:spare.fields.location')}: ${t(`tyres:spare.locations.${sw.location}`)}` : null,
+    sw.pressure_bar !== null ? `${t('tyres:spare.fields.pressure')}: ${fmt.pressure(sw.pressure_bar)}` : null,
+    sw.kind === 'space_saver' && sw.max_speed_kmh !== null ? t('tyres:spare.maxSpeedValue', { speed: fmt.speed(sw.max_speed_kmh, odometerUnit) }) : null,
+    sw.purchase_date ? `${t('tyres:fields.purchaseDate')}: ${fmt.date(sw.purchase_date)}` : null,
+    sw.last_checked_on ? `${t('tyres:spare.fields.lastChecked')}: ${fmt.date(sw.last_checked_on)}` : null,
+  ].filter(Boolean).join(' · ')
 }

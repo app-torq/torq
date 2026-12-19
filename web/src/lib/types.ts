@@ -328,6 +328,8 @@ export interface PublicVehicleRecord {
   tyre_sets?: PublicTyreSet[]
   /** Empty unless the owner included tyres. */
   tyre_swaps?: PublicTyreSwap[]
+  /** Null when none is recorded or the owner left tyres out; older servers leave it out (API level 38). */
+  spare_wheel?: PublicSpareWheel | null
   service_logs: {
     service_date: string
     odometer_km: number
@@ -1244,6 +1246,8 @@ export interface VehicleHistory {
   }[]
   tyre_sets?: HistoryTyreSet[]
   tyre_swaps?: HistoryTyreSwap[]
+  /** Only when one is recorded; older servers leave it out (API level 38). */
+  spare_wheel?: HistorySpareWheel
 }
 
 export type TyreSeason = 'summer' | 'winter' | 'all_season' | 'other'
@@ -1303,6 +1307,61 @@ export interface TyreSet {
   created_at: string
   updated_at: string
 }
+
+/** full_size, space_saver, or none (repair kit or run-flat tyres) (API level 38). */
+export type SpareWheelKind = 'full_size' | 'space_saver' | 'none'
+export type SpareWheelType = 'steel' | 'alloy' | 'other'
+export type SpareWheelLocation = 'trunk' | 'underneath' | 'tailgate' | 'roof' | 'other'
+
+/** A vehicle's spare wheel: one per vehicle, not a tyre set (API level 38). */
+export interface TyreSpareWheel {
+  id: number
+  vehicle_id: number
+  kind: SpareWheelKind
+  brand: string
+  model: string
+  size: string
+  dot: string
+  tread_mm: number | null
+  wheel_type: SpareWheelType | null
+  wheel_size: string
+  location: SpareWheelLocation | null
+  pressure_bar: number | null
+  /** Only for a space saver. */
+  max_speed_kmh: number | null
+  purchase_date: string | null
+  /** Null without costs.view. */
+  purchase_cost_cents: number | null
+  last_checked_on: string | null
+  /** Empty without notes.view. */
+  notes: string
+  created_at: string
+  updated_at: string
+}
+
+/** The spare wheel in a history export (API level 38). */
+export interface HistorySpareWheel {
+  kind: SpareWheelKind
+  brand: string
+  model: string
+  size: string
+  dot: string
+  tread_mm: number | null
+  wheel_type: SpareWheelType | null
+  wheel_size: string
+  location: SpareWheelLocation | null
+  pressure_bar: number | null
+  max_speed_kmh: number | null
+  purchase_date: string | null
+  /** Only when costs are included. */
+  purchase_cost_cents?: number | null
+  last_checked_on: string | null
+  /** Only when notes are included. */
+  notes?: string
+}
+
+/** The spare wheel on a share link (API level 38). */
+export type PublicSpareWheel = Omit<HistorySpareWheel, 'purchase_cost_cents' | 'notes'>
 
 export interface TyreSwap {
   id: number

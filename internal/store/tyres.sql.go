@@ -90,6 +90,84 @@ func (q *Queries) CreateTyreSet(ctx context.Context, arg CreateTyreSetParams) (T
 	return i, err
 }
 
+const createTyreSpareWheel = `-- name: CreateTyreSpareWheel :one
+INSERT INTO tyre_spare_wheels (vehicle_id, kind, brand, model, size, dot, tread_mm, wheel_type, wheel_size,
+                               location, pressure_bar, max_speed_kmh, purchase_date, purchase_cost_cents,
+                               last_checked_on, notes, created_by, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, vehicle_id, kind, brand, model, size, dot, tread_mm, wheel_type, wheel_size, location, pressure_bar, max_speed_kmh, purchase_date, purchase_cost_cents, last_checked_on, notes, created_by, created_at, updated_at
+`
+
+type CreateTyreSpareWheelParams struct {
+	VehicleID         int64
+	Kind              string
+	Brand             string
+	Model             string
+	Size              string
+	Dot               string
+	TreadMm           sql.NullFloat64
+	WheelType         sql.NullString
+	WheelSize         string
+	Location          sql.NullString
+	PressureBar       sql.NullFloat64
+	MaxSpeedKmh       sql.NullInt64
+	PurchaseDate      sql.NullString
+	PurchaseCostCents sql.NullInt64
+	LastCheckedOn     sql.NullString
+	Notes             string
+	CreatedBy         sql.NullInt64
+	CreatedAt         string
+	UpdatedAt         string
+}
+
+func (q *Queries) CreateTyreSpareWheel(ctx context.Context, arg CreateTyreSpareWheelParams) (TyreSpareWheel, error) {
+	row := q.db.QueryRowContext(ctx, createTyreSpareWheel,
+		arg.VehicleID,
+		arg.Kind,
+		arg.Brand,
+		arg.Model,
+		arg.Size,
+		arg.Dot,
+		arg.TreadMm,
+		arg.WheelType,
+		arg.WheelSize,
+		arg.Location,
+		arg.PressureBar,
+		arg.MaxSpeedKmh,
+		arg.PurchaseDate,
+		arg.PurchaseCostCents,
+		arg.LastCheckedOn,
+		arg.Notes,
+		arg.CreatedBy,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	var i TyreSpareWheel
+	err := row.Scan(
+		&i.ID,
+		&i.VehicleID,
+		&i.Kind,
+		&i.Brand,
+		&i.Model,
+		&i.Size,
+		&i.Dot,
+		&i.TreadMm,
+		&i.WheelType,
+		&i.WheelSize,
+		&i.Location,
+		&i.PressureBar,
+		&i.MaxSpeedKmh,
+		&i.PurchaseDate,
+		&i.PurchaseCostCents,
+		&i.LastCheckedOn,
+		&i.Notes,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const createTyreSwap = `-- name: CreateTyreSwap :one
 INSERT INTO tyre_swaps (vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km,
                         hour_meter_id, hours_tenths, service_log_id, notes, created_by, created_at, updated_at, axle)
@@ -233,6 +311,18 @@ func (q *Queries) DeleteTyreSet(ctx context.Context, id int64) error {
 	return err
 }
 
+const deleteTyreSpareWheel = `-- name: DeleteTyreSpareWheel :execrows
+DELETE FROM tyre_spare_wheels WHERE vehicle_id = ?
+`
+
+func (q *Queries) DeleteTyreSpareWheel(ctx context.Context, vehicleID int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteTyreSpareWheel, vehicleID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteTyreSwap = `-- name: DeleteTyreSwap :exec
 DELETE FROM tyre_swaps WHERE id = ?
 `
@@ -279,6 +369,38 @@ func (q *Queries) GetTyreSet(ctx context.Context, id int64) (TyreSet, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.WheelsCostCents,
+	)
+	return i, err
+}
+
+const getTyreSpareWheel = `-- name: GetTyreSpareWheel :one
+SELECT id, vehicle_id, kind, brand, model, size, dot, tread_mm, wheel_type, wheel_size, location, pressure_bar, max_speed_kmh, purchase_date, purchase_cost_cents, last_checked_on, notes, created_by, created_at, updated_at FROM tyre_spare_wheels WHERE vehicle_id = ?
+`
+
+func (q *Queries) GetTyreSpareWheel(ctx context.Context, vehicleID int64) (TyreSpareWheel, error) {
+	row := q.db.QueryRowContext(ctx, getTyreSpareWheel, vehicleID)
+	var i TyreSpareWheel
+	err := row.Scan(
+		&i.ID,
+		&i.VehicleID,
+		&i.Kind,
+		&i.Brand,
+		&i.Model,
+		&i.Size,
+		&i.Dot,
+		&i.TreadMm,
+		&i.WheelType,
+		&i.WheelSize,
+		&i.Location,
+		&i.PressureBar,
+		&i.MaxSpeedKmh,
+		&i.PurchaseDate,
+		&i.PurchaseCostCents,
+		&i.LastCheckedOn,
+		&i.Notes,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -619,6 +741,64 @@ func (q *Queries) TyreSetCosts(ctx context.Context, arg TyreSetCostsParams) ([]T
 	return items, nil
 }
 
+const tyreSpareWheelCosts = `-- name: TyreSpareWheelCosts :many
+WITH params AS (
+    SELECT CAST(?1 AS INTEGER) AS vid,
+           CAST(?2 AS TEXT)     AS from_d,
+           CAST(?3 AS TEXT)       AS to_d
+)
+SELECT t.vehicle_id,
+       CAST(COALESCE(SUM(t.purchase_cost_cents), 0) AS INTEGER) AS purchase_cents
+FROM tyre_spare_wheels t, params p
+WHERE (p.vid = 0 OR t.vehicle_id = p.vid)
+  AND t.purchase_cost_cents IS NOT NULL
+  AND (
+    (t.purchase_date IS NOT NULL
+      AND (p.from_d = '' OR t.purchase_date >= p.from_d)
+      AND (p.to_d = '' OR t.purchase_date <= p.to_d))
+    OR (t.purchase_date IS NULL
+      AND p.from_d IN ('', '0000-01-01')
+      AND p.to_d IN ('', '9999-12-31'))
+  )
+GROUP BY t.vehicle_id
+`
+
+type TyreSpareWheelCostsParams struct {
+	VehicleID int64
+	FromDate  string
+	ToDate    string
+}
+
+type TyreSpareWheelCostsRow struct {
+	VehicleID     int64
+	PurchaseCents int64
+}
+
+// Spare wheel purchase costs per vehicle (#236), counted with tyres; same
+// date rule as TyreSetCosts (vehicle_id 0 = all vehicles).
+func (q *Queries) TyreSpareWheelCosts(ctx context.Context, arg TyreSpareWheelCostsParams) ([]TyreSpareWheelCostsRow, error) {
+	rows, err := q.db.QueryContext(ctx, tyreSpareWheelCosts, arg.VehicleID, arg.FromDate, arg.ToDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TyreSpareWheelCostsRow{}
+	for rows.Next() {
+		var i TyreSpareWheelCostsRow
+		if err := rows.Scan(&i.VehicleID, &i.PurchaseCents); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateTyreSet = `-- name: UpdateTyreSet :one
 UPDATE tyre_sets
 SET name = ?, season = ?, brand = ?, model = ?, size_front = ?, size_rear = ?, dot_front = ?, dot_rear = ?,
@@ -690,6 +870,81 @@ func (q *Queries) UpdateTyreSet(ctx context.Context, arg UpdateTyreSetParams) (T
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.WheelsCostCents,
+	)
+	return i, err
+}
+
+const updateTyreSpareWheel = `-- name: UpdateTyreSpareWheel :one
+UPDATE tyre_spare_wheels
+SET kind = ?, brand = ?, model = ?, size = ?, dot = ?, tread_mm = ?, wheel_type = ?, wheel_size = ?,
+    location = ?, pressure_bar = ?, max_speed_kmh = ?, purchase_date = ?, purchase_cost_cents = ?,
+    last_checked_on = ?, notes = ?, updated_at = ?
+WHERE vehicle_id = ?
+RETURNING id, vehicle_id, kind, brand, model, size, dot, tread_mm, wheel_type, wheel_size, location, pressure_bar, max_speed_kmh, purchase_date, purchase_cost_cents, last_checked_on, notes, created_by, created_at, updated_at
+`
+
+type UpdateTyreSpareWheelParams struct {
+	Kind              string
+	Brand             string
+	Model             string
+	Size              string
+	Dot               string
+	TreadMm           sql.NullFloat64
+	WheelType         sql.NullString
+	WheelSize         string
+	Location          sql.NullString
+	PressureBar       sql.NullFloat64
+	MaxSpeedKmh       sql.NullInt64
+	PurchaseDate      sql.NullString
+	PurchaseCostCents sql.NullInt64
+	LastCheckedOn     sql.NullString
+	Notes             string
+	UpdatedAt         string
+	VehicleID         int64
+}
+
+func (q *Queries) UpdateTyreSpareWheel(ctx context.Context, arg UpdateTyreSpareWheelParams) (TyreSpareWheel, error) {
+	row := q.db.QueryRowContext(ctx, updateTyreSpareWheel,
+		arg.Kind,
+		arg.Brand,
+		arg.Model,
+		arg.Size,
+		arg.Dot,
+		arg.TreadMm,
+		arg.WheelType,
+		arg.WheelSize,
+		arg.Location,
+		arg.PressureBar,
+		arg.MaxSpeedKmh,
+		arg.PurchaseDate,
+		arg.PurchaseCostCents,
+		arg.LastCheckedOn,
+		arg.Notes,
+		arg.UpdatedAt,
+		arg.VehicleID,
+	)
+	var i TyreSpareWheel
+	err := row.Scan(
+		&i.ID,
+		&i.VehicleID,
+		&i.Kind,
+		&i.Brand,
+		&i.Model,
+		&i.Size,
+		&i.Dot,
+		&i.TreadMm,
+		&i.WheelType,
+		&i.WheelSize,
+		&i.Location,
+		&i.PressureBar,
+		&i.MaxSpeedKmh,
+		&i.PurchaseDate,
+		&i.PurchaseCostCents,
+		&i.LastCheckedOn,
+		&i.Notes,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }

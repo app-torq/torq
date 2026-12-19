@@ -87,6 +87,15 @@ func (v visibility) tyreSet(j *tyreSetJSON) {
 	}
 }
 
+func (v visibility) tyreSpareWheel(j *tyreSpareWheelJSON) {
+	if !v.costs {
+		j.PurchaseCostCents = nil
+	}
+	if !v.notes {
+		j.Notes = ""
+	}
+}
+
 func (v visibility) tyreSwap(j *tyreSwapJSON) {
 	if !v.serviceLogs {
 		j.ServiceLogID = nil

@@ -12,6 +12,7 @@ import { Button } from '../../components/Button'
 import { EmptyState, ErrorBanner, Loading } from '../../components/ui'
 import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
 import { formatPair } from './dot'
+import { SpareWheelSection } from './SpareWheelSection'
 import { SwapDialog } from './SwapDialog'
 import { TreadDialog } from './TreadDialog'
 import { AddTyreSetLink, DotAgeDisplay, SeasonBadge, SetStatusBadge, SwapHistoryList, TreadStatusBadge } from './TyreShared'
@@ -22,7 +23,7 @@ type SwapModalState = {
   initialUnmountedSetId?: number | null
 }
 
-/** Vehicle tyres tab: active/retired tyre sets, quick swap/tread actions, and swap history. */
+/** Vehicle tyres tab: active/retired tyre sets, the spare wheel, quick swap/tread actions, and swap history. */
 export function TyresTab() {
   const vehicle = useVehicleContext()
   const { t } = useTranslation('tyres')
@@ -66,7 +67,10 @@ export function TyresTab() {
       </div>
 
       {sets.length === 0 && swaps.length === 0 ? (
-        <EmptyState title={t('empty')} action={canWrite ? addLink : undefined} />
+        <>
+          <EmptyState title={t('empty')} action={canWrite ? addLink : undefined} />
+          <SpareWheelSection />
+        </>
       ) : (
         <>
           {active.length > 0 && (
@@ -89,6 +93,8 @@ export function TyresTab() {
               onLogTread={setTreadSet}
             />
           )}
+
+          <SpareWheelSection />
 
           <section aria-label={t('swaps.title')} className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

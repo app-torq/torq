@@ -218,6 +218,15 @@ func (l Locale) DistanceIn(km float64, unit string) string {
 	return l.Decimal(km/f, 0, 0) + " " + l.UnitLabel(unit)
 }
 
+// Speed formats a speed stored in km/h in unit, a vehicle's odometer unit:
+// mph for "mi", km/h otherwise.
+func (l Locale) Speed(kmh float64, unit string) string {
+	if unit == "mi" {
+		return l.Decimal(kmh/kmPerMile, 0, 0) + " " + l.UnitLabel("mph")
+	}
+	return l.Decimal(kmh, 0, 0) + " " + l.UnitLabel("kmh")
+}
+
 // Money formats cents like the web app's currency format with the narrow
 // symbol: "€1,234.50" with point decimals, "1.234,50 €" with comma
 // decimals. CurrencySymbol replaces the symbol when set; an unknown currency

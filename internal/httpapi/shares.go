@@ -331,6 +331,24 @@ type publicTyreSetJSON struct {
 	LatestTread     *publicTyreTreadJSON `json:"latest_tread"`
 }
 
+// publicTyreSpareWheelJSON is what a public link shows of the vehicle's spare
+// wheel when the owner included tyres: never purchase cost or notes (#236).
+type publicTyreSpareWheelJSON struct {
+	Kind          string   `json:"kind"`
+	Brand         string   `json:"brand"`
+	Model         string   `json:"model"`
+	Size          string   `json:"size"`
+	Dot           string   `json:"dot"`
+	TreadMM       *float64 `json:"tread_mm"`
+	WheelType     *string  `json:"wheel_type"`
+	WheelSize     string   `json:"wheel_size"`
+	Location      *string  `json:"location"`
+	PressureBar   *float64 `json:"pressure_bar"`
+	MaxSpeedKmh   *int64   `json:"max_speed_kmh"`
+	PurchaseDate  *string  `json:"purchase_date"`
+	LastCheckedOn *string  `json:"last_checked_on"`
+}
+
 // publicTyreSwapJSON is what a public link shows of a tyre swap: never notes (#104).
 type publicTyreSwapJSON struct {
 	MountedSetID     *int64             `json:"mounted_set_id"`
@@ -388,12 +406,14 @@ type publicRecordJSON struct {
 	// Accessories is empty unless the owner included them.
 	Accessories []publicAccessoryJSON `json:"accessories"`
 	// TyreSets and TyreSwaps are empty unless the owner included them.
-	TyreSets    []publicTyreSetJSON  `json:"tyre_sets"`
-	TyreSwaps   []publicTyreSwapJSON `json:"tyre_swaps"`
-	Specs       map[string]any       `json:"specs"`
-	SpecEntries []publicEntryJSON    `json:"spec_entries"`
-	Formats     formatsJSON          `json:"formats"`
-	Branding    publicBrandingJSON   `json:"branding"`
+	TyreSets  []publicTyreSetJSON  `json:"tyre_sets"`
+	TyreSwaps []publicTyreSwapJSON `json:"tyre_swaps"`
+	// SpareWheel is null unless the owner included tyres and one is recorded.
+	SpareWheel  *publicTyreSpareWheelJSON `json:"spare_wheel"`
+	Specs       map[string]any            `json:"specs"`
+	SpecEntries []publicEntryJSON         `json:"spec_entries"`
+	Formats     formatsJSON               `json:"formats"`
+	Branding    publicBrandingJSON        `json:"branding"`
 }
 
 // shareLang picks the language of category names from Accept-Language.
@@ -452,7 +472,7 @@ func (s *Server) getSharedRecord(w http.ResponseWriter, r *http.Request) error {
 // publicHistory keeps only what a public link shows of a vehicle's history:
 // the same allow-list for the public page and its PDF. Never notes,
 // attachments, accessory costs or suppliers; costs, VIN, plate, accessories,
-// tyres and completed repairs only when the owner included them. Of a repair
+// tyres (the spare wheel without its cost) and completed repairs only when the owner included them. Of a repair
 // only its title, completion, readings and parts; symptom and root cause only
 // with the diagnosis option (#152).
 func publicHistory(h reports.History, sh store.VehicleShare) reports.History {
@@ -531,6 +551,13 @@ func publicHistory(h reports.History, sh store.VehicleShare) reports.History {
 				UnmountedSetID: sw.UnmountedSetID, UnmountedSetName: sw.UnmountedSetName, Axle: sw.Axle,
 				SwappedOn: sw.SwappedOn, OdometerKm: sw.OdometerKm, Hours: sw.Hours,
 			})
+		}
+		if sp := h.SpareWheel; sp != nil {
+			out.SpareWheel = &reports.HistorySpareWheel{
+				Kind: sp.Kind, Brand: sp.Brand, Model: sp.Model, Size: sp.Size, Dot: sp.Dot, TreadMM: sp.TreadMM,
+				WheelType: sp.WheelType, WheelSize: sp.WheelSize, Location: sp.Location, PressureBar: sp.PressureBar,
+				MaxSpeedKmh: sp.MaxSpeedKmh, PurchaseDate: sp.PurchaseDate, LastCheckedOn: sp.LastCheckedOn,
+			}
 		}
 	}
 	return out
@@ -682,6 +709,13 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 				out.Hours = &publicReadingJSON{HourMeterID: sw.Hours[0].HourMeterID, Hours: sw.Hours[0].Hours}
 			}
 			rec.TyreSwaps = append(rec.TyreSwaps, out)
+		}
+		if sp := h.SpareWheel; sp != nil {
+			rec.SpareWheel = &publicTyreSpareWheelJSON{
+				Kind: sp.Kind, Brand: sp.Brand, Model: sp.Model, Size: sp.Size, Dot: sp.Dot, TreadMM: sp.TreadMM,
+				WheelType: sp.WheelType, WheelSize: sp.WheelSize, Location: sp.Location, PressureBar: sp.PressureBar,
+				MaxSpeedKmh: sp.MaxSpeedKmh, PurchaseDate: sp.PurchaseDate, LastCheckedOn: sp.LastCheckedOn,
+			}
 		}
 	}
 	for _, e := range h.Entries {

@@ -130,5 +130,48 @@
     "serviceLogHint": "Fitting cost and invoice live in the service entry.",
     "serviceLogLinked": "Linked service entry",
     "serviceLogLink": "Service entry"
+  },
+  "spare": {
+    "title": "Spare wheel",
+    "empty": "No spare wheel recorded.",
+    "add": "Record spare wheel",
+    "edit": "Edit spare wheel",
+    "deleteTitle": "Delete the spare wheel?",
+    "deleteBody": "This deletes the spare wheel record of this vehicle.",
+    "noneLine": "No spare wheel — repair kit or run-flat tyres",
+    "noneHint": "Without a spare wheel, only the purchase, check date and notes are kept, e.g. for a repair kit.",
+    "maxSpeedValue": "Max. {{speed}}",
+    "maxSpeedHint": "Space-savers are usually limited to {{speed}}.",
+    "kinds": {
+      "full_size": "Full-size spare",
+      "space_saver": "Space-saver spare",
+      "none": "No spare wheel (repair kit or run-flat tyres)"
+    },
+    "wheelTypes": {
+      "steel": "Steel wheel",
+      "alloy": "Alloy wheel",
+      "other": "Other"
+    },
+    "locations": {
+      "trunk": "Trunk well",
+      "underneath": "Under the vehicle",
+      "tailgate": "Tailgate",
+      "roof": "Roof",
+      "other": "Other"
+    },
+    "fields": {
+      "kind": "Type",
+      "tread": "Tread depth",
+      "wheel": "Wheel",
+      "wheelType": "Wheel type",
+      "wheelSize": "Wheel size",
+      "wheelSizePlaceholder": "e.g. 4Jx16 ET40",
+      "location": "Location",
+      "pressure": "Pressure",
+      "maxSpeed": "Max speed",
+      "purchaseCost": "Purchase cost",
+      "lastChecked": "Last checked",
+      "notes": "Notes"
+    }
   }
 }
