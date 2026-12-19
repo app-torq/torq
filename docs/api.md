@@ -952,6 +952,9 @@ corrected or deleted.
   `rear` or `null`), and each item has `last_by_axle` with `front`, `rear` and `both`: the most recent item for that
   axle, counting items for both axles or without an axle for each of them (`null` without such an item). `last` stays
   the most recent item of any axle. Fill a front and a rear item from `front` and `rear`.
+- **Tyre swaps per axle (#214, #237):** tyre swaps carry `axle` (`all`, `front` or `rear`) and tyre sets
+  `mounted_axle`; timeline items of kind `tyre_swap` carry the swap's `axle` too. Show the axle for `front` and
+  `rear`; `all` reads as before.
 - **Spare wheel (#236):** `GET`, `PUT` and `DELETE /vehicles/{id}/spare-wheel` hold one spare per vehicle
   (`{"spare_wheel": ...}`, `null` when none is recorded; `PUT` answers 201 when it creates it). `kind` is
   `full_size`, `space_saver` or `none` (repair kit or run-flats: tyre and wheel details are cleared);

@@ -16572,6 +16572,9 @@ components:
           type: string
         entity_id:
           type: integer
+        axle:
+          type: string
+          description: "Since API level 38, tyre_swap only: the axle the swap mounted or unmounted the set on: all (both axles), front or rear."
         odometer_recorded:
           type: boolean
           description: False for entries of a vehicle without an odometer, and for accessory entries without a reading; odometer_km is then 0.

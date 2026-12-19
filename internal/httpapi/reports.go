@@ -83,6 +83,7 @@ type timelineJSON struct {
 	Title       string  `json:"title,omitempty"`
 	Subtitle    string  `json:"subtitle,omitempty"`
 	EntityID    *int64  `json:"entity_id,omitempty"`
+	Axle        string  `json:"axle,omitempty"`
 	CategoryIDs []int64 `json:"category_ids,omitempty"`
 	TotalCents  int64   `json:"total_cents"`
 	// OdometerRecorded is false for entries of a vehicle without an odometer.
@@ -107,7 +108,7 @@ func (s *Server) timeline(w http.ResponseWriter, r *http.Request) error {
 	}
 	out := make([]timelineJSON, 0, len(items))
 	for _, it := range items {
-		j := timelineJSON{Kind: it.Kind, ID: it.ID, Date: it.Date, OdometerKm: it.OdometerKm, Title: it.Title, Subtitle: it.Subtitle, EntityID: it.EntityID, CategoryIDs: it.CategoryIDs,
+		j := timelineJSON{Kind: it.Kind, ID: it.ID, Date: it.Date, OdometerKm: it.OdometerKm, Title: it.Title, Subtitle: it.Subtitle, EntityID: it.EntityID, Axle: it.Axle, CategoryIDs: it.CategoryIDs,
 			TotalCents: it.TotalCents, OdometerRecorded: it.OdometerRecorded, MeterReadings: readingsOut(it.MeterReadings)}
 		if !v.costs {
 			j.TotalCents = 0

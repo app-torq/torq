@@ -13,6 +13,7 @@ import { EmptyState, ErrorBanner, Loading } from '../../components/ui'
 import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
 import { categoryLabel, useCategories } from '../service-log/hooks'
 import { entryReading } from '../vehicles/readings'
+import { tyreSwapAxleLabel } from './tyreLines'
 
 const PAGE = 50
 
@@ -64,6 +65,8 @@ export function TimelinePage() {
           const look = kinds[it.kind]
           const Icon = look.icon
           const label = it.kind === 'service' ? (it.category_ids ?? []).map((id) => categoryLabel(catById.get(id), t)).join(', ') : it.title ?? ''
+          // A swap on one axle names it, as the swap history does; both axles look as before (#237).
+          const axleLabel = it.kind === 'tyre_swap' && it.axle ? tyreSwapAxleLabel(it.axle, t) : null
           // A removal without money back or a tyre swap shows no amount (#79, #104).
           const amount = (it.kind === 'accessory_removed' || it.kind === 'tyre_swap') && it.total_cents === 0 ? null : it.total_cents
           return (
@@ -79,6 +82,7 @@ export function TimelinePage() {
                 <div className="mt-1 flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <span className="text-sm text-zinc-100">{label}</span>
+                    {axleLabel && <span className="text-sm text-zinc-400"> · {axleLabel}</span>}
                     {it.subtitle && (
                       <p className="text-xs text-zinc-400">
                         {it.kind === 'tyre_swap' ? t('tyres:swaps.unmountedLabel', { name: it.subtitle }) : it.subtitle}
