@@ -63,8 +63,16 @@ export function withQuery(path: string, query?: Query): string {
   return qs ? `${path}?${qs}` : path
 }
 
+// fallbackCode picks an error code from the HTTP status for responses without a torq
+// error body, typically sent by a reverse proxy in front of torq (413 body limit, 502/504).
+function fallbackCode(status: number): string {
+  if (status === 413) return 'request.too_large'
+  if (status >= 500) return 'internal'
+  return 'request.failed'
+}
+
 async function parseError(res: Response): Promise<ApiError> {
-  let body: ApiErrorBody = { code: res.status >= 500 ? 'internal' : 'request.failed' }
+  let body: ApiErrorBody = { code: fallbackCode(res.status) }
   try {
     const json = (await res.json()) as { error?: ApiErrorBody }
     if (json.error?.code) body = json.error
@@ -127,7 +135,8 @@ function upload<T>(
         resolve(json as T)
         return
       }
-      const errBody = (json as { error?: ApiErrorBody } | undefined)?.error ?? { code: 'request.failed' }
+      const torqError = (json as { error?: ApiErrorBody } | undefined)?.error
+      const errBody = torqError?.code ? torqError : { code: fallbackCode(xhr.status) }
       if (xhr.status === 401) window.dispatchEvent(new Event(UNAUTHENTICATED_EVENT))
       reject(new ApiError(xhr.status, errBody))
     }
