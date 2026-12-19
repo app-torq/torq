@@ -11,6 +11,10 @@ linters:
     - bodyclose
     - misspell
   settings:
+    misspell:
+      # German words in translation tests ("Reserverad" is a spare wheel).
+      ignore-rules:
+        - reserverad
     revive:
       rules:
         - name: exported
