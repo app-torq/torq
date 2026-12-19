@@ -12,7 +12,7 @@ import type { TyreSeason, TyreSet, TyreSwap, Vehicle } from '../../lib/types'
 import { IconButton } from '../../components/Button'
 import { ConfirmDialog } from '../../components/Dialog'
 import { Badge } from '../../components/ui'
-import { tyreSwapSetsLine } from '../reports/tyreLines'
+import { mountedStatusKey, tyreSwapAxleLabel, tyreSwapSetsLine } from '../reports/tyreLines'
 import { parseDotAge, treadStatus, tyreReading } from './dot'
 import { RichText } from '../../components/RichText'
 
@@ -21,9 +21,9 @@ export function SeasonBadge({ season }: { season: TyreSeason }) {
   return <Badge tone="zinc">{t(`seasons.${season}`)}</Badge>
 }
 
-export function SetStatusBadge({ set }: { set: Pick<TyreSet, 'mounted' | 'retired'> }) {
+export function SetStatusBadge({ set }: { set: Pick<TyreSet, 'mounted' | 'mounted_axle' | 'retired'> }) {
   const { t } = useTranslation('tyres')
-  if (set.mounted) return <Badge tone="emerald">{t('status.mounted')}</Badge>
+  if (set.mounted) return <Badge tone="emerald">{t(mountedStatusKey(set.mounted_axle))}</Badge>
   if (set.retired) return <Badge tone="zinc">{t('status.retired')}</Badge>
   return <Badge tone="sky">{t('status.stored')}</Badge>
 }
@@ -96,6 +96,7 @@ export function SwapHistoryList({ vehicle, swaps, canWrite, canDelete, onEdit, l
         {swaps.map((sw) => {
           const reading = tyreReading(fmt, vehicle, sw)
           const setsLine = tyreSwapSetsLine(sw, t)
+          const axleLabel = tyreSwapAxleLabel(sw.axle, t)
           return (
             <li
               key={sw.id}
@@ -116,6 +117,12 @@ export function SwapHistoryList({ vehicle, swaps, canWrite, canDelete, onEdit, l
                         sw.unmounted_set_id !== null
                           ? <Link to={`/vehicles/${vehicle.id}/tyres/${sw.unmounted_set_id}`} className="focus-ring rounded text-sky-300 hover:underline">{t('swaps.unmountedLabel', { name: sw.unmounted_set_name })}</Link>
                           : <span>{t('swaps.unmountedLabel', { name: sw.unmounted_set_name })}</span>
+                      )}
+                      {axleLabel && (sw.mounted_set_name || sw.unmounted_set_name) && (
+                        <>
+                          <span aria-hidden>·</span>
+                          <span>{axleLabel}</span>
+                        </>
                       )}
                     </span>
                   ) : (

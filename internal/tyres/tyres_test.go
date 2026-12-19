@@ -634,3 +634,166 @@ func TestDeleteSetRemovesFiles(t *testing.T) {
 		t.Fatalf("second delete: %v, removed %v", err, removed)
 	}
 }
+
+func axleOf(t *testing.T, s *Service, ctx context.Context, id int64) (string, int64) {
+	t.Helper()
+	got, err := s.GetSet(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	axle := ""
+	if got.MountedAxle != nil {
+		axle = *got.MountedAxle
+	}
+	if got.Mounted != (got.MountedAxle != nil) {
+		t.Fatalf("set %d: Mounted=%v but MountedAxle=%v", id, got.Mounted, got.MountedAxle)
+	}
+	return axle, *got.DistanceKm
+}
+
+func TestMixedAxles(t *testing.T) {
+	s, vid, ctx := setup(t)
+	newSet := func(name string) int64 {
+		set, err := s.CreateSet(ctx, vid, SetInput{Name: name, Season: SeasonAllSeason}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return set.ID
+	}
+	a, b, c := newSet("CrossClimate II"), newSet("CrossClimate III"), newSet("Winter")
+	swap := func(in SwapInput) Swap {
+		t.Helper()
+		sw, err := s.CreateSwap(ctx, vid, in, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sw
+	}
+
+	// A on the rear axle at 50,000, B on the front at 52,000: both mounted, nothing unmounted.
+	sw := swap(SwapInput{MountedSetID: &a, Axle: " rear ", SwappedOn: "2026-03-01", OdometerKm: i64(50000)})
+	if sw.Axle != AxleRear || sw.UnmountedSetID.Valid {
+		t.Fatalf("rear mount: %+v", sw)
+	}
+	sw = swap(SwapInput{MountedSetID: &b, Axle: AxleFront, SwappedOn: "2026-04-01", OdometerKm: i64(52000)})
+	if sw.Axle != AxleFront || sw.UnmountedSetID.Valid {
+		t.Fatalf("front mount: %+v", sw)
+	}
+	if _, err := s.Vehicles.QuickUpdate(ctx, vid, vehicles.QuickUpdateInput{OdometerKm: 55000, ReadingDate: "2026-05-01"}); err != nil {
+		t.Fatal(err)
+	}
+	if axle, d := axleOf(t, s, ctx, a); axle != AxleRear || d != 5000 {
+		t.Fatalf("A: %s %d", axle, d)
+	}
+	if axle, d := axleOf(t, s, ctx, b); axle != AxleFront || d != 3000 {
+		t.Fatalf("B: %s %d", axle, d)
+	}
+
+	// Mounting a set again on an axle it occupies is rejected.
+	_, err := s.CreateSwap(ctx, vid, SwapInput{MountedSetID: &a, Axle: AxleRear, SwappedOn: "2026-05-01"}, 0)
+	if f := fields(t, err); f["mounted_set_id"] != "tyres.already_mounted" {
+		t.Fatalf("already mounted on rear: %v", f)
+	}
+
+	// Retiring A is blocked while it is on one axle.
+	_, err = s.ReplaceSet(ctx, a, SetInput{Name: "CrossClimate II", Season: SeasonAllSeason, Retired: true})
+	if f := fields(t, err); f["retired"] != "tyres.cannot_retire_mounted" {
+		t.Fatalf("retire mounted on rear: %v", f)
+	}
+
+	// Winter set C on both axles at 56,000: an unmount of A on the rear axle is
+	// recorded first, then C replaces B (front) on all.
+	sw = swap(SwapInput{MountedSetID: &c, SwappedOn: "2026-10-01", OdometerKm: i64(56000), Notes: "winter"})
+	if sw.Axle != AxleAll || !sw.UnmountedSetID.Valid || sw.UnmountedSetID.Int64 != b || sw.Notes != "winter" {
+		t.Fatalf("winter mount: %+v", sw)
+	}
+	swaps, err := s.ListSwaps(ctx, vid)
+	if err != nil || len(swaps) != 4 {
+		t.Fatalf("swaps: %d %v", len(swaps), err)
+	}
+	extra := swaps[1]
+	if extra.MountedSetID.Valid || extra.UnmountedSetID.Int64 != a || extra.Axle != AxleRear ||
+		extra.SwappedOn != "2026-10-01" || extra.OdometerKm.Int64 != 56000 || extra.Notes != "" || swaps[0].ID != sw.ID {
+		t.Fatalf("extra unmount row: %+v", extra)
+	}
+	if _, err := s.Vehicles.QuickUpdate(ctx, vid, vehicles.QuickUpdateInput{OdometerKm: 57000, ReadingDate: "2026-10-02"}); err != nil {
+		t.Fatal(err)
+	}
+	if axle, d := axleOf(t, s, ctx, a); axle != "" || d != 6000 {
+		t.Fatalf("A after winter: %q %d", axle, d)
+	}
+	if axle, d := axleOf(t, s, ctx, b); axle != "" || d != 4000 {
+		t.Fatalf("B after winter: %q %d", axle, d)
+	}
+	if axle, d := axleOf(t, s, ctx, c); axle != AxleAll || d != 1000 {
+		t.Fatalf("C after winter: %q %d", axle, d)
+	}
+
+	// Invalid axle.
+	_, err = s.CreateSwap(ctx, vid, SwapInput{MountedSetID: &a, Axle: "middle", SwappedOn: "2026-10-02"}, 0)
+	if f := fields(t, err); f["axle"] != "validation.invalid_choice" {
+		t.Fatalf("invalid axle: %v", f)
+	}
+	_, err = s.ReplaceSwap(ctx, sw.ID, SwapInput{MountedSetID: &c, Axle: "both", SwappedOn: "2026-10-01"})
+	if f := fields(t, err); f["axle"] != "validation.invalid_choice" {
+		t.Fatalf("invalid axle on replace: %v", f)
+	}
+}
+
+func TestNarrowingAxles(t *testing.T) {
+	s, vid, ctx := setup(t)
+	a, err := s.CreateSet(ctx, vid, SetInput{Name: "A", Season: SeasonSummer}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.CreateSet(ctx, vid, SetInput{Name: "B", Season: SeasonSummer}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A on all at 50,000, then B on the front at 51,000: A narrows to the rear and keeps accruing.
+	if _, err := s.CreateSwap(ctx, vid, SwapInput{MountedSetID: &a.ID, SwappedOn: "2026-04-01", OdometerKm: i64(50000)}, 0); err != nil {
+		t.Fatal(err)
+	}
+	sw, err := s.CreateSwap(ctx, vid, SwapInput{MountedSetID: &b.ID, Axle: AxleFront, SwappedOn: "2026-05-01", OdometerKm: i64(51000)}, 0)
+	if err != nil || sw.UnmountedSetID.Int64 != a.ID || sw.Axle != AxleFront {
+		t.Fatalf("front over all: %+v %v", sw, err)
+	}
+	if _, err := s.Vehicles.QuickUpdate(ctx, vid, vehicles.QuickUpdateInput{OdometerKm: 53000, ReadingDate: "2026-06-01"}); err != nil {
+		t.Fatal(err)
+	}
+	if axle, d := axleOf(t, s, ctx, a.ID); axle != AxleRear || d != 3000 {
+		t.Fatalf("A: %q %d", axle, d)
+	}
+	if axle, d := axleOf(t, s, ctx, b.ID); axle != AxleFront || d != 2000 {
+		t.Fatalf("B: %q %d", axle, d)
+	}
+
+	// An unmount with the default axle narrows to the set's axle; B stays on the front.
+	sw, err = s.CreateSwap(ctx, vid, SwapInput{UnmountedSetID: &a.ID, SwappedOn: "2026-06-01", OdometerKm: i64(53000)}, 0)
+	if err != nil || sw.Axle != AxleRear || sw.MountedSetID.Valid {
+		t.Fatalf("narrowed unmount: %+v %v", sw, err)
+	}
+	if _, err := s.Vehicles.QuickUpdate(ctx, vid, vehicles.QuickUpdateInput{OdometerKm: 54000, ReadingDate: "2026-07-01"}); err != nil {
+		t.Fatal(err)
+	}
+	if axle, d := axleOf(t, s, ctx, a.ID); axle != "" || d != 3000 {
+		t.Fatalf("A unmounted: %q %d", axle, d)
+	}
+	if axle, d := axleOf(t, s, ctx, b.ID); axle != AxleFront || d != 3000 {
+		t.Fatalf("B still front: %q %d", axle, d)
+	}
+
+	// Mounting B on all over B(front) is not "already mounted": it takes the empty rear axle too.
+	sw, err = s.CreateSwap(ctx, vid, SwapInput{MountedSetID: &b.ID, SwappedOn: "2026-07-01", OdometerKm: i64(54000)}, 0)
+	if err != nil || sw.UnmountedSetID.Valid {
+		t.Fatalf("B on all: %+v %v", sw, err)
+	}
+	if axle, d := axleOf(t, s, ctx, b.ID); axle != AxleAll || d != 3000 {
+		t.Fatalf("B on all: %q %d", axle, d)
+	}
+	_, err = s.CreateSwap(ctx, vid, SwapInput{MountedSetID: &b.ID, Axle: AxleFront, SwappedOn: "2026-07-02"}, 0)
+	if f := fields(t, err); f["mounted_set_id"] != "tyres.already_mounted" {
+		t.Fatalf("already on front via all: %v", f)
+	}
+}

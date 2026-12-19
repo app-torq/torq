@@ -17,6 +17,8 @@
   },
   "status": {
     "mounted": "Mounted",
+    "mountedFront": "Mounted · front axle",
+    "mountedRear": "Mounted · rear axle",
     "stored": "Stored",
     "retired": "Retired",
     "active": "Active"
@@ -25,6 +27,11 @@
     "mounted": "Currently mounted",
     "stored": "Stored sets",
     "retired": "Retired sets"
+  },
+  "axles": {
+    "all": "Both axles",
+    "front": "Front axle",
+    "rear": "Rear axle"
   },
   "fields": {
     "name": "Name",
@@ -108,7 +115,9 @@
     "deleteBody": "Delete the swap from {{date}}? Mounted status and distance are recalculated from the remaining swaps.",
     "mountedSet": "Mounted set",
     "unmountedSet": "Unmounted set",
-    "replacesMounted": "{{name}} is mounted and will be unmounted: only one set can be mounted at a time.",
+    "axle": "Axle",
+    "replacesMounted": "{{name}} is mounted and will be unmounted.",
+    "replacesMountedTwo": "{{front}} (front axle) and {{rear}} (rear axle) are mounted and will be unmounted.",
     "mountedLabel": "Mounted: {{name}}",
     "unmountedLabel": "Unmounted: {{name}}",
     "noneOption": "None",

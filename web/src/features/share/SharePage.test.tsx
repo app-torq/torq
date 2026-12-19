@@ -118,6 +118,7 @@ describe('SharePage', () => {
           purchase_date: '2024-10-15',
           retired: false,
           mounted: false,
+          mounted_axle: null,
           distance_km: 8200,
           latest_tread: {
             measured_on: '2026-03-20',
@@ -137,6 +138,7 @@ describe('SharePage', () => {
           mounted_set_name: 'Winter 17"',
           unmounted_set_id: 4,
           unmounted_set_name: 'Summer 18"',
+          axle: 'front',
           swapped_on: '2025-11-01',
           odometer_km: 115000,
           hours: null,
@@ -152,7 +154,7 @@ describe('SharePage', () => {
     expect(screen.getByText(/Latest tread \(2026-03-20\): FL 6\.8 mm · FR 6\.7 mm · RL 6\.5 mm · RR 6\.6 mm/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Tyre swaps' })).toBeInTheDocument()
     expect(screen.getByText('2025-11-01 · 115,000 km')).toBeInTheDocument()
-    expect(screen.getByText('Mounted: Winter 17" · Unmounted: Summer 18"')).toBeInTheDocument()
+    expect(screen.getByText('Mounted: Winter 17" · Unmounted: Summer 18" · Front axle')).toBeInTheDocument()
     expect(screen.queryByText(/€/)).toBeNull()
   })
 

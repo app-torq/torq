@@ -258,6 +258,7 @@ type HistoryTyreSet struct {
 	TotalCents        *int64              `json:"total_cents,omitempty"`
 	Retired           bool                `json:"retired"`
 	Mounted           bool                `json:"mounted"`
+	MountedAxle       *string             `json:"mounted_axle"`
 	DistanceKm        *int64              `json:"distance_km"`
 	LatestTread       *HistoryTyreTread   `json:"latest_tread"`
 	Notes             string              `json:"notes,omitempty"`
@@ -271,6 +272,7 @@ type HistoryTyreSwap struct {
 	MountedSetName   string           `json:"mounted_set_name"`
 	UnmountedSetID   *int64           `json:"unmounted_set_id"`
 	UnmountedSetName string           `json:"unmounted_set_name"`
+	Axle             string           `json:"axle"`
 	SwappedOn        string           `json:"swapped_on"`
 	OdometerKm       *int64           `json:"odometer_km"`
 	Hours            []HistoryReading `json:"meter_readings"`
@@ -571,6 +573,7 @@ func (s *Service) addTyres(ctx context.Context, q *store.Queries, vehicleID int6
 			PurchaseDate:    ptrS(ts.PurchaseDate),
 			Retired:         ts.Retired == 1,
 			Mounted:         ts.Mounted,
+			MountedAxle:     ts.MountedAxle,
 			DistanceKm:      ts.DistanceKm,
 			Attachments:     attachmentsOf(atts),
 		}
@@ -610,6 +613,7 @@ func (s *Service) addTyres(ctx context.Context, q *store.Queries, vehicleID int6
 			MountedSetName:   sw.MountedSetName,
 			UnmountedSetID:   ptrI(sw.UnmountedSetID),
 			UnmountedSetName: sw.UnmountedSetName,
+			Axle:             sw.Axle,
 			SwappedOn:        sw.SwappedOn,
 			OdometerKm:       ptrI(sw.OdometerKm),
 			Hours:            []HistoryReading{},

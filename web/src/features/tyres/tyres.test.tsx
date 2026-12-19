@@ -66,6 +66,7 @@ function makeSet(overrides: Partial<TyreSet> = {}): TyreSet {
     retired: false,
     notes: '',
     mounted: false,
+    mounted_axle: null,
     distance_km: 12500,
     latest_tread: null,
     tread_count: 0,
@@ -83,6 +84,7 @@ function makeSwap(overrides: Partial<TyreSwap> = {}): TyreSwap {
     mounted_set_name: 'Summer 18" Michelin',
     unmounted_set_id: 2,
     unmounted_set_name: 'Winter 17" Continental',
+    axle: 'all',
     swapped_on: '2026-04-02',
     odometer_km: 82000,
     hour_meter_id: null,
@@ -191,7 +193,7 @@ describe('TyresTab', () => {
         id: 1,
         name: 'Summer 18" Michelin',
         season: 'summer',
-        mounted: true,
+        mounted: true, mounted_axle: 'all',
         storage_location: 'Garage rack',
         distance_km: 12500,
         latest_tread: makeTread({ min_depth_mm: 6.4 }),
@@ -263,7 +265,7 @@ describe('TyresTab', () => {
   it('hides write and delete actions for read-only users', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
-      if (url.endsWith('/tyre-sets')) return Promise.resolve(json({ items: [makeSet({ mounted: true })] }))
+      if (url.endsWith('/tyre-sets')) return Promise.resolve(json({ items: [makeSet({ mounted: true, mounted_axle: 'all' })] }))
       if (url.endsWith('/tyre-swaps')) return Promise.resolve(json({ items: [makeSwap()] }))
       return Promise.resolve(json({}))
     })
@@ -281,6 +283,47 @@ describe('TyresTab', () => {
     expect(screen.queryByRole('button', { name: 'Log swap' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+  })
+
+  it('shows the axle of each mounted set and of front or rear swaps, and leaves the replaced set to the server on mount', async () => {
+    const sets = [
+      makeSet({ id: 1, name: 'CrossClimate III', mounted: true, mounted_axle: 'front' }),
+      makeSet({ id: 2, name: 'CrossClimate II', mounted: true, mounted_axle: 'rear' }),
+      makeSet({ id: 3, name: 'Winter 17' }),
+    ]
+    const swaps = [
+      makeSwap({ id: 11, mounted_set_id: 1, mounted_set_name: 'CrossClimate III', unmounted_set_id: null, unmounted_set_name: '', axle: 'front', swapped_on: '2026-05-01' }),
+      makeSwap({ id: 10, mounted_set_id: 2, mounted_set_name: 'CrossClimate II', unmounted_set_id: null, unmounted_set_name: '', axle: 'all', swapped_on: '2025-04-01' }),
+    ]
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)
+      if (url.endsWith('/tyre-sets')) return Promise.resolve(json({ items: sets }))
+      if (url.endsWith('/tyre-swaps')) return Promise.resolve(json({ items: swaps }))
+      return Promise.resolve(json({ items: [] }))
+    })
+
+    inVehicle(makeVehicle(['tyres.write']), <TyresTab />)
+
+    const activeRegion = await screen.findByRole('region', { name: 'Active' })
+    const front = within(activeRegion).getAllByRole('listitem').find((li) => li.textContent.includes('CrossClimate III'))
+    const rear = within(activeRegion).getAllByRole('listitem').find((li) => li.textContent.includes('CrossClimate II') && !li.textContent.includes('CrossClimate III'))
+    if (!front || !rear) throw new Error('Expected both mounted sets')
+    expect(within(front).getByText('Mounted · front axle')).toBeInTheDocument()
+    expect(within(rear).getByText('Mounted · rear axle')).toBeInTheDocument()
+
+    const history = screen.getByRole('region', { name: 'Swap history' })
+    const [frontSwap, allSwap] = within(history).getAllByRole('listitem')
+    if (!frontSwap || !allSwap) throw new Error('Expected two swaps')
+    expect(within(frontSwap).getByText('Front axle')).toBeInTheDocument()
+    expect(within(allSwap).queryByText(/axle/i)).toBeNull()
+
+    const stored = within(activeRegion).getAllByRole('listitem').find((li) => li.textContent.includes('Winter 17'))
+    if (!stored) throw new Error('Expected the stored set')
+    await userEvent.click(within(stored).getByRole('button', { name: 'Mount set' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText<HTMLSelectElement>('Mounted set').value).toBe('3')
+    expect(within(dialog).getByLabelText<HTMLSelectElement>('Unmounted set').value).toBe('')
+    expect(within(dialog).getByText('CrossClimate III (front axle) and CrossClimate II (rear axle) are mounted and will be unmounted.')).toBeInTheDocument()
   })
 })
 
@@ -389,7 +432,7 @@ describe('SwapDialog & TyreSetForm', () => {
       user: { ...testSession.user, role: 'member' as const, permissions: ['tyres.view' as Permission, 'tyres.write' as Permission] },
     }
     const v = makeVehicle(['tyres.write'])
-    inVehicle(v, <TyreSetForm vehicle={v} tyreSet={makeSet({ mounted: true })} />, session)
+    inVehicle(v, <TyreSetForm vehicle={v} tyreSet={makeSet({ mounted: true, mounted_axle: 'all' })} />, session)
 
     expect(screen.getByLabelText('Retired')).toBeDisabled()
     expect(screen.getByText('Unmount this tyre set before retiring it.')).toBeInTheDocument()
@@ -466,11 +509,11 @@ describe('SwapDialog & TyreSetForm', () => {
       if (url.endsWith('/tyre-swaps')) return Promise.resolve(json({ items: [makeSwap({ mounted_set_id: 2, mounted_set_name: 'Winter 17', unmounted_set_id: null, swapped_on: '2025-11-01' })] }))
       return Promise.resolve(json({ items: [] }))
     })
-    const sets = [makeSet({ id: 1 }), makeSet({ id: 2, name: 'Winter 17', mounted: true })]
+    const sets = [makeSet({ id: 1 }), makeSet({ id: 2, name: 'Winter 17', mounted: true, mounted_axle: 'all' })]
     const v = makeVehicle(['tyres.write'])
     inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={sets} initialMountedSetId={1} />)
 
-    const hint = 'Winter 17 is mounted and will be unmounted: only one set can be mounted at a time.'
+    const hint = 'Winter 17 is mounted and will be unmounted.'
     expect(screen.getByText(hint)).toBeInTheDocument()
     await userEvent.selectOptions(screen.getByLabelText('Unmounted set'), '2')
     expect(screen.queryByText(hint)).toBeNull()
@@ -478,13 +521,82 @@ describe('SwapDialog & TyreSetForm', () => {
 
   it('shows no unmount hint when the mounted set is chosen as unmounted or a swap is edited', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ items: [] }))
-    const sets = [makeSet({ id: 1 }), makeSet({ id: 2, name: 'Winter 17', mounted: true })]
+    const sets = [makeSet({ id: 1 }), makeSet({ id: 2, name: 'Winter 17', mounted: true, mounted_axle: 'all' })]
     const v = makeVehicle(['tyres.write'])
     const { unmount } = inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={sets} initialMountedSetId={1} initialUnmountedSetId={2} />)
     expect(screen.queryByText(/is mounted and will be unmounted/)).toBeNull()
     unmount()
 
     inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={sets} swap={makeSwap({ mounted_set_id: 1, unmounted_set_id: null })} />)
+    expect(screen.queryByText(/is mounted and will be unmounted/)).toBeNull()
+  })
+
+  it('sends the chosen axle', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ tyre_swap: makeSwap({ axle: 'rear' }) }, 201))
+    const v = makeVehicle(['tyres.write'])
+    inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={[makeSet({ id: 1 })]} initialMountedSetId={1} />)
+
+    const select = screen.getByLabelText<HTMLSelectElement>('Axle')
+    expect(select.value).toBe('all')
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Both axles', 'Front axle', 'Rear axle'])
+    await userEvent.selectOptions(select, 'rear')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    const post = fetchSpy.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(JSON.parse(post?.[1]?.body as string)).toMatchObject({ mounted_set_id: 1, unmounted_set_id: null, axle: 'rear' })
+  })
+
+  it('keeps the stored axle when a swap is edited', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ tyre_swap: makeSwap({ axle: 'front' }) }))
+    const v = makeVehicle(['tyres.write'])
+    inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={[makeSet({ id: 1 })]} swap={makeSwap({ axle: 'front' })} />)
+
+    expect(screen.getByLabelText<HTMLSelectElement>('Axle').value).toBe('front')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    const put = fetchSpy.mock.calls.find(([, init]) => init?.method === 'PUT')
+    expect(JSON.parse(put?.[1]?.body as string)).toMatchObject({ axle: 'front' })
+  })
+
+  it('starts an unmount on the axle the set is mounted on', () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ items: [] }))
+    const sets = [makeSet({ id: 1, mounted: true, mounted_axle: 'rear' }), makeSet({ id: 2, name: 'Winter 17', mounted: true, mounted_axle: 'all' })]
+    const v = makeVehicle(['tyres.write'])
+    const { unmount } = inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={sets} initialMountedSetId={null} initialUnmountedSetId={1} />)
+    expect(screen.getByLabelText<HTMLSelectElement>('Axle').value).toBe('rear')
+    unmount()
+
+    inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={sets} initialMountedSetId={null} initialUnmountedSetId={2} />)
+    expect(screen.getByLabelText<HTMLSelectElement>('Axle').value).toBe('all')
+  })
+
+  it('names the set on the chosen axle, or both sets of a mixed setup, as replaced', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ items: [] }))
+    const sets = [
+      makeSet({ id: 1, name: 'CrossClimate III' }),
+      makeSet({ id: 2, name: 'CrossClimate II', mounted: true, mounted_axle: 'rear' }),
+      makeSet({ id: 3, name: 'Winter 17', mounted: true, mounted_axle: 'front' }),
+    ]
+    const v = makeVehicle(['tyres.write'])
+    inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={sets} initialMountedSetId={1} />)
+
+    expect(screen.getByText('Winter 17 (front axle) and CrossClimate II (rear axle) are mounted and will be unmounted.')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Axle'), 'front')
+    expect(screen.getByText('Winter 17 is mounted and will be unmounted.')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Axle'), 'rear')
+    expect(screen.getByText('CrossClimate II is mounted and will be unmounted.')).toBeInTheDocument()
+    // Mounting the rear set on both axles only displaces the front set.
+    await userEvent.selectOptions(screen.getByLabelText('Mounted set'), '2')
+    await userEvent.selectOptions(screen.getByLabelText('Axle'), 'all')
+    expect(screen.getByText('Winter 17 is mounted and will be unmounted.')).toBeInTheDocument()
+  })
+
+  it('shows no replaced set when the chosen axle is free', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ items: [] }))
+    const sets = [makeSet({ id: 1 }), makeSet({ id: 2, name: 'CrossClimate II', mounted: true, mounted_axle: 'rear' })]
+    const v = makeVehicle(['tyres.write'])
+    inVehicle(v, <SwapDialog open onClose={vi.fn()} vehicle={v} sets={sets} initialMountedSetId={1} />)
+
+    await userEvent.selectOptions(screen.getByLabelText('Axle'), 'front')
     expect(screen.queryByText(/is mounted and will be unmounted/)).toBeNull()
   })
 })
@@ -551,8 +663,13 @@ describe('TyreSetDetailPage', () => {
     stored.r.unmount()
     vi.restoreAllMocks()
 
-    const mounted = await render(makeSet({ mounted: true, storage_location: 'Garage rack' }))
+    const mounted = await render(makeSet({ mounted: true, mounted_axle: 'all', storage_location: 'Garage rack' }))
     expect(mounted.value).toBe('Mounted')
     expect(screen.queryByText('Garage rack')).toBeNull()
+    mounted.r.unmount()
+    vi.restoreAllMocks()
+
+    const rear = await render(makeSet({ mounted: true, mounted_axle: 'rear', storage_location: 'Garage rack' }))
+    expect(rear.value).toBe('Mounted · rear axle')
   })
 })

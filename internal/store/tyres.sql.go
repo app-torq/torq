@@ -92,9 +92,9 @@ func (q *Queries) CreateTyreSet(ctx context.Context, arg CreateTyreSetParams) (T
 
 const createTyreSwap = `-- name: CreateTyreSwap :one
 INSERT INTO tyre_swaps (vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km,
-                        hour_meter_id, hours_tenths, service_log_id, notes, created_by, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km, hour_meter_id, hours_tenths, notes, created_by, created_at, updated_at, service_log_id
+                        hour_meter_id, hours_tenths, service_log_id, notes, created_by, created_at, updated_at, axle)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km, hour_meter_id, hours_tenths, notes, created_by, created_at, updated_at, service_log_id, axle
 `
 
 type CreateTyreSwapParams struct {
@@ -110,6 +110,7 @@ type CreateTyreSwapParams struct {
 	CreatedBy      sql.NullInt64
 	CreatedAt      string
 	UpdatedAt      string
+	Axle           string
 }
 
 func (q *Queries) CreateTyreSwap(ctx context.Context, arg CreateTyreSwapParams) (TyreSwap, error) {
@@ -126,6 +127,7 @@ func (q *Queries) CreateTyreSwap(ctx context.Context, arg CreateTyreSwapParams) 
 		arg.CreatedBy,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.Axle,
 	)
 	var i TyreSwap
 	err := row.Scan(
@@ -142,6 +144,7 @@ func (q *Queries) CreateTyreSwap(ctx context.Context, arg CreateTyreSwapParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ServiceLogID,
+		&i.Axle,
 	)
 	return i, err
 }
@@ -281,7 +284,7 @@ func (q *Queries) GetTyreSet(ctx context.Context, id int64) (TyreSet, error) {
 }
 
 const getTyreSwap = `-- name: GetTyreSwap :one
-SELECT id, vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km, hour_meter_id, hours_tenths, notes, created_by, created_at, updated_at, service_log_id FROM tyre_swaps WHERE id = ?
+SELECT id, vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km, hour_meter_id, hours_tenths, notes, created_by, created_at, updated_at, service_log_id, axle FROM tyre_swaps WHERE id = ?
 `
 
 func (q *Queries) GetTyreSwap(ctx context.Context, id int64) (TyreSwap, error) {
@@ -301,6 +304,7 @@ func (q *Queries) GetTyreSwap(ctx context.Context, id int64) (TyreSwap, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ServiceLogID,
+		&i.Axle,
 	)
 	return i, err
 }
@@ -382,7 +386,7 @@ func (q *Queries) ListTyreSetsForVehicle(ctx context.Context, vehicleID int64) (
 }
 
 const listTyreSwapsForVehicle = `-- name: ListTyreSwapsForVehicle :many
-SELECT id, vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km, hour_meter_id, hours_tenths, notes, created_by, created_at, updated_at, service_log_id FROM tyre_swaps WHERE vehicle_id = ? ORDER BY swapped_on DESC, id DESC
+SELECT id, vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km, hour_meter_id, hours_tenths, notes, created_by, created_at, updated_at, service_log_id, axle FROM tyre_swaps WHERE vehicle_id = ? ORDER BY swapped_on DESC, id DESC
 `
 
 func (q *Queries) ListTyreSwapsForVehicle(ctx context.Context, vehicleID int64) ([]TyreSwap, error) {
@@ -408,6 +412,7 @@ func (q *Queries) ListTyreSwapsForVehicle(ctx context.Context, vehicleID int64) 
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ServiceLogID,
+			&i.Axle,
 		); err != nil {
 			return nil, err
 		}
@@ -423,7 +428,7 @@ func (q *Queries) ListTyreSwapsForVehicle(ctx context.Context, vehicleID int64) 
 }
 
 const listTyreSwapsForVehicleAsc = `-- name: ListTyreSwapsForVehicleAsc :many
-SELECT id, vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km, hour_meter_id, hours_tenths, notes, created_by, created_at, updated_at, service_log_id FROM tyre_swaps WHERE vehicle_id = ? ORDER BY swapped_on ASC, id ASC
+SELECT id, vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km, hour_meter_id, hours_tenths, notes, created_by, created_at, updated_at, service_log_id, axle FROM tyre_swaps WHERE vehicle_id = ? ORDER BY swapped_on ASC, id ASC
 `
 
 func (q *Queries) ListTyreSwapsForVehicleAsc(ctx context.Context, vehicleID int64) ([]TyreSwap, error) {
@@ -449,6 +454,7 @@ func (q *Queries) ListTyreSwapsForVehicleAsc(ctx context.Context, vehicleID int6
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ServiceLogID,
+			&i.Axle,
 		); err != nil {
 			return nil, err
 		}
@@ -691,9 +697,9 @@ func (q *Queries) UpdateTyreSet(ctx context.Context, arg UpdateTyreSetParams) (T
 const updateTyreSwap = `-- name: UpdateTyreSwap :one
 UPDATE tyre_swaps
 SET mounted_set_id = ?, unmounted_set_id = ?, swapped_on = ?, odometer_km = ?,
-    hour_meter_id = ?, hours_tenths = ?, service_log_id = ?, notes = ?, updated_at = ?
+    hour_meter_id = ?, hours_tenths = ?, service_log_id = ?, notes = ?, updated_at = ?, axle = ?
 WHERE id = ?
-RETURNING id, vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km, hour_meter_id, hours_tenths, notes, created_by, created_at, updated_at, service_log_id
+RETURNING id, vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km, hour_meter_id, hours_tenths, notes, created_by, created_at, updated_at, service_log_id, axle
 `
 
 type UpdateTyreSwapParams struct {
@@ -706,6 +712,7 @@ type UpdateTyreSwapParams struct {
 	ServiceLogID   sql.NullInt64
 	Notes          string
 	UpdatedAt      string
+	Axle           string
 	ID             int64
 }
 
@@ -720,6 +727,7 @@ func (q *Queries) UpdateTyreSwap(ctx context.Context, arg UpdateTyreSwapParams) 
 		arg.ServiceLogID,
 		arg.Notes,
 		arg.UpdatedAt,
+		arg.Axle,
 		arg.ID,
 	)
 	var i TyreSwap
@@ -737,6 +745,7 @@ func (q *Queries) UpdateTyreSwap(ctx context.Context, arg UpdateTyreSwapParams) 
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ServiceLogID,
+		&i.Axle,
 	)
 	return i, err
 }

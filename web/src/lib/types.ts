@@ -1248,6 +1248,9 @@ export interface VehicleHistory {
 
 export type TyreSeason = 'summer' | 'winter' | 'all_season' | 'other'
 
+/** The axle a tyre set is mounted on or a swap applies to; all is both axles (API level 38). */
+export type TyreAxle = 'all' | 'front' | 'rear'
+
 export interface TyreTreadMeasurement {
   id: number
   tyre_set_id: number
@@ -1290,6 +1293,8 @@ export interface TyreSet {
   retired: boolean
   notes: string
   mounted: boolean
+  /** The axles the set is mounted on; null when not mounted (API level 38). */
+  mounted_axle: TyreAxle | null
   distance_km: number | null
   latest_tread: TyreTreadMeasurement | null
   tread_count: number
@@ -1306,6 +1311,8 @@ export interface TyreSwap {
   mounted_set_name: string
   unmounted_set_id: number | null
   unmounted_set_name: string
+  /** The axle the set was mounted on or unmounted from (API level 38). */
+  axle: TyreAxle
   swapped_on: string
   odometer_km: number | null
   hour_meter_id: number | null
@@ -1348,6 +1355,8 @@ export interface HistoryTyreSet {
   total_cents?: number
   retired: boolean
   mounted: boolean
+  /** The axles the set is mounted on; null when not mounted (API level 38). */
+  mounted_axle: TyreAxle | null
   distance_km: number | null
   latest_tread: HistoryTyreTread | null
   notes?: string
@@ -1361,6 +1370,8 @@ export interface HistoryTyreSwap {
   mounted_set_name: string
   unmounted_set_id: number | null
   unmounted_set_name: string
+  /** The axle the set was mounted on or unmounted from (API level 38). */
+  axle: TyreAxle
   swapped_on: string
   odometer_km: number | null
   meter_readings: MeterReading[]
@@ -1419,6 +1430,8 @@ export interface PublicTyreSet {
   purchase_date: string | null
   retired: boolean
   mounted: boolean
+  /** The axles the set is mounted on; null when not mounted (API level 38). */
+  mounted_axle: TyreAxle | null
   distance_km: number | null
   latest_tread: PublicTyreTread | null
 }
@@ -1428,6 +1441,8 @@ export interface PublicTyreSwap {
   mounted_set_name: string
   unmounted_set_id: number | null
   unmounted_set_name: string
+  /** The axle the set was mounted on or unmounted from (API level 38). */
+  axle: TyreAxle
   swapped_on: string
   odometer_km: number | null
   hours: MeterReading | null

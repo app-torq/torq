@@ -9402,6 +9402,7 @@ components:
         - retired
         - notes
         - mounted
+        - mounted_axle
         - distance_km
         - latest_tread
         - tread_count
@@ -9459,6 +9460,11 @@ components:
           type: string
         mounted:
           type: boolean
+        mounted_axle:
+          type:
+            - string
+            - "null"
+          description: "all, front or rear (API level 38): the axles the set is mounted on, all for both; null when not mounted."
         distance_km:
           type:
             - integer
@@ -9560,6 +9566,7 @@ components:
         - mounted_set_name
         - unmounted_set_id
         - unmounted_set_name
+        - axle
         - swapped_on
         - odometer_km
         - hour_meter_id
@@ -9584,6 +9591,9 @@ components:
             - "null"
         unmounted_set_name:
           type: string
+        axle:
+          type: string
+          description: "all, front or rear (API level 38): the axle the set was mounted on or unmounted from; all for both axles. Swaps recorded before API level 38 are all."
         swapped_on:
           type: string
           format: date
@@ -9626,6 +9636,10 @@ components:
           type:
             - integer
             - "null"
+          description: "Omitted or null on create fills it in from what is mounted when swapped_on is on or after the latest recorded swap; see axle."
+        axle:
+          type: string
+          description: "all, front or rear (API level 38): the axle the set is mounted on or unmounted from; omitted or empty means all (both axles), other values answer validation.invalid_choice. Several sets can be mounted at once, one per axle, and each accrues distance while it is on any axle. On create without unmounted_set_id and with swapped_on on or after the latest recorded swap: mounting a set fills unmounted_set_id with the set it displaces on those axles (tyres.already_mounted when it is already on all of them); when mounting on all displaces two sets (different sets front and rear), an unmount of the rear set on the rear axle is recorded first with the same date, readings and service entry, then the requested swap with unmounted_set_id set to the front set, and only the requested swap is returned. On create, an unmount without mounted_set_id and with axle all narrows axle to the one axle the unmounted set is on, if it is on only one. PUT stores the axle as given, keeps the stored axle when axle is omitted, and fills nothing in."
         swapped_on:
           type: string
           format: date
@@ -12029,6 +12043,7 @@ components:
         - purchase_date
         - retired
         - mounted
+        - mounted_axle
         - distance_km
         - latest_tread
         - attachments
@@ -12077,6 +12092,11 @@ components:
           type: boolean
         mounted:
           type: boolean
+        mounted_axle:
+          type:
+            - string
+            - "null"
+          description: "all, front or rear (API level 38): the axles the set is mounted on, all for both; null when not mounted."
         distance_km:
           type:
             - integer
@@ -12101,6 +12121,7 @@ components:
         - mounted_set_name
         - unmounted_set_id
         - unmounted_set_name
+        - axle
         - swapped_on
         - odometer_km
         - meter_readings
@@ -12119,6 +12140,9 @@ components:
             - "null"
         unmounted_set_name:
           type: string
+        axle:
+          type: string
+          description: "all, front or rear (API level 38): the axle the set was mounted on or unmounted from; all for both axles. Swaps recorded before API level 38 are all."
         swapped_on:
           type: string
         odometer_km:
@@ -14081,6 +14105,7 @@ components:
         - purchase_date
         - retired
         - mounted
+        - mounted_axle
         - distance_km
         - latest_tread
       properties:
@@ -14116,6 +14141,11 @@ components:
           type: boolean
         mounted:
           type: boolean
+        mounted_axle:
+          type:
+            - string
+            - "null"
+          description: "all, front or rear (API level 38): the axles the set is mounted on, all for both; null when not mounted."
         distance_km:
           type:
             - integer
@@ -14131,6 +14161,7 @@ components:
         - mounted_set_name
         - unmounted_set_id
         - unmounted_set_name
+        - axle
         - swapped_on
         - odometer_km
         - hours
@@ -14147,6 +14178,9 @@ components:
             - "null"
         unmounted_set_name:
           type: string
+        axle:
+          type: string
+          description: "all, front or rear (API level 38): the axle the set was mounted on or unmounted from; all for both axles. Swaps recorded before API level 38 are all."
         swapped_on:
           type: string
           format: date

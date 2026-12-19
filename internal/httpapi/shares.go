@@ -326,6 +326,7 @@ type publicTyreSetJSON struct {
 	PurchaseDate    *string              `json:"purchase_date"`
 	Retired         bool                 `json:"retired"`
 	Mounted         bool                 `json:"mounted"`
+	MountedAxle     *string              `json:"mounted_axle"`
 	DistanceKm      *int64               `json:"distance_km"`
 	LatestTread     *publicTyreTreadJSON `json:"latest_tread"`
 }
@@ -336,6 +337,7 @@ type publicTyreSwapJSON struct {
 	MountedSetName   string             `json:"mounted_set_name"`
 	UnmountedSetID   *int64             `json:"unmounted_set_id"`
 	UnmountedSetName string             `json:"unmounted_set_name"`
+	Axle             string             `json:"axle"`
 	SwappedOn        string             `json:"swapped_on"`
 	OdometerKm       *int64             `json:"odometer_km"`
 	Hours            *publicReadingJSON `json:"hours"`
@@ -519,14 +521,14 @@ func publicHistory(h reports.History, sh store.VehicleShare) reports.History {
 				ID: ts.ID, Name: ts.Name, Season: ts.Season, Brand: ts.Brand, Model: ts.Model,
 				SizeFront: ts.SizeFront, SizeRear: ts.SizeRear, DotFront: ts.DotFront, DotRear: ts.DotRear,
 				WheelDetails: ts.WheelDetails, StorageLocation: ts.StorageLocation, PurchaseDate: ts.PurchaseDate,
-				Retired: ts.Retired, Mounted: ts.Mounted, DistanceKm: ts.DistanceKm, LatestTread: ts.LatestTread,
+				Retired: ts.Retired, Mounted: ts.Mounted, MountedAxle: ts.MountedAxle, DistanceKm: ts.DistanceKm, LatestTread: ts.LatestTread,
 				Attachments: []reports.HistoryAttachment{},
 			})
 		}
 		for _, sw := range h.TyreSwaps {
 			out.TyreSwaps = append(out.TyreSwaps, reports.HistoryTyreSwap{
 				ID: sw.ID, MountedSetID: sw.MountedSetID, MountedSetName: sw.MountedSetName,
-				UnmountedSetID: sw.UnmountedSetID, UnmountedSetName: sw.UnmountedSetName,
+				UnmountedSetID: sw.UnmountedSetID, UnmountedSetName: sw.UnmountedSetName, Axle: sw.Axle,
 				SwappedOn: sw.SwappedOn, OdometerKm: sw.OdometerKm, Hours: sw.Hours,
 			})
 		}
@@ -657,7 +659,7 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 				ID: ts.ID, Name: ts.Name, Season: ts.Season, Brand: ts.Brand, Model: ts.Model,
 				SizeFront: ts.SizeFront, SizeRear: ts.SizeRear, DotFront: ts.DotFront, DotRear: ts.DotRear,
 				WheelDetails: ts.WheelDetails, StorageLocation: ts.StorageLocation, PurchaseDate: ts.PurchaseDate,
-				Retired: ts.Retired, Mounted: ts.Mounted, DistanceKm: ts.DistanceKm,
+				Retired: ts.Retired, Mounted: ts.Mounted, MountedAxle: ts.MountedAxle, DistanceKm: ts.DistanceKm,
 			}
 			if ts.LatestTread != nil {
 				m := ts.LatestTread
@@ -673,7 +675,7 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 		for _, sw := range h.TyreSwaps {
 			out := publicTyreSwapJSON{
 				MountedSetID: sw.MountedSetID, MountedSetName: sw.MountedSetName,
-				UnmountedSetID: sw.UnmountedSetID, UnmountedSetName: sw.UnmountedSetName,
+				UnmountedSetID: sw.UnmountedSetID, UnmountedSetName: sw.UnmountedSetName, Axle: sw.Axle,
 				SwappedOn: sw.SwappedOn, OdometerKm: sw.OdometerKm,
 			}
 			if len(sw.Hours) > 0 {

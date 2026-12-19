@@ -217,6 +217,7 @@ describe('HistoryPrintPage service plan and parts (#28)', () => {
           purchase_cost_cents: 68000,
           retired: false,
           mounted: true,
+          mounted_axle: 'rear',
           distance_km: 12400,
           latest_tread: {
             measured_on: '2026-09-15',
@@ -238,6 +239,7 @@ describe('HistoryPrintPage service plan and parts (#28)', () => {
           mounted_set_name: 'Summer 18"',
           unmounted_set_id: 6,
           unmounted_set_name: 'Winter 17"',
+          axle: 'rear',
           swapped_on: '2026-04-10',
           odometer_km: 205000,
           meter_readings: [],
@@ -247,7 +249,7 @@ describe('HistoryPrintPage service plan and parts (#28)', () => {
     }))
     renderPage()
     expect(await screen.findByRole('heading', { name: 'Tyre and wheel sets' })).toBeInTheDocument()
-    expect(screen.getByText('Summer 18" · Michelin Pilot Sport 5 · Summer · Mounted')).toBeInTheDocument()
+    expect(screen.getByText('Summer 18" · Michelin Pilot Sport 5 · Summer · Mounted · rear axle')).toBeInTheDocument()
     expect(screen.getByText(/680\.00/)).toBeInTheDocument()
     expect(screen.getByText(/225\/40 R18 \/ 255\/35 R18/)).toBeInTheDocument()
     expect(screen.getByText(/DOT 1424 \/ 1524/)).toBeInTheDocument()
@@ -258,7 +260,7 @@ describe('HistoryPrintPage service plan and parts (#28)', () => {
     expect(screen.getByText('Balanced with black weights')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Tyre swaps' })).toBeInTheDocument()
     expect(screen.getByText('2026-04-10 · 205,000 km')).toBeInTheDocument()
-    expect(screen.getByText('Mounted: Summer 18" · Unmounted: Winter 17"')).toBeInTheDocument()
+    expect(screen.getByText('Mounted: Summer 18" · Unmounted: Winter 17" · Rear axle')).toBeInTheDocument()
     expect(screen.getByText('Torqued to 120 Nm')).toBeInTheDocument()
   })
 })

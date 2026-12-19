@@ -30,6 +30,17 @@ const (
 // Seasons is the fixed set of allowed season values.
 var Seasons = []string{SeasonSummer, SeasonWinter, SeasonAllSeason, SeasonOther}
 
+// Axles a swap mounts or unmounts a set on, stored on tyre_swaps.axle (#214):
+// both axles or only the front or rear one, for mixed tyre setups.
+const (
+	AxleAll   = "all"
+	AxleFront = "front"
+	AxleRear  = "rear"
+)
+
+// Axles is the fixed set of allowed axle values.
+var Axles = []string{AxleAll, AxleFront, AxleRear}
+
 // MaxTreadMM is the upper bound for a valid tread depth measurement (50 mm).
 const MaxTreadMM = 50.0
 
@@ -69,7 +80,10 @@ type SetInput struct {
 // distance driven, and latest tread measurement.
 type Set struct {
 	store.TyreSet
-	Mounted     bool
+	Mounted bool
+	// MountedAxle is AxleAll when the set is on both axles, AxleFront or
+	// AxleRear when it is on one, and nil when it isn't mounted.
+	MountedAxle *string
 	DistanceKm  *int64
 	LatestTread *TreadMeasurement
 	TreadCount  int
@@ -91,7 +105,9 @@ type SwapInput struct {
 	// ServiceLogID optionally links the swap to the service log entry it was
 	// done in; the entry must belong to the same vehicle.
 	ServiceLogID *int64
-	Notes        string
+	// Axle is AxleAll, AxleFront or AxleRear; empty means AxleAll.
+	Axle  string
+	Notes string
 }
 
 // Swap is a stored swap event with optional set names and hour helper.
@@ -322,46 +338,124 @@ func getTread(ctx context.Context, q *store.Queries, id int64) (store.TyreTreadM
 	return row, err
 }
 
+// axleState holds the set mounted on each axle (0 when none).
+type axleState struct {
+	front, rear int64
+}
+
+// axleTargets reports which axles a swap on axle covers.
+func axleTargets(axle string) (front, rear bool) {
+	switch axle {
+	case AxleFront:
+		return true, false
+	case AxleRear:
+		return false, true
+	default:
+		return true, true
+	}
+}
+
+// apply returns the state after sw: its mounted set goes on the swap's axles,
+// or, for an unmount only, those axles are cleared. unmounted_set_id is
+// informational history and doesn't change the state.
+func (st axleState) apply(sw store.TyreSwap) axleState {
+	var id int64
+	if sw.MountedSetID.Valid {
+		id = sw.MountedSetID.Int64
+	}
+	front, rear := axleTargets(sw.Axle)
+	if front {
+		st.front = id
+	}
+	if rear {
+		st.rear = id
+	}
+	return st
+}
+
+// sets returns the distinct mounted set IDs, front first.
+func (st axleState) sets() []int64 {
+	var out []int64
+	if st.front != 0 {
+		out = append(out, st.front)
+	}
+	if st.rear != 0 && st.rear != st.front {
+		out = append(out, st.rear)
+	}
+	return out
+}
+
+// axleOf returns the axle set id is mounted on, or nil when it isn't mounted.
+func (st axleState) axleOf(id int64) *string {
+	var axle string
+	switch {
+	case st.front == id && st.rear == id:
+		axle = AxleAll
+	case st.front == id:
+		axle = AxleFront
+	case st.rear == id:
+		axle = AxleRear
+	default:
+		return nil
+	}
+	return &axle
+}
+
 // computeStats walks a vehicle's swaps in ascending chronological order
-// (swapped_on ASC, id ASC) and computes the currently mounted set ID and total
-// driven distance in km per tyre set. When veh.HasOdometer == 0, distances are
-// omitted (returned map is nil).
-func computeStats(veh store.Vehicle, swapsAsc []store.TyreSwap) (mountedSetID *int64, distanceBySet map[int64]int64) {
-	var currentSetID *int64
-	var stintStartKm *int64
+// (swapped_on ASC, id ASC) and computes the current per-axle mounted state and
+// the total driven distance in km per tyre set. A set accrues distance while
+// it is mounted on any axle; a stint whose start or end odometer is unknown
+// adds nothing. When veh.HasOdometer == 0, distances are omitted (returned map
+// is nil).
+func computeStats(veh store.Vehicle, swapsAsc []store.TyreSwap) (state axleState, distanceBySet map[int64]int64) {
 	if veh.HasOdometer == 1 {
 		distanceBySet = map[int64]int64{}
 	}
+	stintStartKm := map[int64]*int64{}
+	credit := func(id int64, endKm int64) {
+		if start := stintStartKm[id]; veh.HasOdometer == 1 && start != nil && endKm >= *start {
+			distanceBySet[id] += endKm - *start
+		}
+	}
 
 	for _, sw := range swapsAsc {
-		if currentSetID != nil && veh.HasOdometer == 1 && stintStartKm != nil && sw.OdometerKm.Valid && sw.OdometerKm.Int64 >= *stintStartKm {
-			distanceBySet[*currentSetID] += sw.OdometerKm.Int64 - *stintStartKm
+		before := state.sets()
+		state = state.apply(sw)
+		after := state.sets()
+		for _, id := range before {
+			if slices.Contains(after, id) {
+				continue
+			}
+			if sw.OdometerKm.Valid {
+				credit(id, sw.OdometerKm.Int64)
+			}
+			delete(stintStartKm, id)
 		}
-		if sw.MountedSetID.Valid {
-			id := sw.MountedSetID.Int64
-			currentSetID = &id
+		for _, id := range after {
+			if slices.Contains(before, id) {
+				continue
+			}
+			var start *int64
 			if sw.OdometerKm.Valid {
 				km := sw.OdometerKm.Int64
-				stintStartKm = &km
-			} else {
-				stintStartKm = nil
+				start = &km
 			}
-		} else {
-			currentSetID = nil
-			stintStartKm = nil
+			stintStartKm[id] = start
 		}
 	}
 
-	if veh.HasOdometer == 1 && currentSetID != nil && stintStartKm != nil && veh.CurrentOdometerKm >= *stintStartKm {
-		distanceBySet[*currentSetID] += veh.CurrentOdometerKm - *stintStartKm
+	for _, id := range state.sets() {
+		credit(id, veh.CurrentOdometerKm)
 	}
-	return currentSetID, distanceBySet
+	return state, distanceBySet
 }
 
-func buildSet(row store.TyreSet, veh store.Vehicle, mountedSetID *int64, distanceBySet map[int64]int64, latest *TreadMeasurement, treadCount int) Set {
+func buildSet(row store.TyreSet, veh store.Vehicle, state axleState, distanceBySet map[int64]int64, latest *TreadMeasurement, treadCount int) Set {
+	axle := state.axleOf(row.ID)
 	out := Set{
 		TyreSet:     row,
-		Mounted:     mountedSetID != nil && *mountedSetID == row.ID,
+		Mounted:     axle != nil,
+		MountedAxle: axle,
 		LatestTread: latest,
 		TreadCount:  treadCount,
 	}
@@ -381,13 +475,13 @@ func (s *Service) enrichSet(ctx context.Context, q *store.Queries, veh store.Veh
 	if err != nil {
 		return Set{}, err
 	}
-	mountedSetID, distBySet := computeStats(veh, swaps)
+	state, distBySet := computeStats(veh, swaps)
 	var latest *TreadMeasurement
 	if len(treads) > 0 {
 		m := TreadMeasurement{TyreTreadMeasurement: treads[0], VehicleID: row.VehicleID}
 		latest = &m
 	}
-	return buildSet(row, veh, mountedSetID, distBySet, latest, len(treads)), nil
+	return buildSet(row, veh, state, distBySet, latest, len(treads)), nil
 }
 
 // CreateSet adds a new tyre set to the vehicle.
@@ -462,13 +556,12 @@ func (s *Service) ReplaceSet(ctx context.Context, id int64, in SetInput) (Set, e
 		}
 		currentlyMounted := false
 		if in.Retired {
-			swaps, err := q.ListTyreSwapsForVehicle(ctx, cur.VehicleID)
+			swaps, err := q.ListTyreSwapsForVehicleAsc(ctx, cur.VehicleID)
 			if err != nil {
 				return err
 			}
-			if len(swaps) > 0 && swaps[0].MountedSetID.Valid && swaps[0].MountedSetID.Int64 == id {
-				currentlyMounted = true
-			}
+			state, _ := computeStats(veh, swaps)
+			currentlyMounted = state.axleOf(id) != nil
 		}
 		if err := s.validateSet(&in, currentlyMounted); err != nil {
 			return err
@@ -549,7 +642,7 @@ func (s *Service) ListSets(ctx context.Context, vehicleID int64) ([]Set, error) 
 		return nil, err
 	}
 
-	mountedSetID, distBySet := computeStats(veh, swaps)
+	state, distBySet := computeStats(veh, swaps)
 	latestBySet := map[int64]*TreadMeasurement{}
 	countBySet := map[int64]int{}
 	for _, m := range treads {
@@ -562,7 +655,7 @@ func (s *Service) ListSets(ctx context.Context, vehicleID int64) ([]Set, error) 
 
 	out := make([]Set, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, buildSet(r, veh, mountedSetID, distBySet, latestBySet[r.ID], countBySet[r.ID]))
+		out = append(out, buildSet(r, veh, state, distBySet, latestBySet[r.ID], countBySet[r.ID]))
 	}
 	return out, nil
 }
@@ -571,6 +664,8 @@ func (s *Service) validateSwap(ctx context.Context, q *store.Queries, veh store.
 	var v apperr.Validation
 	s.requiredDate(&v, &in.SwappedOn, "swapped_on")
 	trimLen(&v, &in.Notes, "notes", 10000)
+	in.Axle = normAxle(in.Axle)
+	v.Check(!slices.Contains(Axles, in.Axle), "axle", "validation.invalid_choice")
 
 	if alreadyMounted {
 		v.Add("mounted_set_id", "tyres.already_mounted")
@@ -635,10 +730,27 @@ func (s *Service) validateSwap(ctx context.Context, q *store.Queries, veh store.
 	return meterCol, tenthsCol, mountedName, unmountedName, v.Err()
 }
 
+// normAxle trims axle and defaults an empty one to AxleAll.
+func normAxle(axle string) string {
+	axle = strings.TrimSpace(axle)
+	if axle == "" {
+		return AxleAll
+	}
+	return axle
+}
+
 // CreateSwap records a mount, swap, or unmount event for a vehicle. When
-// MountedSetID is provided without UnmountedSetID and SwappedOn is on or after
-// the latest recorded swap date, any currently mounted set is automatically
-// set as UnmountedSetID.
+// UnmountedSetID is not given and SwappedOn is on or after the latest recorded
+// swap date, it is filled from the current per-axle state:
+//   - Mounting a set displaces the sets on the swap's axles. One displaced set
+//     becomes UnmountedSetID; with two (a set mounted on both axles over
+//     different front and rear sets) an unmount of the rear set on the rear
+//     axle is recorded first and the front set becomes UnmountedSetID. A set
+//     already on every target axle is rejected with tyres.already_mounted.
+//   - Unmounting a set on AxleAll (the default) while it is on one axle only
+//     narrows the swap to that axle, so the other axle keeps its set.
+//
+// The returned swap is the requested one.
 func (s *Service) CreateSwap(ctx context.Context, vehicleID int64, in SwapInput, createdBy int64) (Swap, error) {
 	var out Swap
 	err := s.DB.WithTx(ctx, func(tx *sql.Tx) error {
@@ -649,18 +761,44 @@ func (s *Service) CreateSwap(ctx context.Context, vehicleID int64, in SwapInput,
 		}
 
 		alreadyMounted := false
+		var extraUnmountRear int64
+		in.Axle = normAxle(in.Axle)
 		swappedOnTrimmed := strings.TrimSpace(in.SwappedOn)
-		if _, dateOK := vehicles.ParseDate(swappedOnTrimmed); dateOK && in.MountedSetID != nil && in.UnmountedSetID == nil {
-			swaps, err := q.ListTyreSwapsForVehicle(ctx, vehicleID)
+		_, dateOK := vehicles.ParseDate(swappedOnTrimmed)
+		// Only a mount without an unmounted set or an unmount without a mounted
+		// set is filled in.
+		if dateOK && slices.Contains(Axles, in.Axle) && (in.MountedSetID == nil) != (in.UnmountedSetID == nil) {
+			swaps, err := q.ListTyreSwapsForVehicleAsc(ctx, vehicleID)
 			if err != nil {
 				return err
 			}
-			if len(swaps) > 0 && swaps[0].MountedSetID.Valid && swappedOnTrimmed >= swaps[0].SwappedOn {
-				if swaps[0].MountedSetID.Int64 == *in.MountedSetID {
-					alreadyMounted = true
-				} else {
-					id := swaps[0].MountedSetID.Int64
-					in.UnmountedSetID = &id
+			if len(swaps) == 0 || swappedOnTrimmed >= swaps[len(swaps)-1].SwappedOn {
+				state, _ := computeStats(veh, swaps)
+				front, rear := axleTargets(in.Axle)
+				switch {
+				case in.MountedSetID != nil:
+					m := *in.MountedSetID
+					if (!front || state.front == m) && (!rear || state.rear == m) {
+						alreadyMounted = true
+						break
+					}
+					var displaced []int64
+					if front && state.front != 0 && state.front != m {
+						displaced = append(displaced, state.front)
+					}
+					if rear && state.rear != 0 && state.rear != m && !slices.Contains(displaced, state.rear) {
+						displaced = append(displaced, state.rear)
+					}
+					if len(displaced) > 0 {
+						in.UnmountedSetID = &displaced[0]
+					}
+					if len(displaced) == 2 {
+						extraUnmountRear = displaced[1]
+					}
+				case in.Axle == AxleAll:
+					if axle := state.axleOf(*in.UnmountedSetID); axle != nil && *axle != AxleAll {
+						in.Axle = *axle
+					}
 				}
 			}
 		}
@@ -670,7 +808,7 @@ func (s *Service) CreateSwap(ctx context.Context, vehicleID int64, in SwapInput,
 			return err
 		}
 		now := clock.Timestamp(s.Clock.Now())
-		row, err := q.CreateTyreSwap(ctx, store.CreateTyreSwapParams{
+		params := store.CreateTyreSwapParams{
 			VehicleID:      vehicleID,
 			MountedSetID:   nullInt(in.MountedSetID),
 			UnmountedSetID: nullInt(in.UnmountedSetID),
@@ -683,7 +821,19 @@ func (s *Service) CreateSwap(ctx context.Context, vehicleID int64, in SwapInput,
 			CreatedBy:      sql.NullInt64{Int64: createdBy, Valid: createdBy > 0},
 			CreatedAt:      now,
 			UpdatedAt:      now,
-		})
+			Axle:           in.Axle,
+		}
+		if extraUnmountRear != 0 {
+			extra := params
+			extra.MountedSetID = sql.NullInt64{}
+			extra.UnmountedSetID = sql.NullInt64{Int64: extraUnmountRear, Valid: true}
+			extra.Notes = ""
+			extra.Axle = AxleRear
+			if _, err := q.CreateTyreSwap(ctx, extra); err != nil {
+				return err
+			}
+		}
+		row, err := q.CreateTyreSwap(ctx, params)
 		if err != nil {
 			return err
 		}
@@ -752,6 +902,7 @@ func (s *Service) ReplaceSwap(ctx context.Context, id int64, in SwapInput) (Swap
 			ServiceLogID:   nullInt(in.ServiceLogID),
 			Notes:          in.Notes,
 			UpdatedAt:      clock.Timestamp(s.Clock.Now()),
+			Axle:           in.Axle,
 			ID:             id,
 		})
 		if err != nil {

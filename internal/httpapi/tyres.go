@@ -26,14 +26,16 @@ type tyreSetJSON struct {
 	PurchaseDate      *string `json:"purchase_date"`
 	PurchaseCostCents *int64  `json:"purchase_cost_cents"`
 	// Wheels cost and the sum with the tyres cost (#146).
-	WheelsCostCents *int64         `json:"wheels_cost_cents"`
-	TotalCents      int64          `json:"total_cents"`
-	Retired         bool           `json:"retired"`
-	Notes           string         `json:"notes"`
-	Mounted         bool           `json:"mounted"`
-	DistanceKm      *int64         `json:"distance_km"`
-	LatestTread     *tyreTreadJSON `json:"latest_tread"`
-	TreadCount      int            `json:"tread_count"`
+	WheelsCostCents *int64 `json:"wheels_cost_cents"`
+	TotalCents      int64  `json:"total_cents"`
+	Retired         bool   `json:"retired"`
+	Notes           string `json:"notes"`
+	Mounted         bool   `json:"mounted"`
+	// MountedAxle is all, front or rear, null when not mounted (#214).
+	MountedAxle *string        `json:"mounted_axle"`
+	DistanceKm  *int64         `json:"distance_km"`
+	LatestTread *tyreTreadJSON `json:"latest_tread"`
+	TreadCount  int            `json:"tread_count"`
 	// Attachments come only with single-set responses (#146).
 	Attachments []attachmentJSON `json:"attachments,omitempty"`
 	CreatedAt   string           `json:"created_at"`
@@ -61,6 +63,7 @@ func toTyreSetJSON(s tyres.Set) tyreSetJSON {
 		Retired:           s.Retired == 1,
 		Notes:             s.Notes,
 		Mounted:           s.Mounted,
+		MountedAxle:       s.MountedAxle,
 		DistanceKm:        s.DistanceKm,
 		TreadCount:        s.TreadCount,
 		CreatedAt:         s.CreatedAt,
@@ -80,6 +83,7 @@ type tyreSwapJSON struct {
 	MountedSetName   string   `json:"mounted_set_name"`
 	UnmountedSetID   *int64   `json:"unmounted_set_id"`
 	UnmountedSetName string   `json:"unmounted_set_name"`
+	Axle             string   `json:"axle"`
 	SwappedOn        string   `json:"swapped_on"`
 	OdometerKm       *int64   `json:"odometer_km"`
 	HourMeterID      *int64   `json:"hour_meter_id"`
@@ -98,6 +102,7 @@ func toTyreSwapJSON(sw tyres.Swap) tyreSwapJSON {
 		MountedSetName:   sw.MountedSetName,
 		UnmountedSetID:   intPtr(sw.UnmountedSetID),
 		UnmountedSetName: sw.UnmountedSetName,
+		Axle:             sw.Axle,
 		SwappedOn:        sw.SwappedOn,
 		OdometerKm:       intPtr(sw.OdometerKm),
 		ServiceLogID:     intPtr(sw.ServiceLogID),
@@ -194,20 +199,24 @@ func (in tyreSetRequest) domain() tyres.SetInput {
 }
 
 type tyreSwapRequest struct {
-	MountedSetID   *int64   `json:"mounted_set_id"`
-	UnmountedSetID *int64   `json:"unmounted_set_id"`
-	SwappedOn      string   `json:"swapped_on"`
-	OdometerKm     *int64   `json:"odometer_km"`
-	HourMeterID    *int64   `json:"hour_meter_id"`
-	Hours          *float64 `json:"hours"`
-	ServiceLogID   *int64   `json:"service_log_id"`
-	Notes          string   `json:"notes"`
+	MountedSetID   *int64 `json:"mounted_set_id"`
+	UnmountedSetID *int64 `json:"unmounted_set_id"`
+	// Axle is optional (#214): omitted means all on create and the stored
+	// axle on PUT, so clients that don't know axles keep it.
+	Axle         *string  `json:"axle"`
+	SwappedOn    string   `json:"swapped_on"`
+	OdometerKm   *int64   `json:"odometer_km"`
+	HourMeterID  *int64   `json:"hour_meter_id"`
+	Hours        *float64 `json:"hours"`
+	ServiceLogID *int64   `json:"service_log_id"`
+	Notes        string   `json:"notes"`
 }
 
 func (in tyreSwapRequest) domain() tyres.SwapInput {
 	return tyres.SwapInput{
 		MountedSetID:   in.MountedSetID,
 		UnmountedSetID: in.UnmountedSetID,
+		Axle:           deref(in.Axle),
 		SwappedOn:      in.SwappedOn,
 		OdometerKm:     in.OdometerKm,
 		HourMeterID:    in.HourMeterID,
@@ -450,6 +459,9 @@ func (s *Server) replaceTyreSwap(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	d := in.domain()
+	if in.Axle == nil {
+		d.Axle = cur.Axle
+	}
 	keepHiddenTyreSwapFields(visibilityOf(r.Context()), &d, &cur)
 	sw, err := s.tyres.ReplaceSwap(r.Context(), cur.ID, d)
 	if err != nil {

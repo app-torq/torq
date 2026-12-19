@@ -695,6 +695,7 @@ type TyreSwap struct {
 	CreatedAt      string
 	UpdatedAt      string
 	ServiceLogID   sql.NullInt64
+	Axle           string
 }
 
 type TyreTreadMeasurement struct {

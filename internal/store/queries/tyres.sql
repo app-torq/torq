@@ -49,8 +49,8 @@ GROUP BY t.vehicle_id;
 
 -- name: CreateTyreSwap :one
 INSERT INTO tyre_swaps (vehicle_id, mounted_set_id, unmounted_set_id, swapped_on, odometer_km,
-                        hour_meter_id, hours_tenths, service_log_id, notes, created_by, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        hour_meter_id, hours_tenths, service_log_id, notes, created_by, created_at, updated_at, axle)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetTyreSwap :one
@@ -59,7 +59,7 @@ SELECT * FROM tyre_swaps WHERE id = ?;
 -- name: UpdateTyreSwap :one
 UPDATE tyre_swaps
 SET mounted_set_id = ?, unmounted_set_id = ?, swapped_on = ?, odometer_km = ?,
-    hour_meter_id = ?, hours_tenths = ?, service_log_id = ?, notes = ?, updated_at = ?
+    hour_meter_id = ?, hours_tenths = ?, service_log_id = ?, notes = ?, updated_at = ?, axle = ?
 WHERE id = ?
 RETURNING *;
 

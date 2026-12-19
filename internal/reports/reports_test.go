@@ -583,7 +583,11 @@ func TestTyresInReportsAndExports(t *testing.T) {
 		gotSummer.Notes != "Private tyre note" || gotSummer.LatestTread == nil || *gotSummer.LatestTread.MinDepthMM != 5.8 {
 		t.Fatalf("history summer set = %+v", gotSummer)
 	}
-	if h.TyreSwaps[0].Notes != "Private swap note" || h.TyreSwaps[0].MountedSetName != "Summer 18" || h.TyreSwaps[0].UnmountedSetName != "Winter 17" {
+	if gotSummer.MountedAxle == nil || *gotSummer.MountedAxle != tyres.AxleAll {
+		t.Fatalf("history summer mounted_axle = %v", gotSummer.MountedAxle)
+	}
+	if h.TyreSwaps[0].Notes != "Private swap note" || h.TyreSwaps[0].MountedSetName != "Summer 18" || h.TyreSwaps[0].UnmountedSetName != "Winter 17" ||
+		h.TyreSwaps[0].Axle != tyres.AxleAll {
 		t.Fatalf("history swap = %+v", h.TyreSwaps[0])
 	}
 

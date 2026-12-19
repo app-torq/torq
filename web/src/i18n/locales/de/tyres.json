@@ -17,6 +17,8 @@
   },
   "status": {
     "mounted": "Montiert",
+    "mountedFront": "Montiert · Vorderachse",
+    "mountedRear": "Montiert · Hinterachse",
     "stored": "Eingelagert",
     "retired": "Ausgemustert",
     "active": "Aktiv"
@@ -25,6 +27,11 @@
     "mounted": "Aktuell montiert",
     "stored": "Eingelagerte Sätze",
     "retired": "Ausgemusterte Sätze"
+  },
+  "axles": {
+    "all": "Beide Achsen",
+    "front": "Vorderachse",
+    "rear": "Hinterachse"
   },
   "fields": {
     "name": "Bezeichnung",
@@ -108,7 +115,9 @@
     "deleteBody": "Den Reifenwechsel vom {{date}} löschen? Montierter Satz und Laufleistung werden aus den übrigen Wechseln neu berechnet.",
     "mountedSet": "Montierter Satz",
     "unmountedSet": "Demontierter Satz",
-    "replacesMounted": "{{name}} ist montiert und wird demontiert: Es kann nur ein Satz gleichzeitig montiert sein.",
+    "axle": "Achse",
+    "replacesMounted": "{{name}} ist montiert und wird demontiert.",
+    "replacesMountedTwo": "{{front}} (Vorderachse) und {{rear}} (Hinterachse) sind montiert und werden demontiert.",
     "mountedLabel": "Montiert: {{name}}",
     "unmountedLabel": "Demontiert: {{name}}",
     "noneOption": "Keiner",

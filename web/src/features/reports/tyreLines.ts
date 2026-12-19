@@ -1,10 +1,10 @@
 import type { TFunction } from 'i18next'
 import type { Formatter } from '../../lib/format'
-import type { DistanceUnit, HistoryTyreSet, HistoryTyreTread, PublicTyreSet, PublicTyreTread } from '../../lib/types'
+import type { DistanceUnit, HistoryTyreSet, HistoryTyreTread, PublicTyreSet, PublicTyreTread, TyreAxle } from '../../lib/types'
 
 type TyreSetSummary = Pick<
   HistoryTyreSet | PublicTyreSet,
-  'name' | 'season' | 'brand' | 'model' | 'size_front' | 'size_rear' | 'dot_front' | 'dot_rear' | 'wheel_details' | 'storage_location' | 'purchase_date' | 'retired' | 'mounted' | 'distance_km'
+  'name' | 'season' | 'brand' | 'model' | 'size_front' | 'size_rear' | 'dot_front' | 'dot_rear' | 'wheel_details' | 'storage_location' | 'purchase_date' | 'retired' | 'mounted' | 'mounted_axle' | 'distance_km'
 >
 
 type TreadSummary = HistoryTyreTread | PublicTyreTread
@@ -15,9 +15,16 @@ function pairValue(front: string, rear: string): string | null {
   return front || rear
 }
 
+/** Translation key of the "Mounted" status, naming the axle when the set is on only one. */
+export function mountedStatusKey(axle: TyreAxle | null | undefined): string {
+  if (axle === 'front') return 'tyres:status.mountedFront'
+  if (axle === 'rear') return 'tyres:status.mountedRear'
+  return 'tyres:status.mounted'
+}
+
 /** Display title for a tyre set in history exports and public share pages. */
-export function tyreSetTitle(ts: Pick<TyreSetSummary, 'name' | 'brand' | 'model' | 'season' | 'mounted' | 'retired'>, t: TFunction): string {
-  const statusKey = ts.mounted ? 'tyres:status.mounted' : ts.retired ? 'tyres:status.retired' : 'tyres:status.stored'
+export function tyreSetTitle(ts: Pick<TyreSetSummary, 'name' | 'brand' | 'model' | 'season' | 'mounted' | 'mounted_axle' | 'retired'>, t: TFunction): string {
+  const statusKey = ts.mounted ? mountedStatusKey(ts.mounted_axle) : ts.retired ? 'tyres:status.retired' : 'tyres:status.stored'
   return [ts.name, [ts.brand, ts.model].filter(Boolean).join(' '), t(`tyres:seasons.${ts.season}`), t(statusKey)].filter(Boolean).join(' · ')
 }
 
@@ -57,10 +64,17 @@ export function tyreTreadLine(m: TreadSummary | null, fmt: Formatter, t: TFuncti
   return `${t('tyres:tread.latest', { date: fmt.date(m.measured_on) })}: ${values.join(' · ')}`
 }
 
-/** Formatted mounted/unmounted set names for a tyre swap entry. */
-export function tyreSwapSetsLine(sw: { mounted_set_name: string; unmounted_set_name: string }, t: TFunction): string {
-  return [
+/** The axle of a swap for display; null for both axles, so such swaps read as before. */
+export function tyreSwapAxleLabel(axle: TyreAxle, t: TFunction): string | null {
+  return axle === 'all' ? null : t(`tyres:axles.${axle}`)
+}
+
+/** Formatted mounted/unmounted set names for a tyre swap entry, with the axle when it is front or rear. */
+export function tyreSwapSetsLine(sw: { mounted_set_name: string; unmounted_set_name: string; axle: TyreAxle }, t: TFunction): string {
+  const sets = [
     sw.mounted_set_name ? t('tyres:swaps.mountedLabel', { name: sw.mounted_set_name }) : null,
     sw.unmounted_set_name ? t('tyres:swaps.unmountedLabel', { name: sw.unmounted_set_name }) : null,
-  ].filter(Boolean).join(' · ')
+  ].filter(Boolean)
+  if (sets.length === 0) return ''
+  return [...sets, tyreSwapAxleLabel(sw.axle, t)].filter(Boolean).join(' · ')
 }

@@ -50,7 +50,9 @@ export function TyresTab() {
   const swaps = swapsQuery.data
   const active = sets.filter((s) => !s.retired).sort((a, b) => Number(b.mounted) - Number(a.mounted))
   const retired = sets.filter((s) => s.retired)
-  const currentMounted = active.find((s) => s.mounted) ?? null
+  // Several sets can be mounted, one per axle; the general swap only prefills an unambiguous one.
+  const mountedSets = active.filter((s) => s.mounted)
+  const onlyMounted = mountedSets.length === 1 ? mountedSets[0] : undefined
   const addLink = <AddTyreSetLink vehicleId={vehicle.id} />
 
   return (
@@ -72,7 +74,7 @@ export function TyresTab() {
               title={t('status.active')}
               items={active}
               canWrite={canWrite}
-              onMount={(s) => { setSwapModal({ initialMountedSetId: s.id, initialUnmountedSetId: currentMounted?.id ?? null }) }}
+              onMount={(s) => { setSwapModal({ initialMountedSetId: s.id, initialUnmountedSetId: null }) }}
               onUnmount={(s) => { setSwapModal({ initialMountedSetId: null, initialUnmountedSetId: s.id }) }}
               onLogTread={setTreadSet}
             />
@@ -82,7 +84,7 @@ export function TyresTab() {
               title={t('sections.retired')}
               items={retired}
               canWrite={canWrite}
-              onMount={(s) => { setSwapModal({ initialMountedSetId: s.id, initialUnmountedSetId: currentMounted?.id ?? null }) }}
+              onMount={(s) => { setSwapModal({ initialMountedSetId: s.id, initialUnmountedSetId: null }) }}
               onUnmount={(s) => { setSwapModal({ initialMountedSetId: null, initialUnmountedSetId: s.id }) }}
               onLogTread={setTreadSet}
             />
@@ -94,7 +96,7 @@ export function TyresTab() {
               {canWrite && active.length > 0 && (
                 <Button
                   size="sm"
-                  onClick={() => { setSwapModal({ initialMountedSetId: null, initialUnmountedSetId: currentMounted?.id ?? null }) }}
+                  onClick={() => { setSwapModal({ initialMountedSetId: null, initialUnmountedSetId: onlyMounted?.id ?? null }) }}
                 >
                   {t('swaps.add')}
                 </Button>

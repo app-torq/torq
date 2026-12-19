@@ -626,8 +626,18 @@ func TestTyresInReportsHistoryAndShares(t *testing.T) {
 		TyreSets  []map[string]any `json:"tyre_sets"`
 		TyreSwaps []map[string]any `json:"tyre_swaps"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &hist); err != nil || len(hist.TyreSets) != 2 || len(hist.TyreSwaps) != 1 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &hist); err != nil || len(hist.TyreSets) != 2 || len(hist.TyreSwaps) != 1 ||
+		hist.TyreSwaps[0]["axle"] != "all" {
 		t.Fatalf("history JSON = %s err=%v", rec.Body.String(), err)
+	}
+	for _, ts := range hist.TyreSets {
+		var want any // null for the stored winter set
+		if ts["id"] == float64(summer.TyreSet.ID) {
+			want = "all"
+		}
+		if ts["mounted_axle"] != want {
+			t.Fatalf("history JSON mounted_axle = %+v", ts)
+		}
 	}
 	if body := adm.do(http.MethodGet, base+"/history?format=csv", nil).Body.String(); !strings.Contains(body, "tyre_set,2026-03-01,,Summer Pilot") ||
 		!strings.Contains(body, "tyre_swap,2026-04-01,84500,Summer Pilot,Winter TS870") {
@@ -676,7 +686,8 @@ func TestTyresInReportsHistoryAndShares(t *testing.T) {
 	}
 
 	rawPub := pub.do(http.MethodGet, "/shared/"+sh.Share.Token, nil)
-	if err := json.Unmarshal(rawPub.Body.Bytes(), &pubRec); err != nil || len(pubRec.TyreSets) != 2 || len(pubRec.TyreSwaps) != 1 {
+	if err := json.Unmarshal(rawPub.Body.Bytes(), &pubRec); err != nil || len(pubRec.TyreSets) != 2 || len(pubRec.TyreSwaps) != 1 ||
+		pubRec.TyreSwaps[0]["axle"] != "all" {
 		t.Fatalf("public tyres JSON = %s err=%v", rawPub.Body.String(), err)
 	}
 	for _, secret := range []string{"purchase_cost_cents", "120000", "80000", "SecretTyreNote", "SecretSwapNote", "SecretTreadNote"} {
@@ -693,6 +704,98 @@ func TestTyresInReportsHistoryAndShares(t *testing.T) {
 		if strings.Contains(pubPDF, secret) {
 			t.Errorf("public PDF leaked %q", secret)
 		}
+	}
+}
+
+// TestTyreSwapAxles covers #214: sets mounted on one axle each, and a set on
+// both axles displacing both.
+func TestTyreSwapAxles(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+	v := createVehicle(t, adm, 50000)
+	setsBase := "/vehicles/" + itoa(v.ID) + "/tyre-sets"
+	swapsBase := "/vehicles/" + itoa(v.ID) + "/tyre-swaps"
+
+	var a, b, c tyreSetResp
+	adm.call(http.MethodPost, setsBase, map[string]any{"name": "CrossClimate II", "season": "all_season"}, http.StatusCreated, &a)
+	adm.call(http.MethodPost, setsBase, map[string]any{"name": "CrossClimate III", "season": "all_season"}, http.StatusCreated, &b)
+	adm.call(http.MethodPost, setsBase, map[string]any{"name": "Winter", "season": "winter"}, http.StatusCreated, &c)
+	if a.TyreSet.MountedAxle != nil {
+		t.Fatalf("new set mounted_axle = %v", *a.TyreSet.MountedAxle)
+	}
+
+	var sw tyreSwapResp
+	adm.call(http.MethodPost, swapsBase, map[string]any{
+		"mounted_set_id": a.TyreSet.ID, "axle": "rear", "swapped_on": "2026-03-01", "odometer_km": 50000,
+	}, http.StatusCreated, &sw)
+	if sw.TyreSwap.Axle != "rear" || sw.TyreSwap.UnmountedSetID != nil {
+		t.Fatalf("rear swap = %+v", sw.TyreSwap)
+	}
+	adm.call(http.MethodPost, swapsBase, map[string]any{
+		"mounted_set_id": b.TyreSet.ID, "axle": "front", "swapped_on": "2026-04-01", "odometer_km": 52000,
+	}, http.StatusCreated, &sw)
+	if sw.TyreSwap.Axle != "front" || sw.TyreSwap.UnmountedSetID != nil {
+		t.Fatalf("front swap = %+v", sw.TyreSwap)
+	}
+	adm.call(http.MethodPost, "/vehicles/"+itoa(v.ID)+"/odometer", map[string]any{"odometer_km": 55000}, http.StatusOK, nil)
+
+	axles := func() map[int64]tyreSetJSON {
+		var sets tyreSetListResp
+		adm.call(http.MethodGet, setsBase, nil, http.StatusOK, &sets)
+		out := map[int64]tyreSetJSON{}
+		for _, s := range sets.Items {
+			out[s.ID] = s
+		}
+		return out
+	}
+	got := axles()
+	if s := got[a.TyreSet.ID]; !s.Mounted || s.MountedAxle == nil || *s.MountedAxle != "rear" || *s.DistanceKm != 5000 {
+		t.Fatalf("set A = %+v", s)
+	}
+	if s := got[b.TyreSet.ID]; !s.Mounted || s.MountedAxle == nil || *s.MountedAxle != "front" || *s.DistanceKm != 3000 {
+		t.Fatalf("set B = %+v", s)
+	}
+
+	if code := adm.errorCode(http.MethodPost, swapsBase, map[string]any{
+		"mounted_set_id": c.TyreSet.ID, "axle": "left", "swapped_on": "2026-05-01",
+	}, http.StatusUnprocessableEntity); code != "validation.failed" {
+		t.Fatalf("invalid axle = %q", code)
+	}
+
+	// Winter on both axles without an axle: the rear set's unmount is recorded first.
+	adm.call(http.MethodPost, swapsBase, map[string]any{
+		"mounted_set_id": c.TyreSet.ID, "swapped_on": "2026-05-01", "odometer_km": 55000,
+	}, http.StatusCreated, &sw)
+	if sw.TyreSwap.Axle != "all" || sw.TyreSwap.UnmountedSetID == nil || *sw.TyreSwap.UnmountedSetID != b.TyreSet.ID {
+		t.Fatalf("winter swap = %+v", sw.TyreSwap)
+	}
+	var swaps tyreSwapListResp
+	adm.call(http.MethodGet, swapsBase, nil, http.StatusOK, &swaps)
+	if len(swaps.Items) != 4 || swaps.Items[0].ID != sw.TyreSwap.ID || swaps.Items[1].Axle != "rear" ||
+		swaps.Items[1].MountedSetID != nil || swaps.Items[1].UnmountedSetID == nil || *swaps.Items[1].UnmountedSetID != a.TyreSet.ID {
+		t.Fatalf("swaps = %+v", swaps.Items)
+	}
+	got = axles()
+	if s := got[c.TyreSet.ID]; s.MountedAxle == nil || *s.MountedAxle != "all" {
+		t.Fatalf("set C = %+v", s)
+	}
+	if got[a.TyreSet.ID].MountedAxle != nil || got[b.TyreSet.ID].MountedAxle != nil {
+		t.Fatalf("A and B still mounted: %+v %+v", got[a.TyreSet.ID], got[b.TyreSet.ID])
+	}
+
+	// A PUT without axle (a client that doesn't know axles) keeps the stored one.
+	rear := swaps.Items[1]
+	adm.call(http.MethodPut, "/tyre-swaps/"+itoa(rear.ID), map[string]any{
+		"unmounted_set_id": a.TyreSet.ID, "swapped_on": rear.SwappedOn, "odometer_km": 55000, "notes": "kept",
+	}, http.StatusOK, &sw)
+	if sw.TyreSwap.Axle != "rear" {
+		t.Fatalf("PUT without axle = %q", sw.TyreSwap.Axle)
+	}
+	adm.call(http.MethodPut, "/tyre-swaps/"+itoa(rear.ID), map[string]any{
+		"unmounted_set_id": a.TyreSet.ID, "axle": "all", "swapped_on": rear.SwappedOn, "odometer_km": 55000,
+	}, http.StatusOK, &sw)
+	if sw.TyreSwap.Axle != "all" {
+		t.Fatalf("PUT with axle all = %q", sw.TyreSwap.Axle)
 	}
 }
 

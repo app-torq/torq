@@ -94,6 +94,27 @@ func TestLayoutTyreStorage(t *testing.T) {
 	}
 }
 
+// TestLayoutTyreAxle names the axle of a set or swap on one axle only (#214).
+func TestLayoutTyreAxle(t *testing.T) {
+	h := sampleHistory()
+	front, rear := "front", "rear"
+	h.TyreSets[0].MountedAxle = &front
+	h.TyreSwaps[0].Axle = rear
+	text := Layout(input(h)).Text()
+	for _, want := range []string{"Summer · Mounted (front axle)", "Mounted: Summer 18 (rear axle) · Unmounted: Winter 17 (rear axle)"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	all := "all"
+	h.TyreSets[0].MountedAxle = &all
+	h.TyreSwaps[0].Axle = all
+	text = Layout(input(h)).Text()
+	if strings.Contains(text, "axle)") || !strings.Contains(text, "Mounted: Summer 18 · Unmounted: Winter 17") {
+		t.Error("a set or swap on both axles names an axle")
+	}
+}
+
 // TestLayoutRespectsVisibility covers what the reader's role or options leave
 // out (SC-004): History arrives filtered, and the Show flags drop sections.
 func TestLayoutRespectsVisibility(t *testing.T) {

@@ -8,6 +8,7 @@ const pdf = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n')
 // low winter tread depth, and see the swap events in vehicle history.
 // #146: tyres and wheels cost, an invoice on the set, and a swap linked to
 // the service entry that holds the fitting cost.
+// #214: a mixed setup with one set on each axle.
 test('V46: tyre and wheel sets', async ({ page }) => {
   await login(page)
   const { vehicle } = await apiPost<{ vehicle: { id: number } }>(page.request, '/vehicles', {
@@ -136,4 +137,21 @@ test('V46: tyre and wheel sets', async ({ page }) => {
   await expect(historySwaps.filter({ hasText: '58,000 km' })).toContainText('Winter Steels')
   await expect(historySwaps.filter({ hasText: '58,000 km' })).toContainText('Unmounted: Summer Alloys')
   await expect(historySwaps.filter({ hasText: '50,000 km' })).toContainText('Summer Alloys')
+
+  // Mixed setup (#214): mount Summer Alloys on the rear axle; Winter Steels stays on the front.
+  await page.getByRole('link', { name: 'Tyres', exact: true }).click()
+  await summerCard.getByRole('button', { name: 'Mount set' }).click()
+  await expect(dialog).toBeVisible()
+  await dialog.getByLabel('Axle').selectOption('rear')
+  await expect(dialog).toContainText('Winter Steels is mounted and will be unmounted.')
+  await dialog.getByLabel(/Odometer/).fill('60000')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toBeHidden()
+
+  await expect(summerCard).toContainText('Mounted · rear axle')
+  await expect(winterCard).toContainText('Mounted · front axle')
+  const rearSwap = swapHistory.getByRole('listitem').filter({ hasText: '60,000 km' })
+  await expect(rearSwap).toContainText('Mounted: Summer Alloys')
+  await expect(rearSwap).toContainText('Unmounted: Winter Steels')
+  await expect(rearSwap).toContainText('Rear axle')
 })

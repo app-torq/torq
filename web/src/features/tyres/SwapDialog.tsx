@@ -7,7 +7,7 @@ import { distanceField, hoursToInput, parseHours, readDistance } from '../../lib
 import { fieldErrors, useErrorText } from '../../lib/errors'
 import { useCan } from '../../lib/permissions'
 import { useFormat } from '../../lib/useFormat'
-import type { ListResponse, ServiceLog, TyreSet, TyreSwap, Vehicle } from '../../lib/types'
+import type { ListResponse, ServiceLog, TyreAxle, TyreSet, TyreSwap, Vehicle } from '../../lib/types'
 import { useSession } from '../../app/session'
 import { Button } from '../../components/Button'
 import { DateField } from '../../components/DateField'
@@ -20,6 +20,13 @@ import { useMarkdownHint } from '../../components/RichText'
 
 /** How many of the vehicle's service entries the link picker offers (the list endpoint's maximum). */
 const SERVICE_LOG_LIMIT = 200
+
+const AXLES: readonly TyreAxle[] = ['all', 'front', 'rear']
+
+/** Whether a set mounted on `mounted` occupies `axle` (front or rear); all occupies both. */
+function onAxle(mounted: TyreAxle | null, axle: 'front' | 'rear'): boolean {
+  return mounted === 'all' || mounted === axle
+}
 
 export interface SwapDialogProps {
   open: boolean
@@ -78,6 +85,15 @@ function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initial
   const [unmountedSetId, setUnmountedSetId] = useState(() =>
     swap ? (swap.unmounted_set_id !== null ? String(swap.unmounted_set_id) : '') : (initialUnmountedSetId != null ? String(initialUnmountedSetId) : ''),
   )
+  // An unmount of a set on one axle only starts on that axle.
+  const [axle, setAxle] = useState<TyreAxle>(() => {
+    if (swap) return swap.axle
+    if (initialMountedSetId == null && initialUnmountedSetId != null) {
+      const mountedAxle = sets.find((s) => s.id === initialUnmountedSetId)?.mounted_axle
+      if (mountedAxle === 'front' || mountedAxle === 'rear') return mountedAxle
+    }
+    return 'all'
+  })
   const [swappedOn, setSwappedOn] = useState(() => swap?.swapped_on ?? new Date().toISOString().slice(0, 10))
   const [initialOdometer] = useState(() =>
     distanceField(swap ? swap.odometer_km : (vehicle.has_odometer ? vehicle.current_odometer_km : null), unit, nf),
@@ -127,6 +143,7 @@ function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initial
     const body: Record<string, unknown> = {
       mounted_set_id: mountedSetId === '' ? null : Number(mountedSetId),
       unmounted_set_id: unmountedSetId === '' ? null : Number(unmountedSetId),
+      axle,
       swapped_on: swappedOn,
       odometer_km: km,
       hour_meter_id: meter && h != null ? meter.id : null,
@@ -147,16 +164,24 @@ function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initial
     ...sets.map((s) => ({ value: String(s.id), label: s.name })),
   ]
 
-  // A new mount without an unmounted set, on or after the latest swap, unmounts the
-  // currently mounted set on the server (only one set can be mounted); say so up front.
-  const currentlyMounted = swap ? undefined : sets.find((s) => s.mounted)
+  const axleOptions = AXLES.map((a) => ({ value: a, label: t(`axles.${a}`) }))
+
+  // A new mount without an unmounted set, on or after the latest swap, unmounts the sets
+  // on the chosen axles on the server (one set per axle); say so up front, front first.
   const latestSwap = swapsQuery.data?.[0]
-  const replacesMounted =
-    currentlyMounted !== undefined &&
-    mountedSetId !== '' &&
-    mountedSetId !== String(currentlyMounted.id) &&
-    unmountedSetId === '' &&
-    (latestSwap === undefined || swappedOn >= latestSwap.swapped_on)
+  const displaced: TyreSet[] = []
+  if (!swap && mountedSetId !== '' && unmountedSetId === '' && (latestSwap === undefined || swappedOn >= latestSwap.swapped_on)) {
+    for (const a of axle === 'all' ? (['front', 'rear'] as const) : [axle]) {
+      const on = sets.find((s) => s.mounted && String(s.id) !== mountedSetId && onAxle(s.mounted_axle, a))
+      if (on && !displaced.includes(on)) displaced.push(on)
+    }
+  }
+  const [firstDisplaced, secondDisplaced] = displaced
+  const replacesHint = firstDisplaced === undefined
+    ? undefined
+    : secondDisplaced === undefined
+      ? t('swaps.replacesMounted', { name: firstDisplaced.name })
+      : t('swaps.replacesMountedTwo', { front: firstDisplaced.name, rear: secondDisplaced.name })
 
   const catById = new Map((categories.data?.items ?? []).map((c) => [c.id, c]))
   const logs = logsQuery.data?.items ?? []
@@ -208,8 +233,15 @@ function SwapDialogInner({ open, onClose, vehicle, sets: propSets, swap, initial
           value={unmountedSetId}
           onChange={setUnmountedSetId}
           options={unmountOptions}
-          hint={replacesMounted ? t('swaps.replacesMounted', { name: currentlyMounted.name }) : undefined}
+          hint={replacesHint}
           error={fe.unmounted_set_id}
+        />
+        <SelectField
+          label={t('swaps.axle')}
+          value={axle}
+          onChange={(v) => { setAxle(v as TyreAxle) }}
+          options={axleOptions}
+          error={fe.axle}
         />
         <DateField
           label={t('swaps.swappedOn')}

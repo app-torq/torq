@@ -108,7 +108,6 @@
     "deleteBody": "Vols suprimir el canvi del {{date}}? L’estat de muntat i la distància es tornen a calcular a partir dels canvis restants.",
     "mountedSet": "Joc muntat",
     "unmountedSet": "Joc desmuntat",
-    "replacesMounted": "{{name}} està muntat i es desmuntarà: només es pot muntar un joc alhora.",
     "mountedLabel": "Muntat: {{name}}",
     "unmountedLabel": "Desmuntat: {{name}}",
     "noneOption": "Cap",

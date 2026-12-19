@@ -478,6 +478,12 @@ func Layout(in PDFInput) Document {
 			statusKey := "pdf.tyres.status.stored"
 			if ts.Mounted {
 				statusKey = "pdf.tyres.status.mounted"
+				// A set on one axle of a mixed setup says which (#214).
+				if ts.MountedAxle != nil && *ts.MountedAxle == "front" {
+					statusKey = "pdf.tyres.status.mountedFront"
+				} else if ts.MountedAxle != nil && *ts.MountedAxle == "rear" {
+					statusKey = "pdf.tyres.status.mountedRear"
+				}
 			} else if ts.Retired {
 				statusKey = "pdf.tyres.status.retired"
 			}
@@ -570,12 +576,17 @@ func Layout(in PDFInput) Document {
 				km = *sw.OdometerKm
 			}
 			title := join(l.Date(sw.SwappedOn), reading(km, sw.OdometerKm != nil, sw.Hours))
+			// A swap on one axle says which after each set (#214).
+			axle := ""
+			if sw.Axle == "front" || sw.Axle == "rear" {
+				axle = " " + t("pdf.tyres.axle."+sw.Axle)
+			}
 			var parts []string
 			if sw.MountedSetName != "" {
-				parts = append(parts, t("pdf.tyres.swapMounted", "name", sw.MountedSetName))
+				parts = append(parts, t("pdf.tyres.swapMounted", "name", sw.MountedSetName)+axle)
 			}
 			if sw.UnmountedSetName != "" {
-				parts = append(parts, t("pdf.tyres.swapUnmounted", "name", sw.UnmountedSetName))
+				parts = append(parts, t("pdf.tyres.swapUnmounted", "name", sw.UnmountedSetName)+axle)
 			}
 			var lines []string
 			if len(parts) > 0 {

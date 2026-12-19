@@ -17,6 +17,7 @@ import { AttachmentGallery } from '../../components/AttachmentGallery'
 import { FileDrop } from '../../components/FileDrop'
 import { FailedUploads, type FailedUpload } from '../../components/PendingAttachments'
 import { useVehicleContext } from '../vehicles/VehicleDetailLayout'
+import { mountedStatusKey } from '../reports/tyreLines'
 import { tyreReading } from './dot'
 import { SwapDialog } from './SwapDialog'
 import { TreadDialog } from './TreadDialog'
@@ -108,7 +109,6 @@ export function TyreSetDetailPage() {
   const none = t('common:state.none')
   const isMoto = vehicle.vehicle_type === 'motorcycle'
   const showReading = vehicle.has_odometer || vehicle.hour_meters.length > 0
-  const currentMounted = allSetsQuery.data?.find((s) => s.mounted && s.id !== set.id) ?? null
   const staggeredSize = Boolean(set.size_front && set.size_rear && set.size_front !== set.size_rear)
   const staggeredDot = Boolean(set.dot_front && set.dot_rear && set.dot_front !== set.dot_rear)
   const measurements = treadQuery.data ?? []
@@ -137,7 +137,7 @@ export function TyreSetDetailPage() {
       : [{ label: t('fields.dot'), value: (set.dot_front || set.dot_rear) ? <DotAgeDisplay dot={set.dot_front || set.dot_rear} /> : none }]),
     { label: t('fields.wheelDetails'), value: set.wheel_details || none },
     // A mounted set is on the vehicle; its storage location applies again once it is unmounted.
-    { label: t('fields.storageLocation'), value: set.mounted ? t('status.mounted') : (set.storage_location || none) },
+    { label: t('fields.storageLocation'), value: set.mounted ? t(mountedStatusKey(set.mounted_axle)) : (set.storage_location || none) },
     ...(vehicle.has_odometer
       ? [{ label: t('fields.distance'), value: <span className="tabular-nums">{set.distance_km !== null ? fmt.distance(set.distance_km, vehicle.odometer_unit) : none}</span> }]
       : []),
@@ -183,7 +183,7 @@ export function TyreSetDetailPage() {
                     {t('swaps.unmount')}
                   </Button>
                 ) : !set.retired ? (
-                  <Button variant="primary" onClick={() => { setSwapModal({ initialMountedSetId: set.id, initialUnmountedSetId: currentMounted?.id ?? null }) }}>
+                  <Button variant="primary" onClick={() => { setSwapModal({ initialMountedSetId: set.id, initialUnmountedSetId: null }) }}>
                     {t('swaps.mount')}
                   </Button>
                 ) : null}
