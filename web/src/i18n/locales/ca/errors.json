@@ -232,6 +232,9 @@
   "condition": {
     "finding_has_repair": "Ja s’ha creat un projecte de reparació a partir d’aquesta troballa."
   },
+  "damage_marks": {
+    "limit_reached": "Aquest vehicle ja té el màxim de 500 marques de danys."
+  },
   "inspections": {
     "tracking_off": "Les inspeccions estan desactivades per a aquest vehicle.",
     "type_name_taken": "Ja existeix una inspecció amb aquest nom per a aquest vehicle.",

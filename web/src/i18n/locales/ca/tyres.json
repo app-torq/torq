@@ -17,6 +17,8 @@
   },
   "status": {
     "mounted": "Muntat",
+    "mountedFront": "Muntat · eix davanter",
+    "mountedRear": "Muntat · eix posterior",
     "stored": "Emmagatzemat",
     "retired": "Retirat",
     "active": "Actiu"
@@ -25,6 +27,11 @@
     "mounted": "Muntat actualment",
     "stored": "Jocs emmagatzemats",
     "retired": "Jocs retirats"
+  },
+  "axles": {
+    "all": "Tots dos eixos",
+    "front": "Eix davanter",
+    "rear": "Eix posterior"
   },
   "fields": {
     "name": "Nom",
@@ -108,6 +115,9 @@
     "deleteBody": "Vols suprimir el canvi del {{date}}? L’estat de muntat i la distància es tornen a calcular a partir dels canvis restants.",
     "mountedSet": "Joc muntat",
     "unmountedSet": "Joc desmuntat",
+    "axle": "Eix",
+    "replacesMounted": "{{name}} està muntat i es desmuntarà.",
+    "replacesMountedTwo": "{{front}} (eix davanter) i {{rear}} (eix posterior) estan muntats i es desmuntaran.",
     "mountedLabel": "Muntat: {{name}}",
     "unmountedLabel": "Desmuntat: {{name}}",
     "noneOption": "Cap",
@@ -120,5 +130,48 @@
     "serviceLogHint": "El cost del muntatge i la factura van a l’entrada de manteniment.",
     "serviceLogLinked": "Entrada de manteniment enllaçada",
     "serviceLogLink": "Entrada de manteniment"
+  },
+  "spare": {
+    "title": "Roda de recanvi",
+    "empty": "Encara no s’ha registrat cap roda de recanvi.",
+    "add": "Registra la roda de recanvi",
+    "edit": "Edita la roda de recanvi",
+    "deleteTitle": "Vols suprimir la roda de recanvi?",
+    "deleteBody": "S’elimina el registre de la roda de recanvi d’aquest vehicle.",
+    "noneLine": "Sense roda de recanvi — kit de reparació o pneumàtics antipunxada",
+    "noneHint": "Sense roda de recanvi, només es conserven la compra, la data de revisió i les notes, p. ex. per a un kit de reparació.",
+    "maxSpeedValue": "Màx. {{speed}}",
+    "maxSpeedHint": "Les rodes de recanvi d’emergència solen estar limitades a {{speed}}.",
+    "kinds": {
+      "full_size": "Roda de recanvi de mida completa",
+      "space_saver": "Roda de recanvi d’emergència",
+      "none": "Sense roda de recanvi (kit de reparació o pneumàtics antipunxada)"
+    },
+    "wheelTypes": {
+      "steel": "Llanta d’acer",
+      "alloy": "Llanta d’aliatge",
+      "other": "Altres"
+    },
+    "locations": {
+      "trunk": "Forat del maleter",
+      "underneath": "Sota el vehicle",
+      "tailgate": "Portó del darrere",
+      "roof": "Sostre",
+      "other": "Altres"
+    },
+    "fields": {
+      "kind": "Tipus",
+      "tread": "Profunditat del dibuix",
+      "wheel": "Roda",
+      "wheelType": "Tipus de llanta",
+      "wheelSize": "Mida de la llanta",
+      "wheelSizePlaceholder": "p. ex. 4Jx16 ET40",
+      "location": "Ubicació",
+      "pressure": "Pressió",
+      "maxSpeed": "Velocitat màxima",
+      "purchaseCost": "Cost de compra",
+      "lastChecked": "Última revisió",
+      "notes": "Notes"
+    }
   }
 }
