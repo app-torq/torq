@@ -3,22 +3,28 @@ name: translators
 # Languages other than English and German are optional: a missing key shows
 # English and doesn't fail the build. When a merged pull request changed
 # English text, this mentions the translators listed in .github/translators.txt
-# on it, so they can catch up. pull_request_target lets it comment on pull
-# requests from forks too; it never checks out or runs their code, and reads
-# translators.txt from the base branch. It comments once per pull request.
+# on it, so they can catch up. It runs on the push to main that the merge
+# makes (GitHub blocks pull_request_target on public repositories, #241), so
+# pull requests from forks are covered too, and it never runs their code. A
+# manual run mentions the translators on the pull requests given, e.g. ones
+# merged while this workflow was broken. It comments once per pull request.
 on:
-  pull_request_target:
-    types: [closed]
+  push:
+    branches: [main]
     paths:
       - web/src/i18n/locales/en/**
       - internal/i18n/en.json
+  workflow_dispatch:
+    inputs:
+      pull_requests:
+        description: Merged pull request numbers, separated by spaces
+        required: true
 
 permissions:
   contents: read
 
 jobs:
   mention:
-    if: github.event.pull_request.merged
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -26,13 +32,12 @@ jobs:
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          BASE: ${{ github.event.pull_request.base.ref }}
+          INPUT_PRS: ${{ inputs.pull_requests }}
         run: |
           set -euo pipefail
           marker="<!-- translators -->"
 
-          list=$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/translators.txt?ref=$BASE" \
+          list=$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/translators.txt?ref=$GITHUB_SHA" \
             -H "Accept: application/vnd.github.raw" 2>/dev/null || true)
           lines=$(awk '!/^[[:space:]]*#/ && NF >= 2 {
             s = ""
@@ -44,14 +49,44 @@ jobs:
             exit 0
           fi
 
-          bodies=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq '.[].body')
-          if grep -qF "$marker" <<<"$bodies"; then
-            echo "#$PR already mentions the translators."
+          # The pull requests to look at: the ones given, or those the pushed
+          # commits were merged from.
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            prs=$(tr -s ', ' '\n' <<<"$INPUT_PRS" | sed 's/^#//' | grep -v '^$' || true)
+          else
+            prs=""
+            for sha in $(jq -r '.commits[].id' "$GITHUB_EVENT_PATH"); do
+              prs+=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/pulls" \
+                --jq '.[] | select(.merged_at != null and .base.ref == "main") | .number')$'\n'
+            done
+          fi
+          prs=$(grep -E '^[0-9]+$' <<<"$prs" | sort -un || true)
+          if [ -z "$prs" ]; then
+            echo "No merged pull request found, nothing to do."
             exit 0
           fi
 
           text="This pull request changed English text, so these languages may need new or updated translations:"
           text+=$'\n\n'"$lines"$'\n\n'
           text+="\`npm run i18n:check --prefix web\` lists the keys a language is missing; changed wording only shows in this pull request's changes to \`web/src/i18n/locales/en/\` and \`internal/i18n/en.json\`."
-          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$text"$'\n\n'"$marker" >/dev/null
-          echo "Mentioned the translators on #$PR."
+          text+=$'\n\n'"$marker"
+
+          for pr in $prs; do
+            merged=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq '.merged_at != null')
+            if [ "$merged" != true ]; then
+              echo "#$pr is not merged, skipped."
+              continue
+            fi
+            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$pr/files?per_page=100" --jq '.[].filename')
+            if ! grep -qE '^(web/src/i18n/locales/en/|internal/i18n/en\.json$)' <<<"$files"; then
+              echo "#$pr changed no English text, skipped."
+              continue
+            fi
+            bodies=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$pr/comments?per_page=100" --jq '.[].body')
+            if grep -qF "$marker" <<<"$bodies"; then
+              echo "#$pr already mentions the translators."
+              continue
+            fi
+            gh api "repos/$GITHUB_REPOSITORY/issues/$pr/comments" -f body="$text" >/dev/null
+            echo "Mentioned the translators on #$pr."
+          done
