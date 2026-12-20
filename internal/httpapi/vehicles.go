@@ -52,9 +52,11 @@ type vehicleJSON struct {
 	Permissions []auth.Permission `json:"permissions"`
 	// SharedBy names who shared the vehicle with the caller, if another user
 	// did (API level 13).
-	SharedBy  *sharedByJSON `json:"shared_by"`
-	CreatedAt string        `json:"created_at"`
-	UpdatedAt string        `json:"updated_at"`
+	SharedBy *sharedByJSON `json:"shared_by"`
+	// Sale is set once the vehicle was marked as sold (API level 40).
+	Sale      *saleJSON `json:"sale"`
+	CreatedAt string    `json:"created_at"`
+	UpdatedAt string    `json:"updated_at"`
 }
 
 type sharedByJSON struct {
@@ -89,6 +91,7 @@ func (s *Server) toVehicleJSON(v store.Vehicle, x vehicleExtras) vehicleJSON {
 	if name, ok := x.sharers[v.ID]; ok {
 		out.SharedBy = &sharedByJSON{DisplayName: name}
 	}
+	out.Sale = toSaleJSON(v)
 	x.vis.vehicle(&out)
 	return out
 }

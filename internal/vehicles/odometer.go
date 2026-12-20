@@ -91,21 +91,10 @@ func (s *Service) QuickUpdate(ctx context.Context, vehicleID int64, in QuickUpda
 		if err != nil {
 			return err
 		}
-		params := map[string]any{"current_km": cur.CurrentOdometerKm}
 		if in.OdometerKm < cur.CurrentOdometerKm && !in.ConfirmDecrease {
-			return apperr.Conflict("odometer.decrease_requires_confirmation", params)
+			return apperr.Conflict("odometer.decrease_requires_confirmation", map[string]any{"current_km": cur.CurrentOdometerKm})
 		}
-		jump := in.OdometerKm - cur.CurrentOdometerKm
-		if !in.ConfirmLargeJump && (jump > largeJumpKm || (cur.CurrentOdometerKm > 0 && in.OdometerKm > 2*cur.CurrentOdometerKm)) {
-			return apperr.Conflict("odometer.large_jump_requires_confirmation", params)
-		}
-		now := clock.Timestamp(s.Clock.Now())
-		if _, err := q.InsertOdometerReading(ctx, store.InsertOdometerReadingParams{
-			VehicleID: vehicleID, ReadingDate: in.ReadingDate, OdometerKm: in.OdometerKm, Source: SourceQuickUpdate, CreatedAt: now, Note: in.Note,
-		}); err != nil {
-			return err
-		}
-		if err := q.SetCurrentOdometer(ctx, store.SetCurrentOdometerParams{CurrentOdometerKm: in.OdometerKm, UpdatedAt: now, ID: vehicleID}); err != nil {
+		if err := s.setManualOdometer(ctx, q, cur, in.ReadingDate, in.OdometerKm, in.Note, in.ConfirmLargeJump); err != nil {
 			return err
 		}
 		if err := s.afterChange(ctx, tx, vehicleID); err != nil {
@@ -115,6 +104,24 @@ func (s *Service) QuickUpdate(ctx context.Context, vehicleID int64, in QuickUpda
 		return err
 	})
 	return out, err
+}
+
+// setManualOdometer records a manual reading of km on date and makes it the
+// current odometer of cur, inside the caller's transaction. A jump by more
+// than largeJumpKm or to more than double the current value needs
+// confirmLargeJump (QuickUpdate, MarkSold).
+func (s *Service) setManualOdometer(ctx context.Context, q *store.Queries, cur store.Vehicle, date string, km int64, note string, confirmLargeJump bool) error {
+	jump := km - cur.CurrentOdometerKm
+	if !confirmLargeJump && (jump > largeJumpKm || (cur.CurrentOdometerKm > 0 && km > 2*cur.CurrentOdometerKm)) {
+		return apperr.Conflict("odometer.large_jump_requires_confirmation", map[string]any{"current_km": cur.CurrentOdometerKm})
+	}
+	now := clock.Timestamp(s.Clock.Now())
+	if _, err := q.InsertOdometerReading(ctx, store.InsertOdometerReadingParams{
+		VehicleID: cur.ID, ReadingDate: date, OdometerKm: km, Source: SourceQuickUpdate, CreatedAt: now, Note: note,
+	}); err != nil {
+		return err
+	}
+	return q.SetCurrentOdometer(ctx, store.SetCurrentOdometerParams{CurrentOdometerKm: km, UpdatedAt: now, ID: cur.ID})
 }
 
 // Readings lists a vehicle's odometer history, newest first; deleted readings

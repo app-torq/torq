@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Archive, ArchiveRestore, Trash2, Upload } from 'lucide-react'
+import { Archive, ArchiveRestore, BadgeCheck, Package, Pencil, Trash2, Upload } from 'lucide-react'
 import { api } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { useFormat } from '../../lib/useFormat'
@@ -22,6 +22,8 @@ import { SharedWithCard } from './SharedWithCard'
 import { AddHourMeter, HourMeterCard } from './HourMeterCard'
 import { useVehicleContext } from './VehicleDetailLayout'
 import { ReadingHistory, type ReadingKind } from './ReadingHistory'
+import { MarkSoldDialog } from './MarkSoldDialog'
+import { HandoverDialog } from './HandoverDialog'
 
 export function VehicleOverview() {
   const v = useVehicleContext()
@@ -32,11 +34,15 @@ export function VehicleOverview() {
   const navigate = useNavigate()
   const errorText = useErrorText()
   const [deleting, setDeleting] = useState(false)
+  const [selling, setSelling] = useState(false)
+  const [handingOver, setHandingOver] = useState(false)
   const canEdit = canOn(v, 'vehicles.edit')
   const canDelete = canOn(v, 'vehicles.delete')
   const canImportRecords = canOn(v, 'service_logs.write') || canOn(v, 'repairs.write') || canOn(v, 'accessories.write')
   const isAdmin = useIsAdmin()
   const seesIds = useCan('vehicle_ids.view')
+  const canExport = canOn(v, 'history.export')
+  const sale = v.sale ?? null
 
   const readings = useQuery({
     queryKey: queryKeys.odometerReadings(v.id),
@@ -70,6 +76,14 @@ export function VehicleOverview() {
   }
 
   const none = t('common:state.none')
+  // "Sold on 18 Dec 2026 at 142,300 km for €6,500"; parts the sale doesn't have are left out.
+  const saleText = sale
+    ? t(`sale.summary${sale.odometer_km !== null ? 'Odometer' : ''}${sale.price_cents !== null ? 'Price' : ''}`, {
+        date: fmt.date(sale.sold_on),
+        odometer: sale.odometer_km !== null ? fmt.distance(sale.odometer_km, v.odometer_unit) : '',
+        price: sale.price_cents !== null ? fmt.money(sale.price_cents) : '',
+      })
+    : ''
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       {v.shared_by && (
@@ -134,11 +148,29 @@ export function VehicleOverview() {
       {v.has_odometer && v.hour_meters.length === 0 && !v.archived && canEdit && <AddHourMeter vehicle={v} />}
       <VehicleQrCard vehicle={v} />
       {isAdmin ? <VehicleAccessCard vehicle={v} /> : <SharedWithCard vehicle={v} />}
-      {(canEdit || canDelete) && (
+      {(canEdit || canDelete || canExport) && (
       <Card className="lg:col-span-2">
+        {sale && (
+          <p className="mb-3 flex items-center gap-2 text-sm font-medium text-zinc-100">
+            <BadgeCheck size={16} className="shrink-0 text-emerald-400" aria-hidden />
+            {saleText}
+          </p>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-xl text-sm text-zinc-400">{t('archiveHint')}</p>
+          <p className="max-w-xl text-sm text-zinc-400">{sale ? t('sale.restoreHint') : t('archiveHint')}</p>
           <div className="flex flex-wrap gap-2">
+            {canExport && (
+              <Button onClick={() => { setHandingOver(true) }}>
+                <Package size={16} />
+                {t('handover.open')}
+              </Button>
+            )}
+            {canEdit && (
+              <Button onClick={() => { setSelling(true) }}>
+                {sale ? <Pencil size={16} /> : <BadgeCheck size={16} />}
+                {sale ? t('sale.correct') : t('sale.markSold')}
+              </Button>
+            )}
             {canEdit && (
               <Button onClick={() => { archive.mutate() }} disabled={archive.isPending}>
                 {v.archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
@@ -156,6 +188,8 @@ export function VehicleOverview() {
         {archive.isError && <div className="mt-3"><ErrorBanner message={errorText(archive.error)} /></div>}
       </Card>
       )}
+      <MarkSoldDialog open={selling} onClose={() => { setSelling(false) }} vehicle={v} onHandover={() => { setHandingOver(true) }} />
+      <HandoverDialog open={handingOver} onClose={() => { setHandingOver(false) }} vehicle={v} />
       <ConfirmDialog
         open={deleting}
         title={t('deleteTitle')}

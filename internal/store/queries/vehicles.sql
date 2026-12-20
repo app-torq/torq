@@ -29,6 +29,18 @@ RETURNING *;
 -- name: SetVehicleArchived :one
 UPDATE vehicles SET archived_at = ?, updated_at = ? WHERE id = ? RETURNING *;
 
+-- name: SetVehicleSale :one
+-- Marks the vehicle as sold (#188) and archives it unless it already is.
+UPDATE vehicles
+SET sold_on = ?, sold_odometer_km = ?, sale_price_cents = ?,
+    archived_at = COALESCE(archived_at, sqlc.arg(now)), updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id)
+RETURNING *;
+
+-- name: ClearVehicleSale :exec
+-- Restoring a vehicle from the archive clears its sale (#188).
+UPDATE vehicles SET sold_on = NULL, sold_odometer_km = NULL, sale_price_cents = NULL WHERE id = ?;
+
 -- name: DeleteVehicle :exec
 DELETE FROM vehicles WHERE id = ?;
 

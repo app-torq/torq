@@ -12,6 +12,7 @@
     "all": "All"
   },
   "archivedBadge": "Archived",
+  "soldBadge": "Sold",
   "fields": {
     "make": "Make",
     "model": "Model",
@@ -300,5 +301,37 @@
     "label": "Inspections",
     "hint": "Record periodic technical inspections like TÜV/HU, MOT or §57a, with a reminder before the next one is due.",
     "noPermission": "Your role can't switch inspections for this vehicle."
+  },
+  "sale": {
+    "markSold": "Mark as sold",
+    "correct": "Correct sale",
+    "title": "Mark as sold",
+    "correctTitle": "Correct sale",
+    "hint": "The vehicle moves to the archive with its history. Its reminders stop and it leaves the dashboard.",
+    "date": "Sale date",
+    "odometer": "Odometer at sale",
+    "price": "Sale price",
+    "submit": "Mark as sold",
+    "doneTitle": "Sold",
+    "done": "The vehicle is now in the archive.",
+    "doneHandover": "Sold. Download the handover package for the buyer?",
+    "summary": "Sold on {{date}}",
+    "summaryOdometer": "Sold on {{date}} at {{odometer}}",
+    "summaryPrice": "Sold on {{date}} for {{price}}",
+    "summaryOdometerPrice": "Sold on {{date}} at {{odometer}} for {{price}}",
+    "restoreHint": "Restoring makes the vehicle active again and clears its sale details. The odometer reading from the sale stays."
+  },
+  "handover": {
+    "open": "Handover package",
+    "title": "Handover package",
+    "hint": "One ZIP file with the service history as a PDF, a data file the buyer can import into torq, and the documents you choose.",
+    "documents": "Documents",
+    "selectAll": "Select all",
+    "selectNone": "Select none",
+    "selection_one": "{{count}} document selected, {{size}}",
+    "selection_other": "{{count}} documents selected, {{size}}",
+    "selectionNone": "No documents selected. The package contains the history PDF and the data file.",
+    "empty": "This vehicle has no documents. The package will contain the history PDF and the data file only.",
+    "download": "Download package"
   }
 }

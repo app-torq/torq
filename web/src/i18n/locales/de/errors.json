@@ -92,7 +92,8 @@
     "displacement_out_of_range": "Der Hubraum liegt außerhalb des gültigen Bereichs.",
     "power_out_of_range": "Die Leistung liegt außerhalb des gültigen Bereichs.",
     "fuel_type_invalid": "Bitte einen Kraftstoff aus der Liste wählen.",
-    "tracking_required": "Ein Fahrzeug braucht einen Kilometerzähler, einen Betriebsstundenzähler oder beides."
+    "tracking_required": "Ein Fahrzeug braucht einen Kilometerzähler, einen Betriebsstundenzähler oder beides.",
+    "sale_odometer_below_current": "Der Kilometerstand beim Verkauf darf nicht unter dem aktuellen Kilometerstand liegen."
   },
   "odometer": {
     "decrease_requires_confirmation": "Das Verringern des Kilometerstands muss bestätigt werden.",

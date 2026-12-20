@@ -231,5 +231,13 @@
   "email.history.footer": "Du erhältst diese E-Mail, weil du dir die Fahrzeughistorie selbst geschickt hast.",
   "role.admin": "Administrator",
   "role.member": "Mitglied",
-  "role.viewer": "Betrachter"
+  "role.viewer": "Betrachter",
+  "handover.folder.service_logs": "Wartungsheft",
+  "handover.folder.repairs": "Reparaturen",
+  "handover.folder.inspections": "Prüfungen",
+  "handover.folder.specs": "Datenblatt",
+  "handover.folder.accessories": "Zubehör",
+  "handover.folder.tyres": "Reifen",
+  "handover.folder.library": "Bibliothek",
+  "handover.missing_files": "Diese Dateien wurden auf dem Server nicht gefunden und fehlen im Paket:"
 }

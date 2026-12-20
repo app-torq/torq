@@ -231,5 +231,13 @@
   "email.history.footer": "You get this email because you sent the vehicle history to yourself.",
   "role.admin": "Administrator",
   "role.member": "Member",
-  "role.viewer": "Viewer"
+  "role.viewer": "Viewer",
+  "handover.folder.service_logs": "Service logbook",
+  "handover.folder.repairs": "Repairs",
+  "handover.folder.inspections": "Inspections",
+  "handover.folder.specs": "Spec sheet",
+  "handover.folder.accessories": "Accessories",
+  "handover.folder.tyres": "Tyres",
+  "handover.folder.library": "Reference library",
+  "handover.missing_files": "These files could not be found on the server and are not included:"
 }

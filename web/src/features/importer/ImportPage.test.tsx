@@ -14,6 +14,7 @@ import type {
 } from '../../lib/types'
 import { renderWithApp, testSession } from '../../test/render'
 import { ImportPage } from './ImportPage'
+import { buildZip } from './testZip'
 
 const vehicleMi: Vehicle = {
   id: 7,
@@ -177,6 +178,71 @@ describe('ImportPage', () => {
     expect(await screen.findByText('Import complete')).toBeInTheDocument()
     const openLink = screen.getByRole('link', { name: 'Open vehicle' })
     expect(openLink).toHaveAttribute('href', '/vehicles/42')
+  })
+
+  it('previews the torq JSON inside a handover package', async () => {
+    const user = userEvent.setup()
+    mockBaseGets()
+
+    const previewResponse: TorqImportPreview = {
+      schema: 'torq.vehicle-history/v1',
+      vehicle: {
+        vehicle_type: 'car',
+        make: 'Volkswagen',
+        model: 'Golf',
+        chassis_code: '',
+        model_year: 2012,
+        engine_code: '',
+        current_odometer_km: 98000,
+        odometer_unit: 'km',
+        has_odometer: true,
+        hour_meters_count: 0,
+      },
+      counts: {
+        specs_populated: 0,
+        spec_entries: 0,
+        service_plan: 1,
+        service_logs: 2,
+        repairs: 0,
+        accessories: 0,
+        attachments_skipped: 2,
+      },
+      categories: [],
+      warnings: [],
+    }
+    const postSpy = vi.spyOn(api, 'post').mockImplementation((path: string) => {
+      if (path === '/import/torq/preview') return Promise.resolve(previewResponse)
+      return Promise.reject(new Error(`unexpected POST ${path}`))
+    })
+
+    renderImport('/import')
+
+    const torqDoc = { schema: 'torq.vehicle-history/v1', vehicle: { make: 'Volkswagen', model: 'Golf' } }
+    const zip = await buildZip([
+      { name: 'manuals/owner.pdf', data: '%PDF-1.4' },
+      { name: 'golf-history.json', data: JSON.stringify(torqDoc), deflate: true },
+      { name: 'golf-handover.pdf', data: '%PDF-1.4' },
+    ])
+    const file = new File([zip], 'golf-handover.zip', { type: 'application/zip' })
+    await user.upload(screen.getByLabelText('Export file'), file)
+
+    expect(await screen.findByText('Volkswagen')).toBeInTheDocument()
+    expect(screen.getByText('Attachments not restored').nextElementSibling).toHaveTextContent('2')
+    expect(postSpy).toHaveBeenCalledWith('/import/torq/preview', torqDoc)
+  })
+
+  it('says when a ZIP has no torq history file', async () => {
+    const user = userEvent.setup()
+    mockBaseGets()
+    const postSpy = vi.spyOn(api, 'post')
+
+    renderImport('/import')
+
+    const zip = await buildZip([{ name: 'photos/a.json', data: '{}' }])
+    await user.upload(screen.getByLabelText('Export file'), new File([zip], 'other.zip', { type: 'application/zip' }))
+
+    expect(await screen.findByText(/This ZIP file has no torq history file/)).toBeInTheDocument()
+    expect(postSpy).not.toHaveBeenCalled()
   })
 
   it('converts LubeLogger Service CSV miles to km, skips duplicates, switches row type, and commits', async () => {

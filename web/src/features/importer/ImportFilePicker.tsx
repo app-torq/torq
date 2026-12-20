@@ -24,10 +24,12 @@ interface ImportFilePickerProps {
   accept: string
   fileName: string | null
   disabled?: boolean
+  /** Extra line under the size limit, e.g. which files the flow accepts. */
+  hint?: string
   onFile: (file: File) => void
 }
 
-export function ImportFilePicker({ accept, fileName, disabled = false, onFile }: ImportFilePickerProps) {
+export function ImportFilePicker({ accept, fileName, disabled = false, hint, onFile }: ImportFilePickerProps) {
   const { t } = useTranslation('importer')
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -76,6 +78,7 @@ export function ImportFilePicker({ accept, fileName, disabled = false, onFile }:
           </button>
           <span className="text-xs text-zinc-400">{t('upload.maxSize')}</span>
         </div>
+        {hint && <p className="text-xs text-zinc-400">{hint}</p>}
         {fileName && (
           <p className="mt-1 text-xs font-medium text-sky-300">{t('upload.selected', { name: fileName })}</p>
         )}

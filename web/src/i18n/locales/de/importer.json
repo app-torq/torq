@@ -2,7 +2,7 @@
   "title": "Daten importieren",
   "subtitle": "Stelle ein torq-Fahrzeugbackup wieder her oder übernimm Wartungs-, Reparatur-, Zubehör- und Tankeinträge aus einer anderen Anwendung.",
   "modes": {
-    "torq": "torq-JSON-Export",
+    "torq": "torq-Export oder Übergabepaket",
     "lubelogger": "LubeLogger",
     "hammond": "Hammond",
     "csv": "Allgemeine CSV-Datei"
@@ -26,6 +26,11 @@
     "invalidJson": "Die Datei enthält kein gültiges JSON.",
     "emptyCsv": "Die CSV-Datei enthält keine Datenzeilen.",
     "noVehiclesInExport": "In diesem Hammond-Export wurden keine Fahrzeuge gefunden."
+  },
+  "torq": {
+    "fileHint": "Ein torq-JSON-Export oder ein Übergabepaket (ZIP) aus torq. Bei einem Paket gilt die Grenze von 10 MB für die Verlaufsdatei darin.",
+    "zipNoHistory": "Diese ZIP-Datei enthält keine torq-Verlaufsdatei. Wähle ein Übergabepaket aus torq oder den JSON-Export.",
+    "zipUnreadable": "Die ZIP-Datei konnte nicht gelesen werden."
   },
   "targetVehicle": {
     "label": "Zielfahrzeug",

@@ -12,6 +12,7 @@
     "all": "Alle"
   },
   "archivedBadge": "Archiviert",
+  "soldBadge": "Verkauft",
   "fields": {
     "make": "Marke",
     "model": "Modell",
@@ -300,5 +301,37 @@
     "label": "Prüfungen",
     "hint": "Wiederkehrende technische Prüfungen wie TÜV/HU, MOT oder §57a erfassen, mit Erinnerung vor der nächsten.",
     "noPermission": "Deine Rolle darf die Prüfungen für dieses Fahrzeug nicht umschalten."
+  },
+  "sale": {
+    "markSold": "Als verkauft markieren",
+    "correct": "Verkauf korrigieren",
+    "title": "Als verkauft markieren",
+    "correctTitle": "Verkauf korrigieren",
+    "hint": "Das Fahrzeug wandert mit seiner Historie ins Archiv. Seine Erinnerungen enden und es verschwindet aus der Übersicht.",
+    "date": "Verkaufsdatum",
+    "odometer": "Kilometerstand beim Verkauf",
+    "price": "Verkaufspreis",
+    "submit": "Als verkauft markieren",
+    "doneTitle": "Verkauft",
+    "done": "Das Fahrzeug ist jetzt im Archiv.",
+    "doneHandover": "Verkauft. Das Übergabepaket für den Käufer herunterladen?",
+    "summary": "Verkauft am {{date}}",
+    "summaryOdometer": "Verkauft am {{date}} bei {{odometer}}",
+    "summaryPrice": "Verkauft am {{date}} für {{price}}",
+    "summaryOdometerPrice": "Verkauft am {{date}} bei {{odometer}} für {{price}}",
+    "restoreHint": "Beim Wiederherstellen wird das Fahrzeug wieder aktiv und die Verkaufsdaten werden gelöscht. Der Kilometerstand vom Verkauf bleibt erhalten."
+  },
+  "handover": {
+    "open": "Übergabepaket",
+    "title": "Übergabepaket",
+    "hint": "Eine ZIP-Datei mit der Wartungshistorie als PDF, einer Datendatei, die der Käufer in torq importieren kann, und den Dokumenten deiner Wahl.",
+    "documents": "Dokumente",
+    "selectAll": "Alle auswählen",
+    "selectNone": "Keine auswählen",
+    "selection_one": "{{count}} Dokument ausgewählt, {{size}}",
+    "selection_other": "{{count}} Dokumente ausgewählt, {{size}}",
+    "selectionNone": "Keine Dokumente ausgewählt. Das Paket enthält das Historien-PDF und die Datendatei.",
+    "empty": "Dieses Fahrzeug hat keine Dokumente. Das Paket enthält nur das Historien-PDF und die Datendatei.",
+    "download": "Paket herunterladen"
   }
 }

@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "39"
+  version: "40"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -2836,6 +2836,7 @@ paths:
     post:
       operationId: unarchiveVehicle
       summary: Restore an archived vehicle
+      description: "From API level 40 this also clears the vehicle's sale: sale becomes null. The odometer reading recorded at the sale stays."
       x-torq-access: member
       x-torq-permission: vehicles.edit
       security:
@@ -2843,6 +2844,58 @@ paths:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - vehicle
+                properties:
+                  vehicle:
+                    $ref: "#/components/schemas/Vehicle"
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/sale":
+    put:
+      operationId: setVehicleSale
+      summary: Mark a vehicle as sold or correct its sale
+      description: "API level 40. Records the sale and archives the vehicle unless it already is; a sold vehicle behaves like any archived one (inactive reminders, share link disabled) and its costs keep counting in reports. Calling it again on a sold vehicle corrects the sale. odometer_km is required when the vehicle has an odometer (has_odometer) and may not be lower than current_odometer_km (422 with the field code vehicle.sale_odometer_below_current and params.current_km); a higher value is recorded as an odometer reading on sold_on and becomes the current odometer, with the same large-jump confirmation as POST /vehicles/{id}/odometer (409 odometer.large_jump_requires_confirmation, repeat with confirm_large_jump). For vehicles without an odometer it is optional and stored as given. price_cents is optional; callers without costs.view can't set it: the field is ignored and the stored price is kept. POST /vehicles/{id}/unarchive clears the sale. Field codes in validation.failed: sold_on validation.required, validation.date or validation.future_date; odometer_km validation.required, validation.non_negative or vehicle.sale_odometer_below_current; price_cents validation.non_negative."
+      x-torq-access: member
+      x-torq-permission: vehicles.edit
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sold_on:
+                  type: string
+                  description: "Sale date, YYYY-MM-DD, not in the future."
+                odometer_km:
+                  type:
+                    - integer
+                    - "null"
+                  description: Odometer at handover in km.
+                price_cents:
+                  type:
+                    - integer
+                    - "null"
+                  description: Sale price in cents. Ignored without costs.view.
+                confirm_large_jump:
+                  type: boolean
+              additionalProperties: false
+      x-torq-error-codes:
+        - odometer.large_jump_requires_confirmation
+        - validation.failed
       responses:
         "200":
           description: Success.
@@ -9255,6 +9308,96 @@ paths:
                     $ref: "#/components/schemas/EmailResult"
         default:
           $ref: "#/components/responses/Error"
+  "/vehicles/{id}/handover/documents":
+    get:
+      operationId: listHandoverDocuments
+      summary: List the files for the vehicle's handover package
+      description: "API level 40. The vehicle's files the caller may open in the app, for GET /vehicles/{id}/handover: attachments of service entries, repair projects (work log files included), inspections, spec entries, accessories and tyre sets (attachments.view plus the view permission of the record's area; spec entry files need attachments.view only) and the vehicle's reference library documents (library.view). The vehicle photo and condition report and damage mark photos are not listed. Sorted by section in the order service_logs, repairs, inspections, specs, accessories, tyres, library, then newest entry first, then entry title and id."
+      x-torq-access: member
+      x-torq-permission: history.export
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: The files.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - documents
+                properties:
+                  documents:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/HandoverDocument"
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/handover":
+    get:
+      operationId: downloadHandover
+      summary: Download the vehicle's handover package as a ZIP
+      description: "API level 40. A ZIP archive (always a download, named like the history export with -handover.zip) with the history PDF and the torq JSON history at the root (the JSON stored uncompressed), as GET /vehicles/{id}/history with the same options and role limits, and the chosen files from GET /vehicles/{id}/handover/documents in one folder per section, named after their section in the caller's language. Files are named \"<entry date> <entry title> - <file name>\" (library documents \"<title> - <file name>\"), made safe for common file systems and numbered when names collide. Files missing on the server are left out and listed in missing-files.txt. Any id that is not in the caller's list for this vehicle answers not_found (404) before anything is sent; ids that aren't positive integers answer request.malformed (400). Without ids the package holds only the PDF and the JSON."
+      x-torq-access: member
+      x-torq-permission: history.export
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+        - name: include_costs
+          in: query
+          description: Include costs (default true).
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+              - "1"
+              - "0"
+        - name: include_notes
+          in: query
+          description: Include notes (default true).
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+              - "1"
+              - "0"
+        - name: include_photo
+          in: query
+          description: "Show the vehicle photo in the header of the PDF (default false). HEIC/HEIF photos are left out."
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+              - "1"
+              - "0"
+        - name: attachment_ids
+          in: query
+          description: "Comma-separated ids of documents of kind attachment to include, e.g. 12,15."
+          schema:
+            type: string
+        - name: library_document_ids
+          in: query
+          description: "Comma-separated ids of documents of kind library to include."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The handover package.
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Error"
   /import/torq/preview:
     post:
       operationId: previewTorqImport
@@ -12455,6 +12598,41 @@ components:
               type: object
               description: Values for the translated message, e.g. retry_after_s.
               additionalProperties: true
+    HandoverDocument:
+      type: object
+      description: "A file that can go into the handover package (API level 40)."
+      required:
+        - kind
+        - id
+        - section
+        - entry_title
+        - entry_date
+        - file_name
+        - mime_type
+        - size_bytes
+      properties:
+        kind:
+          type: string
+          description: "attachment (id of an attachment, for attachment_ids) or library (id of a reference library document, for library_document_ids)."
+        id:
+          type: integer
+        section:
+          type: string
+          description: "service_logs, repairs, inspections, specs, accessories, tyres or library."
+        entry_title:
+          type: string
+          description: "What the file belongs to: the service entry's items, the repair project's title, the inspection type, the spec entry's label, the accessory's or tyre set's name, or the library document's title. Empty when there is none."
+        entry_date:
+          type:
+            - string
+            - "null"
+          description: "YYYY-MM-DD: the service date, the repair project's completion (else start) date, the inspection date, the accessory's installation date or the tyre set's purchase date; null for spec entries, library documents and records without one."
+        file_name:
+          type: string
+        mime_type:
+          type: string
+        size_bytes:
+          type: integer
     History:
       type: object
       required:
@@ -17415,6 +17593,11 @@ components:
         inspection_tracking:
           type: boolean
           description: "API level 37. Whether inspections are on for the vehicle. Read-only here: switch them with PUT /vehicles/{id}/inspection-tracking."
+        sale:
+          description: "API level 40. The sale once the vehicle was marked as sold (PUT /vehicles/{id}/sale); a sold vehicle is archived. Null when it was not sold, also after it was restored from the archive. price_cents is null without costs.view."
+          oneOf:
+            - $ref: "#/components/schemas/VehicleSale"
+            - type: "null"
         tsn:
           type:
             - string
@@ -17524,6 +17707,27 @@ components:
             - "null"
           description: "VIN or chassis number: 1–32 letters, digits or hyphens, upper-cased."
       additionalProperties: false
+    VehicleSale:
+      type: object
+      description: "API level 40. A sold vehicle's sale. Not part of the history export."
+      required:
+        - sold_on
+        - odometer_km
+        - price_cents
+      properties:
+        sold_on:
+          type: string
+          description: Sale date, YYYY-MM-DD.
+        odometer_km:
+          type:
+            - integer
+            - "null"
+          description: Odometer at handover in km; null for vehicles without an odometer when none was given.
+        price_cents:
+          type:
+            - integer
+            - "null"
+          description: Sale price in cents; null when none was given or the caller lacks costs.view.
     VehicleSpecs:
       type: object
       required:

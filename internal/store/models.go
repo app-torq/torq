@@ -866,6 +866,9 @@ type Vehicle struct {
 	VehicleType        string
 	FuelLogging        int64
 	InspectionTracking int64
+	SoldOn             sql.NullString
+	SoldOdometerKm     sql.NullInt64
+	SalePriceCents     sql.NullInt64
 }
 
 type VehicleAccess struct {

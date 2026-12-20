@@ -10,6 +10,16 @@ import (
 	"database/sql"
 )
 
+const clearVehicleSale = `-- name: ClearVehicleSale :exec
+UPDATE vehicles SET sold_on = NULL, sold_odometer_km = NULL, sale_price_cents = NULL WHERE id = ?
+`
+
+// Restoring a vehicle from the archive clears its sale (#188).
+func (q *Queries) ClearVehicleSale(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, clearVehicleSale, id)
+	return err
+}
+
 const correctOdometerReading = `-- name: CorrectOdometerReading :exec
 UPDATE odometer_readings
 SET original_odometer_km  = COALESCE(original_odometer_km, odometer_km),
@@ -81,7 +91,7 @@ INSERT INTO vehicles (make, model, chassis_code, model_year, engine_code, vin, l
                       hsn, tsn, displacement_cc, power_kw, power_w, fuel_type, odometer_unit,
                       displacement_unit, power_unit, has_odometer, current_odometer_km, vehicle_type, created_by, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking
+RETURNING id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking, sold_on, sold_odometer_km, sale_price_cents
 `
 
 type CreateVehicleParams struct {
@@ -162,6 +172,9 @@ func (q *Queries) CreateVehicle(ctx context.Context, arg CreateVehicleParams) (V
 		&i.VehicleType,
 		&i.FuelLogging,
 		&i.InspectionTracking,
+		&i.SoldOn,
+		&i.SoldOdometerKm,
+		&i.SalePriceCents,
 	)
 	return i, err
 }
@@ -251,7 +264,7 @@ func (q *Queries) GetSpecEntry(ctx context.Context, id int64) (VehicleSpecEntry,
 }
 
 const getVehicle = `-- name: GetVehicle :one
-SELECT id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking FROM vehicles WHERE id = ?
+SELECT id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking, sold_on, sold_odometer_km, sale_price_cents FROM vehicles WHERE id = ?
 `
 
 func (q *Queries) GetVehicle(ctx context.Context, id int64) (Vehicle, error) {
@@ -284,6 +297,9 @@ func (q *Queries) GetVehicle(ctx context.Context, id int64) (Vehicle, error) {
 		&i.VehicleType,
 		&i.FuelLogging,
 		&i.InspectionTracking,
+		&i.SoldOn,
+		&i.SoldOdometerKm,
+		&i.SalePriceCents,
 	)
 	return i, err
 }
@@ -518,7 +534,7 @@ func (q *Queries) ListSpecEntries(ctx context.Context, vehicleID int64) ([]Vehic
 }
 
 const listVehicles = `-- name: ListVehicles :many
-SELECT id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking FROM vehicles
+SELECT id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking, sold_on, sold_odometer_km, sale_price_cents FROM vehicles
 WHERE CASE CAST(?1 AS INTEGER)
           WHEN 0 THEN archived_at IS NULL
           WHEN 1 THEN archived_at IS NOT NULL
@@ -569,6 +585,9 @@ func (q *Queries) ListVehicles(ctx context.Context, arg ListVehiclesParams) ([]V
 			&i.VehicleType,
 			&i.FuelLogging,
 			&i.InspectionTracking,
+			&i.SoldOn,
+			&i.SoldOdometerKm,
+			&i.SalePriceCents,
 		); err != nil {
 			return nil, err
 		}
@@ -640,7 +659,7 @@ func (q *Queries) SetSpecEntryOrder(ctx context.Context, arg SetSpecEntryOrderPa
 }
 
 const setVehicleArchived = `-- name: SetVehicleArchived :one
-UPDATE vehicles SET archived_at = ?, updated_at = ? WHERE id = ? RETURNING id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking
+UPDATE vehicles SET archived_at = ?, updated_at = ? WHERE id = ? RETURNING id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking, sold_on, sold_odometer_km, sale_price_cents
 `
 
 type SetVehicleArchivedParams struct {
@@ -679,6 +698,69 @@ func (q *Queries) SetVehicleArchived(ctx context.Context, arg SetVehicleArchived
 		&i.VehicleType,
 		&i.FuelLogging,
 		&i.InspectionTracking,
+		&i.SoldOn,
+		&i.SoldOdometerKm,
+		&i.SalePriceCents,
+	)
+	return i, err
+}
+
+const setVehicleSale = `-- name: SetVehicleSale :one
+UPDATE vehicles
+SET sold_on = ?, sold_odometer_km = ?, sale_price_cents = ?,
+    archived_at = COALESCE(archived_at, ?4), updated_at = ?4
+WHERE id = ?5
+RETURNING id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking, sold_on, sold_odometer_km, sale_price_cents
+`
+
+type SetVehicleSaleParams struct {
+	SoldOn         sql.NullString
+	SoldOdometerKm sql.NullInt64
+	SalePriceCents sql.NullInt64
+	Now            string
+	ID             int64
+}
+
+// Marks the vehicle as sold (#188) and archives it unless it already is.
+func (q *Queries) SetVehicleSale(ctx context.Context, arg SetVehicleSaleParams) (Vehicle, error) {
+	row := q.db.QueryRowContext(ctx, setVehicleSale,
+		arg.SoldOn,
+		arg.SoldOdometerKm,
+		arg.SalePriceCents,
+		arg.Now,
+		arg.ID,
+	)
+	var i Vehicle
+	err := row.Scan(
+		&i.ID,
+		&i.Make,
+		&i.Model,
+		&i.ChassisCode,
+		&i.ModelYear,
+		&i.EngineCode,
+		&i.Vin,
+		&i.LicensePlate,
+		&i.CurrentOdometerKm,
+		&i.ArchivedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Hsn,
+		&i.Tsn,
+		&i.DisplacementCc,
+		&i.PowerKw,
+		&i.FuelType,
+		&i.OdometerUnit,
+		&i.PowerW,
+		&i.DisplacementUnit,
+		&i.PowerUnit,
+		&i.HasOdometer,
+		&i.VehicleType,
+		&i.FuelLogging,
+		&i.InspectionTracking,
+		&i.SoldOn,
+		&i.SoldOdometerKm,
+		&i.SalePriceCents,
 	)
 	return i, err
 }
@@ -993,7 +1075,7 @@ SET make = ?, model = ?, chassis_code = ?, model_year = ?, engine_code = ?, vin 
     hsn = ?, tsn = ?, displacement_cc = ?, power_kw = ?, power_w = ?, fuel_type = ?, odometer_unit = ?,
     displacement_unit = ?, power_unit = ?, has_odometer = ?, vehicle_type = ?, updated_at = ?
 WHERE id = ?
-RETURNING id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking
+RETURNING id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by, created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer, vehicle_type, fuel_logging, inspection_tracking, sold_on, sold_odometer_km, sale_price_cents
 `
 
 type UpdateVehicleProfileParams struct {
@@ -1070,6 +1152,9 @@ func (q *Queries) UpdateVehicleProfile(ctx context.Context, arg UpdateVehiclePro
 		&i.VehicleType,
 		&i.FuelLogging,
 		&i.InspectionTracking,
+		&i.SoldOn,
+		&i.SoldOdometerKm,
+		&i.SalePriceCents,
 	)
 	return i, err
 }

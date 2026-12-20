@@ -36,7 +36,7 @@ export function VehicleDetailLayout() {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">{vehicleName(v)}</h1>
-            {v.archived && <Badge>{t('archivedBadge')}</Badge>}
+            {v.archived && <Badge>{v.sale ? t('soldBadge') : t('archivedBadge')}</Badge>}
           </div>
           <p className="text-sm text-zinc-400">
             {[v.chassis_code, v.engine_code, v.model_year, currentReading(v, fmt, t)].filter(Boolean).join(' · ')}

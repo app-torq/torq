@@ -73,7 +73,7 @@ export function VehicleListPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <div className="truncate font-medium text-zinc-100">{vehicleName(v)}</div>
-                  {v.archived && <Badge>{t('archivedBadge')}</Badge>}
+                  {v.archived && <Badge>{v.sale ? t('soldBadge') : t('archivedBadge')}</Badge>}
                 </div>
                 <div className="truncate text-sm text-zinc-400">
                   {[v.chassis_code, v.engine_code, v.model_year].filter(Boolean).join(' · ')}

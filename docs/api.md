@@ -995,6 +995,18 @@ corrected or deleted.
   history export, share links (`PublicServiceItem`) and the torq JSON import carry `name`. The import merges items
   of one category and axle only when their names match.
 
+### Vehicle sale and handover package (API level 40)
+
+- **Sale (#188):** vehicles carry `sale` (read; `null` unless sold): `sold_on`, `odometer_km` and `price_cents`
+  (`null` without `costs.view`). `PUT /vehicles/{id}/sale` marks the vehicle as sold and archives it, or corrects
+  the sale of a sold one; `POST /vehicles/{id}/unarchive` clears it.
+- **Handover package:** `GET /vehicles/{id}/handover/documents` lists the files that can go into the package
+  (`{"documents": [...]}`, each with `kind` `attachment` or `library`, `id`, `section`, `entry_title`, `entry_date`,
+  `file_name`, `mime_type` and `size_bytes`), only those the caller may open in the app. `GET /vehicles/{id}/handover`
+  answers a ZIP with the history PDF, the torq JSON history (with the options of the history export) and the files
+  chosen in `attachment_ids` and `library_document_ids` (comma-separated), one folder per section in the caller's
+  language. An id that isn't in the caller's list answers `404 not_found`. Both need `history.export`.
+
 Errors are JSON with a dotted code and never prose, so each client translates them:
 
 ```json

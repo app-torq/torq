@@ -507,6 +507,34 @@ export interface Vehicle {
   fuel_logging?: boolean
   /** Inspections are recorded for it and the Inspections tab is shown (API level 37); changed via PUT /vehicles/{id}/inspection-tracking. */
   inspection_tracking?: boolean
+  /** The sale while the vehicle is sold, else null (API level 40); set via PUT /vehicles/{id}/sale, cleared on restore. */
+  sale?: VehicleSale | null
+}
+
+/** A sold vehicle's sale (API level 40). */
+export interface VehicleSale {
+  /** YYYY-MM-DD. */
+  sold_on: string
+  /** null for vehicles without an odometer when none was given. */
+  odometer_km: number | null
+  /** null when none was given or the user doesn't see costs. */
+  price_cents: number | null
+}
+
+/** A file that can go into a vehicle's handover package (API level 40). */
+export interface HandoverDocument {
+  /** attachment or library: which id list it goes into. */
+  kind: string
+  id: number
+  /** service_logs, repairs, inspections, specs, accessories, tyres or library. */
+  section: string
+  /** Empty when there is none. */
+  entry_title: string
+  /** YYYY-MM-DD or null. */
+  entry_date: string | null
+  file_name: string
+  mime_type: string
+  size_bytes: number
 }
 
 export interface KbaVariant {

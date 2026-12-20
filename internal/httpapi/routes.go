@@ -99,6 +99,7 @@ func (s *Server) routes() {
 	s.route("DELETE /vehicles/{id}", onVehicle(auth.PermVehiclesDelete), s.deleteVehicle)
 	s.route("POST /vehicles/{id}/archive", onVehicle(auth.PermVehiclesEdit), s.setVehicleArchived(true))
 	s.route("POST /vehicles/{id}/unarchive", onVehicle(auth.PermVehiclesEdit), s.setVehicleArchived(false))
+	s.route("PUT /vehicles/{id}/sale", onVehicle(auth.PermVehiclesEdit), s.putVehicleSale)
 	s.route("POST /vehicles/{id}/odometer", onVehicle(auth.PermVehiclesEdit).withTokenScope(auth.ScopeReadingsWrite), s.quickUpdateOdometer)
 	s.route("GET /vehicles/{id}/odometer-readings", onVehicle("").withTokenScope(auth.ScopeVehiclesRead), s.listOdometerReadings)
 	s.route("PATCH /vehicles/{id}/odometer-readings/{reading_id}", onVehicle(auth.PermVehiclesEdit), s.patchOdometerReading)
@@ -342,6 +343,8 @@ func (s *Server) routes() {
 	s.route("GET /reports/costs", member.seeing(auth.PermReportsView), s.costReport)
 	s.route("GET /vehicles/{id}/timeline", onVehicle("").seeing(auth.PermReportsView), s.timeline)
 	s.route("GET /vehicles/{id}/history", onVehicle(auth.PermHistoryExport), s.history)
+	s.route("GET /vehicles/{id}/handover/documents", onVehicle(auth.PermHistoryExport), s.listHandoverDocuments)
+	s.route("GET /vehicles/{id}/handover", onVehicle(auth.PermHistoryExport), s.downloadHandover)
 	s.route("POST /vehicles/{id}/history/email", onVehicle(auth.PermHistoryExport), s.demoLocked(emailLocked, s.emailHistory))
 
 	// Data import (#103)

@@ -92,7 +92,8 @@
     "displacement_out_of_range": "Displacement is out of range.",
     "power_out_of_range": "Power is out of range.",
     "fuel_type_invalid": "Choose a fuel type from the list.",
-    "tracking_required": "A vehicle needs an odometer, an hour meter or both."
+    "tracking_required": "A vehicle needs an odometer, an hour meter or both.",
+    "sale_odometer_below_current": "The odometer at sale can't be lower than the current odometer."
   },
   "odometer": {
     "decrease_requires_confirmation": "Lowering the odometer needs confirmation.",

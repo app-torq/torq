@@ -152,6 +152,9 @@ func (v visibility) vehicle(j *vehicleJSON) {
 	if !v.reminders {
 		j.ReminderCounts = reminderCounts{}
 	}
+	if !v.costs && j.Sale != nil {
+		j.Sale.PriceCents = nil
+	}
 	if !v.vehicleDetails {
 		j.VIN, j.LicensePlate, j.HSN, j.TSN, j.ModelYear = nil, nil, nil, nil, nil
 		j.DisplacementCC, j.DisplacementUnit, j.PowerKW, j.PowerW, j.PowerUnit, j.FuelType = nil, nil, nil, nil, nil, nil

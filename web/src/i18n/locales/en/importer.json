@@ -2,7 +2,7 @@
   "title": "Import data",
   "subtitle": "Restore a torq vehicle backup or bring in service, repair, accessory and fuel records from another tracker.",
   "modes": {
-    "torq": "torq JSON export",
+    "torq": "torq export or handover package",
     "lubelogger": "LubeLogger",
     "hammond": "Hammond",
     "csv": "Generic CSV"
@@ -26,6 +26,11 @@
     "invalidJson": "The file does not contain valid JSON.",
     "emptyCsv": "The CSV file has no data rows.",
     "noVehiclesInExport": "No vehicles were found in this Hammond export."
+  },
+  "torq": {
+    "fileHint": "A torq JSON export or a handover package (ZIP) from torq. For a package, the 10 MB limit applies to the history file inside.",
+    "zipNoHistory": "This ZIP file has no torq history file. Pick a handover package from torq or the JSON export.",
+    "zipUnreadable": "The ZIP file could not be read."
   },
   "targetVehicle": {
     "label": "Target vehicle",

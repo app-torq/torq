@@ -337,8 +337,15 @@ func (s *Service) SetArchived(ctx context.Context, id int64, archived bool) (sto
 		if archived {
 			at = sql.NullString{String: now, Valid: true}
 		}
+		q := store.New(tx)
+		if !archived {
+			// Restoring a sold vehicle clears its sale (#188).
+			if err := q.ClearVehicleSale(ctx, id); err != nil {
+				return err
+			}
+		}
 		var err error
-		out, err = store.New(tx).SetVehicleArchived(ctx, store.SetVehicleArchivedParams{ArchivedAt: at, UpdatedAt: now, ID: id})
+		out, err = q.SetVehicleArchived(ctx, store.SetVehicleArchivedParams{ArchivedAt: at, UpdatedAt: now, ID: id})
 		if errors.Is(err, sql.ErrNoRows) {
 			return apperr.NotFound()
 		}

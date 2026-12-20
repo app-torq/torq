@@ -12,6 +12,7 @@ import { useSession } from '../../app/session'
 import { Button } from '../../components/Button'
 import { Badge, Card, DefinitionList, ErrorBanner, Loading, Notice, Table, type Tone } from '../../components/ui'
 import { ImportFilePicker, MAX_IMPORT_BYTES, readFileText } from './ImportFilePicker'
+import { isZip, readTorqJsonFromZip, ZipReadError } from './zip'
 
 const resolutionTones: Record<CategoryResolutionAction, Tone> = {
   matched: 'emerald',
@@ -75,16 +76,23 @@ export function TorqJsonFlow() {
     previewMutation.reset()
     commitMutation.reset()
 
-    if (file.size > MAX_IMPORT_BYTES) {
-      setParseError(t('importer:upload.tooLarge'))
-      return
-    }
-
     let text: string
     try {
-      text = await readFileText(file)
-    } catch {
-      setParseError(t('importer:upload.invalidJson'))
+      if (await isZip(file)) {
+        // A handover package: the size limit applies to the history JSON inside, not to the package.
+        text = await readTorqJsonFromZip(file, MAX_IMPORT_BYTES)
+      } else {
+        if (file.size > MAX_IMPORT_BYTES) {
+          setParseError(t('importer:upload.tooLarge'))
+          return
+        }
+        text = await readFileText(file)
+      }
+    } catch (err) {
+      if (!(err instanceof ZipReadError)) setParseError(t('importer:upload.invalidJson'))
+      else if (err.reason === 'too_large') setParseError(t('importer:upload.tooLarge'))
+      else if (err.reason === 'no_history') setParseError(t('importer:torq.zipNoHistory'))
+      else setParseError(t('importer:torq.zipUnreadable'))
       return
     }
 
@@ -162,7 +170,8 @@ export function TorqJsonFlow() {
 
       <Card>
         <ImportFilePicker
-          accept=".json,application/json"
+          accept=".json,application/json,.zip,application/zip"
+          hint={t('importer:torq.fileHint')}
           fileName={fileName}
           disabled={previewMutation.isPending || commitMutation.isPending}
           onFile={(file) => { void handleFile(file) }}
