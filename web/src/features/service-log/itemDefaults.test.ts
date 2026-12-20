@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { readMetricField } from '../../lib/format'
 import { QUANTITY } from '../../lib/units'
 import type { ServiceCategory, ServiceItemDefaults, ServiceItemLast, ServiceItemParts } from '../../lib/types'
-import { axleAllowed, fillEmpty, filledAnything, hasFill, isAxleCategory, type ItemDraft, lastForItem, padsCoverAxle, undoFill } from './itemDefaults'
+import { axleAllowed, fillEmpty, filledAnything, hasFill, isAxleCategory, type ItemDraft, lastForItem, padsCoverAxle, sameGroup, undoFill } from './itemDefaults'
 
 const draft = (patch: Partial<ItemDraft> = {}): ItemDraft => ({
-  key: 1, categoryId: '3', brand: '', specification: '', quantity: '', unit: 'L',
+  key: 1, categoryId: '3', name: '', brand: '', specification: '', quantity: '', unit: 'L',
   initialQuantity: { text: '', value: null }, oemPart: '', aftermarketPart: '', cost: '', costType: '', axle: '',
   ...patch,
 })
@@ -150,24 +150,50 @@ describe('isAxleCategory', () => {
 })
 
 describe('lastForItem', () => {
-  const last = (brand: string, axle: ServiceItemLast['axle']): ServiceItemLast => ({
-    ...source({ brand }), service_log_id: 1, service_date: '2026-01-01', odometer_km: 1000, odometer_recorded: true, axle,
+  const last = (brand: string, axle: ServiceItemLast['axle'], name = ''): ServiceItemLast => ({
+    ...source({ brand }), service_log_id: 1, service_date: '2026-01-01', odometer_km: 1000, odometer_recorded: true, axle, name,
   })
   const defaults: ServiceItemDefaults = {
     service_category_id: 1, plan: null, last: last('Rear', 'rear'),
     last_by_axle: { front: last('Front', 'front'), rear: last('Rear', 'rear'), both: null },
+    last_by_name: [last('Mann', null, 'Oil filter'), last('Castrol', null, 'Oil')],
   }
 
   it('takes the axle\'s last item when the category tracks axles', () => {
-    expect(lastForItem(defaults, category('brake_pads'), 'front')?.brand).toBe('Front')
-    expect(lastForItem(defaults, category('brake_rotors'), 'rear')?.brand).toBe('Rear')
-    expect(lastForItem(defaults, category('brake_pads'), 'both')).toBeNull()
+    expect(lastForItem(defaults, category('brake_pads'), 'front', '')?.brand).toBe('Front')
+    expect(lastForItem(defaults, category('brake_rotors'), 'rear', '')?.brand).toBe('Rear')
+    expect(lastForItem(defaults, category('brake_pads'), 'both', '')).toBeNull()
   })
 
   it('takes the last item of any axle without an axle or axle category', () => {
-    expect(lastForItem(defaults, category('brake_pads'), '')?.brand).toBe('Rear')
-    expect(lastForItem(defaults, category('engine_oil'), 'front')?.brand).toBe('Rear')
-    expect(lastForItem(undefined, category('brake_pads'), 'front')).toBeNull()
+    expect(lastForItem(defaults, category('brake_pads'), '', '')?.brand).toBe('Rear')
+    expect(lastForItem(defaults, category('engine_oil'), 'front', '  ')?.brand).toBe('Rear')
+    expect(lastForItem(undefined, category('brake_pads'), 'front', '')).toBeNull()
+  })
+
+  it('takes only the last item of the same name for a named item', () => {
+    expect(lastForItem(defaults, category('engine_oil'), '', ' oil FILTER ')?.brand).toBe('Mann')
+    expect(lastForItem(defaults, category('engine_oil'), '', 'Oil')?.brand).toBe('Castrol')
+    expect(lastForItem(defaults, category('engine_oil'), '', 'Drain plug gasket')).toBeNull()
+    expect(lastForItem(defaults, category('brake_pads'), 'front', 'Sport')).toBeNull()
+  })
+})
+
+describe('sameGroup', () => {
+  it('groups items by category and trimmed, case-insensitive name', () => {
+    expect(sameGroup(draft({ name: 'Oil' }), draft({ name: ' oil ' }))).toBe(true)
+    expect(sameGroup(draft(), draft())).toBe(true)
+    expect(sameGroup(draft({ name: 'Oil' }), draft({ name: 'Oil filter' }))).toBe(false)
+    expect(sameGroup(draft({ name: 'Oil' }), draft({ name: '' }))).toBe(false)
+    expect(sameGroup(draft({ categoryId: '3', name: 'Oil' }), draft({ categoryId: '4', name: 'Oil' }))).toBe(false)
+  })
+
+  it('lets each named group of an axle category hold its own front and rear pair', () => {
+    const items = [draft({ categoryId: '20', name: 'Summer', axle: 'front' }), draft({ categoryId: '20', name: 'Summer', axle: 'rear' })]
+    const winter = draft({ categoryId: '20', name: 'Winter', axle: 'front' })
+    expect(axleAllowed(items.filter((x) => sameGroup(x, winter)), 'front')).toBe(true)
+    const summer = draft({ categoryId: '20', name: 'summer', axle: 'front' })
+    expect(axleAllowed(items.filter((x) => sameGroup(x, summer)), 'front')).toBe(false)
   })
 })
 

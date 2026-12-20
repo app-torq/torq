@@ -582,6 +582,7 @@ type ServiceLogItem struct {
 	CostType              string
 	SortOrder             int64
 	Axle                  sql.NullString
+	Name                  string
 }
 
 type ServicePlanItem struct {

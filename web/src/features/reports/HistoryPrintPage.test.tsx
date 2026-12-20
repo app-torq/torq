@@ -299,7 +299,7 @@ describe('HistoryPrintPage spare wheel (#236)', () => {
 describe('HistoryPrintPage additional costs (#140)', () => {
   const log = {
     id: 11, service_date: '2026-05-02', odometer_km: 210000, odometer_recorded: true, meter_readings: [], notes: '', total_cents: 13000,
-    items: [{ category: 'Engine Oil & Filter', brand: 'Liqui Moly', specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: '', axle: null, cost_type: 'parts', cost_cents: 5000 }],
+    items: [{ category: 'Engine Oil & Filter', name: 'Oil', brand: 'Liqui Moly', specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: '', axle: null, cost_type: 'parts', cost_cents: 5000 }],
   }
 
   it('lists the additional costs with their label', async () => {
@@ -308,6 +308,8 @@ describe('HistoryPrintPage additional costs (#140)', () => {
     const line = await screen.findByText(/^Disposal fee/)
     expect(line.tagName).toBe('LI')
     expect(line).toHaveTextContent('Disposal fee — €80.00')
+    // The item shows its name after the category (#227).
+    expect(screen.getByText(/^Engine Oil & Filter – Oil · Liqui Moly/)).toBeInTheDocument()
   })
 
   it('falls back to "Other costs" and shows the line without items', async () => {

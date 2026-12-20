@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"slices"
+	"strings"
 
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/store"
@@ -78,6 +79,7 @@ type LastItem struct {
 	OdometerKm       int64
 	OdometerRecorded bool
 	Axle             string // one of Axles, or empty
+	Name             string // the item's name, or empty
 	Parts
 }
 
@@ -95,6 +97,9 @@ type CategoryDefaults struct {
 	Plan              *Parts    // the plan item's parts; nil without them
 	Last              *LastItem // nil when no other entry has the category
 	LastByAxle        AxleLast
+	// LastByName holds, per distinct non-empty item name (case-insensitive),
+	// the most recent item with that name, newest first.
+	LastByName []*LastItem
 }
 
 // Defaults returns, per category, the parts of the vehicle's service plan
@@ -110,6 +115,11 @@ func (s *Service) Defaults(ctx context.Context, vehicleID, excludeLogID int64) (
 		return nil, err
 	}
 	byCategory := map[int64]*CategoryDefaults{}
+	type named struct {
+		categoryID int64
+		name       string
+	}
+	seenNames := map[named]bool{}
 	for _, r := range rows { // rows are newest first
 		last := &LastItem{
 			ServiceLogID:     r.ServiceLogID,
@@ -117,6 +127,7 @@ func (s *Service) Defaults(ctx context.Context, vehicleID, excludeLogID int64) (
 			OdometerKm:       r.OdometerKm,
 			OdometerRecorded: r.OdometerRecorded != 0,
 			Axle:             r.Axle.String,
+			Name:             r.Name,
 			Parts: Parts{
 				Brand:                 r.Brand,
 				Specification:         r.Specification,
@@ -133,6 +144,13 @@ func (s *Service) Defaults(ctx context.Context, vehicleID, excludeLogID int64) (
 		if !ok {
 			d = &CategoryDefaults{ServiceCategoryID: r.CategoryID, Last: last}
 			byCategory[r.CategoryID] = d
+		}
+		if last.Name != "" {
+			key := named{r.CategoryID, strings.ToLower(last.Name)}
+			if !seenNames[key] {
+				seenNames[key] = true
+				d.LastByName = append(d.LastByName, last)
+			}
 		}
 		whole := last.Axle == "" || last.Axle == AxleBoth
 		if d.LastByAxle.Front == nil && (whole || last.Axle == AxleFront) {

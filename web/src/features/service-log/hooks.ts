@@ -41,3 +41,9 @@ export function categoryLabel(c: ServiceCategory | undefined, t: TFunction): str
   if (c.builtin_key) return t(`service:categories.${c.builtin_key}`)
   return c.custom_name ?? ''
 }
+
+/** An item as listed: its category, then its name when it has one (issue #227). */
+export function itemLabel(category: string, name: string | undefined): string {
+  const n = name?.trim() ?? ''
+  return n === '' ? category : `${category} – ${n}`
+}

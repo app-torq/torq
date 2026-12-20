@@ -15,7 +15,7 @@ const record: PublicVehicleRecord = {
   accessories: [],
   service_logs: [{
     service_date: '2026-03-01', odometer_km: 118000, odometer_recorded: true, meter_readings: [],
-    items: [{ category: 'Engine oil', brand: 'Castrol', specification: '5W-30', quantity_ml: 4000, quantity_unit: 'L', oem_part_number: '', aftermarket_part_number: '', cost_cents: null }],
+    items: [{ category: 'Engine oil', name: 'Oil', brand: 'Castrol', specification: '5W-30', quantity_ml: 4000, quantity_unit: 'L', oem_part_number: '', aftermarket_part_number: '', cost_cents: null }],
     extra_cost_cents: null, extra_cost_label: '', total_cents: null,
   }],
   repairs: [],
@@ -62,7 +62,7 @@ describe('SharePage', () => {
     expect(fetchSpy.mock.calls[0]?.[0]).toBe('/api/v1/shared/tok')
     expect(screen.getByText('Garage Nord')).toBeInTheDocument()
     expect(screen.getByText('Overdue')).toBeInTheDocument()
-    expect(screen.getByText(/Castrol · 5W-30/)).toBeInTheDocument()
+    expect(screen.getByText(/Engine oil – Oil · Castrol · 5W-30/)).toBeInTheDocument()
     expect(screen.getByText('Wiper blades: 600/400 mm')).toBeInTheDocument()
     expect(screen.getByText(/VW 504 00/)).toBeInTheDocument()
     expect(screen.queryByText('License plate')).toBeNull()

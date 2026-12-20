@@ -48,7 +48,7 @@ WHERE (CAST(?1 AS INTEGER) = 0 OR sl.vehicle_id = ?1)
   AND (CAST(?6 AS TEXT) = ''
        OR (CAST(?7 AS INTEGER) = 0 AND sl.notes LIKE '%' || ?6 || '%')
        OR EXISTS (SELECT 1 FROM service_log_items i WHERE i.service_log_id = sl.id
-                  AND (i.brand LIKE '%' || ?6 || '%' OR i.specification LIKE '%' || ?6 || '%'
+                  AND (i.name LIKE '%' || ?6 || '%' OR i.brand LIKE '%' || ?6 || '%' OR i.specification LIKE '%' || ?6 || '%'
                        OR i.oem_part_number LIKE '%' || ?6 || '%' OR i.aftermarket_part_number LIKE '%' || ?6 || '%')))
 `
 
@@ -179,8 +179,8 @@ func (q *Queries) GetServiceLog(ctx context.Context, id int64) (ServiceLog, erro
 
 const insertServiceLogItem = `-- name: InsertServiceLogItem :exec
 INSERT INTO service_log_items (service_log_id, category_id, brand, specification, quantity_ml, quantity_unit,
-                               oem_part_number, aftermarket_part_number, cost_cents, cost_type, sort_order, axle)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                               oem_part_number, aftermarket_part_number, cost_cents, cost_type, sort_order, axle, name)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertServiceLogItemParams struct {
@@ -196,6 +196,7 @@ type InsertServiceLogItemParams struct {
 	CostType              string
 	SortOrder             int64
 	Axle                  sql.NullString
+	Name                  string
 }
 
 func (q *Queries) InsertServiceLogItem(ctx context.Context, arg InsertServiceLogItemParams) error {
@@ -212,6 +213,7 @@ func (q *Queries) InsertServiceLogItem(ctx context.Context, arg InsertServiceLog
 		arg.CostType,
 		arg.SortOrder,
 		arg.Axle,
+		arg.Name,
 	)
 	return err
 }
@@ -231,7 +233,7 @@ func (q *Queries) LinkReadingToServiceLog(ctx context.Context, arg LinkReadingTo
 }
 
 const listServiceLogItems = `-- name: ListServiceLogItems :many
-SELECT id, service_log_id, category_id, brand, specification, quantity_ml, quantity_unit, oem_part_number, aftermarket_part_number, cost_cents, cost_type, sort_order, axle FROM service_log_items WHERE service_log_id = ? ORDER BY sort_order, id
+SELECT id, service_log_id, category_id, brand, specification, quantity_ml, quantity_unit, oem_part_number, aftermarket_part_number, cost_cents, cost_type, sort_order, axle, name FROM service_log_items WHERE service_log_id = ? ORDER BY sort_order, id
 `
 
 func (q *Queries) ListServiceLogItems(ctx context.Context, serviceLogID int64) ([]ServiceLogItem, error) {
@@ -257,6 +259,7 @@ func (q *Queries) ListServiceLogItems(ctx context.Context, serviceLogID int64) (
 			&i.CostType,
 			&i.SortOrder,
 			&i.Axle,
+			&i.Name,
 		); err != nil {
 			return nil, err
 		}
@@ -272,7 +275,7 @@ func (q *Queries) ListServiceLogItems(ctx context.Context, serviceLogID int64) (
 }
 
 const listServiceLogItemsForLogs = `-- name: ListServiceLogItemsForLogs :many
-SELECT id, service_log_id, category_id, brand, specification, quantity_ml, quantity_unit, oem_part_number, aftermarket_part_number, cost_cents, cost_type, sort_order, axle FROM service_log_items WHERE service_log_id IN (/*SLICE:ids*/?) ORDER BY service_log_id, sort_order, id
+SELECT id, service_log_id, category_id, brand, specification, quantity_ml, quantity_unit, oem_part_number, aftermarket_part_number, cost_cents, cost_type, sort_order, axle, name FROM service_log_items WHERE service_log_id IN (/*SLICE:ids*/?) ORDER BY service_log_id, sort_order, id
 `
 
 func (q *Queries) ListServiceLogItemsForLogs(ctx context.Context, ids []int64) ([]ServiceLogItem, error) {
@@ -308,6 +311,7 @@ func (q *Queries) ListServiceLogItemsForLogs(ctx context.Context, ids []int64) (
 			&i.CostType,
 			&i.SortOrder,
 			&i.Axle,
+			&i.Name,
 		); err != nil {
 			return nil, err
 		}
@@ -324,7 +328,7 @@ func (q *Queries) ListServiceLogItemsForLogs(ctx context.Context, ids []int64) (
 
 const listServiceLogItemsForVehicle = `-- name: ListServiceLogItemsForVehicle :many
 SELECT i.id, i.service_log_id, i.category_id, i.brand, i.specification, i.quantity_ml, i.quantity_unit,
-       i.oem_part_number, i.aftermarket_part_number, i.axle, sl.service_date, sl.odometer_km, sl.odometer_recorded
+       i.oem_part_number, i.aftermarket_part_number, i.axle, i.name, sl.service_date, sl.odometer_km, sl.odometer_recorded
 FROM service_log_items i
 JOIN service_logs sl ON sl.id = i.service_log_id
 WHERE sl.vehicle_id = ?1 AND sl.id <> ?2
@@ -347,6 +351,7 @@ type ListServiceLogItemsForVehicleRow struct {
 	OemPartNumber         string
 	AftermarketPartNumber string
 	Axle                  sql.NullString
+	Name                  string
 	ServiceDate           string
 	OdometerKm            int64
 	OdometerRecorded      int64
@@ -372,6 +377,7 @@ func (q *Queries) ListServiceLogItemsForVehicle(ctx context.Context, arg ListSer
 			&i.OemPartNumber,
 			&i.AftermarketPartNumber,
 			&i.Axle,
+			&i.Name,
 			&i.ServiceDate,
 			&i.OdometerKm,
 			&i.OdometerRecorded,
@@ -400,7 +406,7 @@ WHERE (CAST(?1 AS INTEGER) = 0 OR sl.vehicle_id = ?1)
   AND (CAST(?6 AS TEXT) = ''
        OR (CAST(?7 AS INTEGER) = 0 AND sl.notes LIKE '%' || ?6 || '%')
        OR EXISTS (SELECT 1 FROM service_log_items i WHERE i.service_log_id = sl.id
-                  AND (i.brand LIKE '%' || ?6 || '%' OR i.specification LIKE '%' || ?6 || '%'
+                  AND (i.name LIKE '%' || ?6 || '%' OR i.brand LIKE '%' || ?6 || '%' OR i.specification LIKE '%' || ?6 || '%'
                        OR i.oem_part_number LIKE '%' || ?6 || '%' OR i.aftermarket_part_number LIKE '%' || ?6 || '%')))
 ORDER BY sl.service_date DESC, sl.odometer_km DESC, sl.id DESC
 LIMIT ?9 OFFSET ?8

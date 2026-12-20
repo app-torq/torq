@@ -167,7 +167,7 @@ func (q *Queries) ListRepairWorkLogNotesByLogIDs(ctx context.Context, logIds str
 }
 
 const listServiceLogItemsByLogIDs = `-- name: ListServiceLogItemsByLogIDs :many
-SELECT sli.id, sli.service_log_id, sli.category_id, sli.brand, sli.specification,
+SELECT sli.id, sli.service_log_id, sli.category_id, sli.name, sli.brand, sli.specification,
        sli.oem_part_number, sli.aftermarket_part_number, sli.sort_order,
        sc.builtin_key AS category_builtin_key, sc.custom_name AS category_custom_name
 FROM service_log_items sli
@@ -180,6 +180,7 @@ type ListServiceLogItemsByLogIDsRow struct {
 	ID                    int64
 	ServiceLogID          int64
 	CategoryID            int64
+	Name                  string
 	Brand                 string
 	Specification         string
 	OemPartNumber         string
@@ -202,6 +203,7 @@ func (q *Queries) ListServiceLogItemsByLogIDs(ctx context.Context, logIds string
 			&i.ID,
 			&i.ServiceLogID,
 			&i.CategoryID,
+			&i.Name,
 			&i.Brand,
 			&i.Specification,
 			&i.OemPartNumber,
@@ -483,6 +485,7 @@ WHERE (CAST(?1 AS TEXT) IS NULL OR sl.vehicle_id IN (SELECT value FROM json_each
            AND (
                 (LOWER(COALESCE(sc.custom_name, '')) LIKE CAST(?3 AS TEXT) ESCAPE '\')
              OR (LOWER(REPLACE(COALESCE(sc.builtin_key, ''), '_', ' ')) LIKE CAST(?3 AS TEXT) ESCAPE '\')
+             OR (LOWER(sli.name) LIKE CAST(?3 AS TEXT) ESCAPE '\')
              OR (LOWER(sli.brand) LIKE CAST(?3 AS TEXT) ESCAPE '\')
              OR (LOWER(sli.specification) LIKE CAST(?3 AS TEXT) ESCAPE '\')
              OR (LOWER(sli.oem_part_number) LIKE CAST(?3 AS TEXT) ESCAPE '\')

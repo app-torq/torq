@@ -245,6 +245,7 @@ type publicReadingJSON struct {
 
 type publicItemJSON struct {
 	Category              string  `json:"category"`
+	Name                  string  `json:"name"`
 	Brand                 string  `json:"brand"`
 	Specification         string  `json:"specification"`
 	QuantityMl            *int64  `json:"quantity_ml"`
@@ -493,7 +494,7 @@ func publicHistory(h reports.History, sh store.VehicleShare) reports.History {
 			p.ExtraCostCents, p.ExtraCostLabel, p.TotalCents = sv.ExtraCostCents, sv.ExtraCostLabel, sv.TotalCents
 		}
 		for _, it := range sv.Items {
-			pi := reports.HistoryServiceItem{Category: it.Category, Brand: it.Brand, Specification: it.Specification,
+			pi := reports.HistoryServiceItem{Category: it.Category, Name: it.Name, Brand: it.Brand, Specification: it.Specification,
 				QuantityMl: it.QuantityMl, QuantityUnit: it.QuantityUnit, OEMPartNumber: it.OEMPartNumber,
 				AftermarketPartNumber: it.AftermarketPartNumber, Axle: it.Axle}
 			if costs {
@@ -625,7 +626,7 @@ func (s *Server) publicRecord(r *http.Request, sh store.VehicleShare) (publicRec
 		}
 		for _, it := range sv.Items {
 			out.Items = append(out.Items, publicItemJSON{
-				Category: it.Category, Brand: it.Brand, Specification: it.Specification, QuantityMl: it.QuantityMl,
+				Category: it.Category, Name: it.Name, Brand: it.Brand, Specification: it.Specification, QuantityMl: it.QuantityMl,
 				QuantityUnit: it.QuantityUnit, OEMPartNumber: it.OEMPartNumber, AftermarketPartNumber: it.AftermarketPartNumber,
 				Axle: it.Axle,
 			})

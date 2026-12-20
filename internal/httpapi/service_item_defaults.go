@@ -23,6 +23,7 @@ type serviceItemLastJSON struct {
 	OdometerKm       int64   `json:"odometer_km"`
 	OdometerRecorded bool    `json:"odometer_recorded"`
 	Axle             *string `json:"axle"`
+	Name             string  `json:"name"`
 	serviceItemPartsJSON
 }
 
@@ -37,6 +38,7 @@ type serviceItemDefaultsJSON struct {
 	Plan              *serviceItemPartsJSON     `json:"plan"`
 	Last              *serviceItemLastJSON      `json:"last"`
 	LastByAxle        serviceItemLastByAxleJSON `json:"last_by_axle"`
+	LastByName        []*serviceItemLastJSON    `json:"last_by_name"`
 }
 
 func toServiceItemPartsJSON(p servicelog.Parts) serviceItemPartsJSON {
@@ -57,7 +59,7 @@ func toServiceItemLastJSON(l *servicelog.LastItem) *serviceItemLastJSON {
 	}
 	j := &serviceItemLastJSON{
 		ServiceLogID: l.ServiceLogID, ServiceDate: l.ServiceDate, OdometerKm: l.OdometerKm,
-		OdometerRecorded: l.OdometerRecorded, serviceItemPartsJSON: toServiceItemPartsJSON(l.Parts),
+		OdometerRecorded: l.OdometerRecorded, Name: l.Name, serviceItemPartsJSON: toServiceItemPartsJSON(l.Parts),
 	}
 	if l.Axle != "" {
 		a := l.Axle
@@ -100,6 +102,10 @@ func (s *Server) getServiceItemDefaults(w http.ResponseWriter, r *http.Request) 
 			Front: toServiceItemLastJSON(d.LastByAxle.Front),
 			Rear:  toServiceItemLastJSON(d.LastByAxle.Rear),
 			Both:  toServiceItemLastJSON(d.LastByAxle.Both),
+		}
+		j.LastByName = make([]*serviceItemLastJSON, 0, len(d.LastByName))
+		for _, l := range d.LastByName {
+			j.LastByName = append(j.LastByName, toServiceItemLastJSON(l))
 		}
 		out = append(out, j)
 	}

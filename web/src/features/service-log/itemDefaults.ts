@@ -13,17 +13,30 @@ export function isAxleCategory(cat: ServiceCategory | undefined): boolean {
   return cat?.builtin_key != null && AXLE_CATEGORIES.has(cat.builtin_key)
 }
 
+/** An item name as compared: trimmed and case-insensitive. */
+export function nameKey(name: string): string {
+  return name.trim().toLowerCase()
+}
+
+/** Whether two items belong to one group: the same category and the same name (issue #227). */
+export function sameGroup(a: Pick<ItemDraft, 'categoryId' | 'name'>, b: Pick<ItemDraft, 'categoryId' | 'name'>): boolean {
+  return a.categoryId === b.categoryId && nameKey(a.name) === nameKey(b.name)
+}
+
 /**
- * The parts "Same as last time" offers for an item: the last item on the same
- * axle when the category tracks axles and one is chosen, else the last of any axle.
+ * The parts "Same as last time" offers for an item. A named item gets only the
+ * last item of that name. Otherwise: the last item on the same axle when the
+ * category tracks axles and one is chosen, else the last of any axle.
  */
-export function lastForItem(defaults: ServiceItemDefaults | undefined, cat: ServiceCategory | undefined, axle: ServiceItemAxle | ''): ServiceItemLast | null {
+export function lastForItem(defaults: ServiceItemDefaults | undefined, cat: ServiceCategory | undefined, axle: ServiceItemAxle | '', name: string): ServiceItemLast | null {
   if (!defaults) return null
+  const key = nameKey(name)
+  if (key !== '') return defaults.last_by_name.find((l) => nameKey(l.name) === key) ?? null
   if (isAxleCategory(cat) && axle !== '') return defaults.last_by_axle[axle]
   return defaults.last
 }
 
-/** Whether an item on axle may join siblings of the same category (no axle twice, both only alone). */
+/** Whether an item on axle may join its siblings, the other items of its group (no axle twice, both only alone). */
 export function axleAllowed(siblings: ItemDraft[], axle: ServiceItemAxle | ''): boolean {
   if (axle === '' || axle === 'both') return siblings.length === 0
   return !siblings.some((s) => s.axle === axle || s.axle === 'both')
@@ -39,6 +52,8 @@ export function padsCoverAxle(pads: ItemDraft[], axle: ServiceItemAxle | ''): bo
 export interface ItemDraft {
   key: number
   categoryId: string
+  /** Optional; tells items of one category apart. */
+  name: string
   brand: string
   specification: string
   quantity: string

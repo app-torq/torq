@@ -76,7 +76,11 @@ func seedShowcase(ctx context.Context, clk *clock.Fixed, veh *vehicles.Service, 
 
 	logs := []servicelog.Input{
 		{VehicleID: supra.ID, ServiceDate: "2025-04-12", OdometerKm: 143200, Notes: "Oil change after winter storage.",
-			Items: []servicelog.ItemInput{{CategoryID: 1, Brand: "Castrol Edge", Specification: "5W-40", QuantityMl: i64(5500), QuantityUnit: "L", OEMPartNumber: "90915-YZZJ1", CostCents: i64(8900)}}},
+			Items: []servicelog.ItemInput{
+				{CategoryID: 1, Name: "Oil", Brand: "Castrol Edge", Specification: "5W-40", QuantityMl: i64(5500), QuantityUnit: "L", CostCents: i64(6900)},
+				{CategoryID: 1, Name: "Oil filter", Brand: "Toyota", OEMPartNumber: "90915-YZZJ1", CostCents: i64(1500)},
+				{CategoryID: 1, Name: "Drain plug gasket", Brand: "Toyota", OEMPartNumber: "90430-12031", CostCents: i64(500)},
+			}},
 		{VehicleID: supra.ID, ServiceDate: "2025-09-20", OdometerKm: 148900,
 			Items: []servicelog.ItemInput{
 				{CategoryID: 1, Brand: "Castrol Edge", Specification: "5W-40", QuantityMl: i64(5500), QuantityUnit: "L", CostCents: i64(8900)},

@@ -1679,7 +1679,8 @@ func TestServiceItemAxleMigration(t *testing.T) {
 	if exec(`INSERT INTO service_log_items (service_log_id, category_id, cost_type, sort_order) VALUES (1, 1, 'fluids', 2)`) == nil {
 		t.Fatal("duplicate category accepted before migration")
 	}
-	if err := Migrate(ctx, d, dir); err != nil {
+	// Up to 00041 only: 00056 drops the unique index again (#227).
+	if _, err := p.UpTo(ctx, 41); err != nil {
 		t.Fatal(err)
 	}
 
@@ -2916,5 +2917,64 @@ func TestDamageMarksMigration(t *testing.T) {
 	}
 	if n := count(`SELECT count(*) FROM damage_marks`); n != 0 {
 		t.Fatalf("%d marks survived their vehicle", n)
+	}
+}
+
+// TestServiceItemNamesMigration covers migration 00056 (#227): items get an
+// empty name, and the unique index on category and axle goes, so an entry
+// can hold several items of one category.
+func TestServiceItemNamesMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 55); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) error {
+		_, err := d.Writer.ExecContext(ctx, q)
+		return err
+	}
+	for _, stmt := range []string{
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (1, 'VW', 'Golf', 100000, 'x', 'x')`,
+		`INSERT INTO service_logs (id, vehicle_id, service_date, odometer_km, created_at, updated_at) VALUES (1, 1, '2026-10-01', 100000, 'x', 'x')`,
+		`INSERT INTO service_log_items (id, service_log_id, category_id, brand, cost_type, sort_order) VALUES (1, 1, 1, 'Castrol', 'fluids', 1)`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	var brand, name string
+	if err := d.Reader.QueryRowContext(ctx, `SELECT brand, name FROM service_log_items WHERE id = 1`).Scan(&brand, &name); err != nil {
+		t.Fatal(err)
+	}
+	if brand != "Castrol" || name != "" {
+		t.Fatalf("existing row: %q %q", brand, name)
+	}
+	var indexes string
+	if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(name, ',') FROM (
+		SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'service_log_items' AND name NOT LIKE 'sqlite_%' ORDER BY name)`).Scan(&indexes); err != nil {
+		t.Fatal(err)
+	}
+	if indexes != "service_log_items_category" {
+		t.Fatalf("indexes %q", indexes)
+	}
+	if err := exec(`INSERT INTO service_log_items (service_log_id, category_id, name, cost_type, sort_order) VALUES (1, 1, 'Oil filter', 'parts', 2)`); err != nil {
+		t.Fatal(err)
 	}
 }

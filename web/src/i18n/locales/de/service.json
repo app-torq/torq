@@ -39,6 +39,8 @@
     "extraCostLabel": "Beschreibung",
     "extraCostHint": "z. B. Werkstattbedarf, Entsorgung",
     "category": "Kategorie",
+    "itemName": "Name",
+    "itemNamePlaceholder": "z. B. Ölfilter",
     "brand": "Marke",
     "specification": "Verwendete Spezifikation",
     "quantity": "Menge",
@@ -67,7 +69,8 @@
     "remove": "Position entfernen",
     "sameAsLast": "Wie beim letzten Mal",
     "fromPlan": "Aus dem Wartungsplan übernommen",
-    "undoFill": "Rückgängig"
+    "undoFill": "Rückgängig",
+    "nameTaken": "Eine andere Position dieser Kategorie hat diesen Namen. Gib jeder einen eigenen Namen."
   },
   "filters": {
     "allVehicles": "Alle Fahrzeuge",

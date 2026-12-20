@@ -120,6 +120,7 @@ func (s *Server) deleteCategory(w http.ResponseWriter, r *http.Request) error {
 type serviceItemJSON struct {
 	ID                    int64   `json:"id"`
 	CategoryID            int64   `json:"category_id"`
+	Name                  string  `json:"name"`
 	Brand                 string  `json:"brand"`
 	Specification         string  `json:"specification"`
 	QuantityMl            *int64  `json:"quantity_ml"`
@@ -152,7 +153,7 @@ func toServiceLogJSON(l servicelog.Log) serviceLogJSON {
 	items := make([]serviceItemJSON, 0, len(l.Items))
 	for _, it := range l.Items {
 		items = append(items, serviceItemJSON{
-			ID: it.ID, CategoryID: it.CategoryID, Brand: it.Brand, Specification: it.Specification,
+			ID: it.ID, CategoryID: it.CategoryID, Name: it.Name, Brand: it.Brand, Specification: it.Specification,
 			QuantityMl: intPtr(it.QuantityMl), QuantityUnit: strPtr(it.QuantityUnit),
 			OEMPartNumber: it.OemPartNumber, AftermarketPartNumber: it.AftermarketPartNumber,
 			CostCents: intPtr(it.CostCents), CostType: it.CostType, Axle: strPtr(it.Axle),
@@ -176,9 +177,11 @@ type serviceLogInput struct {
 	MeterReadings  []meterReadingJSON `json:"meter_readings"`
 	Items          []struct {
 		// ID names a stored item on replace, so values the user can't see
-		// are kept (#49).
+		// are kept (#49), and so is its name when the name key is left out
+		// (#227).
 		ID                    *int64  `json:"id"`
 		CategoryID            int64   `json:"category_id"`
+		Name                  *string `json:"name"`
 		Brand                 string  `json:"brand"`
 		Specification         string  `json:"specification"`
 		QuantityMl            *int64  `json:"quantity_ml"`
@@ -207,12 +210,15 @@ func (in serviceLogInput) domain() (servicelog.Input, error) {
 		return servicelog.Input{}, err
 	}
 	for _, it := range in.Items {
-		var axle string
+		var axle, name string
 		if it.Axle != nil {
 			axle = *it.Axle
 		}
+		if it.Name != nil {
+			name = *it.Name
+		}
 		out.Items = append(out.Items, servicelog.ItemInput{
-			CategoryID: it.CategoryID, Brand: it.Brand, Specification: it.Specification, QuantityMl: it.QuantityMl,
+			CategoryID: it.CategoryID, Name: name, Brand: it.Brand, Specification: it.Specification, QuantityMl: it.QuantityMl,
 			QuantityUnit: it.QuantityUnit, OEMPartNumber: it.OEMPartNumber, AftermarketPartNumber: it.AftermarketPartNumber,
 			CostCents: it.CostCents, CostType: it.CostType, Axle: axle,
 		})
@@ -362,12 +368,16 @@ func (s *Server) replaceServiceLog(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
-	if v := visibilityOf(r.Context()); !v.costs || !v.notes {
+	v := visibilityOf(r.Context())
+	if !v.costs || !v.notes || omitsStoredNames(in) {
 		cur, err := s.servicelog.Get(r.Context(), id)
 		if err != nil {
 			return err
 		}
-		keepHiddenServiceFields(v, in, &d, &cur)
+		keepOmittedNames(in, &d, cur)
+		if !v.costs || !v.notes {
+			keepHiddenServiceFields(v, in, &d, &cur)
+		}
 	}
 	l, warnings, err := s.servicelog.Replace(r.Context(), id, d)
 	if err != nil {
@@ -404,6 +414,31 @@ func (s *Server) pathServiceLog(r *http.Request) (id, vehicleID int64, err error
 		return 0, 0, err
 	}
 	return id, l.VehicleID, s.guard(r, l.VehicleID)
+}
+
+// omitsStoredNames reports whether an item names a stored item by ID but
+// leaves out its name.
+func omitsStoredNames(in serviceLogInput) bool {
+	for _, it := range in.Items {
+		if it.ID != nil && it.Name == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// keepOmittedNames gives items that name a stored item by ID but leave out
+// their name that item's name, before validation. An explicit "" clears it.
+func keepOmittedNames(in serviceLogInput, d *servicelog.Input, cur servicelog.Log) {
+	stored := make(map[int64]string, len(cur.Items))
+	for _, it := range cur.Items {
+		stored[it.ID] = it.Name
+	}
+	for i := range d.Items {
+		if i < len(in.Items) && in.Items[i].ID != nil && in.Items[i].Name == nil {
+			d.Items[i].Name = stored[*in.Items[i].ID]
+		}
+	}
 }
 
 // keepHiddenServiceFields stops a user from changing what they can't see:

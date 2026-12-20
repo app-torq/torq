@@ -105,7 +105,7 @@
   },
   "service_log": {
     "items_required": "Füge mindestens eine Position hinzu.",
-    "duplicate_category": "Jede Kategorie darf pro Eintrag nur einmal vorkommen.",
+    "duplicate_category": "Positionen derselben Kategorie brauchen unterschiedliche Namen.",
     "category_archived": "Diese Kategorie ist archiviert."
   },
   "category": {

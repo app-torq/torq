@@ -642,7 +642,8 @@ corrected or deleted.
     nullable `axle` (`both`, `front`, or `rear`).
   - Within one service entry, a category may appear twice when paired as distinct `front` and `rear` items (used for
     `Tires` and `Brake Pads/Rotors`); duplicate same-axle items or combining `both` with `front`/`rear` still answer
-    `422 service_log.duplicate_category`.
+    `422 service_log.duplicate_category`. Since API level 39, items of one category with different `name`s are
+    allowed too; the pair rule applies per name.
 
 ### Scoped API tokens (API level 28)
 
@@ -966,6 +967,22 @@ corrected or deleted.
   of the vehicle's condition reports for linking). Up to 500 marks per vehicle (`409 damage_marks.limit_reached`);
   uses the `condition_reports.*` permissions.
 - **Languages (#225):** `locale` is now an open list of language codes (Catalan `ca` added alongside `en` and `de`).
+
+### Named service items (API level 39)
+
+- **Several items of one category (#227):** service entry items carry `name` (string, `""` when none; up to 120
+  characters, trimmed). An entry may hold several items of the same category when their names differ, compared
+  case-insensitively, e.g. three `engine_oil` items named `Oil`, `Oil filter` and `Drain plug gasket`, each with its
+  own brand, specification, part numbers and cost. Two items of a category with the same name (or both without one)
+  still answer `422 service_log.duplicate_category`, except a single `front` and `rear` pair. `name` is optional in
+  requests: omitted on an existing item (one sent with its `id` on `PUT`) keeps the stored name, as costs are kept
+  for users who can't see them; omitted on a new item means none, and `""` clears it.
+- **Defaults per name:** in `GET /vehicles/{id}/service-item-defaults`, `last` and the `last_by_axle` items carry
+  `name`, and each item has `last_by_name`: for each name used with the category, the most recent item with that
+  name, newest first (empty array when none). Fill a named item from the entry with the same name.
+- **Elsewhere:** the logbook search (`q`) and the garage search match item names (`matched_field` `name`); the
+  history export, share links (`PublicServiceItem`) and the torq JSON import carry `name`. The import merges items
+  of one category and axle only when their names match.
 
 Errors are JSON with a dotted code and never prose, so each client translates them:
 

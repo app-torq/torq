@@ -24,6 +24,7 @@ const defaults: ServiceItemDefaults[] = [{
   plan: { brand: 'Hiflo', specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: 'HF204' },
   last: null,
   last_by_axle: { front: null, rear: null, both: null },
+  last_by_name: [],
 }]
 
 afterEach(() => { vi.restoreAllMocks() })
@@ -218,7 +219,7 @@ describe('ServiceLogForm brake pads and rotors (#211)', () => {
   const categories = [category(1, 'engine_oil'), category(PADS, 'brake_pads'), category(ROTORS, 'brake_rotors')]
   const last = (brand: string, axle: ServiceItemLast['axle']): ServiceItemLast => ({
     brand, specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: '',
-    service_log_id: 3, service_date: '2026-05-01', odometer_km: 20000, odometer_recorded: true, axle,
+    service_log_id: 3, service_date: '2026-05-01', odometer_km: 20000, odometer_recorded: true, axle, name: '',
   })
 
   function setup(items: ServiceItemDefaults[] = []) {
@@ -308,6 +309,7 @@ describe('ServiceLogForm brake pads and rotors (#211)', () => {
     setup([{
       service_category_id: PADS, plan: null, last: last('TRW', 'rear'),
       last_by_axle: { front: last('Brembo', 'front'), rear: last('TRW', 'rear'), both: null },
+      last_by_name: [],
     }])
     await ready()
     await user.selectOptions(nth(pickers(), 0), 'Brake Pads')
@@ -323,7 +325,7 @@ describe('ServiceLogForm brake pads and rotors (#211)', () => {
     const log: ServiceLog = {
       id: 5, vehicle_id: 7, service_date: '2025-04-01', odometer_km: 20000, odometer_recorded: true, meter_readings: [], notes: '',
       extra_cost_cents: 0, extra_cost_label: '', total_cents: 0, created_at: 'x', updated_at: 'x',
-      items: [{ id: 50, category_id: 10, brand: 'ATE', specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: '', cost_cents: null, cost_type: 'parts', axle: 'front' }],
+      items: [{ id: 50, category_id: 10, name: '', brand: 'ATE', specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: '', cost_cents: null, cost_type: 'parts', axle: 'front' }],
     }
     const all = [...categories, { ...category(10, 'brake_pads_rotors'), archived: true }]
     vi.spyOn(api, 'get').mockImplementation((path: string) => {
@@ -341,5 +343,140 @@ describe('ServiceLogForm brake pads and rotors (#211)', () => {
     await screen.findByRole('option', { name: 'Brake Pads/Rotors' })
     expect(categoryValues()).toEqual(['10'])
     expect(axleValues()).toEqual(['front'])
+  })
+})
+
+describe('ServiceLogForm named items (#227)', () => {
+  const OIL = 1
+  const categories = [category(OIL, 'engine_oil'), category(20, 'tyres')]
+  const last = (brand: string, name: string): ServiceItemLast => ({
+    brand, specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: '',
+    service_log_id: 3, service_date: '2026-05-01', odometer_km: 20000, odometer_recorded: true, axle: null, name,
+  })
+  const oilDefaults: ServiceItemDefaults[] = [{
+    service_category_id: OIL,
+    plan: { brand: 'Motul', specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: '' },
+    last: last('Mann', 'Oil filter'),
+    last_by_axle: { front: null, rear: null, both: null },
+    last_by_name: [last('Mann', 'Oil filter'), last('Castrol', 'Oil')],
+  }]
+  const nth = <T,>(list: T[], i: number): T => {
+    const el = list[i]
+    if (el === undefined) throw new Error(`no element ${String(i)}`)
+    return el
+  }
+  const pickers = () => screen.getAllByRole('combobox', { name: 'Category' })
+  const names = () => screen.getAllByRole('textbox', { name: /^Name/ })
+  const brands = () => screen.getAllByRole('textbox', { name: /^Brand/ })
+
+  function setupNew() {
+    let defaultsLoaded: Promise<unknown> = Promise.resolve()
+    vi.spyOn(api, 'get').mockImplementation((path: string) => {
+      if (path === '/vehicles') return Promise.resolve({ items: [vehicle], total: 1 })
+      if (path === '/service-categories') return Promise.resolve({ items: categories, total: categories.length })
+      if (path === '/vehicles/7/service-item-defaults') return (defaultsLoaded = Promise.resolve({ items: oilDefaults }))
+      return Promise.reject(new Error(`unexpected ${path}`))
+    })
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ service_log: { id: 99 } })
+    renderWithApp(
+      <MemoryRouter initialEntries={['/service/new?vehicle=7']}>
+        <Routes>
+          <Route path="/service/new" element={<ServiceLogFormPage />} />
+          <Route path="/service/:id" element={<div>saved</div>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    return { postSpy, loaded: async () => {
+      await screen.findByRole('option', { name: 'Engine Oil & Filter' })
+      await waitFor(() => { expect(vi.mocked(api.get)).toHaveBeenCalledWith('/vehicles/7/service-item-defaults', expect.anything()) })
+      await act(async () => { await defaultsLoaded })
+    } }
+  }
+
+  it('saves two named items of one category; only the first gets the plan', async () => {
+    const user = userEvent.setup()
+    const { postSpy, loaded } = setupNew()
+    await loaded()
+    await user.type(screen.getByRole('textbox', { name: /Odometer/ }), '21500')
+    await user.selectOptions(nth(pickers(), 0), String(OIL))
+    expect(nth(brands(), 0)).toHaveValue('Motul')
+    await user.type(nth(names(), 0), 'Oil')
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    // The category stays on offer for the second item.
+    await user.selectOptions(nth(pickers(), 1), String(OIL))
+    expect(nth(brands(), 1)).toHaveValue('')
+    await user.type(nth(names(), 1), 'Oil filter')
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('saved')
+    expect(postSpy).toHaveBeenCalledWith('/service-logs', expect.objectContaining({
+      items: [
+        expect.objectContaining({ category_id: OIL, name: 'Oil', brand: 'Motul' }),
+        expect.objectContaining({ category_id: OIL, name: 'Oil filter', brand: '' }),
+      ],
+    }))
+  })
+
+  it('offers the last item of the same name', async () => {
+    const user = userEvent.setup()
+    const { loaded } = setupNew()
+    await loaded()
+    await user.selectOptions(nth(pickers(), 0), String(OIL))
+    await user.type(nth(names(), 0), 'oil')
+    await user.click(await screen.findByRole('button', { name: /^Same as last time.*Castrol/ }))
+    await user.clear(nth(names(), 0))
+    await user.type(nth(names(), 0), 'Drain plug gasket')
+    expect(screen.queryByRole('button', { name: /^Same as last time/ })).toBeNull()
+  })
+
+  it('flags a name used twice in one category without sending the entry', async () => {
+    const user = userEvent.setup()
+    const { postSpy, loaded } = setupNew()
+    await loaded()
+    await user.type(screen.getByRole('textbox', { name: /Odometer/ }), '21500')
+    await user.selectOptions(nth(pickers(), 0), String(OIL))
+    await user.type(nth(names(), 0), 'Oil')
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    await user.selectOptions(nth(pickers(), 1), String(OIL))
+    await user.type(nth(names(), 1), ' oil ')
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/Another item of this category has this name/)).toBeInTheDocument()
+    expect(nth(names(), 1)).toHaveAttribute('aria-invalid', 'true')
+    expect(nth(names(), 0)).toHaveAttribute('aria-invalid', 'false')
+    expect(postSpy).not.toHaveBeenCalled()
+  })
+
+  it('loads the stored names and sends them back', async () => {
+    const user = userEvent.setup()
+    const item = { brand: '', specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: '', cost_cents: null, cost_type: 'parts' as const, axle: null }
+    const log: ServiceLog = {
+      id: 5, vehicle_id: 7, service_date: '2025-04-01', odometer_km: 20000, odometer_recorded: true, meter_readings: [], notes: '',
+      extra_cost_cents: 0, extra_cost_label: '', total_cents: 0, created_at: 'x', updated_at: 'x',
+      items: [{ ...item, id: 50, category_id: OIL, name: 'Oil' }, { ...item, id: 51, category_id: OIL, name: 'Oil filter' }],
+    }
+    vi.spyOn(api, 'get').mockImplementation((path: string) => {
+      if (path === '/vehicles') return Promise.resolve({ items: [vehicle], total: 1 })
+      if (path === '/service-categories') return Promise.resolve({ items: categories, total: categories.length })
+      if (path === '/service-logs/5') return Promise.resolve({ service_log: log })
+      if (path === '/vehicles/7/service-item-defaults') return Promise.resolve({ items: [] })
+      return Promise.reject(new Error(`unexpected ${path}`))
+    })
+    const putSpy = vi.spyOn(api, 'put').mockResolvedValue({ service_log: { id: 5 } })
+    renderWithApp(
+      <MemoryRouter initialEntries={['/service/5/edit']}>
+        <Routes>
+          <Route path="/service/:id/edit" element={<ServiceLogFormPage />} />
+          <Route path="/service/:id" element={<div>saved</div>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await screen.findAllByRole('option', { name: 'Engine Oil & Filter' })
+    expect(names().map((el) => (el as HTMLInputElement).value)).toEqual(['Oil', 'Oil filter'])
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('saved')
+    expect(putSpy).toHaveBeenCalledWith('/service-logs/5', expect.objectContaining({
+      items: [expect.objectContaining({ id: 50, name: 'Oil' }), expect.objectContaining({ id: 51, name: 'Oil filter' })],
+    }))
   })
 })

@@ -39,6 +39,8 @@
     "extraCostLabel": "Description",
     "extraCostHint": "e.g. shop supplies, disposal fee",
     "category": "Category",
+    "itemName": "Name",
+    "itemNamePlaceholder": "e.g. Oil filter",
     "brand": "Brand",
     "specification": "Specification used",
     "quantity": "Quantity",
@@ -67,7 +69,8 @@
     "remove": "Remove item",
     "sameAsLast": "Same as last time",
     "fromPlan": "Filled in from the service plan",
-    "undoFill": "Undo"
+    "undoFill": "Undo",
+    "nameTaken": "Another item of this category has this name. Give each one its own name."
   },
   "filters": {
     "allVehicles": "All vehicles",

@@ -358,6 +358,9 @@ func Layout(in PDFInput) Document {
 					qty = l.Quantity(float64(*it.QuantityMl), *it.QuantityUnit)
 				}
 				cat := it.Category
+				if it.Name != "" {
+					cat += " – " + it.Name
+				}
 				if it.Axle != nil && *it.Axle != "" {
 					cat += " (" + t("pdf.axle."+*it.Axle) + ")"
 				}

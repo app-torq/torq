@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "38"
+  version: "39"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -4101,7 +4101,7 @@ paths:
     get:
       operationId: getServiceItemDefaults
       summary: "Values to fill a new service entry item with (API level 25)"
-      description: "Per service category, the parts of the vehicle's service plan item (plan) and of its most recent service entry item with that category (last; latest by service_date, then odometer_km, then entry ID). Only categories with plan parts or such an entry item are listed, ordered by category ID. last_by_axle (API level 38) holds the most recent item per axle, for filling front and rear items separately. The plan's parts are included without reminders.view. Costs, cost type and notes (also the plan's) are never included."
+      description: "Per service category, the parts of the vehicle's service plan item (plan) and of its most recent service entry item with that category (last; latest by service_date, then odometer_km, then entry ID). Only categories with plan parts or such an entry item are listed, ordered by category ID. last_by_axle (API level 38) holds the most recent item per axle, for filling front and rear items separately; last_by_name (API level 39) the most recent item per item name. The plan's parts are included without reminders.view. Costs, cost type and notes (also the plan's) are never included."
       x-torq-access: member
       x-torq-see: service_logs.view
       x-torq-permission: service_logs.write
@@ -13044,6 +13044,9 @@ components:
         cost_type:
           type: string
           description: parts or fluids.
+        name:
+          type: string
+          description: "API level 39: the item's name, empty when it has none. Always exported; older exports lack it and import as no name. Import merges items of one category and axle only when their names match (case-insensitively)."
         oem_part_number:
           type: string
         quantity_ml:
@@ -14532,6 +14535,7 @@ components:
         - brand
         - category
         - cost_cents
+        - name
         - oem_part_number
         - quantity_ml
         - quantity_unit
@@ -14556,6 +14560,9 @@ components:
             - integer
             - "null"
           description: Null unless the owner included costs.
+        name:
+          type: string
+          description: "API level 39: tells items of one category in an entry apart (e.g. Oil, Oil filter, Drain plug gasket); empty when the item has no name."
         oem_part_number:
           type: string
         quantity_ml:
@@ -16106,6 +16113,7 @@ components:
               - plan
               - last
               - last_by_axle
+              - last_by_name
             properties:
               service_category_id:
                 type: integer
@@ -16139,6 +16147,11 @@ components:
                     oneOf:
                       - $ref: "#/components/schemas/ServiceItemLast"
                       - type: "null"
+              last_by_name:
+                type: array
+                description: "API level 39. For each item name used with this category (compared case-insensitively), the most recent other service entry item with that name, latest as for last; newest first. Items without a name are left out; empty when none has one."
+                items:
+                  $ref: "#/components/schemas/ServiceItemLast"
     ServiceItemParts:
       type: object
       description: "What was used for a service item: brand, specification, amount and part numbers. API level 25."
@@ -16174,6 +16187,7 @@ components:
         - aftermarket_part_number
         - axle
         - brand
+        - name
         - oem_part_number
         - odometer_km
         - odometer_recorded
@@ -16192,6 +16206,9 @@ components:
           description: "both, front or rear (API level 38): which axle the item applies to, or null."
         brand:
           type: string
+        name:
+          type: string
+          description: "API level 39: tells items of one category in an entry apart (e.g. Oil, Oil filter, Drain plug gasket); empty when the item has no name."
         oem_part_number:
           type: string
         odometer_km:
@@ -16576,6 +16593,7 @@ components:
         - cost_cents
         - cost_type
         - id
+        - name
         - oem_part_number
         - quantity_ml
         - quantity_unit
@@ -16601,6 +16619,9 @@ components:
           description: parts or fluids.
         id:
           type: integer
+        name:
+          type: string
+          description: "API level 39: tells items of one category in an entry apart (e.g. Oil, Oil filter, Drain plug gasket); empty when the item has no name."
         oem_part_number:
           type: string
         quantity_ml:
@@ -16703,6 +16724,10 @@ components:
               id:
                 type: integer
                 description: "API level 12: the ID of an existing item this one replaces, so values the user doesn't see (its cost) are kept. Items without an ID are new."
+              name:
+                type: string
+                maxLength: 120
+                description: "API level 39, optional: the item's name, trimmed. Omitted on an existing item (with id) keeps the stored name; omitted on a new item means none, and an empty string clears it. Items of the same category in one entry need different names (compared case-insensitively); only a front and a rear item may share one, otherwise 422 service_log.duplicate_category."
               cost_cents:
                 type:
                   - integer

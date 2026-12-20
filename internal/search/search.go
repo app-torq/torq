@@ -434,13 +434,14 @@ func (s *Service) searchServiceLogs(ctx context.Context, parsed ParsedQuery, sco
 	for _, sl := range rows {
 		vName := vehicleName(sl.VehicleMake, sl.VehicleModel)
 		items := itemsByLog[sl.ID]
-		fields := make([]fieldSpec, 0, len(items)*5+1)
+		fields := make([]fieldSpec, 0, len(items)*6+1)
 		for _, it := range items {
 			itemTitle := serviceItemTitle(it, vName)
 			fields = append(fields,
 				fieldSpec{code: "oem_part_number", value: it.OemPartNumber, isPartNum: true, titleOverride: itemTitle},
 				fieldSpec{code: "aftermarket_part_number", value: it.AftermarketPartNumber, isPartNum: true, titleOverride: itemTitle},
 				fieldSpec{code: "category", value: serviceCategoryName(it), isTitle: true, titleOverride: itemTitle},
+				fieldSpec{code: "name", value: it.Name, isTitle: true, titleOverride: itemTitle},
 				fieldSpec{code: "brand", value: it.Brand, isTitle: true, titleOverride: itemTitle},
 				fieldSpec{code: "specification", value: it.Specification, titleOverride: itemTitle},
 			)
@@ -987,6 +988,9 @@ func serviceCategoryName(it store.ListServiceLogItemsByLogIDsRow) string {
 
 func serviceItemTitle(it store.ListServiceLogItemsByLogIDsRow, fallback string) string {
 	if cat := serviceCategoryName(it); cat != "" {
+		if n := strings.TrimSpace(it.Name); n != "" {
+			return cat + " – " + n
+		}
 		return cat
 	}
 	if b := strings.TrimSpace(it.Brand); b != "" {

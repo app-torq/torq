@@ -337,6 +337,8 @@ export interface PublicVehicleRecord {
     meter_readings: MeterReading[]
     items: {
       category: string
+      /** Tells items of one category apart; empty when none (API level 39). */
+      name: string
       brand: string
       specification: string
       quantity_ml: number | null
@@ -773,6 +775,8 @@ export type ServiceItemAxle = 'both' | 'front' | 'rear'
 export interface ServiceItem {
   id: number
   category_id: number
+  /** Tells items of one category in an entry apart; empty when none (API level 39). */
+  name: string
   brand: string
   specification: string
   quantity_ml: number | null
@@ -801,6 +805,8 @@ export interface ServiceItemLast extends ServiceItemParts {
   odometer_km: number
   odometer_recorded: boolean
   axle: ServiceItemAxle | null
+  /** The item's name; empty when none (API level 39). */
+  name: string
 }
 
 /** Prefill sources for one category of a vehicle; plan is always null for now. */
@@ -811,6 +817,8 @@ export interface ServiceItemDefaults {
   last: ServiceItemLast | null
   /** The most recent item per axle; an item without an axle counts for every axle. */
   last_by_axle: { front: ServiceItemLast | null; rear: ServiceItemLast | null; both: ServiceItemLast | null }
+  /** The most recent item per distinct name (case-insensitive), newest first; unnamed items are left out (API level 39). */
+  last_by_name: ServiceItemLast[]
 }
 
 export interface ServiceLog {
@@ -1199,7 +1207,7 @@ export interface VehicleHistory {
     extra_cost_cents?: number
     extra_cost_label?: string
     total_cents?: number
-    items: { category: string; brand: string; specification: string; quantity_ml: number | null; quantity_unit: QuantityUnit | null; oem_part_number: string; aftermarket_part_number: string; cost_cents?: number | null; cost_type: CostType; axle?: ServiceItemAxle | null }[]
+    items: { category: string; name?: string; brand: string; specification: string; quantity_ml: number | null; quantity_unit: QuantityUnit | null; oem_part_number: string; aftermarket_part_number: string; cost_cents?: number | null; cost_type: CostType; axle?: ServiceItemAxle | null }[]
   }[]
   repairs: {
     id: number

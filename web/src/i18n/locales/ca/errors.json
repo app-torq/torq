@@ -105,7 +105,6 @@
   },
   "service_log": {
     "items_required": "Afegeix almenys un element.",
-    "duplicate_category": "Cada categoria només pot aparèixer una vegada per entrada.",
     "category_archived": "Aquesta categoria està arxivada."
   },
   "category": {

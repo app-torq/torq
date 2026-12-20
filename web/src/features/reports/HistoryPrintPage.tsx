@@ -15,6 +15,7 @@ import { ErrorBanner, Loading, Notice } from '../../components/ui'
 import { BRAND } from '../../lib/brand'
 import { useSession } from '../../app/session'
 import { entryReading } from '../vehicles/readings'
+import { itemLabel } from '../service-log/hooks'
 import { useVehicle } from '../vehicles/hooks'
 import { motorcycleSpecLines, partsSpecLines, suspensionSpecLines } from '../vehicles/specLines'
 import { spareWheelDetails, spareWheelTitle, tyreSetDetails, tyreSetTitle, tyreSwapSetsLine, tyreTreadLine } from './tyreLines'
@@ -231,7 +232,8 @@ export function HistoryPrintPage() {
                   </div>
                   <ul className="ml-4 list-disc">
                     {l.items.map((it, i) => {
-                      const cat = it.axle ? `${it.category} (${t(`service:axle.${it.axle}`)})` : it.category
+                      const label = itemLabel(it.category, it.name)
+                      const cat = it.axle ? `${label} (${t(`service:axle.${it.axle}`)})` : label
                       return (
                         <li key={i}>
                           {[cat, it.brand, it.specification, it.quantity_ml !== null && it.quantity_unit ? fmt.quantity(it.quantity_ml, it.quantity_unit) : null, it.oem_part_number, it.aftermarket_part_number].filter(Boolean).join(' · ')}

@@ -465,7 +465,7 @@ describe('SwapDialog & TyreSetForm', () => {
     const log: ServiceLog = {
       id: 77, vehicle_id: 4, service_date: '2026-04-02', odometer_km: 82000, odometer_recorded: true, meter_readings: [], notes: '',
       extra_cost_cents: 0, extra_cost_label: '', total_cents: 4000, created_at: 'x', updated_at: 'x',
-      items: [{ id: 1, category_id: 9, brand: '', specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: '', cost_cents: 4000, cost_type: 'parts' }],
+      items: [{ id: 1, category_id: 9, name: '', brand: '', specification: '', quantity_ml: null, quantity_unit: null, oem_part_number: '', aftermarket_part_number: '', cost_cents: 4000, cost_type: 'parts' }],
     }
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
       const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input)

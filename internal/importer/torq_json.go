@@ -319,6 +319,7 @@ func (s *Service) CommitTorqJSON(ctx context.Context, doc reports.History, opt T
 type resolvedServiceItem struct {
 	categoryID            int64
 	axle                  string
+	name                  string
 	brand                 string
 	specification         string
 	quantityMl            *int64
@@ -366,9 +367,12 @@ func (s *Service) insertTorqServiceLog(
 		return err
 	}
 
+	// Items of one category, axle and name (case-insensitive) are merged;
+	// differently named items stay apart (#227).
 	type catAxleKey struct {
 		catID int64
 		axle  string
+		name  string
 	}
 	var merged []resolvedServiceItem
 	indexByCat := make(map[catAxleKey]int, len(sl.Items))
@@ -402,11 +406,12 @@ func (s *Service) insertTorqServiceLog(
 			}
 		}
 		spec := strings.TrimSpace(it.Specification)
+		name := strings.TrimSpace(it.Name)
 		brand := strings.TrimSpace(it.Brand)
 		oem := strings.TrimSpace(it.OEMPartNumber)
 		am := strings.TrimSpace(it.AftermarketPartNumber)
 
-		key := catAxleKey{catID: cat.ID, axle: axle}
+		key := catAxleKey{catID: cat.ID, axle: axle, name: strings.ToLower(name)}
 		if idx, exists := indexByCat[key]; exists {
 			existing := &merged[idx]
 			if spec != "" {
@@ -446,6 +451,7 @@ func (s *Service) insertTorqServiceLog(
 		merged = append(merged, resolvedServiceItem{
 			categoryID:            cat.ID,
 			axle:                  axle,
+			name:                  name,
 			brand:                 brand,
 			specification:         spec,
 			quantityMl:            it.QuantityMl,
@@ -476,6 +482,7 @@ func (s *Service) insertTorqServiceLog(
 			CostType:              it.costType,
 			SortOrder:             int64(i + 1),
 			Axle:                  sql.NullString{String: it.axle, Valid: it.axle != ""},
+			Name:                  it.name,
 		}); err != nil {
 			return err
 		}
@@ -802,6 +809,7 @@ func (s *Service) validateTorqDoc(doc reports.History, opt TorqImportOptions, re
 				}
 			}
 			validateCost(&v, ip+"cost_cents", it.CostCents)
+			v.Check(utf8.RuneCountInString(strings.TrimSpace(it.Name)) > 120, ip+"name", "validation.length")
 			v.Check(utf8.RuneCountInString(strings.TrimSpace(it.Brand)) > 120, ip+"brand", "validation.length")
 			v.Check(utf8.RuneCountInString(strings.TrimSpace(it.Specification)) > 120, ip+"specification", "validation.length")
 			v.Check(utf8.RuneCountInString(strings.TrimSpace(it.OEMPartNumber)) > 64, ip+"oem_part_number", "validation.length")

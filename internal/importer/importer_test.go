@@ -1137,3 +1137,57 @@ func TestTorqJSONLegacyBrakeCategory(t *testing.T) {
 		t.Fatalf("plan last done = %+v", plan[0].LastDone)
 	}
 }
+
+// TestTorqJSONItemNames covers #227: item names survive an export and
+// import, and only items with the same name are merged.
+func TestTorqJSONItemNames(t *testing.T) {
+	f := newTestFX(t)
+	v, err := f.veh.Create(f.ctx, vehicles.Profile{Make: "VW", Model: "Golf"}, 100000, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cats := categoryMap(t, f.svc)
+	oil := cats["engine_oil"]
+	if _, _, err := f.svc.Create(f.ctx, servicelog.Input{
+		VehicleID: v.ID, ServiceDate: "2026-05-01", OdometerKm: 99000,
+		Items: []servicelog.ItemInput{
+			{CategoryID: oil, Name: "Oil", Brand: "Castrol"},
+			{CategoryID: oil, Name: "Oil filter", OEMPartNumber: "03N115562"},
+			{CategoryID: oil, Brand: "Unnamed"},
+		},
+	}, 0); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := f.rep.History(f.ctx, v.ID, reports.ExportOptions{Locale: i18n.Locale{Lang: "en"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A second item named like the first one (case aside) is merged into it,
+	// as is a second unnamed one.
+	doc.Services[0].Items = append(doc.Services[0].Items,
+		reports.HistoryServiceItem{CategoryKey: "engine_oil", Category: "Engine Oil", Name: "OIL", Specification: "5W-30"},
+		reports.HistoryServiceItem{CategoryKey: "engine_oil", Category: "Engine Oil", Specification: "extra"},
+	)
+
+	res, err := f.imp.CommitTorqJSON(f.ctx, doc, TorqImportOptions{CanManageCategories: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logs, _, err := f.svc.List(f.ctx, servicelog.Filter{VehicleID: res.VehicleID, Limit: 10})
+	if err != nil || len(logs) != 1 || len(logs[0].Items) != 3 {
+		t.Fatalf("imported logs = %+v, err = %v", logs, err)
+	}
+	items := logs[0].Items
+	if items[0].Name != "Oil" || items[0].Brand != "Castrol" || items[0].Specification != "5W-30" ||
+		items[1].Name != "Oil filter" || items[1].OemPartNumber != "03N115562" ||
+		items[2].Name != "" || items[2].Brand != "Unnamed" || items[2].Specification != "extra" {
+		t.Fatalf("imported items = %+v", items)
+	}
+
+	// Names are checked like brands.
+	doc.Services[0].Items[0].Name = strings.Repeat("x", 121)
+	_, err = f.imp.PreviewTorqJSON(f.ctx, doc, TorqImportOptions{CanManageCategories: true})
+	if e, ok := apperr.As(err); !ok || e.Code != "validation.failed" || e.Fields["service_logs.0.items.0.name"] != "validation.length" {
+		t.Fatalf("long name: %v", err)
+	}
+}

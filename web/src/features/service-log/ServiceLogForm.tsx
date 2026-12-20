@@ -20,13 +20,13 @@ import { Card, ErrorBanner, Loading, PageHeader } from '../../components/ui'
 import { PendingAttachments, usePendingAttachments } from '../../components/PendingAttachments'
 import { invalidateOdometerDependents, useOdometerUnit, useVehicles } from '../vehicles/hooks'
 import { appliesTo, categoryLabel, useCategories, useServiceItemDefaults } from './hooks'
-import { axleAllowed, fillEmpty, filledAnything, hasFill, isAxleCategory, lastForItem, padsCoverAxle, undoFill, type ItemDraft } from './itemDefaults'
+import { axleAllowed, fillEmpty, filledAnything, hasFill, isAxleCategory, lastForItem, padsCoverAxle, sameGroup, undoFill, type ItemDraft } from './itemDefaults'
 import { SpecHint } from './SpecHint'
 import { useMarkdownHint } from '../../components/RichText'
 
 let nextKey = 1
 function emptyItem(unit: QuantityUnit): ItemDraft {
-  return { key: nextKey++, categoryId: '', brand: '', specification: '', quantity: '', unit, initialQuantity: { text: '', value: null }, oemPart: '', aftermarketPart: '', cost: '', costType: '', axle: '' }
+  return { key: nextKey++, categoryId: '', name: '', brand: '', specification: '', quantity: '', unit, initialQuantity: { text: '', value: null }, oemPart: '', aftermarketPart: '', cost: '', costType: '', axle: '' }
 }
 
 export function ServiceLogFormPage() {
@@ -87,6 +87,7 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
           key: nextKey++,
           id: it.id,
           categoryId: String(it.category_id),
+          name: it.name,
           brand: it.brand,
           specification: it.specification,
           ...((q: MetricField) => ({ quantity: q.text, initialQuantity: q }))(metricField(it.quantity_ml, QUANTITY[it.quantity_unit ?? largeUnit], nf)),
@@ -125,9 +126,9 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
   const fillFromLast = (key: number, last: ServiceItemLast) => {
     setItems((prev) => prev.map((it) => (it.key === key ? fillEmpty(it, last, nf).draft : it)))
   }
-  const defaultAxleForCategory = (prev: ItemDraft[], key: number, categoryId: string): ServiceItemAxle | '' => {
+  const defaultAxleForCategory = (prev: ItemDraft[], cur: ItemDraft, categoryId: string): ServiceItemAxle | '' => {
     if (!isAxleCategory(catById.get(Number(categoryId)))) return ''
-    const siblings = prev.filter((x) => x.key !== key && x.categoryId === categoryId)
+    const siblings = prev.filter((x) => x.key !== cur.key && sameGroup(x, { categoryId, name: cur.name }))
     const hasFront = siblings.some((s) => s.axle === 'front')
     const hasRear = siblings.some((s) => s.axle === 'rear')
     if (hasFront && !hasRear) return 'rear'
@@ -135,11 +136,14 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
     return 'both'
   }
   // Choosing a category fills its plan parts into the empty fields; a note
-  // about an earlier fill no longer applies, but its values stay.
-  const withCategory = (it: ItemDraft, categoryId: string, axle: ServiceItemAxle | ''): ItemDraft => {
+  // about an earlier fill no longer applies, but its values stay. The plan
+  // describes one item per category, so a second item of a category without
+  // axles gets nothing from it.
+  const withCategory = (it: ItemDraft, categoryId: string, axle: ServiceItemAxle | '', others: ItemDraft[]): ItemDraft => {
     const plan = planByCategory.get(Number(categoryId))
     const next: ItemDraft = { ...it, categoryId, axle, planFill: undefined, companionOf: undefined }
     if (!hasFill(plan)) return next
+    if (!isAxleCategory(catById.get(Number(categoryId))) && others.some((x) => x.key !== it.key && x.categoryId === categoryId)) return next
     const { draft, filled } = fillEmpty(next, plan, nf)
     return filledAnything(filled) ? { ...draft, planFill: filled } : next
   }
@@ -149,7 +153,7 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
   const chooseCategory = (key: number, categoryId: string) => {
     setItems((prev) => {
       const next = prev.map((it) => {
-        if (it.key === key) return withCategory(it, categoryId, defaultAxleForCategory(prev, key, categoryId))
+        if (it.key === key) return withCategory(it, categoryId, defaultAxleForCategory(prev, it, categoryId), prev)
         // A pads item added for this one no longer follows it.
         return it.companionOf === key ? { ...it, companionOf: undefined } : it
       })
@@ -158,7 +162,7 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
       if (!rotor || !padsCategory || catById.get(Number(categoryId))?.builtin_key !== 'brake_rotors') return next
       const padsId = String(padsCategory.id)
       if (padsCoverAxle(next.filter((x) => x.categoryId === padsId), rotor.axle)) return next
-      const pads: ItemDraft = { ...withCategory(emptyItem(largeUnit), padsId, rotor.axle), companionOf: key }
+      const pads: ItemDraft = { ...withCategory(emptyItem(largeUnit), padsId, rotor.axle, next), companionOf: key }
       return [...next.slice(0, idx + 1), pads, ...next.slice(idx + 1)]
     })
   }
@@ -168,7 +172,7 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
     setItems((prev) => prev.map((it) => {
       if (it.key === key) return { ...it, axle, companionOf: undefined }
       if (it.companionOf !== key) return it
-      const siblings = prev.filter((x) => x.key !== it.key && x.categoryId === it.categoryId)
+      const siblings = prev.filter((x) => x.key !== it.key && sameGroup(x, it))
       return axleAllowed(siblings, axle) ? { ...it, axle } : { ...it, companionOf: undefined }
     }))
   }
@@ -176,7 +180,7 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
     setItems((prev) => {
       const split = (cur: ItemDraft): [ItemDraft, ItemDraft] => [
         { ...cur, axle: 'front' },
-        { ...emptyItem(largeUnit), categoryId: cur.categoryId, axle: 'rear' },
+        { ...emptyItem(largeUnit), categoryId: cur.categoryId, name: cur.name, axle: 'rear' },
       ]
       const cur = prev.find((x) => x.key === key)
       if (!cur) return prev
@@ -201,6 +205,7 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
   const lastPreview = (last: ServiceItemLast) =>
     [
       fmt.date(last.service_date),
+      last.name.trim(),
       last.brand.trim(),
       last.quantity_ml === null ? '' : fmt.quantity(last.quantity_ml, last.quantity_unit ?? largeUnit),
     ].filter((s) => s !== '').join(' · ')
@@ -234,9 +239,13 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
         if (costCents === null) errs[`${p}cost_cents`] = 'validation.number'
       }
       const cat = catById.get(Number(it.categoryId))
+      // Items of one category need different names; only a front and a rear item may share one.
+      const axle = isAxleCategory(cat) ? it.axle : ''
+      if (it.categoryId && !axleAllowed(items.slice(0, i).filter((x) => sameGroup(x, it)), axle)) errs[`${p}name`] = 'service:items.nameTaken'
       return {
         ...(it.id !== undefined ? { id: it.id } : {}),
         category_id: Number(it.categoryId),
+        name: it.name.trim(),
         brand: it.brand,
         specification: it.specification,
         quantity_ml: quantityMl,
@@ -258,17 +267,12 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
     })
   }
 
-  const canChooseCategory = (c: ServiceCategory, currentKey: number) => {
-    const others = items.filter((i) => i.key !== currentKey && i.categoryId === String(c.id))
-    if (others.length === 0) return true
-    if (!isAxleCategory(c) || others.length > 1) return false
-    return others[0]?.axle === 'front' || others[0]?.axle === 'rear'
-  }
-  const categoryOptions = (current: string, currentKey: number) => [
+  // A category may be chosen for several items; their names tell them apart.
+  const categoryOptions = (current: string) => [
     { value: '', label: '—' },
     ...(categories.data?.items ?? [])
       // The category already chosen stays, even when it no longer applies.
-      .filter((c) => String(c.id) === current || (!c.archived && canChooseCategory(c, currentKey) && appliesTo(c, vehicle?.vehicle_type)))
+      .filter((c) => String(c.id) === current || (!c.archived && appliesTo(c, vehicle?.vehicle_type)))
       .map((c) => ({ value: String(c.id), label: categoryLabel(c, t) })),
   ]
   const axleOptions = (current: ServiceItemAxle | '', siblings: ItemDraft[]) => [
@@ -316,9 +320,9 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
               const p = `items.${i}.`
               const cat = catById.get(Number(it.categoryId))
               const axleEnabled = isAxleCategory(cat)
-              const siblings = it.categoryId ? items.filter((x) => x.key !== it.key && x.categoryId === it.categoryId) : []
+              const siblings = it.categoryId ? items.filter((x) => x.key !== it.key && sameGroup(x, it)) : []
               const canSplit = axleEnabled && it.axle === 'both' && siblings.length === 0
-              const last = lastForItem(defaultsByCategory.get(Number(it.categoryId)), cat, it.axle)
+              const last = lastForItem(defaultsByCategory.get(Number(it.categoryId)), cat, it.axle, it.name)
               return (
                 <fieldset key={it.key} className="space-y-3 rounded-md border border-zinc-800 bg-zinc-950 p-3">
                   <div className="flex flex-wrap items-start gap-2">
@@ -326,9 +330,19 @@ function ServiceLogForm({ log }: { log?: ServiceLog }) {
                       label={t('fields.category')}
                       value={it.categoryId}
                       onChange={(v) => { chooseCategory(it.key, v) }}
-                      options={categoryOptions(it.categoryId, it.key)}
+                      options={categoryOptions(it.categoryId)}
                       error={fe[`${p}category_id`]}
                       className="min-w-44 flex-1"
+                    />
+                    <TextField
+                      label={t('fields.itemName')}
+                      value={it.name}
+                      onChange={(v) => { update(it.key, { name: v }) }}
+                      placeholder={t('fields.itemNamePlaceholder')}
+                      maxLength={120}
+                      error={fe[`${p}name`]}
+                      className="min-w-40 flex-1"
+                      optional
                     />
                     {axleEnabled && (
                       <SelectField

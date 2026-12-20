@@ -14,6 +14,7 @@ import { useErrorText } from '../../lib/errors'
 import { RichText } from '../../components/RichText'
 import { dueText, remainingText, stateTone } from '../reminders/dueText'
 import { entryReading } from '../vehicles/readings'
+import { itemLabel } from '../service-log/hooks'
 import { specLines } from '../vehicles/specLines'
 import { spareWheelDetails, spareWheelTitle, tyreSetDetails, tyreSetTitle, tyreSwapSetsLine, tyreTreadLine } from '../reports/tyreLines'
 
@@ -188,7 +189,8 @@ function Record({ record, pdfUrl }: { record: PublicVehicleRecord; pdfUrl: strin
               </div>
               <ul className="ml-4 list-disc text-zinc-300 print:text-black">
                 {l.items.map((it, j) => {
-                  const cat = it.axle ? `${it.category} (${t(`service:axle.${it.axle}`)})` : it.category
+                  const label = itemLabel(it.category, it.name)
+                  const cat = it.axle ? `${label} (${t(`service:axle.${it.axle}`)})` : label
                   return (
                     <li key={j}>
                       {[cat, it.brand, it.specification, it.quantity_ml !== null && it.quantity_unit ? fmt.quantity(it.quantity_ml, it.quantity_unit) : null,

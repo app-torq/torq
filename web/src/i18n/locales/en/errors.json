@@ -105,7 +105,7 @@
   },
   "service_log": {
     "items_required": "Add at least one item.",
-    "duplicate_category": "Each category can appear only once per entry.",
+    "duplicate_category": "Items of the same category need different names.",
     "category_archived": "This category is archived."
   },
   "category": {

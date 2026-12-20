@@ -31,6 +31,7 @@ WHERE (CAST(sqlc.narg(scope) AS TEXT) IS NULL OR sl.vehicle_id IN (SELECT value 
            AND (
                 (LOWER(COALESCE(sc.custom_name, '')) LIKE CAST(sqlc.arg(text_pattern) AS TEXT) ESCAPE '\')
              OR (LOWER(REPLACE(COALESCE(sc.builtin_key, ''), '_', ' ')) LIKE CAST(sqlc.arg(text_pattern) AS TEXT) ESCAPE '\')
+             OR (LOWER(sli.name) LIKE CAST(sqlc.arg(text_pattern) AS TEXT) ESCAPE '\')
              OR (LOWER(sli.brand) LIKE CAST(sqlc.arg(text_pattern) AS TEXT) ESCAPE '\')
              OR (LOWER(sli.specification) LIKE CAST(sqlc.arg(text_pattern) AS TEXT) ESCAPE '\')
              OR (LOWER(sli.oem_part_number) LIKE CAST(sqlc.arg(text_pattern) AS TEXT) ESCAPE '\')
@@ -43,7 +44,7 @@ WHERE (CAST(sqlc.narg(scope) AS TEXT) IS NULL OR sl.vehicle_id IN (SELECT value 
 ORDER BY sl.service_date DESC, sl.id DESC;
 
 -- name: ListServiceLogItemsByLogIDs :many
-SELECT sli.id, sli.service_log_id, sli.category_id, sli.brand, sli.specification,
+SELECT sli.id, sli.service_log_id, sli.category_id, sli.name, sli.brand, sli.specification,
        sli.oem_part_number, sli.aftermarket_part_number, sli.sort_order,
        sc.builtin_key AS category_builtin_key, sc.custom_name AS category_custom_name
 FROM service_log_items sli

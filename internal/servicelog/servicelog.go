@@ -51,9 +51,11 @@ type Service struct {
 // always stored in mL; the unit only decides how it is shown.
 var QuantityUnits = []string{"L", "mL", "qt", "gal", "fl_oz"}
 
-// ItemInput is one category worked on in a session.
+// ItemInput is one item worked on in a session. A session may hold several
+// items of one category when their names differ (#227).
 type ItemInput struct {
 	CategoryID            int64
+	Name                  string // optional; tells items of one category apart
 	Brand                 string
 	Specification         string
 	QuantityMl            *int64
@@ -143,20 +145,28 @@ func (s *Service) validateFields(ctx context.Context, q *store.Queries, in *Inpu
 	if len(in.Items) == 0 {
 		return apperr.Unprocessable("service_log.items_required", nil)
 	}
-	seen := map[int64][]string{}
+	// Items of one category must differ by name (case-insensitive); within
+	// the same name only a single front+rear pair is allowed.
+	type group struct {
+		categoryID int64
+		name       string
+	}
+	seen := map[group][]string{}
 	for i := range in.Items {
 		it := &in.Items[i]
 		prefix := "items." + strconv.Itoa(i) + "."
+		trimLen(v, &it.Name, prefix+"name", 120)
 		it.Axle = strings.TrimSpace(it.Axle)
 		if it.Axle != "" && !slices.Contains(Axles, it.Axle) {
 			v.Add(prefix+"axle", "validation.invalid_choice")
 		} else {
-			if prev := seen[it.CategoryID]; len(prev) > 0 {
+			g := group{it.CategoryID, strings.ToLower(it.Name)}
+			if prev := seen[g]; len(prev) > 0 {
 				if !allowAxlePair(prev, it.Axle) {
 					return apperr.Unprocessable("service_log.duplicate_category", map[string]any{"index": i})
 				}
 			}
-			seen[it.CategoryID] = append(seen[it.CategoryID], it.Axle)
+			seen[g] = append(seen[g], it.Axle)
 		}
 		cat, err := q.GetCategory(ctx, it.CategoryID)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -226,7 +236,7 @@ func (s *Service) writeItems(ctx context.Context, q *store.Queries, logID int64,
 		if err := q.InsertServiceLogItem(ctx, store.InsertServiceLogItemParams{
 			ServiceLogID: logID, CategoryID: it.CategoryID, Brand: it.Brand, Specification: it.Specification,
 			QuantityMl: qty, QuantityUnit: unit, OemPartNumber: it.OEMPartNumber, AftermarketPartNumber: it.AftermarketPartNumber,
-			CostCents: nullInt(it.CostCents), CostType: it.CostType, SortOrder: int64(i + 1), Axle: axle,
+			CostCents: nullInt(it.CostCents), CostType: it.CostType, SortOrder: int64(i + 1), Axle: axle, Name: it.Name,
 		}); err != nil {
 			return err
 		}

@@ -132,6 +132,7 @@ type HistoryAttachment struct {
 type HistoryServiceItem struct {
 	CategoryKey           string  `json:"category_key,omitempty"`
 	Category              string  `json:"category"`
+	Name                  string  `json:"name"`
 	Brand                 string  `json:"brand"`
 	Specification         string  `json:"specification"`
 	QuantityMl            *int64  `json:"quantity_ml"`
@@ -442,7 +443,7 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 		}
 		for _, it := range l.Items {
 			cat := cats[it.CategoryID]
-			item := HistoryServiceItem{CategoryKey: cat.key, Category: cat.name, Brand: it.Brand, Specification: it.Specification,
+			item := HistoryServiceItem{CategoryKey: cat.key, Category: cat.name, Name: it.Name, Brand: it.Brand, Specification: it.Specification,
 				QuantityMl: ptrI(it.QuantityMl), QuantityUnit: ptrS(it.QuantityUnit), OEMPartNumber: it.OemPartNumber,
 				AftermarketPartNumber: it.AftermarketPartNumber, CostType: it.CostType, Axle: ptrS(it.Axle)}
 			if opt.IncludeCosts {
