@@ -44,6 +44,9 @@ export const queryKeys = {
   /** Under vehicles: a report with an odometer raises the vehicle's, so vehicle writes refresh reports and back. */
   conditionReports: (vehicleId: number) => ['vehicles', vehicleId, 'condition-reports'] as const,
   conditionReport: (id: number) => ['vehicles', 'condition-report', id] as const,
+  /** Under vehicles: deleting a report or finding unlinks marks. */
+  damageMarks: (vehicleId: number) => ['vehicles', vehicleId, 'damage-marks'] as const,
+  conditionFindings: (vehicleId: number) => ['vehicles', vehicleId, 'condition-findings'] as const,
   /** Under vehicles like condition reports: an inspection raises the odometer. */
   inspectionTypes: (vehicleId: number) => ['vehicles', vehicleId, 'inspection-types'] as const,
   inspections: (vehicleId: number) => ['vehicles', vehicleId, 'inspections'] as const,

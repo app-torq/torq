@@ -232,6 +232,9 @@
   "condition": {
     "finding_has_repair": "Aus diesem Befund wurde bereits ein Reparaturprojekt erstellt."
   },
+  "damage_marks": {
+    "limit_reached": "Dieses Fahrzeug hat bereits die Höchstzahl von 500 Schadensmarkierungen."
+  },
   "inspections": {
     "tracking_off": "Prüfungen sind für dieses Fahrzeug ausgeschaltet.",
     "type_name_taken": "Für dieses Fahrzeug gibt es schon eine Prüfung mit diesem Namen.",

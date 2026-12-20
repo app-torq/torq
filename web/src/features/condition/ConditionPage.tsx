@@ -2,8 +2,8 @@ import { useId, useState, type SubmitEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
-import { ChevronRight, GitCompare, Plus } from 'lucide-react'
-import { listConditionReports } from '../../lib/api'
+import { ChevronRight, GitCompare, MapPin, Plus } from 'lucide-react'
+import { listConditionReports, listDamageMarks } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { useFormat } from '../../lib/useFormat'
 import { useErrorText } from '../../lib/errors'
@@ -29,6 +29,8 @@ export function ConditionPage() {
   const [comparing, setComparing] = useState(false)
 
   const query = useQuery({ queryKey: queryKeys.conditionReports(vehicle.id), queryFn: () => listConditionReports(vehicle.id) })
+  const marks = useQuery({ queryKey: queryKeys.damageMarks(vehicle.id), queryFn: () => listDamageMarks(vehicle.id) })
+  const openMarks = marks.data?.filter((m) => !m.fixed).length
 
   if (query.isPending) return <Loading />
   if (query.isError) return <ErrorBanner message={errorText(query.error)} onRetry={() => void query.refetch()} />
@@ -60,6 +62,23 @@ export function ConditionPage() {
           </div>
         )}
       </div>
+
+      <Link
+        to={`/vehicles/${String(vehicle.id)}/condition/damage-map`}
+        className="focus-ring flex items-center justify-between gap-3 rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-3 hover:border-zinc-700"
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          <MapPin size={18} className="shrink-0 text-sky-300" aria-hidden />
+          <span className="min-w-0 text-sm">
+            <span className="block font-medium text-zinc-100">{t('damageMap.title')}</span>
+            <span className="block text-zinc-400">{t('damageMap.entry')}</span>
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          {openMarks !== undefined && openMarks > 0 && <Badge tone="amber">{t('damageMap.openCount', { count: openMarks })}</Badge>}
+          <ChevronRight size={16} className="text-zinc-500" aria-hidden />
+        </span>
+      </Link>
 
       {items.length === 0 ? (
         <EmptyState title={t('empty')} action={addButton} />

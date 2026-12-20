@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { conditionAreaPhotosPath, deleteConditionReport, getConditionReport } from '../../lib/api'
+import { conditionAreaPhotosPath, deleteConditionReport, getConditionReport, listDamageMarks } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { useFormat } from '../../lib/useFormat'
 import { useErrorText } from '../../lib/errors'
@@ -40,6 +40,8 @@ export function ReportPage() {
   const back = `/vehicles/${String(vehicle.id)}/condition`
 
   const query = useQuery({ queryKey: queryKeys.conditionReport(id), queryFn: () => getConditionReport(id) })
+  // Once for the whole report: which findings are on the damage map.
+  const marks = useQuery({ queryKey: queryKeys.damageMarks(vehicle.id), queryFn: () => listDamageMarks(vehicle.id) })
   const remove = useMutation({
     mutationFn: () => deleteConditionReport(id),
     onSuccess: async () => {
@@ -53,6 +55,9 @@ export function ReportPage() {
   if (query.isPending) return <Loading />
   if (query.isError) return <ErrorBanner message={errorText(query.error)} onRetry={() => void query.refetch()} />
   const r = query.data
+  // Marks come newest first; the oldest mark of a finding is where the map opens.
+  const markOf = new Map<number, number>()
+  for (const m of marks.data ?? []) if (m.finding_id !== null) markOf.set(m.finding_id, m.id)
 
   return (
     <div className="space-y-6">
@@ -92,7 +97,7 @@ export function ReportPage() {
         </Card>
       )}
 
-      {r.areas.map((a) => <AreaSection key={a.id} vehicle={vehicle} report={r} area={a} />)}
+      {r.areas.map((a) => <AreaSection key={a.id} vehicle={vehicle} report={r} area={a} markOf={markOf} />)}
 
       {editing && <ReportFormDialog open onClose={() => { setEditing(false) }} vehicle={vehicle} report={r} />}
       <ConfirmDialog
@@ -110,7 +115,7 @@ export function ReportPage() {
   )
 }
 
-function AreaSection({ vehicle, report, area: a }: { vehicle: Vehicle; report: ConditionReport; area: ConditionArea }) {
+function AreaSection({ vehicle, report, area: a, markOf }: { vehicle: Vehicle; report: ConditionReport; area: ConditionArea; markOf: Map<number, number> }) {
   const { t } = useTranslation('condition')
   const qc = useQueryClient()
   const seesAttachments = useCan('attachments.view')
@@ -157,7 +162,7 @@ function AreaSection({ vehicle, report, area: a }: { vehicle: Vehicle; report: C
             <p className="text-sm text-zinc-400">{t('findings.none')}</p>
           ) : (
             <ul className="space-y-2">
-              {a.findings.map((f) => <FindingItem key={f.id} vehicle={vehicle} reportId={report.id} finding={f} />)}
+              {a.findings.map((f) => <FindingItem key={f.id} vehicle={vehicle} reportId={report.id} finding={f} damageMarkId={markOf.get(f.id)} />)}
             </ul>
           )}
         </div>

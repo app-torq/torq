@@ -59,6 +59,8 @@ type Owner struct {
 	ConditionAreaID    int64
 	ConditionFindingID int64
 	InspectionID       int64
+	// DamageMarkID owns the photos of a damage map mark (#187), images only.
+	DamageMarkID int64
 	// Phase is "before" or "after" on finding photos, empty otherwise.
 	Phase string
 }
@@ -73,7 +75,9 @@ const (
 func ValidPhase(p string) bool { return p == PhaseBefore || p == PhaseAfter }
 
 // imagesOnly reports whether the owner takes images only.
-func (o Owner) imagesOnly() bool { return o.ConditionAreaID > 0 || o.ConditionFindingID > 0 }
+func (o Owner) imagesOnly() bool {
+	return o.ConditionAreaID > 0 || o.ConditionFindingID > 0 || o.DamageMarkID > 0
+}
 
 // validate checks the phase: required on finding photos, absent elsewhere.
 func (o Owner) validate() error {
@@ -87,7 +91,7 @@ func (o Owner) validate() error {
 
 // checkType refuses content the owner doesn't take.
 func checkType(mt string, owner Owner, purpose string) error {
-	// Only vehicle photos and condition report photos must be images; PDFs
+	// Only vehicle photos, condition report and damage mark photos must be images; PDFs
 	// are fine elsewhere (#27), ZIP archives only on spec entries (#112).
 	zipOK := mt == MimeZIP && owner.SpecEntryID > 0 && purpose != PurposeAvatar
 	if (!allowed[mt] && !zipOK) || (purpose == PurposeAvatar && !IsImage(mt)) {
@@ -252,7 +256,7 @@ func createParams(key, name, mt string, size int64, owner Owner, purpose, captio
 		RepairLogID: nullID(owner.RepairLogID), SpecEntryID: nullID(owner.SpecEntryID), AccessoryID: nullID(owner.AccessoryID),
 		TyreSetID: nullID(owner.TyreSetID), WorkLogEntryID: nullID(owner.WorkLogEntryID),
 		ConditionAreaID: nullID(owner.ConditionAreaID), ConditionFindingID: nullID(owner.ConditionFindingID),
-		InspectionID: nullID(owner.InspectionID), PhotoPhase: nullPhase(owner.Phase),
+		InspectionID: nullID(owner.InspectionID), PhotoPhase: nullPhase(owner.Phase), DamageMarkID: nullID(owner.DamageMarkID),
 		Caption: caption, UploadedBy: nullID(uploadedBy), CreatedAt: clock.Timestamp(now),
 	}
 }
@@ -440,6 +444,10 @@ func (s *Store) KeysForConditionReport(ctx context.Context, tx *sql.Tx, id int64
 
 func (s *Store) KeysForConditionFinding(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
 	return store.New(tx).StorageKeysForConditionFinding(ctx, nullID(id))
+}
+
+func (s *Store) KeysForDamageMark(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
+	return store.New(tx).StorageKeysForDamageMark(ctx, nullID(id))
 }
 
 func (s *Store) KeysForInspection(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {

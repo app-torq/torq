@@ -2165,6 +2165,54 @@ export interface ConditionFindingInput {
   fixed?: boolean
 }
 
+// --- Damage map (API level 38, #187) ---
+
+/** The five outline views of the damage map. */
+export type DamageMarkView = 'top' | 'left' | 'right' | 'front' | 'rear'
+export type DamageMarkKind = 'damage' | 'rust' | 'leak'
+
+/** A condition report finding as a damage mark links it (GET /vehicles/{id}/condition-findings). */
+export interface ConditionFindingRef {
+  id: number
+  report_id: number
+  report_date: string
+  /** Empty when the report has no title. */
+  report_title: string
+  area: ConditionAreaCode
+  description: string
+  fixed: boolean
+  repair_log_id: number | null
+}
+
+/** A mark on a vehicle's damage map; x and y are 0–1 within the view's drawing. */
+export interface DamageMark {
+  id: number
+  vehicle_id: number
+  view: DamageMarkView
+  x: number
+  y: number
+  kind: DamageMarkKind
+  note: string
+  fixed: boolean
+  finding_id: number | null
+  finding: ConditionFindingRef | null
+  /** Empty without attachments.view. */
+  attachments: Attachment[]
+  created_at: string
+  updated_at: string
+}
+
+/** Body of POST /vehicles/{id}/damage-marks and PUT /damage-marks/{id} (full replace). */
+export interface DamageMarkInput {
+  view: DamageMarkView
+  x: number
+  y: number
+  kind: DamageMarkKind
+  note?: string
+  fixed?: boolean
+  finding_id?: number | null
+}
+
 // --- Inspections (API level 37, #186) ---
 
 /** A user-defined periodic inspection of a vehicle, e.g. TÜV/HU or MOT. */

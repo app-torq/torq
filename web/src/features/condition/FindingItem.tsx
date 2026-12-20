@@ -2,7 +2,7 @@ import { useId, useState, type SubmitEvent } from 'react'
 import { Link } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Check, Pencil, RotateCcw, Trash2, Wrench } from 'lucide-react'
+import { Check, MapPin, Pencil, RotateCcw, Trash2, Wrench } from 'lucide-react'
 import {
   conditionFindingPhotosPath,
   createConditionFinding,
@@ -24,8 +24,16 @@ import { invalidateCondition } from './shared'
 
 const phases: AttachmentPhase[] = ['before', 'after']
 
-/** One finding of an area: text, state, before/after photos and its repair project. */
-export function FindingItem({ vehicle, reportId, finding: f }: { vehicle: Vehicle; reportId: number; finding: ConditionFinding }) {
+interface FindingItemProps {
+  vehicle: Vehicle
+  reportId: number
+  finding: ConditionFinding
+  /** A damage mark linked to the finding, if any. */
+  damageMarkId?: number | undefined
+}
+
+/** One finding of an area: text, state, before/after photos, its repair project and damage map marks. */
+export function FindingItem({ vehicle, reportId, finding: f, damageMarkId }: FindingItemProps) {
   const { t } = useTranslation('condition')
   const qc = useQueryClient()
   const errorText = useErrorText()
@@ -39,6 +47,7 @@ export function FindingItem({ vehicle, reportId, finding: f }: { vehicle: Vehicl
   const [phaseChoice, setPhaseChoice] = useState<AttachmentPhase | null>(null)
   const phase = phaseChoice ?? (f.fixed ? 'after' : 'before')
   const refresh = () => invalidateCondition(qc, vehicle.id, reportId)
+  const damageMap = `/vehicles/${String(vehicle.id)}/condition/damage-map`
 
   const toggleFixed = useMutation({
     mutationFn: () => updateConditionFinding(f.id, { description: f.description, fixed: !f.fixed }),
@@ -90,6 +99,23 @@ export function FindingItem({ vehicle, reportId, finding: f }: { vehicle: Vehicl
           )}
         </div>
       </div>
+
+      {(damageMarkId !== undefined || canWrite) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+          {damageMarkId !== undefined && (
+            <Link to={`${damageMap}?mark=${String(damageMarkId)}`} className="inline-flex items-center gap-1.5 text-sky-300 hover:underline">
+              <MapPin size={12} aria-hidden />
+              {t('damageMap.onMap')}
+            </Link>
+          )}
+          {canWrite && (
+            <Link to={`${damageMap}?finding=${String(f.id)}`} className="inline-flex items-center gap-1.5 text-sky-300 hover:underline">
+              <MapPin size={12} aria-hidden />
+              {t('damageMap.markOnMap')}
+            </Link>
+          )}
+        </div>
+      )}
 
       {f.repair_id === null && canMakeRepair && (
         <Button onClick={() => { makeRepair.mutate() }} disabled={makeRepair.isPending}>

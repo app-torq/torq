@@ -1479,7 +1479,7 @@ func TestZIPAttachmentsMigration(t *testing.T) {
 	}
 	// Migrate runs to the latest version: 00044 adds attachments_tyre_set, 00050 the condition and inspection owners.
 	if want := "attachments_accessory,attachments_one_avatar,attachments_repair_log,attachments_service_log,attachments_spec_entry,attachments_tyre_set," +
-		"idx_attachments_condition_area,idx_attachments_condition_finding,idx_attachments_inspection,idx_attachments_work_log_entry"; indexes != want {
+		"idx_attachments_condition_area,idx_attachments_condition_finding,idx_attachments_damage_mark,idx_attachments_inspection,idx_attachments_work_log_entry"; indexes != want {
 		t.Fatalf("indexes %q, want %q", indexes, want)
 	}
 
@@ -1817,7 +1817,7 @@ func TestTyreSetFilesCostsMigration(t *testing.T) {
 	}
 	// 00050 adds the condition and inspection owners.
 	if want := "attachments_accessory,attachments_one_avatar,attachments_repair_log,attachments_service_log,attachments_spec_entry,attachments_tyre_set," +
-		"idx_attachments_condition_area,idx_attachments_condition_finding,idx_attachments_inspection,idx_attachments_work_log_entry"; indexes != want {
+		"idx_attachments_condition_area,idx_attachments_condition_finding,idx_attachments_damage_mark,idx_attachments_inspection,idx_attachments_work_log_entry"; indexes != want {
 		t.Fatalf("indexes %q, want %q", indexes, want)
 	}
 
@@ -2509,7 +2509,7 @@ func TestConditionInspectionsMigration(t *testing.T) {
 	}
 	for table, want := range map[string]string{
 		"attachments": "attachments_accessory,attachments_one_avatar,attachments_repair_log,attachments_service_log,attachments_spec_entry," +
-			"attachments_tyre_set,idx_attachments_condition_area,idx_attachments_condition_finding,idx_attachments_inspection,idx_attachments_work_log_entry",
+			"attachments_tyre_set,idx_attachments_condition_area,idx_attachments_condition_finding,idx_attachments_damage_mark,idx_attachments_inspection,idx_attachments_work_log_entry",
 		"odometer_readings": "idx_odometer_readings_condition_report,idx_odometer_readings_fuel_fill_up,idx_odometer_readings_inspection,odometer_readings_vehicle",
 		"reminders":         "idx_reminders_inspection_type,reminders_category,reminders_hour_meter,reminders_vehicle_state",
 	} {
@@ -2771,5 +2771,150 @@ func TestBrakePadsRotorsMigration(t *testing.T) {
 	}
 	if itemCat != 10 || reminderCat != padsID || planCat != padsID {
 		t.Fatalf("item %d, reminder %d, plan item %d, brake pads %d", itemCat, reminderCat, planCat, padsID)
+	}
+}
+
+// TestDamageMarksMigration covers migration 00055: attachments keeps every
+// row, column and index and gains damage marks as an owner; marks keep to
+// their checks, lose their finding link when the finding goes and go with
+// their vehicle.
+func TestDamageMarksMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 54); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) error {
+		_, err := d.Writer.ExecContext(ctx, q)
+		return err
+	}
+	for _, stmt := range []string{
+		`INSERT INTO users (id, username, display_name, role, created_at, updated_at) VALUES (5, 'mech', 'Mech', 'member', 'x', 'x')`,
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (1, 'VW', 'Golf', 100000, 'x', 'x')`,
+		`INSERT INTO repair_logs (id, vehicle_id, title, created_at, updated_at) VALUES (8, 1, 'Clutch', 'x', 'x')`,
+		`INSERT INTO repair_work_log (id, repair_log_id, logged_on, note, created_at, updated_at) VALUES (3, 8, '2026-10-01', 'Gearbox out', 'x', 'x')`,
+		`INSERT INTO condition_reports (id, vehicle_id, report_date, created_at, updated_at) VALUES (1, 1, '2026-11-01', 'x', 'x')`,
+		`INSERT INTO condition_report_areas (id, report_id, area) VALUES (1, 1, 'body_paint')`,
+		`INSERT INTO condition_findings (id, area_id, description, sort_order, created_at, updated_at) VALUES (1, 1, 'Scratch', 1, 'x', 'x')`,
+		`INSERT INTO inspection_types (id, vehicle_id, name, interval_months, created_at, updated_at) VALUES (1, 1, 'TÜV', 24, 'x', 'x')`,
+		`INSERT INTO inspections (id, inspection_type_id, vehicle_id, inspection_date, result, created_at, updated_at) VALUES (1, 1, 1, '2026-11-02', 'passed', 'x', 'x')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, created_at)
+			VALUES (20, 'k1', 'car.png', 'image/png', 9, 'avatar', 1, 'c1')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, repair_log_id, work_log_entry_id, caption, uploaded_by, created_at)
+			VALUES (21, 'k2', 'clutch.jpg', 'image/jpeg', 123, 8, 3, 'Clutch', 5, 'c2')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, condition_area_id, created_at) VALUES (22, 'k3', 'a.jpg', 'image/jpeg', 1, 1, 'c3')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, condition_finding_id, photo_phase, created_at) VALUES (23, 'k4', 'b.jpg', 'image/jpeg', 1, 1, 'after', 'c4')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, inspection_id, created_at) VALUES (24, 'k5', 'r.pdf', 'application/pdf', 1, 1, 'c5')`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	var got string
+	if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(r, '|') FROM (SELECT
+		id || ',' || storage_key || ',' || original_name || ',' || mime_type || ',' || size_bytes || ',' || purpose || ',' ||
+		COALESCE(vehicle_id, '') || ',' || COALESCE(repair_log_id, '') || ',' || COALESCE(work_log_entry_id, '') || ',' ||
+		caption || ',' || COALESCE(uploaded_by, '') || ',' || created_at || ',' ||
+		COALESCE(condition_area_id, '') || ',' || COALESCE(condition_finding_id, '') || ',' || COALESCE(inspection_id, '') || ',' ||
+		COALESCE(photo_phase, '') || ',' || COALESCE(damage_mark_id, '') AS r FROM attachments ORDER BY id)`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	want := "20,k1,car.png,image/png,9,avatar,1,,,,,c1,,,,,|21,k2,clutch.jpg,image/jpeg,123,file,,8,3,Clutch,5,c2,,,,,|" +
+		"22,k3,a.jpg,image/jpeg,1,file,,,,,,c3,1,,,,|23,k4,b.jpg,image/jpeg,1,file,,,,,,c4,,1,,after,|" +
+		"24,k5,r.pdf,application/pdf,1,file,,,,,,c5,,,1,,"
+	if got != want {
+		t.Fatalf("attachments after rebuild:\n%s\nwant\n%s", got, want)
+	}
+	for table, want := range map[string]string{
+		"attachments": "attachments_accessory,attachments_one_avatar,attachments_repair_log,attachments_service_log,attachments_spec_entry," +
+			"attachments_tyre_set,idx_attachments_condition_area,idx_attachments_condition_finding,idx_attachments_damage_mark," +
+			"idx_attachments_inspection,idx_attachments_work_log_entry",
+		"damage_marks": "idx_damage_marks_finding,idx_damage_marks_vehicle",
+	} {
+		var indexes string
+		if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(name, ',') FROM (
+			SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name NOT LIKE 'sqlite_%' ORDER BY name)`, table).Scan(&indexes); err != nil {
+			t.Fatal(err)
+		}
+		if indexes != want {
+			t.Errorf("%s indexes %q, want %q", table, indexes, want)
+		}
+	}
+
+	for _, stmt := range []string{
+		`INSERT INTO damage_marks (id, vehicle_id, view, pos_x, pos_y, kind, note, fixed, finding_id, created_by, created_at, updated_at)
+			VALUES (1, 1, 'left', 0, 1, 'rust', '` + strings.Repeat("n", 2000) + `', 1, 1, 5, 'x', 'x')`,
+		`INSERT INTO damage_marks (id, vehicle_id, view, pos_x, pos_y, kind, created_at, updated_at) VALUES (2, 1, 'top', 0.5, 0.5, 'leak', 'x', 'x')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, damage_mark_id, created_at) VALUES (25, 'k6', 'm.jpg', 'image/jpeg', 1, 2, 'x')`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	for _, bad := range []string{
+		`INSERT INTO damage_marks (vehicle_id, view, pos_x, pos_y, kind, created_at, updated_at) VALUES (1, 'roof', 0.5, 0.5, 'rust', 'x', 'x')`,
+		`INSERT INTO damage_marks (vehicle_id, view, pos_x, pos_y, kind, created_at, updated_at) VALUES (1, 'top', -0.1, 0.5, 'rust', 'x', 'x')`,
+		`INSERT INTO damage_marks (vehicle_id, view, pos_x, pos_y, kind, created_at, updated_at) VALUES (1, 'top', 0.5, 1.1, 'rust', 'x', 'x')`,
+		`INSERT INTO damage_marks (vehicle_id, view, pos_x, pos_y, kind, created_at, updated_at) VALUES (1, 'top', 0.5, 0.5, 'dent', 'x', 'x')`,
+		`INSERT INTO damage_marks (vehicle_id, view, pos_x, pos_y, kind, note, created_at, updated_at) VALUES (1, 'top', 0.5, 0.5, 'rust', '` + strings.Repeat("n", 2001) + `', 'x', 'x')`,
+		`INSERT INTO damage_marks (vehicle_id, view, pos_x, pos_y, kind, fixed, created_at, updated_at) VALUES (1, 'top', 0.5, 0.5, 'rust', 2, 'x', 'x')`,
+		`INSERT INTO damage_marks (vehicle_id, view, pos_x, pos_y, kind, created_at, updated_at) VALUES (99, 'top', 0.5, 0.5, 'rust', 'x', 'x')`,
+		`INSERT INTO damage_marks (vehicle_id, view, pos_x, pos_y, kind, finding_id, created_at, updated_at) VALUES (1, 'top', 0.5, 0.5, 'rust', 99, 'x', 'x')`,
+		// Exactly one owner; no phase on mark photos; marks must exist.
+		`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, damage_mark_id, condition_area_id, created_at) VALUES ('b1', 'a.jpg', 'image/jpeg', 1, 2, 1, 'x')`,
+		`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, damage_mark_id, photo_phase, created_at) VALUES ('b2', 'a.jpg', 'image/jpeg', 1, 2, 'before', 'x')`,
+		`INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, damage_mark_id, created_at) VALUES ('b3', 'a.jpg', 'image/jpeg', 1, 99, 'x')`,
+	} {
+		if exec(bad) == nil {
+			t.Errorf("accepted invalid change: %s", bad)
+		}
+	}
+
+	count := func(q string) int {
+		var n int
+		if err := d.Reader.QueryRowContext(ctx, q).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	// Deleting the user and the report keeps the marks, without the links.
+	if err := exec(`DELETE FROM users WHERE id = 5`); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec(`DELETE FROM condition_reports WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(`SELECT count(*) FROM damage_marks WHERE id = 1 AND finding_id IS NULL AND created_by IS NULL`); n != 1 {
+		t.Fatalf("mark after finding and user delete: %d", n)
+	}
+	// Deleting a mark takes its photos along; deleting the vehicle its marks.
+	if err := exec(`DELETE FROM damage_marks WHERE id = 2`); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(`SELECT count(*) FROM attachments WHERE id = 25`); n != 0 {
+		t.Fatalf("%d photos survived their mark", n)
+	}
+	if err := exec(`DELETE FROM vehicles WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(`SELECT count(*) FROM damage_marks`); n != 0 {
+		t.Fatalf("%d marks survived their vehicle", n)
 	}
 }

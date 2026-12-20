@@ -6749,6 +6749,219 @@ paths:
                     $ref: "#/components/schemas/ConditionFinding"
         default:
           $ref: "#/components/responses/Error"
+  "/vehicles/{id}/condition-findings":
+    get:
+      operationId: listConditionFindingRefs
+      summary: List the findings of a vehicle's condition reports
+      description: "Every finding of the vehicle's condition reports with its report and area, for linking a damage mark: newest report first (report_date, then id, descending), then in area display order, then in the order the findings were added. API level 38."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ConditionFindingRef"
+        default:
+          $ref: "#/components/responses/Error"
+  "/vehicles/{id}/damage-marks":
+    get:
+      operationId: listDamageMarks
+      summary: List a vehicle's damage marks
+      description: "The marks of the vehicle's damage map, newest first, with their linked findings and photos. API level 38."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DamageMark"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createDamageMark
+      summary: Add a mark to a vehicle's damage map
+      description: "A vehicle has at most 500 marks (409 damage_marks.limit_reached). API level 38."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      x-torq-permission: condition_reports.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DamageMarkInput"
+      x-torq-error-codes:
+        - validation.failed
+        - damage_marks.limit_reached
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - damage_mark
+                properties:
+                  damage_mark:
+                    $ref: "#/components/schemas/DamageMark"
+        default:
+          $ref: "#/components/responses/Error"
+  "/damage-marks/{id}":
+    get:
+      operationId: getDamageMark
+      summary: Get a damage mark
+      description: "With its linked finding and photos. API level 38."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - damage_mark
+                properties:
+                  damage_mark:
+                    $ref: "#/components/schemas/DamageMark"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: replaceDamageMark
+      summary: Replace a damage mark
+      description: "Replaces the view, position, kind, note, fixed state and linked finding; omitted optional fields take their defaults. Photos stay. API level 38."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      x-torq-permission: condition_reports.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DamageMarkInput"
+      x-torq-error-codes:
+        - validation.failed
+      responses:
+        "200":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - damage_mark
+                properties:
+                  damage_mark:
+                    $ref: "#/components/schemas/DamageMark"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteDamageMark
+      summary: Delete a damage mark
+      description: "Deletes its photos; a linked finding stays. API level 38."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      x-torq-permission: condition_reports.delete
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Error"
+  "/damage-marks/{id}/attachments":
+    post:
+      operationId: uploadDamageMarkPhoto
+      summary: Add a photo to a damage mark
+      description: "Images only (415 attachment.not_image). Needs attachments.view as well. The photo is listed in the mark's attachments and deleted with the mark. API level 38."
+      x-torq-access: member
+      x-torq-see: condition_reports.view
+      x-torq-permission: condition_reports.write
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/id"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                caption:
+                  type: string
+                file:
+                  type: string
+                  description: "JPEG, PNG, WebP or HEIC; at most max_upload_mb."
+                  contentMediaType: application/octet-stream
+      x-torq-error-codes:
+        - demo.uploads_locked
+        - attachment.not_image
+      responses:
+        "201":
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - attachment
+                properties:
+                  attachment:
+                    $ref: "#/components/schemas/Attachment"
+        default:
+          $ref: "#/components/responses/Error"
   "/vehicles/{id}/inspection-tracking":
     put:
       operationId: setInspectionTracking
@@ -10450,6 +10663,135 @@ components:
         fixed:
           type: boolean
           description: "Defaults to false on create; unchanged when omitted on PUT."
+      additionalProperties: false
+    ConditionFindingRef:
+      type: object
+      description: "A condition report finding with its report and area, as the damage map links it (API level 38)."
+      required:
+        - id
+        - report_id
+        - report_date
+        - report_title
+        - area
+        - description
+        - fixed
+        - repair_log_id
+      properties:
+        id:
+          type: integer
+        report_id:
+          type: integer
+        report_date:
+          type: string
+          format: date
+        report_title:
+          type: string
+          description: May be empty.
+        area:
+          type: string
+          description: "body_paint, interior, underbody_rust, leaks, tyres or brakes."
+        description:
+          type: string
+        fixed:
+          type: boolean
+          description: The finding's own fixed state.
+        repair_log_id:
+          type:
+            - integer
+            - "null"
+          description: "The repair project made from the finding; null when there is none or it was deleted."
+    DamageMark:
+      type: object
+      description: "A mark on a vehicle's damage map (API level 38)."
+      required:
+        - id
+        - vehicle_id
+        - view
+        - x
+        - y
+        - kind
+        - note
+        - fixed
+        - finding_id
+        - finding
+        - attachments
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: integer
+        vehicle_id:
+          type: integer
+        view:
+          type: string
+          description: "The outline view the mark is on: top, left, right, front or rear."
+        x:
+          type: number
+          description: "Horizontal position on the view's drawing, 0 (left edge) to 1 (right edge)."
+        y:
+          type: number
+          description: "Vertical position on the view's drawing, 0 (top edge) to 1 (bottom edge)."
+        kind:
+          type: string
+          description: "damage, rust or leak."
+        note:
+          type: string
+        fixed:
+          type: boolean
+          description: The mark's own fixed state, independent of a linked finding's.
+        finding_id:
+          type:
+            - integer
+            - "null"
+          description: "The linked condition report finding; null when there is none or it (or its report) was deleted."
+        finding:
+          description: The linked finding; null when there is none.
+          oneOf:
+            - $ref: "#/components/schemas/ConditionFindingRef"
+            - type: "null"
+        attachments:
+          type: array
+          description: The mark's photos; empty without attachments.view.
+          items:
+            $ref: "#/components/schemas/Attachment"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    DamageMarkInput:
+      type: object
+      description: "API level 38. Field errors: view, x, y, kind, note and finding_id."
+      required:
+        - view
+        - x
+        - y
+        - kind
+      properties:
+        view:
+          type: string
+          description: "top, left, right, front or rear (validation.invalid_choice)."
+        x:
+          type: number
+          description: "0 to 1 (validation.required, validation.range)."
+        y:
+          type: number
+          description: "0 to 1 (validation.required, validation.range)."
+        kind:
+          type: string
+          description: "damage, rust or leak (validation.invalid_choice)."
+        note:
+          type: string
+          description: "Up to 2000 characters (validation.length); default empty."
+        fixed:
+          type: boolean
+          description: Defaults to false.
+        finding_id:
+          type:
+            - integer
+            - "null"
+          description: "A finding of one of this vehicle's condition reports (validation.invalid otherwise); null or omitted for none."
       additionalProperties: false
     RepairOrigin:
       type: object

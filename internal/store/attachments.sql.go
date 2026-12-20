@@ -13,9 +13,9 @@ import (
 const createAttachment = `-- name: CreateAttachment :one
 INSERT INTO attachments (storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id,
                          repair_log_id, spec_entry_id, accessory_id, tyre_set_id, work_log_entry_id, caption, uploaded_by,
-                         created_at, condition_area_id, condition_finding_id, inspection_id, photo_phase)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase
+                         created_at, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id
 `
 
 type CreateAttachmentParams struct {
@@ -38,6 +38,7 @@ type CreateAttachmentParams struct {
 	ConditionFindingID sql.NullInt64
 	InspectionID       sql.NullInt64
 	PhotoPhase         sql.NullString
+	DamageMarkID       sql.NullInt64
 }
 
 func (q *Queries) CreateAttachment(ctx context.Context, arg CreateAttachmentParams) (Attachment, error) {
@@ -61,6 +62,7 @@ func (q *Queries) CreateAttachment(ctx context.Context, arg CreateAttachmentPara
 		arg.ConditionFindingID,
 		arg.InspectionID,
 		arg.PhotoPhase,
+		arg.DamageMarkID,
 	)
 	var i Attachment
 	err := row.Scan(
@@ -84,6 +86,7 @@ func (q *Queries) CreateAttachment(ctx context.Context, arg CreateAttachmentPara
 		&i.ConditionFindingID,
 		&i.InspectionID,
 		&i.PhotoPhase,
+		&i.DamageMarkID,
 	)
 	return i, err
 }
@@ -98,7 +101,7 @@ func (q *Queries) DeleteAttachment(ctx context.Context, id int64) error {
 }
 
 const getAttachment = `-- name: GetAttachment :one
-SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase FROM attachments WHERE id = ?
+SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id FROM attachments WHERE id = ?
 `
 
 func (q *Queries) GetAttachment(ctx context.Context, id int64) (Attachment, error) {
@@ -125,15 +128,16 @@ func (q *Queries) GetAttachment(ctx context.Context, id int64) (Attachment, erro
 		&i.ConditionFindingID,
 		&i.InspectionID,
 		&i.PhotoPhase,
+		&i.DamageMarkID,
 	)
 	return i, err
 }
 
 const getAttachmentVehicle = `-- name: GetAttachmentVehicle :one
 SELECT a.vehicle_id AS avatar_vehicle_id, a.service_log_id, a.repair_log_id, a.spec_entry_id, a.accessory_id,
-       a.tyre_set_id, a.condition_area_id, a.condition_finding_id, a.inspection_id,
+       a.tyre_set_id, a.condition_area_id, a.condition_finding_id, a.inspection_id, a.damage_mark_id,
        CAST(COALESCE(a.vehicle_id, sl.vehicle_id, rl.vehicle_id, se.vehicle_id, ac.vehicle_id, ts.vehicle_id,
-                     car.vehicle_id, cfr.vehicle_id, ins.vehicle_id, 0) AS INTEGER) AS owner_vehicle_id
+                     car.vehicle_id, cfr.vehicle_id, ins.vehicle_id, dm.vehicle_id, 0) AS INTEGER) AS owner_vehicle_id
 FROM attachments a
 LEFT JOIN service_logs sl ON sl.id = a.service_log_id
 LEFT JOIN repair_logs rl ON rl.id = a.repair_log_id
@@ -146,6 +150,7 @@ LEFT JOIN condition_findings cf ON cf.id = a.condition_finding_id
 LEFT JOIN condition_report_areas cfa ON cfa.id = cf.area_id
 LEFT JOIN condition_reports cfr ON cfr.id = cfa.report_id
 LEFT JOIN inspections ins ON ins.id = a.inspection_id
+LEFT JOIN damage_marks dm ON dm.id = a.damage_mark_id
 WHERE a.id = ?
 `
 
@@ -159,6 +164,7 @@ type GetAttachmentVehicleRow struct {
 	ConditionAreaID    sql.NullInt64
 	ConditionFindingID sql.NullInt64
 	InspectionID       sql.NullInt64
+	DamageMarkID       sql.NullInt64
 	OwnerVehicleID     int64
 }
 
@@ -176,13 +182,14 @@ func (q *Queries) GetAttachmentVehicle(ctx context.Context, id int64) (GetAttach
 		&i.ConditionAreaID,
 		&i.ConditionFindingID,
 		&i.InspectionID,
+		&i.DamageMarkID,
 		&i.OwnerVehicleID,
 	)
 	return i, err
 }
 
 const getVehicleAvatar = `-- name: GetVehicleAvatar :one
-SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase FROM attachments WHERE vehicle_id = ? AND purpose = 'avatar'
+SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id FROM attachments WHERE vehicle_id = ? AND purpose = 'avatar'
 `
 
 func (q *Queries) GetVehicleAvatar(ctx context.Context, vehicleID sql.NullInt64) (Attachment, error) {
@@ -209,12 +216,13 @@ func (q *Queries) GetVehicleAvatar(ctx context.Context, vehicleID sql.NullInt64)
 		&i.ConditionFindingID,
 		&i.InspectionID,
 		&i.PhotoPhase,
+		&i.DamageMarkID,
 	)
 	return i, err
 }
 
 const listAttachmentsForAccessory = `-- name: ListAttachmentsForAccessory :many
-SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase FROM attachments WHERE accessory_id = ? ORDER BY id
+SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id FROM attachments WHERE accessory_id = ? ORDER BY id
 `
 
 func (q *Queries) ListAttachmentsForAccessory(ctx context.Context, accessoryID sql.NullInt64) ([]Attachment, error) {
@@ -247,6 +255,7 @@ func (q *Queries) ListAttachmentsForAccessory(ctx context.Context, accessoryID s
 			&i.ConditionFindingID,
 			&i.InspectionID,
 			&i.PhotoPhase,
+			&i.DamageMarkID,
 		); err != nil {
 			return nil, err
 		}
@@ -262,7 +271,7 @@ func (q *Queries) ListAttachmentsForAccessory(ctx context.Context, accessoryID s
 }
 
 const listAttachmentsForConditionArea = `-- name: ListAttachmentsForConditionArea :many
-SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase FROM attachments WHERE condition_area_id = ? ORDER BY id
+SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id FROM attachments WHERE condition_area_id = ? ORDER BY id
 `
 
 func (q *Queries) ListAttachmentsForConditionArea(ctx context.Context, conditionAreaID sql.NullInt64) ([]Attachment, error) {
@@ -295,6 +304,7 @@ func (q *Queries) ListAttachmentsForConditionArea(ctx context.Context, condition
 			&i.ConditionFindingID,
 			&i.InspectionID,
 			&i.PhotoPhase,
+			&i.DamageMarkID,
 		); err != nil {
 			return nil, err
 		}
@@ -310,7 +320,7 @@ func (q *Queries) ListAttachmentsForConditionArea(ctx context.Context, condition
 }
 
 const listAttachmentsForConditionFinding = `-- name: ListAttachmentsForConditionFinding :many
-SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase FROM attachments WHERE condition_finding_id = ? ORDER BY id
+SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id FROM attachments WHERE condition_finding_id = ? ORDER BY id
 `
 
 func (q *Queries) ListAttachmentsForConditionFinding(ctx context.Context, conditionFindingID sql.NullInt64) ([]Attachment, error) {
@@ -343,6 +353,7 @@ func (q *Queries) ListAttachmentsForConditionFinding(ctx context.Context, condit
 			&i.ConditionFindingID,
 			&i.InspectionID,
 			&i.PhotoPhase,
+			&i.DamageMarkID,
 		); err != nil {
 			return nil, err
 		}
@@ -358,7 +369,7 @@ func (q *Queries) ListAttachmentsForConditionFinding(ctx context.Context, condit
 }
 
 const listAttachmentsForConditionReport = `-- name: ListAttachmentsForConditionReport :many
-SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase FROM attachments
+SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id FROM attachments
 WHERE condition_area_id IN (SELECT ra.id FROM condition_report_areas ra WHERE ra.report_id = ?1)
    OR condition_finding_id IN (SELECT f.id FROM condition_findings f
                                JOIN condition_report_areas a ON a.id = f.area_id
@@ -397,6 +408,56 @@ func (q *Queries) ListAttachmentsForConditionReport(ctx context.Context, reportI
 			&i.ConditionFindingID,
 			&i.InspectionID,
 			&i.PhotoPhase,
+			&i.DamageMarkID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAttachmentsForDamageMark = `-- name: ListAttachmentsForDamageMark :many
+SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id FROM attachments WHERE damage_mark_id = ? ORDER BY id
+`
+
+func (q *Queries) ListAttachmentsForDamageMark(ctx context.Context, damageMarkID sql.NullInt64) ([]Attachment, error) {
+	rows, err := q.db.QueryContext(ctx, listAttachmentsForDamageMark, damageMarkID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Attachment{}
+	for rows.Next() {
+		var i Attachment
+		if err := rows.Scan(
+			&i.ID,
+			&i.StorageKey,
+			&i.OriginalName,
+			&i.MimeType,
+			&i.SizeBytes,
+			&i.Purpose,
+			&i.VehicleID,
+			&i.ServiceLogID,
+			&i.RepairLogID,
+			&i.SpecEntryID,
+			&i.Caption,
+			&i.UploadedBy,
+			&i.CreatedAt,
+			&i.AccessoryID,
+			&i.WorkLogEntryID,
+			&i.TyreSetID,
+			&i.ConditionAreaID,
+			&i.ConditionFindingID,
+			&i.InspectionID,
+			&i.PhotoPhase,
+			&i.DamageMarkID,
 		); err != nil {
 			return nil, err
 		}
@@ -412,7 +473,7 @@ func (q *Queries) ListAttachmentsForConditionReport(ctx context.Context, reportI
 }
 
 const listAttachmentsForInspection = `-- name: ListAttachmentsForInspection :many
-SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase FROM attachments WHERE inspection_id = ? ORDER BY id
+SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id FROM attachments WHERE inspection_id = ? ORDER BY id
 `
 
 func (q *Queries) ListAttachmentsForInspection(ctx context.Context, inspectionID sql.NullInt64) ([]Attachment, error) {
@@ -445,6 +506,7 @@ func (q *Queries) ListAttachmentsForInspection(ctx context.Context, inspectionID
 			&i.ConditionFindingID,
 			&i.InspectionID,
 			&i.PhotoPhase,
+			&i.DamageMarkID,
 		); err != nil {
 			return nil, err
 		}
@@ -460,7 +522,7 @@ func (q *Queries) ListAttachmentsForInspection(ctx context.Context, inspectionID
 }
 
 const listAttachmentsForRepair = `-- name: ListAttachmentsForRepair :many
-SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase FROM attachments WHERE repair_log_id = ? ORDER BY id
+SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id FROM attachments WHERE repair_log_id = ? ORDER BY id
 `
 
 func (q *Queries) ListAttachmentsForRepair(ctx context.Context, repairLogID sql.NullInt64) ([]Attachment, error) {
@@ -493,6 +555,7 @@ func (q *Queries) ListAttachmentsForRepair(ctx context.Context, repairLogID sql.
 			&i.ConditionFindingID,
 			&i.InspectionID,
 			&i.PhotoPhase,
+			&i.DamageMarkID,
 		); err != nil {
 			return nil, err
 		}
@@ -508,7 +571,7 @@ func (q *Queries) ListAttachmentsForRepair(ctx context.Context, repairLogID sql.
 }
 
 const listAttachmentsForServiceLog = `-- name: ListAttachmentsForServiceLog :many
-SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase FROM attachments WHERE service_log_id = ? ORDER BY id
+SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id FROM attachments WHERE service_log_id = ? ORDER BY id
 `
 
 func (q *Queries) ListAttachmentsForServiceLog(ctx context.Context, serviceLogID sql.NullInt64) ([]Attachment, error) {
@@ -541,6 +604,7 @@ func (q *Queries) ListAttachmentsForServiceLog(ctx context.Context, serviceLogID
 			&i.ConditionFindingID,
 			&i.InspectionID,
 			&i.PhotoPhase,
+			&i.DamageMarkID,
 		); err != nil {
 			return nil, err
 		}
@@ -556,7 +620,7 @@ func (q *Queries) ListAttachmentsForServiceLog(ctx context.Context, serviceLogID
 }
 
 const listAttachmentsForSpecEntry = `-- name: ListAttachmentsForSpecEntry :many
-SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase FROM attachments WHERE spec_entry_id = ? ORDER BY id
+SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id FROM attachments WHERE spec_entry_id = ? ORDER BY id
 `
 
 func (q *Queries) ListAttachmentsForSpecEntry(ctx context.Context, specEntryID sql.NullInt64) ([]Attachment, error) {
@@ -589,6 +653,7 @@ func (q *Queries) ListAttachmentsForSpecEntry(ctx context.Context, specEntryID s
 			&i.ConditionFindingID,
 			&i.InspectionID,
 			&i.PhotoPhase,
+			&i.DamageMarkID,
 		); err != nil {
 			return nil, err
 		}
@@ -604,7 +669,7 @@ func (q *Queries) ListAttachmentsForSpecEntry(ctx context.Context, specEntryID s
 }
 
 const listAttachmentsForTyreSet = `-- name: ListAttachmentsForTyreSet :many
-SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase FROM attachments WHERE tyre_set_id = ? ORDER BY id
+SELECT id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id FROM attachments WHERE tyre_set_id = ? ORDER BY id
 `
 
 func (q *Queries) ListAttachmentsForTyreSet(ctx context.Context, tyreSetID sql.NullInt64) ([]Attachment, error) {
@@ -637,6 +702,60 @@ func (q *Queries) ListAttachmentsForTyreSet(ctx context.Context, tyreSetID sql.N
 			&i.ConditionFindingID,
 			&i.InspectionID,
 			&i.PhotoPhase,
+			&i.DamageMarkID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDamageMarkAttachmentsForVehicle = `-- name: ListDamageMarkAttachmentsForVehicle :many
+SELECT a.id, a.storage_key, a.original_name, a.mime_type, a.size_bytes, a.purpose, a.vehicle_id, a.service_log_id, a.repair_log_id, a.spec_entry_id, a.caption, a.uploaded_by, a.created_at, a.accessory_id, a.work_log_entry_id, a.tyre_set_id, a.condition_area_id, a.condition_finding_id, a.inspection_id, a.photo_phase, a.damage_mark_id FROM attachments a
+JOIN damage_marks m ON m.id = a.damage_mark_id
+WHERE m.vehicle_id = ?
+ORDER BY a.id
+`
+
+// The photos of all of a vehicle's damage marks, for the damage map.
+func (q *Queries) ListDamageMarkAttachmentsForVehicle(ctx context.Context, vehicleID int64) ([]Attachment, error) {
+	rows, err := q.db.QueryContext(ctx, listDamageMarkAttachmentsForVehicle, vehicleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Attachment{}
+	for rows.Next() {
+		var i Attachment
+		if err := rows.Scan(
+			&i.ID,
+			&i.StorageKey,
+			&i.OriginalName,
+			&i.MimeType,
+			&i.SizeBytes,
+			&i.Purpose,
+			&i.VehicleID,
+			&i.ServiceLogID,
+			&i.RepairLogID,
+			&i.SpecEntryID,
+			&i.Caption,
+			&i.UploadedBy,
+			&i.CreatedAt,
+			&i.AccessoryID,
+			&i.WorkLogEntryID,
+			&i.TyreSetID,
+			&i.ConditionAreaID,
+			&i.ConditionFindingID,
+			&i.InspectionID,
+			&i.PhotoPhase,
+			&i.DamageMarkID,
 		); err != nil {
 			return nil, err
 		}
@@ -652,7 +771,7 @@ func (q *Queries) ListAttachmentsForTyreSet(ctx context.Context, tyreSetID sql.N
 }
 
 const listInspectionAttachmentsForVehicle = `-- name: ListInspectionAttachmentsForVehicle :many
-SELECT a.id, a.storage_key, a.original_name, a.mime_type, a.size_bytes, a.purpose, a.vehicle_id, a.service_log_id, a.repair_log_id, a.spec_entry_id, a.caption, a.uploaded_by, a.created_at, a.accessory_id, a.work_log_entry_id, a.tyre_set_id, a.condition_area_id, a.condition_finding_id, a.inspection_id, a.photo_phase FROM attachments a
+SELECT a.id, a.storage_key, a.original_name, a.mime_type, a.size_bytes, a.purpose, a.vehicle_id, a.service_log_id, a.repair_log_id, a.spec_entry_id, a.caption, a.uploaded_by, a.created_at, a.accessory_id, a.work_log_entry_id, a.tyre_set_id, a.condition_area_id, a.condition_finding_id, a.inspection_id, a.photo_phase, a.damage_mark_id FROM attachments a
 JOIN inspections i ON i.id = a.inspection_id
 WHERE i.vehicle_id = ?
 ORDER BY a.id
@@ -689,6 +808,7 @@ func (q *Queries) ListInspectionAttachmentsForVehicle(ctx context.Context, vehic
 			&i.ConditionFindingID,
 			&i.InspectionID,
 			&i.PhotoPhase,
+			&i.DamageMarkID,
 		); err != nil {
 			return nil, err
 		}
@@ -826,6 +946,33 @@ WHERE condition_area_id IN (SELECT ra.id FROM condition_report_areas ra WHERE ra
 
 func (q *Queries) StorageKeysForConditionReport(ctx context.Context, reportID int64) ([]string, error) {
 	rows, err := q.db.QueryContext(ctx, storageKeysForConditionReport, reportID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var storage_key string
+		if err := rows.Scan(&storage_key); err != nil {
+			return nil, err
+		}
+		items = append(items, storage_key)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const storageKeysForDamageMark = `-- name: StorageKeysForDamageMark :many
+SELECT storage_key FROM attachments WHERE damage_mark_id = ?
+`
+
+func (q *Queries) StorageKeysForDamageMark(ctx context.Context, damageMarkID sql.NullInt64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, storageKeysForDamageMark, damageMarkID)
 	if err != nil {
 		return nil, err
 	}
@@ -1026,6 +1173,7 @@ WHERE a.vehicle_id = ?1
                                  JOIN condition_reports cr ON cr.id = ca.report_id
                                  WHERE cr.vehicle_id = ?1)
    OR a.inspection_id IN (SELECT id FROM inspections WHERE vehicle_id = ?1)
+   OR a.damage_mark_id IN (SELECT id FROM damage_marks WHERE vehicle_id = ?1)
 `
 
 func (q *Queries) StorageKeysForVehicle(ctx context.Context, vehicleID sql.NullInt64) ([]string, error) {
@@ -1052,7 +1200,7 @@ func (q *Queries) StorageKeysForVehicle(ctx context.Context, vehicleID sql.NullI
 }
 
 const updateAttachmentCaption = `-- name: UpdateAttachmentCaption :one
-UPDATE attachments SET caption = ? WHERE id = ? RETURNING id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase
+UPDATE attachments SET caption = ? WHERE id = ? RETURNING id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id
 `
 
 type UpdateAttachmentCaptionParams struct {
@@ -1084,12 +1232,13 @@ func (q *Queries) UpdateAttachmentCaption(ctx context.Context, arg UpdateAttachm
 		&i.ConditionFindingID,
 		&i.InspectionID,
 		&i.PhotoPhase,
+		&i.DamageMarkID,
 	)
 	return i, err
 }
 
 const updateAttachmentPhase = `-- name: UpdateAttachmentPhase :one
-UPDATE attachments SET photo_phase = ? WHERE id = ? AND condition_finding_id IS NOT NULL RETURNING id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase
+UPDATE attachments SET photo_phase = ? WHERE id = ? AND condition_finding_id IS NOT NULL RETURNING id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, service_log_id, repair_log_id, spec_entry_id, caption, uploaded_by, created_at, accessory_id, work_log_entry_id, tyre_set_id, condition_area_id, condition_finding_id, inspection_id, photo_phase, damage_mark_id
 `
 
 type UpdateAttachmentPhaseParams struct {
@@ -1122,6 +1271,7 @@ func (q *Queries) UpdateAttachmentPhase(ctx context.Context, arg UpdateAttachmen
 		&i.ConditionFindingID,
 		&i.InspectionID,
 		&i.PhotoPhase,
+		&i.DamageMarkID,
 	)
 	return i, err
 }

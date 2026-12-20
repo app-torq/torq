@@ -19,6 +19,7 @@ import { FuelPage } from '../features/fuel/FuelPage'
 import { ConditionPage } from '../features/condition/ConditionPage'
 import { ReportPage as ConditionReportPage } from '../features/condition/ReportPage'
 import { ComparePage as ConditionComparePage } from '../features/condition/ComparePage'
+import { DamageMapPage } from '../features/condition/DamageMapPage'
 import { InspectionsPage } from '../features/inspections/InspectionsPage'
 import { InspectionPage } from '../features/inspections/InspectionPage'
 
@@ -45,6 +46,7 @@ export const vehicleChildRoutes: RouteObject[] = [
   { path: 'repairs', element: <RequirePermission permission="repairs.view"><VehicleRepairsTab /></RequirePermission> },
   { path: 'condition', element: <RequirePermission permission="condition_reports.view"><ConditionPage /></RequirePermission> },
   { path: 'condition/compare', element: <RequirePermission permission="condition_reports.view"><ConditionComparePage /></RequirePermission> },
+  { path: 'condition/damage-map', element: <RequirePermission permission="condition_reports.view"><DamageMapPage /></RequirePermission> },
   { path: 'condition/:reportId', element: <RequirePermission permission="condition_reports.view"><ConditionReportPage /></RequirePermission> },
   { path: 'inspections', element: <RequirePermission permission="inspections.view"><InspectionsPage /></RequirePermission> },
   { path: 'inspections/:inspectionId', element: <RequirePermission permission="inspections.view"><InspectionPage /></RequirePermission> },

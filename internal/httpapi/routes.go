@@ -236,6 +236,15 @@ func (s *Server) routes() {
 	s.route("DELETE /condition-findings/{id}", onVehicle(condDelete).seeing(condView), s.deleteConditionFinding)
 	s.route("POST /condition-findings/{id}/attachments", onVehicle(condWrite).seeing(condView), s.demoLocked(uploadsLocked, s.uploadToOwner(s.conditionFindingOwner)))
 	s.route("POST /condition-findings/{id}/repair", onVehicle(condWrite).seeing(condView), s.createRepairFromFinding)
+	// Damage map (#187): marks on a vehicle outline, under the condition
+	// report permissions.
+	s.route("GET /vehicles/{id}/condition-findings", onVehicle("").seeing(condView), s.listConditionFindingRefs)
+	s.route("GET /vehicles/{id}/damage-marks", onVehicle("").seeing(condView), s.listDamageMarks)
+	s.route("POST /vehicles/{id}/damage-marks", onVehicle(condWrite).seeing(condView), s.createDamageMark)
+	s.route("GET /damage-marks/{id}", onVehicle("").seeing(condView), s.getDamageMark)
+	s.route("PUT /damage-marks/{id}", onVehicle(condWrite).seeing(condView), s.replaceDamageMark)
+	s.route("DELETE /damage-marks/{id}", onVehicle(condDelete).seeing(condView), s.deleteDamageMark)
+	s.route("POST /damage-marks/{id}/attachments", onVehicle(condWrite).seeing(condView), s.demoLocked(uploadsLocked, s.uploadToOwner(s.damageMarkOwner)))
 
 	// Inspections (#186): the per-vehicle switch, types, inspections, their
 	// files, and repair projects made from defects (which also need

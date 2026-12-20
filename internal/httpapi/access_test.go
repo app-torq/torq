@@ -19,6 +19,8 @@ type garageFixture struct {
 	fillUp int64
 	// conditionReport is a condition report with finding in its brakes area (#186).
 	conditionReport, finding int64
+	// damageMark is a damage map mark linked to finding (#187).
+	damageMark int64
 	// inspectionType has inspection with defect; inspections are on (#186).
 	inspectionType, inspection, defect int64
 	// odoReading and hourReading are the initial readings (#80).
@@ -156,6 +158,11 @@ func buildVehicle(t *testing.T, c *client, name string, category int64) garageFi
 	}
 	c.call(http.MethodPost, "/condition-reports/"+itoa(f.conditionReport)+"/areas/brakes/findings", map[string]any{"description": name + " pads worn"}, http.StatusCreated, &fd)
 	f.finding = fd.Finding.ID
+	var dm damageMarkJSON
+	c.call(http.MethodPost, base+"/damage-marks", map[string]any{
+		"view": "left", "x": 0.4, "y": 0.6, "kind": "rust", "note": name + " sill", "finding_id": f.finding,
+	}, http.StatusCreated, markInto(&dm))
+	f.damageMark = dm.ID
 
 	c.call(http.MethodPut, base+"/inspection-tracking", map[string]any{"enabled": true}, http.StatusOK, nil)
 	var it struct {
@@ -259,6 +266,7 @@ var (
 	fillUpOf    = func(f garageFixture) int64 { return f.fillUp }
 	condRepOf   = func(f garageFixture) int64 { return f.conditionReport }
 	findingOf   = func(f garageFixture) int64 { return f.finding }
+	markOf      = func(f garageFixture) int64 { return f.damageMark }
 	inspTypeOf  = func(f garageFixture) int64 { return f.inspectionType }
 	inspOf      = func(f garageFixture) int64 { return f.inspection }
 	defectOf    = func(f garageFixture) int64 { return f.defect }
@@ -454,6 +462,16 @@ var accessRoutes = []accessRoute{
 	}},
 	{pattern: "POST /condition-findings/{id}/attachments", path: id("/condition-findings/", findingOf, "/attachments"), form: func(garageFixture) map[string]string { return nil }},
 	{pattern: "POST /condition-findings/{id}/repair", path: id("/condition-findings/", findingOf, "/repair")},
+	{pattern: "GET /vehicles/{id}/condition-findings", path: id("/vehicles/", vehicleOf, "/condition-findings")},
+	{pattern: "GET /vehicles/{id}/damage-marks", path: id("/vehicles/", vehicleOf, "/damage-marks")},
+	{pattern: "POST /vehicles/{id}/damage-marks", path: id("/vehicles/", vehicleOf, "/damage-marks"), body: func(garageFixture) any {
+		return map[string]any{"view": "top", "x": 0.5, "y": 0.5, "kind": "damage"}
+	}},
+	{pattern: "GET /damage-marks/{id}", path: id("/damage-marks/", markOf, "")},
+	{pattern: "PUT /damage-marks/{id}", path: id("/damage-marks/", markOf, ""), body: func(f garageFixture) any {
+		return map[string]any{"view": "left", "x": 0.45, "y": 0.6, "kind": "rust", "finding_id": f.finding}
+	}},
+	{pattern: "POST /damage-marks/{id}/attachments", path: id("/damage-marks/", markOf, "/attachments"), form: func(garageFixture) map[string]string { return nil }},
 	{pattern: "PUT /vehicles/{id}/inspection-tracking", path: id("/vehicles/", vehicleOf, "/inspection-tracking"), body: func(garageFixture) any { return map[string]any{"enabled": true} }},
 	{pattern: "GET /vehicles/{id}/inspection-types", path: id("/vehicles/", vehicleOf, "/inspection-types")},
 	{pattern: "POST /vehicles/{id}/inspection-types", path: id("/vehicles/", vehicleOf, "/inspection-types"), body: func(garageFixture) any {
@@ -526,6 +544,7 @@ var accessRoutes = []accessRoute{
 	{pattern: "DELETE /repairs/{id}", path: id("/repairs/", repairOf, "")},
 	{pattern: "DELETE /accessories/{id}", path: id("/accessories/", accOf, "")},
 	{pattern: "DELETE /fill-ups/{id}", path: id("/fill-ups/", fillUpOf, "")},
+	{pattern: "DELETE /damage-marks/{id}", path: id("/damage-marks/", markOf, "")},
 	{pattern: "DELETE /condition-findings/{id}", path: id("/condition-findings/", findingOf, "")},
 	{pattern: "DELETE /condition-reports/{id}", path: id("/condition-reports/", condRepOf, "")},
 	{pattern: "DELETE /inspections/{id}", path: id("/inspections/", inspOf, "")},

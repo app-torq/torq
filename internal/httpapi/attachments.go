@@ -388,6 +388,12 @@ func (s *Server) guardOwner(r *http.Request, o attachments.Owner) error {
 			return notFoundIfNoRows(err)
 		}
 		return s.guard(r, f.VehicleID)
+	case o.DamageMarkID > 0:
+		m, err := s.condition.GetMark(ctx, o.DamageMarkID)
+		if err != nil {
+			return err
+		}
+		return s.guard(r, m.VehicleID)
 	case o.InspectionID > 0:
 		in, err := store.New(s.DB.Reader).GetInspection(ctx, o.InspectionID)
 		if err != nil {
@@ -448,7 +454,7 @@ func (s *Server) guardAttachment(r *http.Request, id int64, change attachmentCha
 	if change != attachmentRead {
 		del := change == attachmentDelete
 		switch {
-		case row.ConditionAreaID.Valid || row.ConditionFindingID.Valid:
+		case row.ConditionAreaID.Valid || row.ConditionFindingID.Valid || row.DamageMarkID.Valid:
 			p = auth.PermConditionReportsWrite
 			if del {
 				p = auth.PermConditionReportsDelete
@@ -492,7 +498,7 @@ func (s *Server) guardAttachment(r *http.Request, id int64, change attachmentCha
 		area = auth.PermAccessoriesView
 	case row.TyreSetID.Valid:
 		area = auth.PermTyresView
-	case row.ConditionAreaID.Valid || row.ConditionFindingID.Valid:
+	case row.ConditionAreaID.Valid || row.ConditionFindingID.Valid || row.DamageMarkID.Valid:
 		area = auth.PermConditionReportsView
 	case row.InspectionID.Valid:
 		area = auth.PermInspectionsView

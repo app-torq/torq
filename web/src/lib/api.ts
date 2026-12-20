@@ -9,6 +9,9 @@ import type {
   ConditionReportInput,
   ConditionReportSummary,
   ConditionAreaCode,
+  ConditionFindingRef,
+  DamageMark,
+  DamageMarkInput,
   FillUp,
   FillUpInput,
   FillUpList,
@@ -254,6 +257,38 @@ export function conditionFindingPhotosPath(findingId: number): string {
 /** Makes a planned repair project from a finding; needs repairs.write on the vehicle too. */
 export function createRepairFromFinding(findingId: number): Promise<{ repair: Repair; finding: ConditionFinding }> {
   return api.post<{ repair: Repair; finding: ConditionFinding }>(`/condition-findings/${String(findingId)}/repair`, {})
+}
+
+/** A vehicle's damage marks, newest first (API level 38). */
+export function listDamageMarks(vehicleId: number): Promise<DamageMark[]> {
+  return api.get<{ items: DamageMark[] }>(`/vehicles/${String(vehicleId)}/damage-marks`).then((r) => r.items)
+}
+
+export function getDamageMark(id: number): Promise<DamageMark> {
+  return api.get<{ damage_mark: DamageMark }>(`/damage-marks/${String(id)}`).then((r) => r.damage_mark)
+}
+
+export function createDamageMark(vehicleId: number, body: DamageMarkInput): Promise<DamageMark> {
+  return api.post<{ damage_mark: DamageMark }>(`/vehicles/${String(vehicleId)}/damage-marks`, body).then((r) => r.damage_mark)
+}
+
+/** Replaces all fields of a mark; photos stay. */
+export function updateDamageMark(id: number, body: DamageMarkInput): Promise<DamageMark> {
+  return api.put<{ damage_mark: DamageMark }>(`/damage-marks/${String(id)}`, body).then((r) => r.damage_mark)
+}
+
+export function deleteDamageMark(id: number): Promise<void> {
+  return api.del(`/damage-marks/${String(id)}`)
+}
+
+/** Upload path of a mark's photos (images only). */
+export function damageMarkPhotosPath(markId: number): string {
+  return `/damage-marks/${String(markId)}/attachments`
+}
+
+/** The findings of all of a vehicle's condition reports, newest report first. */
+export function listConditionFindings(vehicleId: number): Promise<ConditionFindingRef[]> {
+  return api.get<{ items: ConditionFindingRef[] }>(`/vehicles/${String(vehicleId)}/condition-findings`).then((r) => r.items)
 }
 
 /** Switches inspections for a vehicle; needs inspection_tracking.manage (API level 37). */

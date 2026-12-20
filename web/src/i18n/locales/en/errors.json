@@ -232,6 +232,9 @@
   "condition": {
     "finding_has_repair": "A repair project has already been created from this finding."
   },
+  "damage_marks": {
+    "limit_reached": "This vehicle already has the maximum of 500 damage marks."
+  },
   "inspections": {
     "tracking_off": "Inspections are switched off for this vehicle.",
     "type_name_taken": "An inspection with this name already exists for this vehicle.",

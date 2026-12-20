@@ -81,6 +81,9 @@ describe('ConditionPage', () => {
           ],
         }))
       }
+      if (url.endsWith('/vehicles/4/damage-marks')) {
+        return Promise.resolve(json({ items: [{ id: 1, fixed: false }, { id: 2, fixed: false }, { id: 3, fixed: true }] }))
+      }
       return Promise.resolve(json({}))
     })
     inVehicle(makeVehicle(['condition_reports.write']), <ConditionPage />)
@@ -98,10 +101,13 @@ describe('ConditionPage', () => {
     expect(within(newest).getByRole('link')).toHaveAttribute('href', '/vehicles/4/condition/2')
     expect(within(older).getByText('Nothing checked yet')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'New report' })).toBeInTheDocument()
+    const map = screen.getByRole('link', { name: /Damage map/ })
+    expect(map).toHaveAttribute('href', '/vehicles/4/condition/damage-map')
+    expect(await within(map).findByText('2 open marks')).toBeInTheDocument()
   })
 
   it('shows the empty state without a create button for readers', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ condition_reports: [] }))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve(json({ condition_reports: [] })))
     inVehicle(makeVehicle([]), <ConditionPage />)
     expect(await screen.findByText('No condition reports yet.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'New report' })).toBeNull()
@@ -215,7 +221,7 @@ describe('ReportFormDialog measurements', () => {
 
 describe('WearChart and Compare on the Condition tab', () => {
   function withReports(list: ConditionReportSummary[]) {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ condition_reports: list }))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve(json({ condition_reports: list })))
     inVehicle(makeVehicle(['condition_reports.write']), <ConditionPage />)
   }
 

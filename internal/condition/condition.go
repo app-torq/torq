@@ -54,16 +54,17 @@ const (
 	MaxDiscMm  = 100
 )
 
-// Service owns condition reports and their findings.
+// Service owns condition reports, their findings and the damage map.
 type Service struct {
 	DB       *db.DB
 	Clock    clock.Clock
 	Vehicles *vehicles.Service
-	// CollectReportFiles and CollectFindingFiles return the storage keys of
-	// a report's or finding's photos inside the deleting transaction;
-	// RemoveFiles deletes them after it commits.
+	// CollectReportFiles, CollectFindingFiles and CollectMarkFiles return the
+	// storage keys of a report's, finding's or damage mark's photos inside the
+	// deleting transaction; RemoveFiles deletes them after it commits.
 	CollectReportFiles  func(ctx context.Context, tx *sql.Tx, reportID int64) ([]string, error)
 	CollectFindingFiles func(ctx context.Context, tx *sql.Tx, findingID int64) ([]string, error)
+	CollectMarkFiles    func(ctx context.Context, tx *sql.Tx, markID int64) ([]string, error)
 	RemoveFiles         func(keys []string)
 }
 

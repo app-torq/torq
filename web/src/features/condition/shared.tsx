@@ -19,10 +19,11 @@ export function RatingBadge({ rating }: { rating: ConditionRating }) {
   return <Badge tone={ratingTone[rating]}>{t(`ratings.${rating}`)}</Badge>
 }
 
-/** Refreshes a vehicle's report list and one report after a finding or photo change. */
+/** Refreshes a vehicle's report list and one report after a finding or photo change, and the damage map that links findings. */
 export function invalidateCondition(qc: QueryClient, vehicleId: number, reportId?: number): Promise<unknown> {
   return Promise.all([
     qc.invalidateQueries({ queryKey: queryKeys.conditionReports(vehicleId) }),
+    invalidateDamageMap(qc, vehicleId),
     ...(reportId ? [qc.invalidateQueries({ queryKey: queryKeys.conditionReport(reportId) })] : []),
   ])
 }
@@ -53,4 +54,12 @@ export function MeasurementList({ measurements, groups }: { measurements: Condit
       </dl>
     </div>
   )
+}
+
+/** Refreshes a vehicle's damage marks and the findings they can link. */
+export function invalidateDamageMap(qc: QueryClient, vehicleId: number): Promise<unknown> {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: queryKeys.damageMarks(vehicleId) }),
+    qc.invalidateQueries({ queryKey: queryKeys.conditionFindings(vehicleId) }),
+  ])
 }

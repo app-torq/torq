@@ -302,7 +302,8 @@ func NewServer(d Deps) *Server {
 	s.condition = &condition.Service{
 		DB: d.DB, Clock: d.Clock, Vehicles: s.vehicles,
 		CollectReportFiles: s.files.KeysForConditionReport, CollectFindingFiles: s.files.KeysForConditionFinding,
-		RemoveFiles: s.files.RemoveFiles,
+		CollectMarkFiles: s.files.KeysForDamageMark,
+		RemoveFiles:      s.files.RemoveFiles,
 	}
 	s.inspections = &inspections.Service{
 		DB: d.DB, Clock: d.Clock, Vehicles: s.vehicles,

@@ -378,6 +378,67 @@ func TestSaveOnConditionAndInspection(t *testing.T) {
 	}
 }
 
+// Damage mark photos must be images and have no phase; they belong to the
+// mark's vehicle and go with the mark (#187).
+func TestSaveOnDamageMark(t *testing.T) {
+	s, _ := newStore(t, 1<<20)
+	ctx := context.Background()
+	w := store.New(s.DB.Writer)
+	m, err := w.CreateDamageMark(ctx, store.CreateDamageMarkParams{VehicleID: 1, View: "left", PosX: 0.5, PosY: 0.5, Kind: "rust", CreatedAt: "x", UpdatedAt: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := Owner{DamageMarkID: m.ID}
+	_, err = s.Save(ctx, bytes.NewReader(pdfBytes), "report.pdf", owner, PurposeFile, "", 0)
+	if e, ok := apperr.As(err); !ok || e.Code != "attachment.not_image" || e.Status != 415 {
+		t.Fatalf("pdf on a mark: %v", err)
+	}
+	_, err = s.Save(ctx, bytes.NewReader(pngBytes), "p.png", Owner{DamageMarkID: m.ID, Phase: PhaseBefore}, PurposeFile, "", 0)
+	if e, ok := apperr.As(err); !ok || e.Fields["phase"] != "validation.invalid" {
+		t.Fatalf("phase on a mark: %v", err)
+	}
+	if _, err := s.Save(ctx, bytes.NewReader(pngBytes), "p.png", Owner{DamageMarkID: m.ID + 100}, PurposeFile, "", 0); err == nil {
+		t.Fatal("saved on a missing mark")
+	}
+	photo, err := s.Save(ctx, bytes.NewReader(jpegBytes), "sill.jpg", owner, PurposeFile, "Sill", 0)
+	if err != nil || photo.DamageMarkID.Int64 != m.ID || photo.PhotoPhase.Valid {
+		t.Fatalf("mark photo %+v %v", photo, err)
+	}
+	r := store.New(s.DB.Reader)
+	if o, err := r.GetAttachmentVehicle(ctx, photo.ID); err != nil || o.OwnerVehicleID != 1 || o.DamageMarkID.Int64 != m.ID {
+		t.Fatalf("owner %+v %v", o, err)
+	}
+	if l, err := r.ListAttachmentsForDamageMark(ctx, photo.DamageMarkID); err != nil || len(l) != 1 || l[0].ID != photo.ID {
+		t.Fatalf("list by mark %+v %v", l, err)
+	}
+	if l, err := r.ListDamageMarkAttachmentsForVehicle(ctx, 1); err != nil || len(l) != 1 || l[0].ID != photo.ID {
+		t.Fatalf("list by vehicle %+v %v", l, err)
+	}
+	err = s.DB.WithTx(ctx, func(tx *sql.Tx) error {
+		byMark, err := s.KeysForDamageMark(ctx, tx, m.ID)
+		if err != nil {
+			return err
+		}
+		byVehicle, err := s.KeysForVehicle(ctx, tx, 1)
+		if err != nil {
+			return err
+		}
+		if len(byMark) != 1 || byMark[0] != photo.StorageKey || !slices.Contains(byVehicle, photo.StorageKey) {
+			t.Errorf("keys by mark %v, by vehicle %v", byMark, byVehicle)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.DeleteDamageMark(ctx, m.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Get(ctx, photo.ID); err == nil {
+		t.Fatal("photo survived its mark")
+	}
+}
+
 // Copy duplicates the file under a new key for another owner; the copy
 // outlives the original (#186).
 func TestCopy(t *testing.T) {

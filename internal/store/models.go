@@ -86,6 +86,7 @@ type Attachment struct {
 	ConditionFindingID sql.NullInt64
 	InspectionID       sql.NullInt64
 	PhotoPhase         sql.NullString
+	DamageMarkID       sql.NullInt64
 }
 
 type CatalogKba struct {
@@ -180,6 +181,21 @@ type ConditionReportArea struct {
 	Area     string
 	Rating   string
 	Note     string
+}
+
+type DamageMark struct {
+	ID        int64
+	VehicleID int64
+	View      string
+	PosX      float64
+	PosY      float64
+	Kind      string
+	Note      string
+	Fixed     int64
+	FindingID sql.NullInt64
+	CreatedBy sql.NullInt64
+	CreatedAt string
+	UpdatedAt string
 }
 
 type EmailDelivery struct {
