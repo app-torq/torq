@@ -826,3 +826,61 @@ func TestSpareWheelInHistory(t *testing.T) {
 		t.Fatalf("OmitTyres kept the spare wheel: %+v", omit.SpareWheel)
 	}
 }
+
+// Fill-ups join the history only with IncludeFuel (#217), oldest first, with
+// costs and notes only when included.
+func TestFillUpsInHistory(t *testing.T) {
+	f := setup(t)
+	if _, err := f.r.DB.Writer.ExecContext(f.ctx, `UPDATE vehicles SET fuel_logging = 1 WHERE id = ?`, f.vid); err != nil {
+		t.Fatal(err)
+	}
+	for _, fill := range []struct {
+		date  string
+		odo   any
+		price any
+		total any
+		full  int
+		notes string
+	}{{"2026-05-01", 215000, 180.5, 7220, 1, "Aral"}, {"2026-03-01", nil, nil, nil, 0, ""}} {
+		if _, err := f.r.DB.Writer.ExecContext(f.ctx, `INSERT INTO fuel_fill_ups (vehicle_id, fill_date, odometer_km, volume_ml, price_per_l_cents,
+			total_cost_cents, full_tank, missed_previous, notes, created_at, updated_at) VALUES (?, ?, ?, 40000, ?, ?, ?, 1, ?, 'x', 'x')`,
+			f.vid, fill.date, fill.odo, fill.price, fill.total, fill.full, fill.notes); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	h, err := f.r.History(f.ctx, f.vid, ExportOptions{IncludeCosts: true, IncludeNotes: true, Locale: i18n.Default})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !h.Vehicle.FuelLogging || h.FillUps != nil {
+		t.Fatalf("history without IncludeFuel: fuel_logging %v, fill-ups %+v", h.Vehicle.FuelLogging, h.FillUps)
+	}
+	if raw, _ := json.Marshal(h); strings.Contains(string(raw), "fill_ups") {
+		t.Fatalf("history without IncludeFuel names fill-ups: %s", raw)
+	}
+
+	h, err = f.r.History(f.ctx, f.vid, ExportOptions{IncludeCosts: true, IncludeNotes: true, IncludeFuel: true, Locale: i18n.Default})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(h.FillUps) != 2 || h.FillUps[0].Date != "2026-03-01" || h.FillUps[1].Date != "2026-05-01" {
+		t.Fatalf("fill-ups = %+v", h.FillUps)
+	}
+	first, last := h.FillUps[0], h.FillUps[1]
+	if first.OdometerKm != nil || first.PricePerLCents != nil || first.TotalCostCents != nil || first.FullTank || !first.MissedPrevious {
+		t.Fatalf("first fill-up = %+v", first)
+	}
+	if last.OdometerKm == nil || *last.OdometerKm != 215000 || last.VolumeMl != 40000 || last.PricePerLCents == nil || *last.PricePerLCents != 180.5 ||
+		last.TotalCostCents == nil || *last.TotalCostCents != 7220 || !last.FullTank || last.Notes != "Aral" {
+		t.Fatalf("last fill-up = %+v", last)
+	}
+
+	h, err = f.r.History(f.ctx, f.vid, ExportOptions{IncludeFuel: true, Locale: i18n.Default})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l := h.FillUps[1]; l.PricePerLCents != nil || l.TotalCostCents != nil || l.Notes != "" || l.VolumeMl != 40000 {
+		t.Fatalf("fill-up without costs and notes = %+v", l)
+	}
+}

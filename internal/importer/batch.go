@@ -10,6 +10,7 @@ import (
 
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/clock"
+	"github.com/app-torq/torq/internal/fuel"
 	"github.com/app-torq/torq/internal/repairs"
 	"github.com/app-torq/torq/internal/servicelog"
 	"github.com/app-torq/torq/internal/store"
@@ -21,12 +22,16 @@ const (
 	BatchKindService   = "service"
 	BatchKindRepair    = "repair"
 	BatchKindAccessory = "accessory"
+	BatchKindFillUp    = "fill_up"
 )
 
 // BatchImportOptions controls permissions and attribution for batch imports.
 type BatchImportOptions struct {
 	UserID              int64
 	CanManageCategories bool
+	// CanEnableFuelLogging allows switching on the vehicle's fuel logging
+	// when fill-ups are imported while it is off.
+	CanEnableFuelLogging bool
 }
 
 type validatedRowError struct {
@@ -51,6 +56,10 @@ func (s *Service) PreviewBatch(ctx context.Context, vehicleID int64, req BatchIm
 		return BatchImportPreview{}, err
 	}
 	if err := validateBatchBounds(req); err != nil {
+		return BatchImportPreview{}, err
+	}
+	enableFuel, err := fuelLoggingSwitch(veh, req, opt)
+	if err != nil {
 		return BatchImportPreview{}, err
 	}
 
@@ -86,6 +95,8 @@ func (s *Service) PreviewBatch(ctx context.Context, vehicleID int64, req BatchIm
 		Duplicates:       dups,
 		Errors:           rowErrs,
 		OdometerUpdateKm: odoUpdate,
+
+		FuelLoggingWillEnable: enableFuel,
 	}, nil
 }
 
@@ -94,10 +105,14 @@ func (s *Service) PreviewBatch(ctx context.Context, vehicleID int64, req BatchIm
 // transaction. If any row fails validation, nothing is written.
 func (s *Service) CommitBatch(ctx context.Context, vehicleID int64, req BatchImportRequest, opt BatchImportOptions) (ImportResult, error) {
 	reader := store.New(s.DB.Reader)
-	if _, err := vehicles.Get(ctx, reader, vehicleID); err != nil {
+	preVeh, err := vehicles.Get(ctx, reader, vehicleID)
+	if err != nil {
 		return ImportResult{}, err
 	}
 	if err := validateBatchBounds(req); err != nil {
+		return ImportResult{}, err
+	}
+	if _, err := fuelLoggingSwitch(preVeh, req, opt); err != nil {
 		return ImportResult{}, err
 	}
 
@@ -133,6 +148,19 @@ func (s *Service) CommitBatch(ctx context.Context, vehicleID int64, req BatchImp
 		now := clock.Timestamp(s.Clock.Now())
 		hasOdometer := veh.HasOdometer == 1
 
+		enableFuel, err := fuelLoggingSwitch(veh, req, opt)
+		if err != nil {
+			return err
+		}
+		if enableFuel {
+			if err := q.SetVehicleFuelLogging(ctx, store.SetVehicleFuelLoggingParams{
+				FuelLogging: 1, UpdatedAt: now, ID: vehicleID,
+			}); err != nil {
+				return err
+			}
+			res.FuelLoggingEnabled = true
+		}
+
 		for _, row := range req.Services {
 			if err := insertBatchService(ctx, q, vehicleID, hasOdometer, row, resolver, catCache, opt.UserID, now); err != nil {
 				return err
@@ -150,6 +178,12 @@ func (s *Service) CommitBatch(ctx context.Context, vehicleID int64, req BatchImp
 				return err
 			}
 			res.Created.Accessories++
+		}
+		for _, row := range req.FillUps {
+			if err := insertBatchFillUp(ctx, q, vehicleID, hasOdometer, row, opt.UserID, now); err != nil {
+				return err
+			}
+			res.Created.FillUps++
 		}
 
 		if hasOdometer && val.maxKm != nil && *val.maxKm > veh.CurrentOdometerKm {
@@ -173,8 +207,21 @@ func (s *Service) CommitBatch(ctx context.Context, vehicleID int64, req BatchImp
 	return res, nil
 }
 
+// fuelLoggingSwitch reports whether importing req's fill-ups switches on the
+// vehicle's fuel logging; it fails with fuel.logging_off when logging is off
+// and the caller may not switch it on.
+func fuelLoggingSwitch(veh store.Vehicle, req BatchImportRequest, opt BatchImportOptions) (bool, error) {
+	if len(req.FillUps) == 0 || veh.FuelLogging == 1 {
+		return false, nil
+	}
+	if !opt.CanEnableFuelLogging {
+		return false, apperr.Conflict(fuel.CodeLoggingOff, nil)
+	}
+	return true, nil
+}
+
 func validateBatchBounds(req BatchImportRequest) error {
-	total := len(req.Services) + len(req.Repairs) + len(req.Accessories)
+	total := len(req.Services) + len(req.Repairs) + len(req.Accessories) + len(req.FillUps)
 	if total == 0 {
 		return apperr.BadRequest(ErrEmptyBatch)
 	}
@@ -191,6 +238,8 @@ func batchErrorField(kind string, sliceIdx int, field string) string {
 		section = "repairs"
 	case BatchKindAccessory:
 		section = "accessories"
+	case BatchKindFillUp:
+		section = "fill_ups"
 	}
 	return fmt.Sprintf("%s.%d.%s", section, sliceIdx, field)
 }
@@ -286,6 +335,18 @@ func validateBatchRows(
 		}
 		out.counts.Accessories++
 		trackMaxKm(row.InstalledOdometerKm)
+	}
+
+	for i, row := range req.FillUps {
+		rowErrs := validateFillUpRow(row, today)
+		if len(rowErrs) > 0 {
+			for _, re := range rowErrs {
+				out.errors = append(out.errors, validatedRowError{err: re, sliceIdx: i})
+			}
+			continue
+		}
+		out.counts.FillUps++
+		trackMaxKm(row.OdometerKm)
 	}
 
 	return out, nil
@@ -436,6 +497,36 @@ func validateAccessoryRow(row BatchAccessoryInput, today string) []RowError {
 	return collectValidationErrors(BatchKindAccessory, row.RowIndex, &v, order)
 }
 
+// validateFillUpRow checks a fill-up with the limits of the fuel package; the
+// price per litre derived from the total must stay within its limit too.
+func validateFillUpRow(row BatchFillUpInput, today string) []RowError {
+	var v apperr.Validation
+	validateDate(&v, "fill_date", row.FillDate, today, false, true)
+	if row.OdometerKm != nil {
+		validateOdometer(&v, "odometer_km", *row.OdometerKm)
+	}
+	if row.VolumeMl <= 0 {
+		v.Add("volume_ml", "validation.positive")
+	} else {
+		v.Check(row.VolumeMl > fuel.MaxVolumeMl, "volume_ml", "validation.range")
+	}
+	if t := row.TotalCostCents; t != nil {
+		switch {
+		case *t < 0:
+			v.Add("total_cost_cents", "validation.non_negative")
+		case *t > fuel.MaxTotalCostCents:
+			v.Add("total_cost_cents", "validation.range")
+		case row.VolumeMl > 0:
+			v.Check(fuel.PriceFromTotal(*t, row.VolumeMl) > fuel.MaxPricePerLCents, "total_cost_cents", "validation.range")
+		}
+	}
+	notes := row.Notes
+	trimLen(&v, &notes, "notes", fuel.MaxNotesLength)
+
+	order := []string{"fill_date", "odometer_km", "volume_ml", "total_cost_cents", "notes"}
+	return collectValidationErrors(BatchKindFillUp, row.RowIndex, &v, order)
+}
+
 type serviceDupKey struct {
 	date string
 	odo  int64
@@ -450,6 +541,12 @@ type repairDupKey struct {
 	date  string
 	odo   int64
 	title string
+}
+
+type fillUpDupKey struct {
+	date   string
+	odo    int64
+	volume int64
 }
 
 type accessoryDupKey struct {
@@ -617,6 +714,37 @@ func detectBatchDuplicates(
 			if seen[k] {
 				dups = append(dups, DuplicateHit{
 					Kind:     BatchKindAccessory,
+					RowIndex: row.RowIndex,
+					Reason:   ErrDuplicateEntry,
+				})
+			}
+		}
+	}
+
+	if len(req.FillUps) > 0 {
+		fills, err := q.ListFuelFillUpsForVehicle(ctx, veh.ID)
+		if err != nil {
+			return nil, err
+		}
+		seen := make(map[fillUpDupKey]bool, len(fills))
+		for _, f := range fills {
+			odo := int64(-1)
+			if hasOdometer && f.OdometerKm.Valid {
+				odo = f.OdometerKm.Int64
+			}
+			seen[fillUpDupKey{date: strings.TrimSpace(f.FillDate), odo: odo, volume: f.VolumeMl}] = true
+		}
+		for i, row := range req.FillUps {
+			if invalid[BatchKindFillUp][i] {
+				continue
+			}
+			odo := int64(-1)
+			if hasOdometer && row.OdometerKm != nil {
+				odo = *row.OdometerKm
+			}
+			if seen[fillUpDupKey{date: strings.TrimSpace(row.FillDate), odo: odo, volume: row.VolumeMl}] {
+				dups = append(dups, DuplicateHit{
+					Kind:     BatchKindFillUp,
 					RowIndex: row.RowIndex,
 					Reason:   ErrDuplicateEntry,
 				})
@@ -841,6 +969,69 @@ func insertBatchAccessory(
 		UpdatedAt:           now,
 	})
 	return err
+}
+
+// insertBatchFillUp records a fill-up with its odometer reading, like
+// fuel.Service.Create; vehicles without an odometer drop it. The price per
+// litre is derived from the total.
+func insertBatchFillUp(
+	ctx context.Context,
+	q *store.Queries,
+	vehicleID int64,
+	hasOdometer bool,
+	row BatchFillUpInput,
+	userID int64,
+	now string,
+) error {
+	odo := row.OdometerKm
+	if !hasOdometer {
+		odo = nil
+	}
+	var price *float64
+	if row.TotalCostCents != nil {
+		p := fuel.PriceFromTotal(*row.TotalCostCents, row.VolumeMl)
+		price = &p
+	}
+	return insertFillUp(ctx, q, store.CreateFuelFillUpParams{
+		VehicleID:      vehicleID,
+		FillDate:       strings.TrimSpace(row.FillDate),
+		OdometerKm:     nullInt(odo),
+		VolumeMl:       row.VolumeMl,
+		PricePerLCents: nullFloat(price),
+		TotalCostCents: nullInt(row.TotalCostCents),
+		FullTank:       boolInt(row.FullTank),
+		MissedPrevious: boolInt(row.MissedPrevious),
+		Notes:          strings.TrimSpace(row.Notes),
+		CreatedBy:      sql.NullInt64{Int64: userID, Valid: userID > 0},
+		CreatedAt:      now,
+		UpdatedAt:      now,
+	})
+}
+
+// insertFillUp creates a fill-up and, when it has an odometer, the odometer
+// reading linked to it (source fuel_fill_up).
+func insertFillUp(ctx context.Context, q *store.Queries, p store.CreateFuelFillUpParams) error {
+	created, err := q.CreateFuelFillUp(ctx, p)
+	if err != nil {
+		return err
+	}
+	if !created.OdometerKm.Valid {
+		return nil
+	}
+	rid, err := q.InsertOdometerReading(ctx, store.InsertOdometerReadingParams{
+		VehicleID:   created.VehicleID,
+		ReadingDate: created.FillDate,
+		OdometerKm:  created.OdometerKm.Int64,
+		Source:      vehicles.SourceFuelFillUp,
+		CreatedAt:   p.CreatedAt,
+	})
+	if err != nil {
+		return err
+	}
+	return q.LinkReadingToFuelFillUp(ctx, store.LinkReadingToFuelFillUpParams{
+		FuelFillUpID: sql.NullInt64{Int64: created.ID, Valid: true},
+		ID:           rid,
+	})
 }
 
 func derefTrim(s *string) string {

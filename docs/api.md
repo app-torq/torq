@@ -607,6 +607,12 @@ corrected or deleted.
     categories when the caller has `categories.manage`, otherwise fall back to built-in `other` with a warning
     (`import.category_fallback_other`). Attachments in JSON exports are metadata-only and are skipped
     (`import.attachments_not_restored`).
+  - API level 39: the JSON export (`GET /vehicles/{id}/history?format=json`) carries `vehicle.fuel_logging` and, with
+    `fuel.view`, the vehicle's `fill_ups` (oldest first; prices and totals only with costs, notes only with notes).
+    Share links never include fill-ups. The import recreates the fill-ups with their odometer readings (needs
+    `fuel.write` and `fuel.view`; a missing price or total is derived from the other) and switches fuel logging on
+    when the export had it on and the caller has `fuel_logging.manage`; otherwise logging stays off and the preview
+    warns `import.fuel_logging_not_restored`.
 - **Vehicle record batch import:**
   - `POST /vehicles/{id}/import/preview` and `POST /vehicles/{id}/import` (`member` on vehicle `{id}`, requiring the
     write and view permissions for each non-empty section: `services`, `repairs`, `accessories`; max 10 MiB and
@@ -615,6 +621,11 @@ corrected or deleted.
     validation, flags likely duplicates against existing vehicle records (`import.duplicate_entry`), and reports any
     `odometer_update_km`. The commit writes atomically and raises `current_odometer_km` if a higher odometer was
     imported on a vehicle with `has_odometer = true`.
+  - API level 39: an optional `fill_ups` section (`fill_date`, `odometer_km`, `volume_ml`, `total_cost_cents`,
+    `full_tank`, `missed_previous`, `notes`; `fuel.write` and `fuel.view`) imports fuel fill-ups with their odometer
+    readings; the price per litre is derived from the total. While the vehicle's fuel logging is off, the preview
+    reports `fuel_logging_will_enable` and the commit switches it on (`fuel_logging_enabled`) if the caller has
+    `fuel_logging.manage` on the vehicle; otherwise both answer `409 fuel.logging_off`.
 - **Export addition:** `HistoryServiceItem` in `GET /vehicles/{id}/history?format=json` now includes optional
   `category_key` (empty for custom categories).
 - In demo mode, all four import routes answer `403 demo.imports_locked`.

@@ -216,6 +216,7 @@
     "empty_batch": "Select at least one record to import.",
     "too_many_records": "An import batch can contain at most 5,000 records.",
     "attachments_not_restored": "Attachments are not included in JSON exports and were not restored.",
+    "fuel_logging_not_restored": "Fuel logging was on for the exported vehicle, but your role can't switch it on: the fill-ups are imported and fuel logging stays off.",
     "category_fallback_other": "Some categories could not be created and were mapped to Other.",
     "vehicle_ids_omitted": "VIN and license plate were omitted because your role cannot view vehicle identifiers.",
     "duplicate_entry": "A matching entry already exists."

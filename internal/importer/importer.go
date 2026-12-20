@@ -36,6 +36,9 @@ const (
 	WarnAttachmentsNotRestored = "import.attachments_not_restored"
 	WarnCategoryFallbackOther  = "import.category_fallback_other"
 	WarnVehicleIDsOmitted      = "import.vehicle_ids_omitted"
+	// WarnFuelLoggingNotRestored: the export had fuel logging on, but the
+	// importing user may not switch it on (#217).
+	WarnFuelLoggingNotRestored = "import.fuel_logging_not_restored"
 )
 
 // Category resolution actions reported in previews.
@@ -57,7 +60,10 @@ type TorqImportOptions struct {
 	IncludeVehicleIDs   bool
 	CanManageCategories bool
 	DefaultOdometerUnit string
-	Grant               func(ctx context.Context, tx *sql.Tx, vehicleID int64) error
+	// CanManageFuelLogging allows switching on the new vehicle's fuel
+	// logging when the export had it on (#217).
+	CanManageFuelLogging bool
+	Grant                func(ctx context.Context, tx *sql.Tx, vehicleID int64) error
 }
 
 // TorqImportPreview summarizes a validated torq.vehicle-history/v1 document.
@@ -91,6 +97,7 @@ type TorqPreviewCounts struct {
 	ServiceLogs        int `json:"service_logs"`
 	Repairs            int `json:"repairs"`
 	Accessories        int `json:"accessories"`
+	FillUps            int `json:"fill_ups"`
 	AttachmentsSkipped int `json:"attachments_skipped"`
 }
 
@@ -107,6 +114,7 @@ type BatchImportRequest struct {
 	Services    []BatchServiceInput   `json:"services"`
 	Repairs     []BatchRepairInput    `json:"repairs"`
 	Accessories []BatchAccessoryInput `json:"accessories"`
+	FillUps     []BatchFillUpInput    `json:"fill_ups"`
 }
 
 // BatchServiceInput is one normalized metric service row.
@@ -153,12 +161,28 @@ type BatchAccessoryInput struct {
 	Notes               string `json:"notes"`
 }
 
+// BatchFillUpInput is one normalized metric fuel fill-up row. The price per
+// litre is derived from the total.
+type BatchFillUpInput struct {
+	RowIndex       int    `json:"row_index"`
+	FillDate       string `json:"fill_date"`
+	OdometerKm     *int64 `json:"odometer_km"`
+	VolumeMl       int64  `json:"volume_ml"`
+	TotalCostCents *int64 `json:"total_cost_cents"`
+	FullTank       bool   `json:"full_tank"`
+	MissedPrevious bool   `json:"missed_previous"`
+	Notes          string `json:"notes"`
+}
+
 // BatchImportPreview reports validation errors, likely duplicates, and counts.
 type BatchImportPreview struct {
 	ValidCounts      BatchCounts    `json:"valid_counts"`
 	Duplicates       []DuplicateHit `json:"duplicates"`
 	Errors           []RowError     `json:"errors"`
 	OdometerUpdateKm *int64         `json:"odometer_update_km"`
+	// FuelLoggingWillEnable is true when the commit would switch on the
+	// vehicle's fuel logging for the imported fill-ups.
+	FuelLoggingWillEnable bool `json:"fuel_logging_will_enable"`
 }
 
 // BatchCounts counts valid incoming records per entity kind.
@@ -166,6 +190,7 @@ type BatchCounts struct {
 	ServiceLogs int `json:"service_logs"`
 	Repairs     int `json:"repairs"`
 	Accessories int `json:"accessories"`
+	FillUps     int `json:"fill_ups"`
 }
 
 // DuplicateHit identifies a row matching an existing record on the vehicle.
@@ -188,6 +213,9 @@ type ImportResult struct {
 	VehicleID           int64         `json:"vehicle_id"`
 	Created             CreatedCounts `json:"created"`
 	OdometerUpdatedToKm *int64        `json:"odometer_updated_to_km"`
+	// FuelLoggingEnabled is true when this commit switched on the vehicle's
+	// fuel logging for imported fill-ups.
+	FuelLoggingEnabled bool `json:"fuel_logging_enabled"`
 }
 
 // CreatedCounts reports the number of rows created per entity kind.
@@ -198,6 +226,7 @@ type CreatedCounts struct {
 	ServiceLogs int `json:"service_logs"`
 	Repairs     int `json:"repairs"`
 	Accessories int `json:"accessories"`
+	FillUps     int `json:"fill_ups"`
 }
 
 type categoryResolver struct {

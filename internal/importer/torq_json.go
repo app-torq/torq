@@ -13,6 +13,7 @@ import (
 
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/clock"
+	"github.com/app-torq/torq/internal/fuel"
 	"github.com/app-torq/torq/internal/repairs"
 	"github.com/app-torq/torq/internal/reports"
 	"github.com/app-torq/torq/internal/servicelog"
@@ -39,6 +40,7 @@ type parsedTorqDoc struct {
 	services         []reports.HistoryService
 	repairs          []reports.HistoryRepair
 	accessories      []reports.HistoryAccessory
+	fillUps          []reports.HistoryFillUp // normalized: price and total derived
 	meterIDs         map[int64]bool
 	meterTenths      []int64
 	attachmentsCount int
@@ -66,6 +68,7 @@ type normalizedVehicle struct {
 	HasOdometer      bool
 	OdometerKm       int64
 	HourMeters       []reports.HistoryHourMeter
+	FuelLogging      bool
 }
 
 type parsedSpecs struct {
@@ -102,6 +105,9 @@ func (s *Service) PreviewTorqJSON(ctx context.Context, doc reports.History, opt 
 	if parsed.vehicleIDsOmit {
 		warnings = append(warnings, WarnVehicleIDsOmitted)
 	}
+	if parsed.vehicle.FuelLogging && !opt.CanManageFuelLogging {
+		warnings = append(warnings, WarnFuelLoggingNotRestored)
+	}
 
 	return TorqImportPreview{
 		Schema: doc.Schema,
@@ -124,6 +130,7 @@ func (s *Service) PreviewTorqJSON(ctx context.Context, doc reports.History, opt 
 			ServiceLogs:        len(parsed.services),
 			Repairs:            len(parsed.repairs),
 			Accessories:        len(parsed.accessories),
+			FillUps:            len(parsed.fillUps),
 			AttachmentsSkipped: parsed.attachmentsCount,
 		},
 		Categories: resolver.resolutions,
@@ -306,6 +313,31 @@ func (s *Service) CommitTorqJSON(ctx context.Context, doc reports.History, opt T
 				return err
 			}
 			result.Created.Accessories++
+		}
+
+		if v.FuelLogging && opt.CanManageFuelLogging {
+			if err := q.SetVehicleFuelLogging(ctx, store.SetVehicleFuelLoggingParams{FuelLogging: 1, UpdatedAt: now, ID: veh.ID}); err != nil {
+				return err
+			}
+		}
+		for _, f := range parsed.fillUps {
+			if err := insertFillUp(ctx, q, store.CreateFuelFillUpParams{
+				VehicleID:      veh.ID,
+				FillDate:       f.Date,
+				OdometerKm:     nullInt(f.OdometerKm),
+				VolumeMl:       f.VolumeMl,
+				PricePerLCents: nullFloat(f.PricePerLCents),
+				TotalCostCents: nullInt(f.TotalCostCents),
+				FullTank:       boolInt(f.FullTank),
+				MissedPrevious: boolInt(f.MissedPrevious),
+				Notes:          f.Notes,
+				CreatedBy:      sql.NullInt64{Int64: opt.UserID, Valid: opt.UserID > 0},
+				CreatedAt:      now,
+				UpdatedAt:      now,
+			}); err != nil {
+				return err
+			}
+			result.Created.FillUps++
 		}
 
 		return nil
@@ -950,6 +982,11 @@ func (s *Service) validateTorqDoc(doc reports.History, opt TorqImportOptions, re
 		attachmentsCount += len(acc.Attachments)
 	}
 
+	fillUps := make([]reports.HistoryFillUp, 0, len(doc.FillUps))
+	for i, f := range doc.FillUps {
+		fillUps = append(fillUps, validateTorqFillUp(&v, "fill_ups."+strconv.Itoa(i)+".", f, nv.HasOdometer, today))
+	}
+
 	if err := v.Err(); err != nil {
 		return parsedTorqDoc{}, err
 	}
@@ -963,11 +1000,68 @@ func (s *Service) validateTorqDoc(doc reports.History, opt TorqImportOptions, re
 		services:         doc.Services,
 		repairs:          doc.Repairs,
 		accessories:      doc.Accessories,
+		fillUps:          fillUps,
 		meterIDs:         meterIDs,
 		meterTenths:      meterTenths,
 		attachmentsCount: attachmentsCount,
 		vehicleIDsOmit:   idOmitted,
 	}, nil
+}
+
+// validateTorqFillUp checks a fill-up with the limits of fuel.Service and
+// returns it normalized: notes trimmed, the odometer dropped for vehicles
+// without one, and the missing one of price and total derived.
+func validateTorqFillUp(v *apperr.Validation, p string, f reports.HistoryFillUp, hasOdometer bool, today string) reports.HistoryFillUp {
+	f.Date = strings.TrimSpace(f.Date)
+	validateDate(v, p+"date", f.Date, today, false, true)
+	if !hasOdometer {
+		f.OdometerKm = nil
+	}
+	if f.OdometerKm != nil {
+		validateOdometer(v, p+"odometer_km", *f.OdometerKm)
+	}
+	if f.VolumeMl <= 0 {
+		v.Add(p+"volume_ml", "validation.positive")
+	} else {
+		v.Check(f.VolumeMl > fuel.MaxVolumeMl, p+"volume_ml", "validation.range")
+	}
+	priceOK, totalOK := true, true
+	if pr := f.PricePerLCents; pr != nil {
+		switch {
+		case math.IsNaN(*pr) || math.IsInf(*pr, 0) || *pr > fuel.MaxPricePerLCents:
+			v.Add(p+"price_per_l_cents", "validation.range")
+			priceOK = false
+		case *pr < 0:
+			v.Add(p+"price_per_l_cents", "validation.non_negative")
+			priceOK = false
+		}
+	}
+	if t := f.TotalCostCents; t != nil {
+		switch {
+		case *t < 0:
+			v.Add(p+"total_cost_cents", "validation.non_negative")
+			totalOK = false
+		case *t > fuel.MaxTotalCostCents:
+			v.Add(p+"total_cost_cents", "validation.range")
+			totalOK = false
+		}
+	}
+	f.Notes = strings.TrimSpace(f.Notes)
+	v.Check(utf8.RuneCountInString(f.Notes) > fuel.MaxNotesLength, p+"notes", "validation.length")
+
+	if f.VolumeMl > 0 && f.VolumeMl <= fuel.MaxVolumeMl && priceOK && totalOK {
+		switch {
+		case f.PricePerLCents != nil && f.TotalCostCents == nil:
+			total := fuel.TotalFromPrice(*f.PricePerLCents, f.VolumeMl)
+			v.Check(total > fuel.MaxTotalCostCents, p+"price_per_l_cents", "validation.range")
+			f.TotalCostCents = &total
+		case f.PricePerLCents == nil && f.TotalCostCents != nil:
+			price := fuel.PriceFromTotal(*f.TotalCostCents, f.VolumeMl)
+			v.Check(price > fuel.MaxPricePerLCents, p+"total_cost_cents", "validation.range")
+			f.PricePerLCents = &price
+		}
+	}
+	return f
 }
 
 func validateMeterReadings(v *apperr.Validation, field string, readings []reports.HistoryReading, meterIDs map[int64]bool, required bool) {
@@ -1004,6 +1098,7 @@ func normalizeTorqVehicle(hv reports.HistoryVehicle, opt TorqImportOptions) (nor
 		HasOdometer:      hv.HasOdometer,
 		OdometerKm:       hv.CurrentOdometerKm,
 		HourMeters:       hv.HourMeters,
+		FuelLogging:      hv.FuelLogging,
 	}
 	if nv.VehicleType == "" {
 		nv.VehicleType = vehicles.TypeCar

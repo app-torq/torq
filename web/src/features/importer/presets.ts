@@ -1,5 +1,6 @@
 import type {
   BatchAccessoryInput,
+  BatchFillUpInput,
   BatchImportRequest,
   BatchRepairInput,
   BatchServiceInput,
@@ -9,10 +10,14 @@ import { DISTANCE, toMetric } from '../../lib/units'
 import {
   classifySkipReason,
   matchCategory,
+  parseBool,
   parseCostCents,
   parseDate,
   parseOdometerKm,
+  parseVolumeMl,
+  volumeToMl,
   type DateFormat,
+  type ImportVolumeUnit,
 } from './parse'
 
 export type ImportSource =
@@ -35,9 +40,17 @@ export interface ColumnMapping {
   specification: number | null
   oemPartNumber: number | null
   aftermarketPartNumber: number | null
+  /** Fuel CSVs only: the amount column. */
+  volume: number | null
+  /** Fuel CSVs only: yes means a full tank. */
+  fullTank: number | null
+  /** Fuel CSVs only: yes means a partial fill (LubeLogger's inverse of fullTank). */
+  partialFill: number | null
+  /** Fuel CSVs only: yes means the fill-up before this one was not logged. */
+  missedPrevious: number | null
 }
 
-export type ImportRecordKind = 'service' | 'repair' | 'accessory' | 'skip'
+export type ImportRecordKind = 'service' | 'repair' | 'accessory' | 'fill_up' | 'skip'
 export type SkipReason = 'fuel' | 'compliance' | 'user'
 
 export interface ParsedImportRow {
@@ -54,8 +67,14 @@ export interface ParsedImportRow {
   specification: string
   oemPartNumber: string
   aftermarketPartNumber: string
+  /** Fill-ups: the amount in mL, null when missing or invalid. */
+  volumeMl: number | null
+  fullTank: boolean
+  missedPrevious: boolean
   parseError?: string
 }
+
+const NO_FILL_UP = { volumeMl: null, fullTank: false, missedPrevious: false } as const
 
 export interface BuildRowsOptions {
   source: ImportSource
@@ -65,6 +84,8 @@ export interface BuildRowsOptions {
   defaultKind: 'service' | 'repair' | 'accessory'
   defaultCategoryId: number
   categories: ServiceCategory[]
+  /** The unit fill-up amounts are in; litres when omitted. */
+  volumeUnit?: ImportVolumeUnit
 }
 
 export interface BuildRowsResult {
@@ -73,6 +94,7 @@ export interface BuildRowsResult {
   skippedCompliance: number
 }
 
+// odoReading and totalAmount are left out: Hammond's expense exports use them too.
 const FUEL_HEADER_TOKENS = new Set([
   'fuelconsumed',
   'gallons',
@@ -85,12 +107,21 @@ const FUEL_HEADER_TOKENS = new Set([
   'missedfuelup',
   'fuelup_date',
   'fuelupdate',
+  'fuelquantity',
+  'fuel_quantity',
+  'istankfull',
+  'is_tank_full',
+  'hasmissedfillup',
+  'has_missed_fillup',
+  'perunitprice',
+  'per_unit_price',
 ])
 
 /**
- * Returns true if the CSV headers look like a LubeLogger Fuel / Gas CSV export.
+ * Returns true if the CSV headers look like a fuel export: LubeLogger's Fuel / Gas
+ * CSV or Hammond's fill-ups. Every row of such a file is a fill-up.
  */
-export function isLubeLoggerFuelCSV(headers: string[]): boolean {
+export function isFuelCSV(headers: string[]): boolean {
   return headers.some((h) => {
     const trimmed = h.trim().toLowerCase()
     const compact = trimmed.replace(/[\s-]+/g, '')
@@ -128,7 +159,7 @@ export function guessColumnMapping(headers: string[], source: ImportSource): Col
   const date = findColumn(headers, dateAliases, used)
   const odometer = findColumn(
     headers,
-    ['odometer', 'odometerkm', 'odometermi', 'mileage', 'km', 'miles', 'distance', 'kilometerstand', 'tachostand'],
+    ['odometer', 'odometerkm', 'odometermi', 'odoreading', 'mileage', 'km', 'miles', 'distance', 'kilometerstand', 'tachostand'],
     used,
   )
   const description = findColumn(
@@ -138,7 +169,11 @@ export function guessColumnMapping(headers: string[], source: ImportSource): Col
   )
   const recordType = findColumn(headers, ['recordtype', 'type', 'kind', 'entrytype', 'typ', 'art'], used)
   const category = findColumn(headers, ['category', 'categories', 'servicecategory', 'kategorie'], used)
-  const cost = findColumn(headers, ['cost', 'amount', 'price', 'total', 'totalcost', 'expense', 'kosten', 'betrag', 'preis'], used)
+  const cost = findColumn(
+    headers,
+    ['cost', 'totalamount', 'amount', 'price', 'total', 'totalcost', 'expense', 'kosten', 'betrag', 'preis'],
+    used,
+  )
   const notes = findColumn(headers, ['notes', 'note', 'comments', 'comment', 'details', 'memo', 'notizen', 'bemerkung', 'tags'], used)
   const brand = findColumn(headers, ['brand', 'manufacturer', 'make', 'hersteller', 'marke'], used)
   const specification = findColumn(headers, ['specification', 'spec', 'grade', 'viscosity', 'spezifikation'], used)
@@ -148,6 +183,15 @@ export function guessColumnMapping(headers: string[], source: ImportSource): Col
     ['aftermarketpartnumber', 'aftermarketpart', 'partnumber', 'partno', 'sku'],
     used,
   )
+
+  // Fuel columns only for fuel files, so a service CSV's quantity column stays unmapped.
+  const fuel = isFuelCSV(headers)
+  const volume = fuel
+    ? findColumn(headers, ['fuelconsumed', 'fuelquantity', 'gallons', 'liters', 'litres', 'volume', 'quantity', 'menge'], used)
+    : null
+  const fullTank = fuel ? findColumn(headers, ['isfilltofull', 'istankfull', 'fulltank', 'volltank'], used) : null
+  const partialFill = fuel && fullTank === null ? findColumn(headers, ['partialfuelup', 'partialfillup'], used) : null
+  const missedPrevious = fuel ? findColumn(headers, ['missedfuelup', 'hasmissedfillup', 'missedfillup'], used) : null
 
   return {
     date,
@@ -161,6 +205,10 @@ export function guessColumnMapping(headers: string[], source: ImportSource): Col
     specification,
     oemPartNumber,
     aftermarketPartNumber,
+    volume,
+    fullTank,
+    partialFill,
+    missedPrevious,
   }
 }
 
@@ -206,10 +254,18 @@ function resolveCategoryId(
  * and fuel/compliance skip rules.
  */
 export function buildRowsFromCSV(headers: string[], rows: string[][], opts: BuildRowsOptions): BuildRowsResult {
-  const fuelCsv = isLubeLoggerFuelCSV(headers)
+  const fuelCsv = isFuelCSV(headers)
   const resultRows: ParsedImportRow[] = []
   let skippedFuel = 0
   let skippedCompliance = 0
+
+  if (fuelCsv) {
+    const tagsIdx = headers.findIndex((h, i) => normalizeHeader(h) === 'tags' && i !== opts.mapping.notes)
+    for (let i = 0; i < rows.length; i++) {
+      resultRows.push(fillUpRowFromCSV(rows[i] ?? [], i + 1, tagsIdx === -1 ? null : tagsIdx, opts))
+    }
+    return { rows: resultRows, skippedFuel, skippedCompliance }
+  }
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i] ?? []
@@ -232,9 +288,7 @@ export function buildRowsFromCSV(headers: string[], rows: string[][], opts: Buil
     const odometerKm = parsedOdo !== null && Number.isNaN(parsedOdo) ? null : parsedOdo
     const costCents = parsedCost !== null && Number.isNaN(parsedCost) ? null : parsedCost
 
-    const skipReason = fuelCsv
-      ? 'fuel'
-      : classifySkipReason([rawType, rawCat, rawDesc].filter(Boolean).join(' '))
+    const skipReason = classifySkipReason([rawType, rawCat, rawDesc].filter(Boolean).join(' '))
 
     if (skipReason !== null) {
       if (skipReason === 'fuel') skippedFuel++
@@ -254,6 +308,7 @@ export function buildRowsFromCSV(headers: string[], rows: string[][], opts: Buil
         specification,
         oemPartNumber,
         aftermarketPartNumber,
+        ...NO_FILL_UP,
       })
       continue
     }
@@ -292,6 +347,7 @@ export function buildRowsFromCSV(headers: string[], rows: string[][], opts: Buil
       specification,
       oemPartNumber,
       aftermarketPartNumber,
+      ...NO_FILL_UP,
     }
     if (parseError !== undefined) {
       parsedRow.parseError = parseError
@@ -300,6 +356,87 @@ export function buildRowsFromCSV(headers: string[], rows: string[][], opts: Buil
   }
 
   return { rows: resultRows, skippedFuel, skippedCompliance }
+}
+
+function joinTags(raw: string): string {
+  return raw.split(/[\s,;]+/).filter(Boolean).join(', ')
+}
+
+/** Notes of a fill-up with the source's tags appended. */
+function fillUpNotes(notes: string, tags: string): string {
+  const joined = joinTags(tags)
+  if (joined === '') return notes
+  const line = `Tags: ${joined}`
+  return notes === '' ? line : `${notes}\n${line}`
+}
+
+/** The first problem of a fill-up row, as an error code for the row. */
+function fillUpError(
+  rawDate: string,
+  parsedDate: string | null,
+  volumeMl: number | null,
+  odometerKm: number | null,
+  costCents: number | null,
+): string | undefined {
+  if (parsedDate === null) return rawDate === '' ? 'validation.required' : 'validation.date'
+  if (volumeMl === null || Number.isNaN(volumeMl)) return 'validation.positive'
+  if (odometerKm !== null && Number.isNaN(odometerKm)) return 'validation.non_negative'
+  if (costCents !== null && Number.isNaN(costCents)) return 'validation.non_negative'
+  return undefined
+}
+
+function fillUpRow(
+  rowIndex: number,
+  rawDate: string,
+  parsedDate: string | null,
+  odometer: number | null,
+  volume: number | null,
+  cost: number | null,
+  fullTank: boolean,
+  missedPrevious: boolean,
+  notes: string,
+  defaultCategoryId: number,
+): ParsedImportRow {
+  const row: ParsedImportRow = {
+    rowIndex,
+    kind: 'fill_up',
+    date: parsedDate ?? '',
+    odometerKm: odometer !== null && Number.isNaN(odometer) ? null : odometer,
+    description: '',
+    categoryId: defaultCategoryId,
+    costCents: cost !== null && Number.isNaN(cost) ? null : cost,
+    notes,
+    brand: '',
+    specification: '',
+    oemPartNumber: '',
+    aftermarketPartNumber: '',
+    volumeMl: volume !== null && Number.isNaN(volume) ? null : volume,
+    fullTank,
+    missedPrevious,
+  }
+  const parseError = fillUpError(rawDate, parsedDate, volume, odometer, cost)
+  if (parseError !== undefined) row.parseError = parseError
+  return row
+}
+
+function fillUpRowFromCSV(row: string[], rowIndex: number, tagsIdx: number | null, opts: BuildRowsOptions): ParsedImportRow {
+  const m = opts.mapping
+  const rawDate = readCell(row, m.date)
+  let fullTank = true
+  if (m.fullTank !== null) fullTank = parseBool(readCell(row, m.fullTank), true)
+  else if (m.partialFill !== null) fullTank = !parseBool(readCell(row, m.partialFill), false)
+  return fillUpRow(
+    rowIndex,
+    rawDate,
+    parseDate(rawDate, opts.dateFormat),
+    parseOdometerKm(readCell(row, m.odometer), opts.distanceUnit),
+    parseVolumeMl(readCell(row, m.volume), opts.volumeUnit ?? 'l'),
+    parseCostCents(readCell(row, m.cost)),
+    fullTank,
+    parseBool(readCell(row, m.missedPrevious), false),
+    fillUpNotes(readCell(row, m.notes), readCell(row, tagsIdx)),
+    opts.defaultCategoryId,
+  )
 }
 
 export interface HammondVehicle {
@@ -311,6 +448,8 @@ export interface HammondExtractOptions {
   distanceUnit: 'km' | 'mi'
   defaultCategoryId: number
   categories: ServiceCategory[]
+  /** The unit fill-up amounts are in; litres when omitted. */
+  volumeUnit?: ImportVolumeUnit
 }
 
 export interface HammondParsedFile {
@@ -367,13 +506,17 @@ function extractHammondOdometer(raw: unknown, unit: 'km' | 'mi'): number | null 
   return Number.NaN
 }
 
-function extractHammondCostCents(obj: Record<string, unknown>): number | null {
+const HAMMOND_COST_KEYS = ['cost', 'amount', 'price', 'total', 'total_cost'] as const
+// A fill-up's price is per unit, never its total.
+const HAMMOND_FUEL_COST_KEYS = ['totalAmount', 'total_amount', 'total_cost', 'cost', 'amount', 'total'] as const
+
+function extractHammondCostCents(obj: Record<string, unknown>, keys: readonly string[] = HAMMOND_COST_KEYS): number | null {
   const centsVal = obj.cost_cents
   if (typeof centsVal === 'number') {
     if (!Number.isFinite(centsVal) || centsVal < 0) return Number.NaN
     return Math.round(centsVal)
   }
-  const raw = firstValue(obj, ['cost', 'amount', 'price', 'total', 'total_cost'])
+  const raw = firstValue(obj, keys)
   if (raw === undefined || raw === null) return null
   if (typeof raw === 'number') {
     if (!Number.isFinite(raw) || raw < 0) return Number.NaN
@@ -385,13 +528,41 @@ function extractHammondCostCents(obj: Record<string, unknown>): number | null {
   return Number.NaN
 }
 
+function extractHammondVolumeMl(raw: unknown, unit: ImportVolumeUnit): number | null {
+  if (raw === undefined || raw === null) return null
+  if (typeof raw === 'number') return volumeToMl(raw, unit)
+  if (typeof raw === 'string') return parseVolumeMl(raw, unit)
+  return Number.NaN
+}
+
+const HAMMOND_ODOMETER_KEYS = ['odometer', 'odometer_km', 'mileage', 'distance', 'reading', 'odoReading', 'odo_reading'] as const
+
+function fillUpRowFromHammond(rec: Record<string, unknown>, rowIndex: number, opts: HammondExtractOptions): ParsedImportRow {
+  const rawDate = firstString(rec, ['date', 'fill_date', 'created_at', 'timestamp'])
+  return fillUpRow(
+    rowIndex,
+    rawDate,
+    parseDate(rawDate, 'auto'),
+    extractHammondOdometer(firstValue(rec, HAMMOND_ODOMETER_KEYS), opts.distanceUnit),
+    extractHammondVolumeMl(
+      firstValue(rec, ['fuelQuantity', 'fuel_quantity', 'quantity', 'volume', 'liters', 'litres', 'gallons']),
+      opts.volumeUnit ?? 'l',
+    ),
+    extractHammondCostCents(rec, HAMMOND_FUEL_COST_KEYS),
+    parseBool(firstValue(rec, ['isTankFull', 'is_tank_full', 'full_tank']), true),
+    parseBool(firstValue(rec, ['hasMissedFillup', 'has_missed_fillup', 'missed']), false),
+    firstString(rec, ['comments', 'comment', 'notes', 'note', 'memo']),
+    opts.defaultCategoryId,
+  )
+}
+
 function collectNestedItems(
   container: Record<string, unknown>,
   fallbackVehicleId: string | null,
   out: HammondRawItem[],
 ): void {
   const buckets: ReadonlyArray<readonly [string[], HammondRawItem['bucket']]> = [
-    [['fuel_logs', 'fuelLogs', 'refuels', 'fuels', 'fillups'], 'fuel'],
+    [['fuel_logs', 'fuelLogs', 'refuels', 'fuels', 'fillups', 'fillUps', 'fill_ups'], 'fuel'],
     [['repairs'], 'repair'],
     [['upgrades', 'accessories'], 'accessory'],
     [['expenses', 'maintenance', 'services', 'service_logs', 'serviceLogs', 'logs'], 'service'],
@@ -494,8 +665,12 @@ export function parseHammondJSON(text: string): HammondParsedFile {
 
         rowIndex++
         const rec = item.record
+        if (item.bucket === 'fuel') {
+          rows.push(fillUpRowFromHammond(rec, rowIndex, opts))
+          continue
+        }
         const rawDate = firstString(rec, ['date', 'performed_on', 'service_date', 'completed_on', 'installed_on', 'created_at', 'timestamp'])
-        const rawOdo = firstValue(rec, ['odometer', 'odometer_km', 'mileage', 'distance', 'reading'])
+        const rawOdo = firstValue(rec, HAMMOND_ODOMETER_KEYS)
         const rawType = firstString(rec, ['type', 'expense_type', 'record_type', 'kind'])
         const rawCat = firstString(rec, ['category', 'category_name', 'service_type'])
         const rawDesc = firstString(rec, ['description', 'title', 'name', 'summary', 'work'])
@@ -512,10 +687,7 @@ export function parseHammondJSON(text: string): HammondParsedFile {
         const odometerKm = parsedOdo !== null && Number.isNaN(parsedOdo) ? null : parsedOdo
         const costCents = parsedCost !== null && Number.isNaN(parsedCost) ? null : parsedCost
 
-        const skipReason =
-          item.bucket === 'fuel'
-            ? 'fuel'
-            : classifySkipReason([rawType, rawCat, rawDesc].filter(Boolean).join(' '))
+        const skipReason = classifySkipReason([rawType, rawCat, rawDesc].filter(Boolean).join(' '))
 
         if (skipReason !== null) {
           if (skipReason === 'fuel') skippedFuel++
@@ -535,11 +707,12 @@ export function parseHammondJSON(text: string): HammondParsedFile {
             specification,
             oemPartNumber,
             aftermarketPartNumber,
+            ...NO_FILL_UP,
           })
           continue
         }
 
-        let kind: 'service' | 'repair' | 'accessory' = item.bucket === 'fuel' ? 'service' : item.bucket
+        let kind: 'service' | 'repair' | 'accessory' = item.bucket
         if (item.bucket === 'service') {
           kind =
             detectKindFromLabel(rawType) ??
@@ -574,6 +747,7 @@ export function parseHammondJSON(text: string): HammondParsedFile {
           specification,
           oemPartNumber,
           aftermarketPartNumber,
+          ...NO_FILL_UP,
         }
         if (parseError !== undefined) {
           parsedRow.parseError = parseError
@@ -587,19 +761,33 @@ export function parseHammondJSON(text: string): HammondParsedFile {
 }
 
 /**
- * Converts non-skipped, valid parsed rows into a strictly-metric `BatchImportRequest`.
+ * Converts non-skipped, valid parsed rows into a strictly-metric `BatchImportRequest`;
+ * `fill_ups` is set only when there are fill-ups.
  */
 export function toBatchImportRequest(rows: ParsedImportRow[]): BatchImportRequest {
   const services: BatchServiceInput[] = []
   const repairs: BatchRepairInput[] = []
   const accessories: BatchAccessoryInput[] = []
+  const fillUps: BatchFillUpInput[] = []
 
   for (const row of rows) {
     if (row.kind === 'skip' || row.parseError || row.date === '') {
       continue
     }
 
-    if (row.kind === 'service') {
+    if (row.kind === 'fill_up') {
+      if (row.volumeMl === null) continue
+      fillUps.push({
+        row_index: row.rowIndex,
+        fill_date: row.date,
+        odometer_km: row.odometerKm,
+        volume_ml: row.volumeMl,
+        total_cost_cents: row.costCents,
+        full_tank: row.fullTank,
+        missed_previous: row.missedPrevious,
+        notes: row.notes,
+      })
+    } else if (row.kind === 'service') {
       const spec = row.specification || (row.description.length <= 120 ? row.description : '')
       let notes = row.notes
       if (row.description && row.description !== spec && !notes.includes(row.description)) {
@@ -648,5 +836,6 @@ export function toBatchImportRequest(rows: ParsedImportRow[]): BatchImportReques
     }
   }
 
-  return { services, repairs, accessories }
+  // Only when there are any: older servers reject unknown fields.
+  return fillUps.length > 0 ? { services, repairs, accessories, fill_ups: fillUps } : { services, repairs, accessories }
 }

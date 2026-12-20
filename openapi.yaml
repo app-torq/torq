@@ -9290,7 +9290,7 @@ paths:
     post:
       operationId: commitTorqImport
       summary: Import a torq JSON vehicle history as a new vehicle
-      description: "Atomically creates a new vehicle and its specs, service plan, service logs, completed repairs, and accessories from a torq.vehicle-history/v1 export. Grants edit access to the creator if on a scoped role. Requires vehicles.create plus write+view permissions for any non-empty section present in the export. API level 26."
+      description: "Atomically creates a new vehicle and its specs, service plan, service logs, completed repairs, accessories, and (API level 39) fuel fill-ups and fuel logging switch from a torq.vehicle-history/v1 export. Grants edit access to the creator if on a scoped role. Requires vehicles.create plus write+view permissions for any non-empty section present in the export. API level 26."
       x-torq-access: member
       x-torq-permission: vehicles.create
       security:
@@ -9321,7 +9321,7 @@ paths:
     post:
       operationId: previewVehicleImport
       summary: Preview importing a batch of maintenance records into a vehicle
-      description: "Validates a strictly-metric batch of service logs, completed repairs, and accessories against the vehicle and detects likely duplicates without writing to the database. Requires write+view permissions on the vehicle for each non-empty section included. API level 26."
+      description: "Validates a strictly-metric batch of service logs, completed repairs, accessories and (API level 39) fuel fill-ups against the vehicle and detects likely duplicates without writing to the database. Requires write+view permissions on the vehicle for each non-empty section included (fuel.write and fuel.view for fill_ups). Fill-ups while the vehicle's fuel_logging is off: fuel_logging_will_enable is true when the caller has fuel_logging.manage on the vehicle, otherwise 409 fuel.logging_off. API level 26."
       x-torq-access: member
       security:
         - cookieAuth: []
@@ -9337,6 +9337,7 @@ paths:
       x-torq-error-codes:
         - auth.forbidden
         - demo.imports_locked
+        - fuel.logging_off
         - import.empty_batch
         - import.too_many_records
         - request.too_large
@@ -9353,7 +9354,7 @@ paths:
     post:
       operationId: commitVehicleImport
       summary: Import a batch of maintenance records into an existing vehicle
-      description: "Atomically validates and inserts service logs, completed repairs, and accessories onto the vehicle, updating current_odometer_km if a higher odometer reading is imported on a vehicle with an odometer. Requires write+view permissions on the vehicle for each non-empty section included. API level 26."
+      description: "Atomically validates and inserts service logs, completed repairs, accessories and (API level 39) fuel fill-ups onto the vehicle, updating current_odometer_km if a higher odometer reading is imported on a vehicle with an odometer. Requires write+view permissions on the vehicle for each non-empty section included (fuel.write and fuel.view for fill_ups). Fill-ups while the vehicle's fuel_logging is off switch it on in the same transaction when the caller has fuel_logging.manage on the vehicle (fuel_logging_enabled in the result), otherwise 409 fuel.logging_off. API level 26."
       x-torq-access: member
       security:
         - cookieAuth: []
@@ -9369,6 +9370,7 @@ paths:
       x-torq-error-codes:
         - auth.forbidden
         - demo.imports_locked
+        - fuel.logging_off
         - import.empty_batch
         - import.too_many_records
         - request.too_large
@@ -11805,11 +11807,15 @@ components:
       type: object
       required:
         - accessories
+        - fill_ups
         - repairs
         - service_logs
       properties:
         accessories:
           type: integer
+        fill_ups:
+          type: integer
+          description: API level 39.
         repairs:
           type: integer
         service_logs:
@@ -11819,6 +11825,7 @@ components:
       required:
         - duplicates
         - errors
+        - fuel_logging_will_enable
         - odometer_update_km
         - valid_counts
       properties:
@@ -11830,12 +11837,45 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RowError"
+        fuel_logging_will_enable:
+          type: boolean
+          description: "API level 39: true when the batch has fill-ups, the vehicle's fuel_logging is off and the commit will switch it on."
         odometer_update_km:
           type:
             - integer
             - "null"
         valid_counts:
           $ref: "#/components/schemas/BatchCounts"
+    BatchFillUpInput:
+      type: object
+      description: "A fuel fill-up (API level 39). The price per litre is derived from total_cost_cents. A fill-up of the vehicle with the same fill_date, volume_ml and odometer_km is reported as a likely duplicate."
+      properties:
+        fill_date:
+          type: string
+          description: Fill-up date (YYYY-MM-DD, not in the future). Required.
+        full_tank:
+          type: boolean
+        missed_previous:
+          type: boolean
+        notes:
+          type: string
+          description: Trimmed, at most 2000 characters.
+        odometer_km:
+          type:
+            - integer
+            - "null"
+          description: Ignored for vehicles without an odometer; otherwise records an odometer reading (source fuel_fill_up).
+        row_index:
+          type: integer
+        total_cost_cents:
+          type:
+            - integer
+            - "null"
+          description: "At most 100000000; the derived price per litre may not exceed 100000 cents (validation.range)."
+        volume_ml:
+          type: integer
+          description: Greater than 0, at most 2000000.
+      additionalProperties: false
     BatchImportRequest:
       type: object
       properties:
@@ -11843,6 +11883,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BatchAccessoryInput"
+        fill_ups:
+          type: array
+          description: "API level 39: fuel fill-ups. Errors use the field fill_ups.<index>.<field>."
+          items:
+            $ref: "#/components/schemas/BatchFillUpInput"
         repairs:
           type: array
           items:
@@ -12288,6 +12333,7 @@ components:
       type: object
       required:
         - accessories
+        - fill_ups
         - repairs
         - service_logs
         - service_plan
@@ -12296,6 +12342,9 @@ components:
       properties:
         accessories:
           type: integer
+        fill_ups:
+          type: integer
+          description: API level 39.
         repairs:
           type: integer
         service_logs:
@@ -12378,7 +12427,7 @@ components:
       properties:
         kind:
           type: string
-          description: service, repair, or accessory.
+          description: service, repair, accessory, or fill_up (API level 39).
         reason:
           type: string
           description: Dotted reason code, e.g. import.duplicate_entry.
@@ -12462,8 +12511,53 @@ components:
         spare_wheel:
           $ref: "#/components/schemas/HistorySpareWheel"
           description: "The vehicle's spare wheel. Since API level 38; omitted when none is recorded or without tyres.view."
+        fill_ups:
+          type: array
+          description: "The vehicle's fuel fill-ups, oldest first (API level 39); omitted when empty or without fuel.view. The import recreates them and needs fuel.write and fuel.view when present."
+          items:
+            $ref: "#/components/schemas/HistoryFillUp"
         vehicle:
           $ref: "#/components/schemas/HistoryVehicle"
+    HistoryFillUp:
+      type: object
+      description: "A fuel fill-up (API level 39). Volumes in mL, distances in km, money in cents."
+      required:
+        - id
+        - date
+        - odometer_km
+        - volume_ml
+        - full_tank
+        - missed_previous
+      properties:
+        id:
+          type: integer
+          description: The fill-up's ID on the exporting server; ignored by the import.
+        date:
+          type: string
+          description: YYYY-MM-DD.
+        odometer_km:
+          type:
+            - integer
+            - "null"
+        volume_ml:
+          type: integer
+        price_per_l_cents:
+          type:
+            - number
+            - "null"
+          description: "Only when costs are included. On import, a missing price is derived from total_cost_cents."
+        total_cost_cents:
+          type:
+            - integer
+            - "null"
+          description: "Only when costs are included. On import, a missing total is derived from price_per_l_cents."
+        full_tank:
+          type: boolean
+        missed_previous:
+          type: boolean
+        notes:
+          type: string
+          description: Only when notes are included.
     HistoryPlanItem:
       type: object
       required:
@@ -13225,6 +13319,9 @@ components:
             - string
             - "null"
           description: diesel, petrol, hybrid, electric, lpg, cng or other.
+        fuel_logging:
+          type: boolean
+          description: "The vehicle's fuel logging switch (API level 39); always present in exports, optional on import. The import switches it on only for users with fuel_logging.manage, otherwise it warns import.fuel_logging_not_restored."
         has_odometer:
           type: boolean
           description: False for vehicles tracked by hours only; current_odometer_km is then 0 and means nothing.
@@ -13541,11 +13638,15 @@ components:
       type: object
       required:
         - created
+        - fuel_logging_enabled
         - odometer_updated_to_km
         - vehicle_id
       properties:
         created:
           $ref: "#/components/schemas/CreatedCounts"
+        fuel_logging_enabled:
+          type: boolean
+          description: "API level 39: true when this batch import switched on the vehicle's fuel_logging for its fill-ups; always false for torq JSON imports."
         odometer_updated_to_km:
           type:
             - integer
@@ -15988,7 +16089,7 @@ components:
           type: string
         kind:
           type: string
-          description: service, repair, or accessory.
+          description: service, repair, accessory, or fill_up (API level 39).
         row_index:
           type: integer
     SearchHit:
@@ -16983,7 +17084,7 @@ components:
           type: array
           items:
             type: string
-          description: "Warning codes such as import.attachments_not_restored, import.category_fallback_other, or import.vehicle_ids_omitted."
+          description: "Warning codes such as import.attachments_not_restored, import.category_fallback_other, import.vehicle_ids_omitted, or (API level 39) import.fuel_logging_not_restored."
     TorqPreviewCounts:
       type: object
       required:
@@ -16999,6 +17100,9 @@ components:
           type: integer
         attachments_skipped:
           type: integer
+        fill_ups:
+          type: integer
+          description: Fuel fill-ups to import (API level 39).
         repairs:
           type: integer
         service_logs:

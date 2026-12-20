@@ -11,6 +11,7 @@ import (
 	"github.com/app-torq/torq/internal/auth"
 	"github.com/app-torq/torq/internal/config"
 	"github.com/app-torq/torq/internal/importer"
+	"github.com/app-torq/torq/internal/reports"
 )
 
 func doRawJSON(c *client, method, path, raw string) *httptest.ResponseRecorder {
@@ -388,5 +389,329 @@ func TestImportDemoModeLocked(t *testing.T) {
 		if code := adm.errorCode(http.MethodPost, ep, map[string]any{}, http.StatusForbidden); code != importsLocked {
 			t.Errorf("POST %s: got %q, want %q", ep, code, importsLocked)
 		}
+	}
+}
+
+func TestVehicleBatchImportFillUps(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+	v := fuelVehicle(t, adm, 10000)
+	vpath := "/vehicles/" + itoa(v.ID)
+	adm.call(http.MethodPost, vpath+"/fill-ups", map[string]any{
+		"fill_date": "2026-09-01", "odometer_km": 10000, "volume_ml": 40000,
+	}, http.StatusCreated, nil)
+
+	dupOdo, odo1, odo2 := int64(10000), int64(10500), int64(11000)
+	neg, total := int64(-5), int64(5400)
+	req := importer.BatchImportRequest{FillUps: []importer.BatchFillUpInput{
+		{RowIndex: 0, FillDate: "2026-09-01", OdometerKm: &dupOdo, VolumeMl: 40000, FullTank: true},
+		{RowIndex: 1, FillDate: "", VolumeMl: 1000},
+		{RowIndex: 2, FillDate: "2026-09-05", VolumeMl: 0},
+		{RowIndex: 3, FillDate: "2999-01-01", VolumeMl: 1000},
+		{RowIndex: 4, FillDate: "2026-09-06", VolumeMl: 1000, TotalCostCents: &neg},
+		{RowIndex: 5, FillDate: "2026-10-10", OdometerKm: &odo1, VolumeMl: 20000, FullTank: false, Notes: "  partial "},
+		{RowIndex: 6, FillDate: "2026-10-20", OdometerKm: &odo2, VolumeMl: 30000, TotalCostCents: &total, FullTank: true, MissedPrevious: true},
+	}}
+	var preview importer.BatchImportPreview
+	adm.call(http.MethodPost, vpath+"/import/preview", req, http.StatusOK, &preview)
+	if preview.ValidCounts.FillUps != 3 || preview.FuelLoggingWillEnable {
+		t.Fatalf("preview %+v", preview)
+	}
+	if len(preview.Duplicates) != 1 || preview.Duplicates[0].Kind != importer.BatchKindFillUp || preview.Duplicates[0].RowIndex != 0 {
+		t.Fatalf("duplicates %+v", preview.Duplicates)
+	}
+	wantErrs := map[int]string{1: "fill_date validation.required", 2: "volume_ml validation.positive", 3: "fill_date validation.future_date", 4: "total_cost_cents validation.non_negative"}
+	if len(preview.Errors) != len(wantErrs) {
+		t.Fatalf("errors %+v", preview.Errors)
+	}
+	for _, re := range preview.Errors {
+		if re.Kind != importer.BatchKindFillUp || wantErrs[re.RowIndex] != re.Field+" "+re.Code {
+			t.Fatalf("error %+v", re)
+		}
+	}
+	if preview.OdometerUpdateKm == nil || *preview.OdometerUpdateKm != odo2 {
+		t.Fatalf("odometer update %v", preview.OdometerUpdateKm)
+	}
+
+	var bad validationResp
+	adm.call(http.MethodPost, vpath+"/import", req, http.StatusUnprocessableEntity, &bad)
+	if bad.Error.Fields["fill_ups.2.volume_ml"] != "validation.positive" {
+		t.Fatalf("commit errors %+v", bad.Error)
+	}
+
+	var res importer.ImportResult
+	adm.call(http.MethodPost, vpath+"/import", importer.BatchImportRequest{FillUps: req.FillUps[5:]}, http.StatusCreated, &res)
+	if res.Created.FillUps != 2 || res.FuelLoggingEnabled || res.OdometerUpdatedToKm == nil || *res.OdometerUpdatedToKm != odo2 {
+		t.Fatalf("result %+v", res)
+	}
+	var list fillUpListResp
+	adm.call(http.MethodGet, vpath+"/fill-ups", nil, http.StatusOK, &list)
+	if len(list.Items) != 3 {
+		t.Fatalf("fill-ups %+v", list.Items)
+	}
+	last := list.Items[0]
+	if last.PricePerLCents == nil || *last.PricePerLCents != 180 || last.TotalCostCents == nil || *last.TotalCostCents != total ||
+		!last.FullTank || !last.MissedPrevious || last.OdometerKm == nil || *last.OdometerKm != odo2 {
+		t.Fatalf("imported fill-up %+v", last)
+	}
+	if p := list.Items[1]; p.FullTank || p.Notes != "partial" || p.PricePerLCents != nil || p.TotalCostCents != nil {
+		t.Fatalf("partial fill-up %+v", p)
+	}
+	var got vehicleResp
+	adm.call(http.MethodGet, vpath, nil, http.StatusOK, &got)
+	if got.Vehicle.CurrentOdometerKm != odo2 {
+		t.Fatalf("odometer %d", got.Vehicle.CurrentOdometerKm)
+	}
+	var readings listResponse[readingJSON]
+	adm.call(http.MethodGet, vpath+"/odometer-readings", nil, http.StatusOK, &readings)
+	found := false
+	for _, r := range readings.Items {
+		if r.Source == "fuel_fill_up" && r.OdometerKm == odo2 && r.FuelFillUpID != nil && *r.FuelFillUpID == last.ID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no reading for the imported fill-up: %+v", readings.Items)
+	}
+
+	// A vehicle without an odometer drops the fill-up's odometer.
+	var boat vehicleResp
+	adm.call(http.MethodPost, "/vehicles", map[string]any{
+		"make": "Yamaha", "model": "F25", "has_odometer": false, "hour_meters": []map[string]any{{"name": "Engine", "hours": 120}},
+	}, http.StatusCreated, &boat)
+	bpath := "/vehicles/" + itoa(boat.Vehicle.ID)
+	adm.call(http.MethodPost, bpath+"/import", importer.BatchImportRequest{FillUps: []importer.BatchFillUpInput{
+		{FillDate: "2026-10-01", OdometerKm: &odo2, VolumeMl: 15000, FullTank: true},
+	}}, http.StatusCreated, &res)
+	if res.Created.FillUps != 1 || res.OdometerUpdatedToKm != nil || !res.FuelLoggingEnabled {
+		t.Fatalf("boat result %+v", res)
+	}
+	adm.call(http.MethodGet, bpath+"/fill-ups", nil, http.StatusOK, &list)
+	if len(list.Items) != 1 || list.Items[0].OdometerKm != nil {
+		t.Fatalf("boat fill-ups %+v", list.Items)
+	}
+}
+
+func TestVehicleBatchImportFuelLogging(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+	v := createVehicle(t, adm, 10000)
+	vpath := "/vehicles/" + itoa(v.ID)
+	req := importer.BatchImportRequest{FillUps: []importer.BatchFillUpInput{
+		{FillDate: "2026-10-01", VolumeMl: 40000, FullTank: true},
+	}}
+
+	// Without fuel_logging.manage the import can't switch fuel logging on.
+	noSwitch := roleUser(t, e, adm, "NoSwitch", without(auth.PermFuelLoggingManage))
+	if code := noSwitch.errorCode(http.MethodPost, vpath+"/import/preview", req, http.StatusConflict); code != "fuel.logging_off" {
+		t.Fatalf("preview without fuel_logging.manage %q", code)
+	}
+	if code := noSwitch.errorCode(http.MethodPost, vpath+"/import", req, http.StatusConflict); code != "fuel.logging_off" {
+		t.Fatalf("commit without fuel_logging.manage %q", code)
+	}
+	// Without fuel.write fill-ups are forbidden.
+	noWrite := roleUser(t, e, adm, "NoFuelWrite", without(auth.PermFuelWrite))
+	if code := noWrite.errorCode(http.MethodPost, vpath+"/import/preview", req, http.StatusForbidden); code != "auth.forbidden" {
+		t.Fatalf("preview without fuel.write %q", code)
+	}
+	if code := noWrite.errorCode(http.MethodPost, vpath+"/import", req, http.StatusForbidden); code != "auth.forbidden" {
+		t.Fatalf("commit without fuel.write %q", code)
+	}
+	// A service-only batch doesn't care about fuel logging.
+	key := "engine_oil"
+	var services importer.BatchImportPreview
+	noSwitch.call(http.MethodPost, vpath+"/import/preview", importer.BatchImportRequest{
+		Services: []importer.BatchServiceInput{{ServiceDate: "2026-10-01", CategoryKey: &key}},
+	}, http.StatusOK, &services)
+	if services.ValidCounts.ServiceLogs != 1 || services.ValidCounts.FillUps != 0 || services.FuelLoggingWillEnable {
+		t.Fatalf("service-only preview %+v", services)
+	}
+
+	// The admin's import switches it on.
+	var preview importer.BatchImportPreview
+	adm.call(http.MethodPost, vpath+"/import/preview", req, http.StatusOK, &preview)
+	if !preview.FuelLoggingWillEnable || preview.ValidCounts.FillUps != 1 {
+		t.Fatalf("preview %+v", preview)
+	}
+	var got vehicleResp
+	adm.call(http.MethodGet, vpath, nil, http.StatusOK, &got)
+	if got.Vehicle.FuelLogging {
+		t.Fatal("preview switched fuel logging on")
+	}
+	var res importer.ImportResult
+	adm.call(http.MethodPost, vpath+"/import", req, http.StatusCreated, &res)
+	if !res.FuelLoggingEnabled || res.Created.FillUps != 1 {
+		t.Fatalf("result %+v", res)
+	}
+	adm.call(http.MethodGet, vpath, nil, http.StatusOK, &got)
+	if !got.Vehicle.FuelLogging {
+		t.Fatal("fuel logging still off")
+	}
+	// Now it is on, the user without fuel_logging.manage may import fill-ups.
+	noSwitch.call(http.MethodPost, vpath+"/import", importer.BatchImportRequest{FillUps: []importer.BatchFillUpInput{
+		{FillDate: "2026-10-02", VolumeMl: 10000, FullTank: true},
+	}}, http.StatusCreated, &res)
+	if res.FuelLoggingEnabled || res.Created.FillUps != 1 {
+		t.Fatalf("second result %+v", res)
+	}
+}
+
+// torq JSON carries the fill-ups and the fuel logging switch (#217).
+func TestTorqJSONFillUps(t *testing.T) {
+	e := newEnv(t)
+	adm := e.admin()
+	v := fuelVehicle(t, adm, 10000)
+	vpath := "/vehicles/" + itoa(v.ID)
+	adm.call(http.MethodPost, vpath+"/fill-ups", map[string]any{
+		"fill_date": "2026-09-15", "odometer_km": 11000, "volume_ml": 30000, "total_cost_cents": 5400,
+		"full_tank": false, "missed_previous": true,
+	}, http.StatusCreated, nil)
+	adm.call(http.MethodPost, vpath+"/fill-ups", map[string]any{
+		"fill_date": "2026-09-01", "odometer_km": 10500, "volume_ml": 40000, "price_per_l_cents": 179.9, "notes": "Aral",
+	}, http.StatusCreated, nil)
+
+	exportOf := func(c *client, query string) map[string]any {
+		t.Helper()
+		rec := c.do(http.MethodGet, vpath+"/history?download=0"+query, nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("export status %d: %s", rec.Code, rec.Body)
+		}
+		var out map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	typed := func(doc map[string]any) reports.History {
+		t.Helper()
+		raw, _ := json.Marshal(doc)
+		var h reports.History
+		if err := json.Unmarshal(raw, &h); err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+
+	// The admin's export has both fill-ups, oldest first, with costs and notes.
+	exported := exportOf(adm, "")
+	h := typed(exported)
+	if !h.Vehicle.FuelLogging || len(h.FillUps) != 2 {
+		t.Fatalf("export fuel_logging %v, fill-ups %+v", h.Vehicle.FuelLogging, h.FillUps)
+	}
+	first, second := h.FillUps[0], h.FillUps[1]
+	if first.Date != "2026-09-01" || first.OdometerKm == nil || *first.OdometerKm != 10500 || first.VolumeMl != 40000 ||
+		first.PricePerLCents == nil || *first.PricePerLCents != 179.9 || first.TotalCostCents == nil || *first.TotalCostCents != 7196 ||
+		!first.FullTank || first.MissedPrevious || first.Notes != "Aral" {
+		t.Fatalf("first exported fill-up %+v", first)
+	}
+	if second.Date != "2026-09-15" || second.FullTank || !second.MissedPrevious || second.TotalCostCents == nil || *second.TotalCostCents != 5400 {
+		t.Fatalf("second exported fill-up %+v", second)
+	}
+	// Without costs and notes they are stripped.
+	if bare := typed(exportOf(adm, "&include_costs=0&include_notes=0")).FillUps; len(bare) != 2 ||
+		bare[0].PricePerLCents != nil || bare[0].TotalCostCents != nil || bare[0].Notes != "" || bare[0].VolumeMl != 40000 {
+		t.Fatalf("fill-ups without costs and notes %+v", bare)
+	}
+	// A role without fuel.view gets none.
+	noView := roleUser(t, e, adm, "NoFuelView", without(auth.PermFuelView))
+	if _, ok := exportOf(noView, "")["fill_ups"]; ok {
+		t.Fatal("export without fuel.view has fill-ups")
+	}
+
+	// Round trip: the new vehicle gets the fill-ups and fuel logging.
+	var preview importer.TorqImportPreview
+	adm.call(http.MethodPost, "/import/torq/preview", exported, http.StatusOK, &preview)
+	if preview.Counts.FillUps != 2 || slices.Contains(preview.Warnings, importer.WarnFuelLoggingNotRestored) {
+		t.Fatalf("preview %+v", preview)
+	}
+	var res importer.ImportResult
+	adm.call(http.MethodPost, "/import/torq", exported, http.StatusCreated, &res)
+	if res.Created.FillUps != 2 || res.FuelLoggingEnabled {
+		t.Fatalf("result %+v", res)
+	}
+	npath := "/vehicles/" + itoa(res.VehicleID)
+	var got vehicleResp
+	adm.call(http.MethodGet, npath, nil, http.StatusOK, &got)
+	if !got.Vehicle.FuelLogging {
+		t.Fatal("imported vehicle has fuel logging off")
+	}
+	var list fillUpListResp
+	adm.call(http.MethodGet, npath+"/fill-ups", nil, http.StatusOK, &list)
+	if len(list.Items) != 2 {
+		t.Fatalf("imported fill-ups %+v", list.Items)
+	}
+	newer, older := list.Items[0], list.Items[1]
+	if older.FillDate != "2026-09-01" || older.OdometerKm == nil || *older.OdometerKm != 10500 || older.VolumeMl != 40000 ||
+		older.PricePerLCents == nil || *older.PricePerLCents != 179.9 || older.TotalCostCents == nil || *older.TotalCostCents != 7196 ||
+		!older.FullTank || older.MissedPrevious || older.Notes != "Aral" {
+		t.Fatalf("imported older fill-up %+v", older)
+	}
+	if newer.FillDate != "2026-09-15" || newer.PricePerLCents == nil || *newer.PricePerLCents != 180 || newer.TotalCostCents == nil ||
+		*newer.TotalCostCents != 5400 || newer.FullTank || !newer.MissedPrevious {
+		t.Fatalf("imported newer fill-up %+v", newer)
+	}
+	var readings listResponse[readingJSON]
+	adm.call(http.MethodGet, npath+"/odometer-readings", nil, http.StatusOK, &readings)
+	linked := 0
+	for _, r := range readings.Items {
+		if r.Source == "fuel_fill_up" && r.FuelFillUpID != nil && (*r.FuelFillUpID == newer.ID && r.OdometerKm == 11000 || *r.FuelFillUpID == older.ID && r.OdometerKm == 10500) {
+			linked++
+		}
+	}
+	if linked != 2 {
+		t.Fatalf("fill-up readings %+v", readings.Items)
+	}
+
+	// A price-only fill-up gets its total derived; invalid ones are rejected.
+	priceOnly := typed(exported)
+	priceOnly.FillUps = priceOnly.FillUps[:1]
+	priceOnly.FillUps[0].TotalCostCents = nil
+	adm.call(http.MethodPost, "/import/torq", priceOnly, http.StatusCreated, &res)
+	adm.call(http.MethodGet, "/vehicles/"+itoa(res.VehicleID)+"/fill-ups", nil, http.StatusOK, &list)
+	if len(list.Items) != 1 || list.Items[0].TotalCostCents == nil || *list.Items[0].TotalCostCents != 7196 {
+		t.Fatalf("price-only fill-up %+v", list.Items)
+	}
+	priceOnly.FillUps[0].VolumeMl = 0
+	var bad validationResp
+	adm.call(http.MethodPost, "/import/torq/preview", priceOnly, http.StatusUnprocessableEntity, &bad)
+	if bad.Error.Fields["fill_ups.0.volume_ml"] != "validation.positive" {
+		t.Fatalf("invalid fill-up %+v", bad.Error)
+	}
+
+	// Without fuel_logging.manage the fill-ups arrive, logging stays off.
+	noSwitch := roleUser(t, e, adm, "NoFuelSwitch", without(auth.PermFuelLoggingManage))
+	noSwitch.call(http.MethodPost, "/import/torq/preview", exported, http.StatusOK, &preview)
+	if preview.Counts.FillUps != 2 || !slices.Contains(preview.Warnings, importer.WarnFuelLoggingNotRestored) {
+		t.Fatalf("preview without fuel_logging.manage %+v", preview)
+	}
+	noSwitch.call(http.MethodPost, "/import/torq", exported, http.StatusCreated, &res)
+	if res.Created.FillUps != 2 {
+		t.Fatalf("result without fuel_logging.manage %+v", res)
+	}
+	adm.call(http.MethodGet, "/vehicles/"+itoa(res.VehicleID), nil, http.StatusOK, &got)
+	if got.Vehicle.FuelLogging {
+		t.Fatal("fuel logging switched on without fuel_logging.manage")
+	}
+
+	// Without fuel.write a document with fill-ups is forbidden.
+	noWrite := roleUser(t, e, adm, "NoFuelWrite", without(auth.PermFuelWrite))
+	if code := noWrite.errorCode(http.MethodPost, "/import/torq/preview", exported, http.StatusForbidden); code != "auth.forbidden" {
+		t.Fatalf("preview without fuel.write %q", code)
+	}
+	if code := noWrite.errorCode(http.MethodPost, "/import/torq", exported, http.StatusForbidden); code != "auth.forbidden" {
+		t.Fatalf("commit without fuel.write %q", code)
+	}
+
+	// An older document without fill_ups or fuel_logging still imports.
+	delete(exported, "fill_ups")
+	delete(exported["vehicle"].(map[string]any), "fuel_logging")
+	noWrite.call(http.MethodPost, "/import/torq/preview", exported, http.StatusOK, &preview)
+	if preview.Counts.FillUps != 0 || len(preview.Warnings) != 0 {
+		t.Fatalf("old document preview %+v", preview)
+	}
+	noWrite.call(http.MethodPost, "/import/torq", exported, http.StatusCreated, &res)
+	adm.call(http.MethodGet, "/vehicles/"+itoa(res.VehicleID), nil, http.StatusOK, &got)
+	if res.Created.FillUps != 0 || got.Vehicle.FuelLogging {
+		t.Fatalf("old document result %+v, fuel logging %v", res, got.Vehicle.FuelLogging)
 	}
 }

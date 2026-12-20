@@ -7,11 +7,12 @@ import {
   parseCostCents,
   parseDate,
   parseOdometerKm,
+  parseVolumeMl,
 } from './parse'
 import {
   buildRowsFromCSV,
   guessColumnMapping,
-  isLubeLoggerFuelCSV,
+  isFuelCSV,
   parseHammondJSON,
   toBatchImportRequest,
 } from './presets'
@@ -138,12 +139,19 @@ describe('parse utilities', () => {
 })
 
 describe('LubeLogger CSV presets', () => {
-  it('detects LubeLogger Fuel CSVs and skips all rows as fuel', () => {
+  it('turns LubeLogger Fuel CSV rows in US gallons into fill-ups', () => {
     const csv = parseCSV(
-      'Date,Odometer,FuelConsumed,Cost,IsFillToFull,MissedFuelUp,Notes\n05/12/2024,100000,12.5,$45.00,True,False,Shell',
+      [
+        'Date,Odometer,FuelConsumed,Cost,FuelEconomy,IsFillToFull,MissedFuelUp,Notes,Tags',
+        '05/12/2024,100000,12.5,$45.00,30.1,True,False,Shell,roadtrip summer',
+        '05/20/2024,100300,4.25,$15.30,,False,True,,',
+      ].join('\n'),
     )
-    expect(isLubeLoggerFuelCSV(csv.headers)).toBe(true)
+    expect(isFuelCSV(csv.headers)).toBe(true)
     const mapping = guessColumnMapping(csv.headers, 'lubelogger_service')
+    expect(mapping.volume).toBe(2)
+    expect(mapping.fullTank).toBe(5)
+    expect(mapping.missedPrevious).toBe(6)
     const built = buildRowsFromCSV(csv.headers, csv.rows, {
       source: 'lubelogger_service',
       mapping,
@@ -152,11 +160,116 @@ describe('LubeLogger CSV presets', () => {
       defaultKind: 'service',
       defaultCategoryId: OTHER_ID,
       categories: CATEGORIES,
+      volumeUnit: 'gal_us',
     })
-    expect(built.skippedFuel).toBe(1)
-    expect(built.rows[0]?.kind).toBe('skip')
-    expect(built.rows[0]?.skipReason).toBe('fuel')
-    expect(toBatchImportRequest(built.rows)).toEqual({ services: [], repairs: [], accessories: [] })
+    expect(built.skippedFuel).toBe(0)
+    expect(built.rows.map((r) => r.kind)).toEqual(['fill_up', 'fill_up'])
+    expect(toBatchImportRequest(built.rows)).toEqual({
+      services: [],
+      repairs: [],
+      accessories: [],
+      fill_ups: [
+        {
+          row_index: 1,
+          fill_date: '2024-05-12',
+          odometer_km: 160934,
+          volume_ml: 47318,
+          total_cost_cents: 4500,
+          full_tank: true,
+          missed_previous: false,
+          notes: 'Shell\nTags: roadtrip, summer',
+        },
+        {
+          row_index: 2,
+          fill_date: '2024-05-20',
+          odometer_km: 161417,
+          volume_ml: 16088,
+          total_cost_cents: 1530,
+          full_tank: false,
+          missed_previous: true,
+          notes: '',
+        },
+      ],
+    })
+  })
+
+  it('reads litres with a decimal comma, defaults to a full tank and flags bad amounts', () => {
+    const csv = parseCSV(
+      [
+        'Date;Odometer;FuelConsumed;Cost;Notes',
+        '01.08.2024;75500;42,5;68,00 €;Aral',
+        '02.08.2024;75900;;10,00;',
+        '03.08.2024;76300;0;10,00;',
+        '04.08.2024;76700;viel;10,00;',
+        ';77000;30;50,00;',
+      ].join('\n'),
+    )
+    const built = buildRowsFromCSV(csv.headers, csv.rows, {
+      source: 'lubelogger_service',
+      mapping: guessColumnMapping(csv.headers, 'lubelogger_service'),
+      distanceUnit: 'km',
+      dateFormat: 'dmy',
+      defaultKind: 'service',
+      defaultCategoryId: OTHER_ID,
+      categories: CATEGORIES,
+      volumeUnit: 'l',
+    })
+    expect(built.rows[0]).toMatchObject({ kind: 'fill_up', volumeMl: 42500, costCents: 6800, fullTank: true, missedPrevious: false })
+    expect(built.rows[0]?.parseError).toBeUndefined()
+    expect(built.rows.slice(1).map((r) => r.parseError)).toEqual([
+      'validation.positive',
+      'validation.positive',
+      'validation.positive',
+      'validation.required',
+    ])
+    const batch = toBatchImportRequest(built.rows)
+    expect(batch.fill_ups).toHaveLength(1)
+    expect(batch.fill_ups?.[0]).toMatchObject({ row_index: 1, volume_ml: 42500, total_cost_cents: 6800, full_tank: true })
+  })
+
+  it('reads a partial fill-up column as the inverse of a full tank', () => {
+    const csv = parseCSV('Date,Odometer,Gallons,Cost,PartialFuelUp\n2024-05-12,1000,10,40,True\n2024-05-19,1300,10,40,False')
+    const mapping = guessColumnMapping(csv.headers, 'lubelogger_service')
+    expect(mapping.fullTank).toBeNull()
+    const built = buildRowsFromCSV(csv.headers, csv.rows, {
+      source: 'lubelogger_service',
+      mapping,
+      distanceUnit: 'km',
+      dateFormat: 'ymd',
+      defaultKind: 'service',
+      defaultCategoryId: OTHER_ID,
+      categories: CATEGORIES,
+      volumeUnit: 'gal_uk',
+    })
+    expect(built.rows.map((r) => r.fullTank)).toEqual([false, true])
+    expect(built.rows[0]?.volumeMl).toBe(45461)
+  })
+
+  it('parses amounts into mL per unit', () => {
+    expect(parseVolumeMl('', 'l')).toBeNull()
+    expect(parseVolumeMl('42,5', 'l')).toBe(42500)
+    expect(parseVolumeMl('42.50 L', 'l')).toBe(42500)
+    expect(parseVolumeMl('10 gal', 'gal_us')).toBe(37854)
+    expect(parseVolumeMl('10', 'gal_uk')).toBe(45461)
+    expect(Number.isNaN(parseVolumeMl('0', 'l'))).toBe(true)
+    expect(Number.isNaN(parseVolumeMl('-5', 'l'))).toBe(true)
+    expect(Number.isNaN(parseVolumeMl('lots', 'l'))).toBe(true)
+  })
+
+  it('leaves fill_ups out of the batch when there are none', () => {
+    const csv = parseCSV('Date,Odometer,Description,Cost\n2024-05-10,1000,Oil change,50')
+    const built = buildRowsFromCSV(csv.headers, csv.rows, {
+      source: 'lubelogger_service',
+      mapping: guessColumnMapping(csv.headers, 'lubelogger_service'),
+      distanceUnit: 'km',
+      dateFormat: 'ymd',
+      defaultKind: 'service',
+      defaultCategoryId: OTHER_ID,
+      categories: CATEGORIES,
+    })
+    const batch = toBatchImportRequest(built.rows)
+    expect(batch.services).toHaveLength(1)
+    expect('fill_ups' in batch).toBe(false)
   })
 
   it('parses LubeLogger Service CSV with mile-to-km conversion and skips compliance rows', () => {
@@ -168,7 +281,7 @@ describe('LubeLogger CSV presets', () => {
         '04/10/2024,100800,Annual Registration Tax,$150.00,DMV,',
       ].join('\n'),
     )
-    expect(isLubeLoggerFuelCSV(csv.headers)).toBe(false)
+    expect(isFuelCSV(csv.headers)).toBe(false)
     const mapping = guessColumnMapping(csv.headers, 'lubelogger_service')
     const built = buildRowsFromCSV(csv.headers, csv.rows, {
       source: 'lubelogger_service',
@@ -279,7 +392,7 @@ describe('LubeLogger CSV presets', () => {
 })
 
 describe('Hammond JSON & CSV and Generic CSV presets', () => {
-  it('parses multi-vehicle Hammond JSON, skips fuel_logs and insurance/tax, and separates repairs', () => {
+  it('parses multi-vehicle Hammond JSON, flags fuel_logs without an amount, skips insurance/tax, and separates repairs', () => {
     const hammondJson = JSON.stringify({
       vehicles: [
         { id: 1, year: 2003, make: 'BMW', model: '325i' },
@@ -308,15 +421,64 @@ describe('Hammond JSON & CSV and Generic CSV presets', () => {
       defaultCategoryId: OTHER_ID,
       categories: CATEGORIES,
     })
-    expect(bmw.skippedFuel).toBe(1)
+    expect(bmw.skippedFuel).toBe(0)
     expect(bmw.skippedCompliance).toBe(1)
+    const bmwFuel = bmw.rows.find((r) => r.kind === 'fill_up')
+    expect(bmwFuel?.parseError).toBe('validation.positive')
     const bmwBatch = toBatchImportRequest(bmw.rows)
+    expect(bmwBatch.fill_ups).toBeUndefined()
     expect(bmwBatch.services).toHaveLength(1)
     expect(bmwBatch.services[0]?.category_id).toBe(1)
     expect(bmwBatch.services[0]?.cost_cents).toBe(8000)
     expect(bmwBatch.repairs).toHaveLength(1)
     expect(bmwBatch.repairs[0]?.title).toBe('Starter motor fix')
     expect(bmwBatch.repairs[0]?.cost_cents).toBe(35000)
+  })
+
+  it('turns Hammond JSON fill-ups into fill-up rows', () => {
+    const parsed = parseHammondJSON(
+      JSON.stringify({
+        vehicles: [{ id: 'abc', make: 'Skoda', model: 'Fabia' }],
+        fillups: [
+          {
+            vehicleId: 'abc',
+            date: '2024-03-01T10:00:00Z',
+            odoReading: 52000,
+            fuelQuantity: 38.4,
+            perUnitPrice: 1.789,
+            totalAmount: 68.7,
+            isTankFull: true,
+            hasMissedFillup: false,
+            comments: 'Aral',
+          },
+          { vehicleId: 'abc', date: '2024-03-15', odoReading: 52600, fuelQuantity: '20,5', totalAmount: 37.1, isTankFull: false, hasMissedFillup: true },
+        ],
+      }),
+    )
+    const built = parsed.extract('abc', { distanceUnit: 'km', defaultCategoryId: OTHER_ID, categories: CATEGORIES, volumeUnit: 'l' })
+    expect(built.skippedFuel).toBe(0)
+    expect(toBatchImportRequest(built.rows).fill_ups).toEqual([
+      {
+        row_index: 1,
+        fill_date: '2024-03-01',
+        odometer_km: 52000,
+        volume_ml: 38400,
+        total_cost_cents: 6870,
+        full_tank: true,
+        missed_previous: false,
+        notes: 'Aral',
+      },
+      {
+        row_index: 2,
+        fill_date: '2024-03-15',
+        odometer_km: 52600,
+        volume_ml: 20500,
+        total_cost_cents: 3710,
+        full_tank: false,
+        missed_previous: true,
+        notes: '',
+      },
+    ])
   })
 
   it('parses Hammond CSV with type column separating services, repairs, and skipped rows', () => {

@@ -83,11 +83,7 @@ func (s *Server) previewVehicleImport(w http.ResponseWriter, r *http.Request) er
 	if err := s.checkBatchImportPermissions(r, id, req); err != nil {
 		return err
 	}
-	me := currentUser(r)
-	out, err := s.importer.PreviewBatch(r.Context(), id, req, importer.BatchImportOptions{
-		UserID:              me.ID,
-		CanManageCategories: me.Access.Can(auth.PermCategoriesManage),
-	})
+	out, err := s.importer.PreviewBatch(r.Context(), id, req, batchImportOptions(r, id))
 	if err != nil {
 		return err
 	}
@@ -107,16 +103,23 @@ func (s *Server) commitVehicleImport(w http.ResponseWriter, r *http.Request) err
 	if err := s.checkBatchImportPermissions(r, id, req); err != nil {
 		return err
 	}
-	me := currentUser(r)
-	out, err := s.importer.CommitBatch(r.Context(), id, req, importer.BatchImportOptions{
-		UserID:              me.ID,
-		CanManageCategories: me.Access.Can(auth.PermCategoriesManage),
-	})
+	out, err := s.importer.CommitBatch(r.Context(), id, req, batchImportOptions(r, id))
 	if err != nil {
 		return err
 	}
 	writeJSON(w, http.StatusCreated, out)
 	return nil
+}
+
+// batchImportOptions passes the caller's category and fuel logging rights on
+// the vehicle to the importer.
+func batchImportOptions(r *http.Request, vehicleID int64) importer.BatchImportOptions {
+	me := currentUser(r)
+	return importer.BatchImportOptions{
+		UserID:               me.ID,
+		CanManageCategories:  me.Access.Can(auth.PermCategoriesManage),
+		CanEnableFuelLogging: me.Access.Sees(vehicleID) && me.Access.CanOn(auth.PermFuelLoggingManage, vehicleID),
+	}
 }
 
 func (s *Server) torqImportOptions(r *http.Request, forCommit bool) importer.TorqImportOptions {
@@ -126,6 +129,8 @@ func (s *Server) torqImportOptions(r *http.Request, forCommit bool) importer.Tor
 		IncludeVehicleIDs:   visibilityOf(r.Context()).vehicleIDs,
 		CanManageCategories: me.Access.Can(auth.PermCategoriesManage),
 		DefaultOdometerUnit: me.Prefs.DistanceUnit,
+		// The imported vehicle is new, so the role-wide permission decides.
+		CanManageFuelLogging: me.Access.Can(auth.PermFuelLoggingManage),
 	}
 	if forCommit {
 		if _, all := me.Access.Scope(); !all {
@@ -151,6 +156,9 @@ func checkTorqImportPermissions(access auth.Access, doc reports.History) error {
 		return apperr.Forbidden("auth.forbidden")
 	}
 	if len(doc.Accessories) > 0 && (!access.Can(auth.PermAccessoriesWrite) || !access.Can(auth.PermAccessoriesView)) {
+		return apperr.Forbidden("auth.forbidden")
+	}
+	if len(doc.FillUps) > 0 && (!access.Can(auth.PermFuelWrite) || !access.Can(auth.PermFuelView)) {
 		return apperr.Forbidden("auth.forbidden")
 	}
 	return nil
@@ -194,6 +202,14 @@ func (s *Server) checkBatchImportPermissions(r *http.Request, vehicleID int64, r
 			return err
 		}
 		if !me.Access.Can(auth.PermAccessoriesView) {
+			return apperr.Forbidden("auth.forbidden")
+		}
+	}
+	if len(req.FillUps) > 0 {
+		if err := s.vehicleGuard(r, vehicleID, auth.PermFuelWrite); err != nil {
+			return err
+		}
+		if !me.Access.Can(auth.PermFuelView) {
 			return apperr.Forbidden("auth.forbidden")
 		}
 	}

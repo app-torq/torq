@@ -216,6 +216,7 @@
     "empty_batch": "Wähle mindestens einen Eintrag zum Importieren aus.",
     "too_many_records": "Ein Import darf höchstens 5.000 Einträge enthalten.",
     "attachments_not_restored": "Anhänge sind in JSON-Exporten nicht enthalten und wurden nicht wiederhergestellt.",
+    "fuel_logging_not_restored": "Beim exportierten Fahrzeug war die Kraftstofferfassung eingeschaltet, aber deine Rolle darf sie nicht einschalten: Die Tankvorgänge werden importiert, die Kraftstofferfassung bleibt aus.",
     "category_fallback_other": "Einige Kategorien konnten nicht angelegt werden und wurden „Sonstiges“ zugeordnet.",
     "vehicle_ids_omitted": "FIN und Kennzeichen wurden ausgelassen, da deine Rolle keine Fahrzeugkennungen sehen darf.",
     "duplicate_entry": "Ein passender Eintrag existiert bereits."

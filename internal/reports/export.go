@@ -28,7 +28,9 @@ type ExportOptions struct {
 	OmitAccessories                                            bool
 	OmitServicePlan                                            bool
 	OmitTyres                                                  bool
-	Locale                                                     i18n.Locale // localizes built-in category names
+	// IncludeFuel adds the fill-ups (#217); opt-in so share links never get them.
+	IncludeFuel bool
+	Locale      i18n.Locale // localizes built-in category names
 }
 
 // History is the torq.vehicle-history/v1 document (research R19).
@@ -49,6 +51,22 @@ type History struct {
 	TyreSwaps []HistoryTyreSwap `json:"tyre_swaps,omitempty"`
 	// SpareWheel is the vehicle's spare wheel, if recorded (#236).
 	SpareWheel *HistorySpareWheel `json:"spare_wheel,omitempty"`
+	// FillUps are the vehicle's fuel fill-ups, oldest first (#217).
+	FillUps []HistoryFillUp `json:"fill_ups,omitempty"`
+}
+
+// HistoryFillUp is one fuel fill-up (#217). Costs and notes follow the
+// export options.
+type HistoryFillUp struct {
+	ID             int64    `json:"id"`
+	Date           string   `json:"date"`
+	OdometerKm     *int64   `json:"odometer_km"`
+	VolumeMl       int64    `json:"volume_ml"`
+	PricePerLCents *float64 `json:"price_per_l_cents,omitempty"`
+	TotalCostCents *int64   `json:"total_cost_cents,omitempty"`
+	FullTank       bool     `json:"full_tank"`
+	MissedPrevious bool     `json:"missed_previous"`
+	Notes          string   `json:"notes,omitempty"`
 }
 
 // HistoryPlanItem is one item of the vehicle's service plan. CategoryKey is
@@ -94,6 +112,8 @@ type HistoryVehicle struct {
 	// distances are 0 and mean nothing.
 	HasOdometer bool               `json:"has_odometer"`
 	HourMeters  []HistoryHourMeter `json:"hour_meters"`
+	// FuelLogging is the vehicle's fuel logging switch (#217).
+	FuelLogging bool `json:"fuel_logging"`
 }
 
 // HistoryHourMeter is a vehicle's hour meter with its current hours.
@@ -363,7 +383,7 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 			EngineCode: v.EngineCode, VIN: ptrS(v.Vin), LicensePlate: ptrS(v.LicensePlate), CurrentOdometerKm: v.CurrentOdometerKm,
 			HSN: ptrS(v.Hsn), TSN: ptrS(v.Tsn), DisplacementCC: ptrI(v.DisplacementCc), PowerKW: ptrI(v.PowerKw), PowerW: ptrI(v.PowerW), FuelType: ptrS(v.FuelType),
 			OdometerUnit: v.OdometerUnit, DisplacementUnit: ptrS(v.DisplacementUnit), PowerUnit: ptrS(v.PowerUnit),
-			HasOdometer: v.HasOdometer == 1, HourMeters: []HistoryHourMeter{}},
+			HasOdometer: v.HasOdometer == 1, FuelLogging: v.FuelLogging == 1, HourMeters: []HistoryHourMeter{}},
 		Specs: map[string]any{
 			"engine_oil_viscosity": spec.EngineOilViscosity, "engine_oil_spec": spec.EngineOilSpec, "engine_oil_capacity_ml": ptrI(spec.EngineOilCapacityMl),
 			"transmission_fluid_spec": spec.TransmissionFluidSpec, "transmission_fluid_capacity_ml": ptrI(spec.TransmissionFluidCapacityMl),
@@ -518,6 +538,11 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 			return History{}, err
 		}
 	}
+	if opt.IncludeFuel {
+		if err := addFillUps(ctx, q, vehicleID, opt, &h); err != nil {
+			return History{}, err
+		}
+	}
 	if opt.OmitVehicleIDs {
 		h.Vehicle.VIN, h.Vehicle.LicensePlate = nil, nil
 	}
@@ -536,6 +561,27 @@ func (s *Service) History(ctx context.Context, vehicleID int64, opt ExportOption
 		}
 	}
 	return h, nil
+}
+
+// addFillUps adds the vehicle's fill-ups, oldest first.
+func addFillUps(ctx context.Context, q *store.Queries, vehicleID int64, opt ExportOptions, h *History) error {
+	rows, err := q.ListFuelFillUpsForVehicle(ctx, vehicleID)
+	if err != nil {
+		return err
+	}
+	slices.Reverse(rows) // the query returns newest first (fill_date, id)
+	for _, f := range rows {
+		hf := HistoryFillUp{ID: f.ID, Date: f.FillDate, OdometerKm: ptrI(f.OdometerKm), VolumeMl: f.VolumeMl,
+			FullTank: f.FullTank == 1, MissedPrevious: f.MissedPrevious == 1}
+		if opt.IncludeCosts {
+			hf.PricePerLCents, hf.TotalCostCents = ptrFloat(f.PricePerLCents), ptrI(f.TotalCostCents)
+		}
+		if opt.IncludeNotes {
+			hf.Notes = f.Notes
+		}
+		h.FillUps = append(h.FillUps, hf)
+	}
+	return nil
 }
 
 func (s *Service) addAccessories(ctx context.Context, q *store.Queries, vehicleID int64, opt ExportOptions, h *History) error {

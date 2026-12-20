@@ -68,9 +68,9 @@ const categories: ServiceCategory[] = [
   },
 ]
 
-function mockBaseGets() {
+function mockBaseGets(vehicle: Vehicle = vehicleMi) {
   return vi.spyOn(api, 'get').mockImplementation((path: string) => {
-    if (path === '/vehicles') return Promise.resolve({ items: [vehicleMi], total: 1 })
+    if (path === '/vehicles') return Promise.resolve({ items: [vehicle], total: 1 })
     if (path === '/service-categories') return Promise.resolve({ items: categories, total: categories.length })
     return Promise.reject(new Error(`unexpected GET ${path}`))
   })
@@ -119,12 +119,13 @@ describe('ImportPage', () => {
         repairs: 1,
         accessories: 2,
         attachments_skipped: 3,
+        fill_ups: 4,
       },
       categories: [
         { source_name: 'Engine Oil & Filter', resolved_name: 'Engine Oil & Filter', action: 'matched' },
         { source_name: 'Rustproofing', resolved_name: 'Rustproofing', action: 'will_create' },
       ],
-      warnings: ['import.attachments_not_restored'],
+      warnings: ['import.attachments_not_restored', 'import.fuel_logging_not_restored'],
     }
 
     const commitResponse: ImportResult = {
@@ -162,6 +163,8 @@ describe('ImportPage', () => {
       screen.getByText('Attachments are not included in JSON exports and were not restored.'),
     ).toBeInTheDocument()
     expect(screen.getByText('Attachments not restored')).toBeInTheDocument()
+    expect(screen.getByText(/Fuel logging was on for the exported vehicle/)).toBeInTheDocument()
+    expect(screen.getByText('Fill-ups').nextElementSibling).toHaveTextContent('4')
     expect(screen.getAllByText('Rustproofing')).toHaveLength(2)
     expect(screen.getByText('Will create')).toBeInTheDocument()
 
@@ -290,13 +293,39 @@ describe('ImportPage', () => {
     expect(screen.getByRole('link', { name: 'Open vehicle' })).toHaveAttribute('href', '/vehicles/7')
   })
 
-  it('displays the skipped fuel notice and disables Confirm for a LubeLogger Fuel CSV', async () => {
+  it('imports a LubeLogger Fuel CSV as fill-ups in the chosen unit and switches fuel logging on', async () => {
     const user = userEvent.setup()
     mockBaseGets()
-    const postSpy = vi.spyOn(api, 'post')
+
+    const previewPayloads: BatchImportRequest[] = []
+    const commitPayloads: BatchImportRequest[] = []
+    vi.spyOn(api, 'post').mockImplementation((path: string, body?: unknown) => {
+      const req = body as BatchImportRequest
+      if (path === '/vehicles/7/import/preview') {
+        previewPayloads.push(req)
+        const preview: BatchImportPreview = {
+          valid_counts: { service_logs: 0, repairs: 0, accessories: 0, fill_ups: req.fill_ups?.length ?? 0 },
+          duplicates: [],
+          errors: [],
+          odometer_update_km: null,
+          fuel_logging_will_enable: true,
+        }
+        return Promise.resolve(preview)
+      }
+      if (path === '/vehicles/7/import') {
+        commitPayloads.push(req)
+        const res: ImportResult = {
+          vehicle_id: 7,
+          created: { vehicle: 0, spec_entries: 0, service_plan: 0, service_logs: 0, repairs: 0, accessories: 0, fill_ups: 1 },
+          odometer_updated_to_km: null,
+          fuel_logging_enabled: true,
+        }
+        return Promise.resolve(res)
+      }
+      return Promise.reject(new Error(`unexpected POST ${path}`))
+    })
 
     renderImport('/vehicles/7/import')
-
     await waitFor(() => {
       expect(screen.getByRole('combobox', { name: 'Target vehicle' })).toHaveValue('7')
     })
@@ -305,17 +334,107 @@ describe('ImportPage', () => {
       'Date,Odometer,FuelConsumed,Cost,IsFillToFull,MissedFuelUp,Notes',
       '05/12/2024,100000,12.5,$45.00,True,False,Shell',
     ].join('\n')
-    await user.upload(
-      screen.getByLabelText('Export file'),
-      new File([fuelCsv], 'fuel.csv', { type: 'text/csv' }),
-    )
+    await user.upload(screen.getByLabelText('Export file'), new File([fuelCsv], 'fuel.csv', { type: 'text/csv' }))
+
+    expect(await screen.findByText('Fuel logging is off for this vehicle. Importing switches it on.')).toBeInTheDocument()
+    expect(screen.queryByText(/are skipped on purpose/)).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Type 1' })).toHaveValue('fill_up')
+
+    const unitSelect = screen.getByRole('combobox', { name: 'Amounts are in' })
+    expect(unitSelect).toHaveValue('l')
+    await waitFor(() => {
+      expect(previewPayloads.at(-1)?.fill_ups?.[0]).toMatchObject({ volume_ml: 12500 })
+    })
+
+    await user.selectOptions(unitSelect, 'gal_us')
+    await waitFor(() => {
+      expect(previewPayloads.at(-1)?.fill_ups?.[0]).toMatchObject({
+        row_index: 1,
+        fill_date: '2024-05-12',
+        odometer_km: 160934,
+        volume_ml: 47318,
+        total_cost_cents: 4500,
+        full_tank: true,
+        missed_previous: false,
+        notes: 'Shell',
+      })
+    })
+    expect(previewPayloads.at(-1)?.services).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: 'Confirm import' }))
+    await waitFor(() => {
+      expect(commitPayloads).toHaveLength(1)
+    })
+    expect(commitPayloads[0]?.fill_ups).toHaveLength(1)
+    expect(await screen.findByText('Import complete')).toBeInTheDocument()
+    expect(screen.getByText('Fuel logging was switched on for this vehicle.')).toBeInTheDocument()
+  })
+
+  it('skips fill-ups when fuel logging is off and the user may not switch it on', async () => {
+    const user = userEvent.setup()
+    mockBaseGets({ ...vehicleMi, fuel_logging: false, permissions: vehiclePermissions.filter((p) => p !== 'fuel_logging.manage') })
+    const postSpy = vi.spyOn(api, 'post')
+
+    renderImport('/vehicles/7/import')
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Target vehicle' })).toHaveValue('7')
+    })
+
+    const fuelCsv = 'Date,Odometer,FuelConsumed,Cost\n2024-05-12,100000,40,70.00'
+    await user.upload(screen.getByLabelText('Export file'), new File([fuelCsv], 'fuel.csv', { type: 'text/csv' }))
 
     expect(
-      await screen.findByText(/Fuel and compliance records .* are skipped on purpose/),
+      await screen.findByText('Fuel logging is off for this vehicle and you may not switch it on, so the fuel records are skipped.'),
     ).toBeInTheDocument()
     expect(screen.getByText('Fuel skipped')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Confirm import' })).toBeDisabled()
     expect(postSpy).not.toHaveBeenCalled()
+  })
+
+  it('skips fill-ups for a vehicle the user may not add fill-ups to', async () => {
+    const user = userEvent.setup()
+    mockBaseGets({ ...vehicleMi, fuel_logging: true, permissions: ['service_logs.write'] })
+    vi.spyOn(api, 'post')
+
+    renderImport('/vehicles/7/import')
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Target vehicle' })).toHaveValue('7')
+    })
+
+    const fuelCsv = 'Date,Odometer,FuelConsumed,Cost\n2024-05-12,100000,40,70.00'
+    await user.upload(screen.getByLabelText('Export file'), new File([fuelCsv], 'fuel.csv', { type: 'text/csv' }))
+
+    expect(
+      await screen.findByText('You may not add fill-ups to this vehicle, so the fuel records are skipped.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Fuel logging is off for this vehicle. Importing switches it on.')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Confirm import' })).toBeDisabled()
+  })
+
+  it('needs no switch for a vehicle with fuel logging on', async () => {
+    const user = userEvent.setup()
+    mockBaseGets({ ...vehicleMi, fuel_logging: true })
+    vi.spyOn(api, 'post').mockResolvedValue({
+      valid_counts: { service_logs: 0, repairs: 0, accessories: 0, fill_ups: 1 },
+      duplicates: [],
+      errors: [],
+      odometer_update_km: null,
+      fuel_logging_will_enable: false,
+    } satisfies BatchImportPreview)
+
+    renderImport('/vehicles/7/import')
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Target vehicle' })).toHaveValue('7')
+    })
+
+    const fuelCsv = 'Date,Odometer,FuelConsumed,Cost\n2024-05-12,100000,40,70.00'
+    await user.upload(screen.getByLabelText('Export file'), new File([fuelCsv], 'fuel.csv', { type: 'text/csv' }))
+
+    expect(await screen.findByRole('combobox', { name: 'Amounts are in' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Confirm import' })).toBeEnabled()
+    })
+    expect(screen.queryByText(/Fuel logging is off/)).not.toBeInTheDocument()
   })
 
   it('shows demo notice and disables Confirm when demo mode is active', async () => {

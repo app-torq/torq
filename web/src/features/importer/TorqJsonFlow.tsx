@@ -116,6 +116,9 @@ export function TorqJsonFlow() {
               { label: t('importer:preview.counts.serviceLogs'), value: fmt.number(result.created.service_logs) },
               { label: t('importer:preview.counts.repairs'), value: fmt.number(result.created.repairs) },
               { label: t('importer:preview.counts.accessories'), value: fmt.number(result.created.accessories) },
+              ...(result.created.fill_ups !== undefined
+                ? [{ label: t('importer:preview.counts.fillUps'), value: fmt.number(result.created.fill_ups) }]
+                : []),
             ]}
           />
           <div className="flex flex-wrap gap-2 pt-2">
@@ -144,6 +147,9 @@ export function TorqJsonFlow() {
         { label: t('importer:preview.counts.serviceLogs'), value: fmt.number(preview.counts.service_logs) },
         { label: t('importer:preview.counts.repairs'), value: fmt.number(preview.counts.repairs) },
         { label: t('importer:preview.counts.accessories'), value: fmt.number(preview.counts.accessories) },
+        ...(preview.counts.fill_ups !== undefined
+          ? [{ label: t('importer:preview.counts.fillUps'), value: fmt.number(preview.counts.fill_ups) }]
+          : []),
         ...(preview.counts.attachments_skipped > 0
           ? [{ label: t('importer:preview.counts.attachmentsSkipped'), value: fmt.number(preview.counts.attachments_skipped) }]
           : []),

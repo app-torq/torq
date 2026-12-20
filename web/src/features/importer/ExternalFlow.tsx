@@ -22,11 +22,11 @@ import { appliesTo, categoryLabel, useCategories } from '../service-log/hooks'
 import { useVehicles } from '../vehicles/hooks'
 import { parseCSV, type CsvDelimiter, type ParsedCsv } from './csv'
 import { ImportFilePicker, MAX_IMPORT_BYTES, readFileText } from './ImportFilePicker'
-import type { DateFormat } from './parse'
+import { defaultImportVolumeUnit, type DateFormat, type ImportVolumeUnit } from './parse'
 import {
   buildRowsFromCSV,
   guessColumnMapping,
-  isLubeLoggerFuelCSV,
+  isFuelCSV,
   parseHammondJSON,
   toBatchImportRequest,
   type BuildRowsResult,
@@ -74,6 +74,16 @@ const MAPPING_FIELDS: readonly { key: keyof ColumnMapping; labelKey: string }[] 
   { key: 'aftermarketPartNumber', labelKey: 'mapping.aftermarketPartNumber' },
 ]
 
+/** Mapped only for fuel CSVs. */
+const FUEL_MAPPING_FIELDS: readonly { key: keyof ColumnMapping; labelKey: string }[] = [
+  { key: 'volume', labelKey: 'mapping.volume' },
+  { key: 'fullTank', labelKey: 'mapping.fullTank' },
+  { key: 'partialFill', labelKey: 'mapping.partialFill' },
+  { key: 'missedPrevious', labelKey: 'mapping.missedPrevious' },
+]
+
+const VOLUME_UNITS: readonly ImportVolumeUnit[] = ['l', 'gal_us', 'gal_uk']
+
 const EMPTY_MAPPING: ColumnMapping = {
   date: null,
   odometer: null,
@@ -86,6 +96,10 @@ const EMPTY_MAPPING: ColumnMapping = {
   specification: null,
   oemPartNumber: null,
   aftermarketPartNumber: null,
+  volume: null,
+  fullTank: null,
+  partialFill: null,
+  missedPrevious: null,
 }
 
 const ROW_RENDER_LIMIT = 200
@@ -96,8 +110,13 @@ interface RowOverride {
 }
 
 function canWriteVehicle(v: Vehicle): boolean {
-  return canOn(v, 'service_logs.write') || canOn(v, 'repairs.write') || canOn(v, 'accessories.write')
+  return (
+    canOn(v, 'service_logs.write') || canOn(v, 'repairs.write') || canOn(v, 'accessories.write') || canOn(v, 'fuel.write')
+  )
 }
+
+/** Why fill-ups can't go to the target vehicle, if they can't. */
+type FillUpBlock = 'no_write' | 'logging_off'
 
 function rowKey(kind: BatchRecordKind, rowIndex: number): string {
   return `${kind}:${rowIndex}`
@@ -140,6 +159,7 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
   const [delimiterMode, setDelimiterMode] = useState<'auto' | CsvDelimiter>('auto')
   const [dateFormat, setDateFormat] = useState<DateFormat>('auto')
   const [distanceUnitOverride, setDistanceUnitOverride] = useState<'km' | 'mi' | null>(null)
+  const [volumeUnitOverride, setVolumeUnitOverride] = useState<ImportVolumeUnit | null>(null)
   const [defaultKindOverride, setDefaultKindOverride] = useState<'service' | 'repair' | 'accessory' | null>(null)
   const [defaultCategoryOverride, setDefaultCategoryOverride] = useState<number | null>(null)
 
@@ -156,6 +176,7 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
   const [result, setResult] = useState<ImportResult | null>(null)
 
   const distanceUnit = distanceUnitOverride ?? targetVehicle?.odometer_unit ?? user.distance_unit
+  const volumeUnit = volumeUnitOverride ?? defaultImportVolumeUnit(user.volume_unit)
   const defaultKind = defaultKindOverride ?? DEFAULT_KIND_BY_PRESET[source]
 
   const availableCategories = useMemo(
@@ -173,9 +194,15 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
   const canService = targetVehicle ? canOn(targetVehicle, 'service_logs.write') && userCan(user, 'service_logs.view') : true
   const canRepair = targetVehicle ? canOn(targetVehicle, 'repairs.write') && userCan(user, 'repairs.view') : true
   const canAccessory = targetVehicle ? canOn(targetVehicle, 'accessories.write') && userCan(user, 'accessories.view') : true
+  const canFuel = targetVehicle ? canOn(targetVehicle, 'fuel.write') && userCan(user, 'fuel.view') : true
+  const fuelLoggingOff = targetVehicle !== undefined && targetVehicle.fuel_logging !== true
+  const canManageFuelLogging = targetVehicle !== undefined && canOn(targetVehicle, 'fuel_logging.manage')
+  let fillUpBlock: FillUpBlock | null = null
+  if (!canFuel) fillUpBlock = 'no_write'
+  else if (fuelLoggingOff && !canManageFuelLogging) fillUpBlock = 'logging_off'
 
   const isJsonPreset = source === 'hammond_json'
-  const isFuelHeader = csvParsed !== null && isLubeLoggerFuelCSV(csvParsed.headers)
+  const isFuelHeader = csvParsed !== null && isFuelCSV(csvParsed.headers)
 
   const baseBuilt = useMemo<BuildRowsResult | null>(() => {
     if (isJsonPreset) {
@@ -187,6 +214,7 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
         distanceUnit,
         defaultCategoryId,
         categories: availableCategories,
+        volumeUnit,
       })
     }
     if (!csvParsed) return null
@@ -198,6 +226,7 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
       defaultKind,
       defaultCategoryId,
       categories: availableCategories,
+      volumeUnit,
     })
   }, [
     availableCategories,
@@ -205,6 +234,7 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
     hammondParsed,
     hammondVehicleId,
     distanceUnit,
+    volumeUnit,
     defaultCategoryId,
     csvParsed,
     source,
@@ -213,9 +243,20 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
     defaultKind,
   ])
 
+  const fillUpRowIndexes = useMemo(
+    () => new Set((baseBuilt?.rows ?? []).filter((r) => r.kind === 'fill_up').map((r) => r.rowIndex)),
+    [baseBuilt],
+  )
+  const hasFillUps = fillUpRowIndexes.size > 0
+
   const rows = useMemo<ParsedImportRow[]>(() => {
     if (!baseBuilt) return []
     return baseBuilt.rows.map((row) => {
+      if (row.kind === 'fill_up' && fillUpBlock !== null) {
+        const skipped: ParsedImportRow = { ...row, kind: 'skip', skipReason: 'fuel' }
+        delete skipped.parseError
+        return skipped
+      }
       const ov = rowOverrides[row.rowIndex]
       if (!ov) return row
       const nextKind = ov.kind ?? row.kind
@@ -256,10 +297,11 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
       }
       return updated
     })
-  }, [baseBuilt, rowOverrides])
+  }, [baseBuilt, rowOverrides, fillUpBlock])
 
   const batch = useMemo(() => toBatchImportRequest(rows), [rows])
-  const batchCount = batch.services.length + batch.repairs.length + batch.accessories.length
+  const fillUpCount = batch.fill_ups?.length ?? 0
+  const batchCount = batch.services.length + batch.repairs.length + batch.accessories.length + fillUpCount
   const localInvalidCount = useMemo(
     () => rows.filter((r) => r.kind !== 'skip' && r.parseError !== undefined).length,
     [rows],
@@ -323,6 +365,7 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
               distanceUnit,
               defaultCategoryId,
               categories: availableCategories,
+              volumeUnit,
             })
           : null
         if (parsed.vehicles.length === 0 && (!extracted || extracted.rows.length === 0)) {
@@ -346,7 +389,7 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
     const parsedCsv = parseCSV(text, delim === 'auto' ? undefined : delim)
     setCsvParsed(parsedCsv)
     setMapping(guessColumnMapping(parsedCsv.headers, nextSource))
-    if (parsedCsv.rows.length === 0 && !isLubeLoggerFuelCSV(parsedCsv.headers)) {
+    if (parsedCsv.rows.length === 0) {
       setFileError(t('importer:upload.emptyCsv'))
     }
   }
@@ -437,6 +480,9 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
               { label: t('importer:preview.counts.serviceLogs'), value: fmt.number(result.created.service_logs) },
               { label: t('importer:preview.counts.repairs'), value: fmt.number(result.created.repairs) },
               { label: t('importer:preview.counts.accessories'), value: fmt.number(result.created.accessories) },
+              ...(result.created.fill_ups !== undefined && (result.created.fill_ups > 0 || hasFillUps)
+                ? [{ label: t('importer:preview.counts.fillUps'), value: fmt.number(result.created.fill_ups) }]
+                : []),
               ...(result.odometer_updated_to_km !== null
                 ? [
                     {
@@ -447,6 +493,9 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
                 : []),
             ]}
           />
+          {result.fuel_logging_enabled === true && (
+            <Notice tone="sky">{t('importer:result.fuelLoggingEnabled')}</Notice>
+          )}
           <div className="flex flex-wrap gap-2 pt-2">
             <Link
               to={`/vehicles/${result.vehicle_id}`}
@@ -467,7 +516,8 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
   const none = t('common:state.none')
   const skippedFuel = baseBuilt?.skippedFuel ?? 0
   const skippedCompliance = baseBuilt?.skippedCompliance ?? 0
-  const showSkippedBanner = skippedFuel > 0 || skippedCompliance > 0 || isFuelHeader
+  const showSkippedBanner = skippedFuel > 0 || skippedCompliance > 0
+  const fuelLoggingWillEnable = fillUpBlock === null && fuelLoggingOff && fillUpCount > 0
   const visibleRows = showAllRows ? rows : rows.slice(0, ROW_RENDER_LIMIT)
 
   const headerOptions = [
@@ -596,6 +646,16 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
                 { value: 'mi', label: t('importer:options.distanceUnits.mi') },
               ]}
             />
+            {hasFillUps && (
+              <SelectField
+                label={t('importer:options.volumeUnit')}
+                value={volumeUnit}
+                onChange={(val) => {
+                  setVolumeUnitOverride(val as ImportVolumeUnit)
+                }}
+                options={VOLUME_UNITS.map((u) => ({ value: u, label: t(`importer:options.volumeUnits.${u}`) }))}
+              />
+            )}
             {!isJsonPreset && (
               <SelectField
                 label={t('importer:options.defaultType')}
@@ -635,7 +695,7 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
               </button>
               {mappingOpen && (
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {MAPPING_FIELDS.map((field) => {
+                  {[...MAPPING_FIELDS, ...(isFuelHeader ? FUEL_MAPPING_FIELDS : [])].map((field) => {
                     const current = mapping[field.key]
                     return (
                       <SelectField
@@ -680,6 +740,16 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
         </Notice>
       )}
 
+      {hasFillUps && fillUpBlock === 'no_write' && (
+        <Notice tone="amber">{t('importer:preview.fuel.noWrite')}</Notice>
+      )}
+      {hasFillUps && fillUpBlock === 'logging_off' && (
+        <Notice tone="amber">{t('importer:preview.fuel.loggingOff')}</Notice>
+      )}
+      {fuelLoggingWillEnable && (
+        <Notice tone="sky">{t('importer:preview.fuel.willEnable')}</Notice>
+      )}
+
       {batchCount > 5000 && (
         <ErrorBanner message={t('errors:import.too_many_records')} />
       )}
@@ -709,6 +779,7 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
                 { label: t('importer:preview.counts.serviceLogs'), value: fmt.number(batch.services.length) },
                 { label: t('importer:preview.counts.repairs'), value: fmt.number(batch.repairs.length) },
                 { label: t('importer:preview.counts.accessories'), value: fmt.number(batch.accessories.length) },
+                ...(hasFillUps ? [{ label: t('importer:preview.counts.fillUps'), value: fmt.number(fillUpCount) }] : []),
                 { label: t('importer:preview.counts.duplicates'), value: fmt.number(duplicateCount) },
                 { label: t('importer:preview.counts.errors'), value: fmt.number(totalErrorCount) },
               ]}
@@ -744,6 +815,7 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
                   const serverCode = row.kind !== 'skip' ? serverErrorMap.get(rowKey(row.kind, row.rowIndex)) : undefined
                   const dupReason = row.kind !== 'skip' ? duplicateMap.get(rowKey(row.kind, row.rowIndex)) : undefined
                   const rowErrCode = row.parseError ?? serverCode
+                  const isFillUpRow = fillUpRowIndexes.has(row.rowIndex)
 
                   let statusBadge = <Badge tone="emerald">{t('importer:table.badges.ready')}</Badge>
                   if (isSkipped) {
@@ -776,15 +848,23 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
                           }}
                           className={`${inputClass} h-8 min-w-36 py-1 text-xs`}
                         >
-                          <option value="service" disabled={!canService}>
-                            {t('importer:options.defaultTypes.service')}
-                          </option>
-                          <option value="repair" disabled={!canRepair}>
-                            {t('importer:options.defaultTypes.repair')}
-                          </option>
-                          <option value="accessory" disabled={!canAccessory}>
-                            {t('importer:options.defaultTypes.accessory')}
-                          </option>
+                          {isFillUpRow ? (
+                            <option value="fill_up" disabled={fillUpBlock !== null}>
+                              {t('importer:table.types.fill_up')}
+                            </option>
+                          ) : (
+                            <>
+                              <option value="service" disabled={!canService}>
+                                {t('importer:options.defaultTypes.service')}
+                              </option>
+                              <option value="repair" disabled={!canRepair}>
+                                {t('importer:options.defaultTypes.repair')}
+                              </option>
+                              <option value="accessory" disabled={!canAccessory}>
+                                {t('importer:options.defaultTypes.accessory')}
+                              </option>
+                            </>
+                          )}
                           <option value="skip">{t('importer:table.types.skip')}</option>
                         </select>
                       </td>
@@ -795,7 +875,9 @@ export function ExternalFlow({ initialVehicleId, mode }: ExternalFlowProps) {
                         {row.odometerKm !== null ? fmt.distance(row.odometerKm, 'km') : none}
                       </td>
                       <td className="max-w-xs truncate" title={row.description || row.notes}>
-                        {row.description || row.notes || none}
+                        {isFillUpRow
+                          ? [row.volumeMl !== null ? fmt.fuelVolume(row.volumeMl) : '', row.notes].filter(Boolean).join(' · ') || none
+                          : row.description || row.notes || none}
                       </td>
                       <td>
                         {row.kind === 'service' ? (

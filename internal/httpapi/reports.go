@@ -127,7 +127,7 @@ func (s *Server) userHistory(r *http.Request, id int64, costs, notes bool) (repo
 	return s.reports.History(r.Context(), id, reports.ExportOptions{
 		IncludeCosts: costs && v.costs, IncludeNotes: notes && v.notes,
 		OmitServices: !v.serviceLogs, OmitRepairs: !v.repairs, OmitAttachments: !v.attachments, OmitVehicleIDs: !v.vehicleIDs,
-		OmitAccessories: !v.accessories, OmitServicePlan: !v.reminders, OmitTyres: !v.tyres,
+		OmitAccessories: !v.accessories, OmitServicePlan: !v.reminders, OmitTyres: !v.tyres, IncludeFuel: v.fuel,
 		Locale: i18n.Locale{Lang: u.Prefs.Locale, DateFormat: u.Prefs.DateFormat, NumberFormat: u.Prefs.NumberFormat},
 	})
 }

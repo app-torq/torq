@@ -1,6 +1,6 @@
 {
   "title": "Import data",
-  "subtitle": "Restore a torq vehicle backup or bring in service, repair and accessory records from another tracker.",
+  "subtitle": "Restore a torq vehicle backup or bring in service, repair, accessory and fuel records from another tracker.",
   "modes": {
     "torq": "torq JSON export",
     "lubelogger": "LubeLogger",
@@ -56,6 +56,12 @@
       "km": "Kilometres (km)",
       "mi": "Miles (mi)"
     },
+    "volumeUnit": "Amounts are in",
+    "volumeUnits": {
+      "l": "Litres (L)",
+      "gal_us": "US gallons",
+      "gal_uk": "UK gallons"
+    },
     "defaultType": "Default record type",
     "defaultTypes": {
       "service": "Service Logbook",
@@ -77,7 +83,11 @@
     "brand": "Brand",
     "specification": "Specification",
     "oemPartNumber": "OEM part number",
-    "aftermarketPartNumber": "Aftermarket part number"
+    "aftermarketPartNumber": "Aftermarket part number",
+    "volume": "Amount",
+    "fullTank": "Full tank",
+    "partialFill": "Partial fill-up",
+    "missedPrevious": "Missed a fill-up before this"
   },
   "preview": {
     "title": "Preview",
@@ -89,6 +99,7 @@
       "serviceLogs": "Service entries",
       "repairs": "Completed repairs",
       "accessories": "Accessories",
+      "fillUps": "Fill-ups",
       "attachmentsSkipped": "Attachments not restored",
       "skippedFuel": "Skipped fuel records",
       "skippedCompliance": "Skipped compliance records",
@@ -96,7 +107,12 @@
       "errors": "Row errors"
     },
     "odometerUpdate": "Vehicle odometer will update to {{value}}",
-    "skippedExplanation": "Fuel and compliance records (taxes, insurance, registration, inspection, tolls) are skipped on purpose because torq focuses on maintenance and repairs.",
+    "skippedExplanation": "Compliance records (taxes, insurance, registration, inspection, tolls) and fuel expenses without an amount are skipped on purpose because torq focuses on maintenance and repairs.",
+    "fuel": {
+      "noWrite": "You may not add fill-ups to this vehicle, so the fuel records are skipped.",
+      "loggingOff": "Fuel logging is off for this vehicle and you may not switch it on, so the fuel records are skipped.",
+      "willEnable": "Fuel logging is off for this vehicle. Importing switches it on."
+    },
     "warnings": "Warnings"
   },
   "categories": {
@@ -121,6 +137,7 @@
       "service": "Service",
       "repair": "Repair",
       "accessory": "Accessory",
+      "fill_up": "Fill-up",
       "skip": "Skip"
     },
     "skipAllDuplicates": "Skip all duplicates",
@@ -145,7 +162,8 @@
     "title": "Import complete",
     "summary": "Your records have been imported.",
     "createdVehicle": "Vehicle created",
-    "openVehicle": "Open vehicle"
+    "openVehicle": "Open vehicle",
+    "fuelLoggingEnabled": "Fuel logging was switched on for this vehicle."
   },
   "demoNotice": "Imports are disabled in demo mode."
 }

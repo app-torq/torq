@@ -1,6 +1,6 @@
 {
   "title": "Daten importieren",
-  "subtitle": "Stelle ein torq-Fahrzeugbackup wieder her oder übernimm Wartungs-, Reparatur- und Zubehöreinträge aus einer anderen Anwendung.",
+  "subtitle": "Stelle ein torq-Fahrzeugbackup wieder her oder übernimm Wartungs-, Reparatur-, Zubehör- und Tankeinträge aus einer anderen Anwendung.",
   "modes": {
     "torq": "torq-JSON-Export",
     "lubelogger": "LubeLogger",
@@ -56,6 +56,12 @@
       "km": "Kilometer (km)",
       "mi": "Meilen (mi)"
     },
+    "volumeUnit": "Mengen in",
+    "volumeUnits": {
+      "l": "Liter (L)",
+      "gal_us": "US-Gallonen",
+      "gal_uk": "Britische Gallonen"
+    },
     "defaultType": "Standard-Eintragstyp",
     "defaultTypes": {
       "service": "Wartungsheft",
@@ -77,7 +83,11 @@
     "brand": "Marke",
     "specification": "Spezifikation",
     "oemPartNumber": "OE-Teilenummer",
-    "aftermarketPartNumber": "Zubehör-Teilenummer"
+    "aftermarketPartNumber": "Zubehör-Teilenummer",
+    "volume": "Menge",
+    "fullTank": "Volltank",
+    "partialFill": "Teilfüllung",
+    "missedPrevious": "Vorherige Tankfüllung nicht erfasst"
   },
   "preview": {
     "title": "Vorschau",
@@ -89,6 +99,7 @@
       "serviceLogs": "Wartungseinträge",
       "repairs": "Abgeschlossene Reparaturen",
       "accessories": "Zubehör",
+      "fillUps": "Tankvorgänge",
       "attachmentsSkipped": "Nicht wiederhergestellte Anhänge",
       "skippedFuel": "Übersprungene Tankeinträge",
       "skippedCompliance": "Übersprungene Abgaben- & Prüfeinträge",
@@ -96,7 +107,12 @@
       "errors": "Zeilenfehler"
     },
     "odometerUpdate": "Der Kilometerstand des Fahrzeugs wird auf {{value}} aktualisiert",
-    "skippedExplanation": "Tank- und Abgabeneinträge (Steuern, Versicherung, Zulassung, Hauptuntersuchung, Maut) werden bewusst übersprungen, da torq auf Wartung und Reparaturen ausgerichtet ist.",
+    "skippedExplanation": "Abgabeneinträge (Steuern, Versicherung, Zulassung, Hauptuntersuchung, Maut) und Tankkosten ohne Menge werden bewusst übersprungen, da torq auf Wartung und Reparaturen ausgerichtet ist.",
+    "fuel": {
+      "noWrite": "Du darfst für dieses Fahrzeug keine Tankvorgänge erfassen, daher werden die Tankeinträge übersprungen.",
+      "loggingOff": "Die Kraftstofferfassung ist für dieses Fahrzeug ausgeschaltet und du darfst sie nicht einschalten, daher werden die Tankeinträge übersprungen.",
+      "willEnable": "Die Kraftstofferfassung ist für dieses Fahrzeug ausgeschaltet. Der Import schaltet sie ein."
+    },
     "warnings": "Hinweise"
   },
   "categories": {
@@ -121,6 +137,7 @@
       "service": "Wartung",
       "repair": "Reparatur",
       "accessory": "Zubehör",
+      "fill_up": "Tankvorgang",
       "skip": "Überspringen"
     },
     "skipAllDuplicates": "Alle Duplikate überspringen",
@@ -145,7 +162,8 @@
     "title": "Import abgeschlossen",
     "summary": "Deine Einträge wurden importiert.",
     "createdVehicle": "Fahrzeug angelegt",
-    "openVehicle": "Fahrzeug öffnen"
+    "openVehicle": "Fahrzeug öffnen",
+    "fuelLoggingEnabled": "Die Kraftstofferfassung wurde für dieses Fahrzeug eingeschaltet."
   },
   "demoNotice": "Importe sind im Demomodus deaktiviert."
 }

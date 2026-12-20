@@ -22,6 +22,7 @@ async function deleteVehicle(page: Page, id: number) {
 }
 
 // Data Import (issue #103): torq JSON round-trip, LubeLogger CSV with miles & skips, and generic semicolon CSV.
+// Fuel CSVs become fill-ups and switch the vehicle's fuel logging on (#216).
 test.describe('V45: data import', () => {
   test('torq JSON export -> import round-trip', async ({ page }) => {
     await login(page)
@@ -109,7 +110,7 @@ test.describe('V45: data import', () => {
     }
   })
 
-  test('LubeLogger Service CSV in miles with compliance skip + Fuel CSV skip', async ({ page }) => {
+  test('LubeLogger Service CSV in miles with compliance skip + Fuel CSV as fill-ups', async ({ page }) => {
     await login(page)
     const { vehicle: car } = await apiPost<{ vehicle: { id: number } }>(page.request, '/vehicles', {
       make: 'Honda',
@@ -151,7 +152,7 @@ test.describe('V45: data import', () => {
       await page.getByRole('button', { name: 'Start over' }).click()
       const fuelCsv = [
         'Date,Odometer,FuelConsumed,Cost,Notes',
-        '2024-08-01,75500,42.5,68.00,Full tank',
+        '2024-08-01,75500,42.5,68.00,V45 Aral',
       ].join('\n')
 
       await page.locator('input[type="file"]').setInputFiles({
@@ -160,9 +161,31 @@ test.describe('V45: data import', () => {
         buffer: Buffer.from(fuelCsv, 'utf8'),
       })
 
-      await expect(page.getByText(/Skipped fuel records:\s*1/)).toBeVisible()
-      await expect(page.locator('tbody tr').getByText('Fuel skipped')).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Confirm import' })).toBeDisabled()
+      await page.getByLabel('Distance unit').selectOption('mi')
+      await page.getByLabel('Amounts are in').selectOption('l')
+
+      // Fuel logging is off for the new vehicle; the admin may switch it on.
+      await expect(page.getByText('Fuel logging is off for this vehicle. Importing switches it on.')).toBeVisible()
+      await expect(page.getByText(/Skipped fuel records/)).toHaveCount(0)
+      await expect(page.getByLabel('Type 1')).toHaveValue('fill_up')
+      const fuelRow = page.locator('tbody tr', { hasText: 'V45 Aral' })
+      await expect(fuelRow.getByText('121,505 km')).toBeVisible()
+      await expect(fuelRow.getByText('Ready')).toBeVisible()
+
+      const fuelPreview = page.locator('section', { has: page.getByRole('heading', { name: 'Preview' }) })
+      await expect(fuelPreview.locator('dl > div', { has: page.locator('dt', { hasText: 'Fill-ups' }) }).locator('dd')).toHaveText('1')
+
+      const fuelConfirm = page.getByRole('button', { name: 'Confirm import' })
+      await expect(fuelConfirm).toBeEnabled()
+      await fuelConfirm.click()
+      await expect(page.getByRole('heading', { name: 'Import complete' })).toBeVisible()
+      await expect(page.getByText('Fuel logging was switched on for this vehicle.')).toBeVisible()
+
+      // The fill-up shows up in the vehicle's fuel log.
+      await page.goto(`/vehicles/${String(car.id)}/fuel`)
+      const fillUps = page.getByRole('region', { name: 'Fill-ups' })
+      await expect(fillUps.getByText('121,505 km').first()).toBeVisible()
+      await expect(fillUps.getByText('V45 Aral').first()).toBeVisible()
 
       // Verify only the imported service entry appears on the vehicle's Service Logbook.
       await page.goto(`/vehicles/${String(car.id)}/service`)

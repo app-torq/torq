@@ -1685,6 +1685,8 @@ export interface TorqPreviewCounts {
   repairs: number
   accessories: number
   attachments_skipped: number
+  /** API level 39; absent from older servers. */
+  fill_ups?: number
 }
 
 export interface TorqImportPreview {
@@ -1736,19 +1738,35 @@ export interface BatchAccessoryInput {
   notes: string
 }
 
+/** A fill-up in a batch import (API level 39). */
+export interface BatchFillUpInput {
+  row_index: number
+  fill_date: string
+  odometer_km: number | null
+  volume_ml: number
+  total_cost_cents: number | null
+  full_tank: boolean
+  missed_previous: boolean
+  notes: string
+}
+
 export interface BatchImportRequest {
   services: BatchServiceInput[]
   repairs: BatchRepairInput[]
   accessories: BatchAccessoryInput[]
+  /** Sent only when non-empty, so older servers still accept other imports. */
+  fill_ups?: BatchFillUpInput[]
 }
 
 export interface BatchCounts {
   service_logs: number
   repairs: number
   accessories: number
+  /** API level 39; absent from older servers. */
+  fill_ups?: number
 }
 
-export type BatchRecordKind = 'service' | 'repair' | 'accessory'
+export type BatchRecordKind = 'service' | 'repair' | 'accessory' | 'fill_up'
 
 export interface DuplicateHit {
   kind: BatchRecordKind
@@ -1768,6 +1786,8 @@ export interface BatchImportPreview {
   duplicates: DuplicateHit[]
   errors: RowError[]
   odometer_update_km: number | null
+  /** The import switches the vehicle's fuel logging on (API level 39). */
+  fuel_logging_will_enable?: boolean
 }
 
 export interface CreatedCounts {
@@ -1777,12 +1797,16 @@ export interface CreatedCounts {
   service_logs: number
   repairs: number
   accessories: number
+  /** API level 39; absent from older servers. */
+  fill_ups?: number
 }
 
 export interface ImportResult {
   vehicle_id: number
   created: CreatedCounts
   odometer_updated_to_km: number | null
+  /** This import switched the vehicle's fuel logging on (API level 39). */
+  fuel_logging_enabled?: boolean
 }
 
 /** Indexing state of a library document; the server may add values (listed in openapi.yaml). */

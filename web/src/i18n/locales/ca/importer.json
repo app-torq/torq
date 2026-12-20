@@ -1,6 +1,5 @@
 {
   "title": "Importa dades",
-  "subtitle": "Restaura una còpia de seguretat d’un vehicle de torq o porta registres de manteniment, reparacions i accessoris d’un altre programa de seguiment.",
   "modes": {
     "torq": "Exportació JSON de torq",
     "lubelogger": "LubeLogger",
@@ -96,7 +95,6 @@
       "errors": "Errors de fila"
     },
     "odometerUpdate": "El comptaquilòmetres del vehicle s’actualitzarà a {{value}}",
-    "skippedExplanation": "Els registres de combustible i de conformitat (impostos, assegurança, matriculació, inspecció, peatges) s’ometen a propòsit perquè torq se centra en el manteniment i les reparacions.",
     "warnings": "Avisos"
   },
   "categories": {

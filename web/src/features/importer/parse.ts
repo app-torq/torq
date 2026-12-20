@@ -1,5 +1,5 @@
 import type { ServiceCategory } from '../../lib/types'
-import { DISTANCE, toMetric } from '../../lib/units'
+import { DISTANCE, fuelVolumeUnit, toMetric, type UnitSpec, type VolumeUnit } from '../../lib/units'
 
 export type DateFormat = 'auto' | 'ymd' | 'dmy' | 'mdy'
 
@@ -90,11 +90,24 @@ export function parseCostCents(raw: string): number | null {
   }
 
   // Strip common currency symbols, ISO codes, spaces, and Swiss thousands apostrophes.
-  let s = trimmed
+  const s = trimmed
     .replace(/[$€£¥₹]/g, '')
     .replace(/\b(?:CHF|USD|EUR|GBP|CAD|AUD|SEK|NOK|DKK|PLN|CZK|HUF|JPY|KR)\b/gi, '')
     .replace(/[\s'\u00A0\u202F]/g, '')
 
+  const value = parseLocaleDecimal(s)
+  if (Number.isNaN(value)) {
+    return Number.NaN
+  }
+  return Math.round(value * 100)
+}
+
+/**
+ * Parses a non-negative decimal written with either decimal separator
+ * (`1.234,56`, `1,234.56`, `45,50`). Returns `NaN` for anything else.
+ */
+function parseLocaleDecimal(input: string): number {
+  let s = input
   if (s === '' || /[^0-9.,]/.test(s)) {
     return Number.NaN
   }
@@ -139,7 +152,59 @@ export function parseCostCents(raw: string): number | null {
   if (!Number.isFinite(value) || value < 0) {
     return Number.NaN
   }
-  return Math.round(value * 100)
+  return value
+}
+
+/** The unit fuel amounts in an imported file are in. */
+export type ImportVolumeUnit = 'l' | 'gal_us' | 'gal_uk'
+
+/** mL per import volume unit; UK gallons exist only here, nobody is shown them. */
+export const IMPORT_VOLUME: Record<ImportVolumeUnit, UnitSpec> = {
+  l: { factor: 1000, decimals: 3, label: 'l' },
+  gal_us: { factor: 3785.411784, decimals: 3, label: 'gal' },
+  gal_uk: { factor: 4546.09, decimals: 3, label: 'gal' },
+}
+
+/** The amount unit to assume for a user's volume preference. */
+export function defaultImportVolumeUnit(volume: VolumeUnit | undefined): ImportVolumeUnit {
+  return fuelVolumeUnit(volume) === 'gal' ? 'gal_us' : 'l'
+}
+
+/**
+ * Parses a fuel amount in `unit` into integer mL at the UI edge.
+ * Returns `null` for empty input and `NaN` for invalid, zero or negative input.
+ */
+export function parseVolumeMl(raw: string, unit: ImportVolumeUnit): number | null {
+  const trimmed = raw.trim()
+  if (trimmed === '') return null
+  if (trimmed.includes('-')) return Number.NaN
+
+  const s = trimmed
+    .replace(/\s*(?:litres?|liters?|l|gallons?|gal)\s*$/i, '')
+    .replace(/[\s'\u00A0\u202F]/g, '')
+  const value = parseLocaleDecimal(s)
+  return volumeToMl(value, unit)
+}
+
+/** Converts an amount in `unit` to integer mL; `NaN` unless it comes out positive. */
+export function volumeToMl(value: number, unit: ImportVolumeUnit): number {
+  if (!Number.isFinite(value) || value <= 0) return Number.NaN
+  const ml = toMetric(value, IMPORT_VOLUME[unit], true)
+  return ml > 0 ? ml : Number.NaN
+}
+
+const TRUE_WORDS = new Set(['true', '1', 'yes', 'y', 'ja', 'j'])
+const FALSE_WORDS = new Set(['false', '0', 'no', 'n', 'nein'])
+
+/** Reads a yes/no cell (True/False, 1/0, yes/no, ja/nein); anything else gives `fallback`. */
+export function parseBool(raw: unknown, fallback: boolean): boolean {
+  if (typeof raw === 'boolean') return raw
+  if (typeof raw === 'number') return raw !== 0
+  if (typeof raw !== 'string') return fallback
+  const s = raw.trim().toLowerCase()
+  if (TRUE_WORDS.has(s)) return true
+  if (FALSE_WORDS.has(s)) return false
+  return fallback
 }
 
 /**
