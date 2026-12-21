@@ -231,5 +231,13 @@
   "email.history.footer": "Reps aquest correu perquè t’has enviat l’historial del vehicle a tu mateix.",
   "role.admin": "Administrador",
   "role.member": "Membre",
-  "role.viewer": "Observador"
+  "role.viewer": "Observador",
+  "handover.folder.service_logs": "Quadern de manteniment",
+  "handover.folder.repairs": "Reparacions",
+  "handover.folder.inspections": "Inspeccions",
+  "handover.folder.specs": "Fitxa tècnica",
+  "handover.folder.accessories": "Accessoris",
+  "handover.folder.tyres": "Pneumàtics",
+  "handover.folder.library": "Biblioteca de consulta",
+  "handover.missing_files": "No s’han trobat aquests fitxers al servidor i no s’han inclòs:"
 }

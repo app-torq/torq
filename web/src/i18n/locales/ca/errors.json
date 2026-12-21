@@ -92,7 +92,8 @@
     "displacement_out_of_range": "La cilindrada està fora de l’interval.",
     "power_out_of_range": "La potència està fora de l’interval.",
     "fuel_type_invalid": "Tria un tipus de combustible de la llista.",
-    "tracking_required": "Un vehicle necessita un comptaquilòmetres, un comptahores o ambdós."
+    "tracking_required": "Un vehicle necessita un comptaquilòmetres, un comptahores o ambdós.",
+    "sale_odometer_below_current": "El comptaquilòmetres en la venda no pot ser inferior al comptaquilòmetres actual."
   },
   "odometer": {
     "decrease_requires_confirmation": "Reduir el comptaquilòmetres necessita confirmació.",
@@ -105,6 +106,7 @@
   },
   "service_log": {
     "items_required": "Afegeix almenys un element.",
+    "duplicate_category": "Els elements de la mateixa categoria han de tenir noms diferents.",
     "category_archived": "Aquesta categoria està arxivada."
   },
   "category": {
@@ -215,6 +217,7 @@
     "empty_batch": "Selecciona almenys un registre per importar.",
     "too_many_records": "Un lot d’importació pot contenir com a màxim 5.000 registres.",
     "attachments_not_restored": "Els adjunts no s’inclouen a les exportacions JSON i no s’han restaurat.",
+    "fuel_logging_not_restored": "El registre de combustible estava activat al vehicle exportat, però el teu rol no el pot activar: els repostatges s’importen i el registre de combustible continua desactivat.",
     "category_fallback_other": "Algunes categories no s’han pogut crear i s’han assignat a Altres.",
     "vehicle_ids_omitted": "S’han omès el VIN i la matrícula perquè el teu rol no pot veure els identificadors del vehicle.",
     "duplicate_entry": "Ja existeix una entrada coincident."

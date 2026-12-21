@@ -12,6 +12,7 @@
     "all": "Tots"
   },
   "archivedBadge": "Arxivat",
+  "soldBadge": "Venut",
   "fields": {
     "make": "Marca",
     "model": "Model",
@@ -300,5 +301,37 @@
     "label": "Inspeccions",
     "hint": "Registra les inspeccions tècniques periòdiques com la ITV, TÜV/HU, MOT o §57a, amb un recordatori abans que toqui la propera.",
     "noPermission": "El teu rol no pot activar les inspeccions d’aquest vehicle."
+  },
+  "sale": {
+    "markSold": "Marca com a venut",
+    "correct": "Corregeix la venda",
+    "title": "Marca com a venut",
+    "correctTitle": "Corregeix la venda",
+    "hint": "El vehicle passa a l’arxiu amb el seu historial. Els recordatoris s’aturen i desapareix del tauler.",
+    "date": "Data de venda",
+    "odometer": "Comptaquilòmetres en la venda",
+    "price": "Preu de venda",
+    "submit": "Marca com a venut",
+    "doneTitle": "Venut",
+    "done": "Ara el vehicle és a l’arxiu.",
+    "doneHandover": "Venut. Vols baixar el paquet de lliurament per al comprador?",
+    "summary": "Venut el {{date}}",
+    "summaryOdometer": "Venut el {{date}} amb {{odometer}}",
+    "summaryPrice": "Venut el {{date}} per {{price}}",
+    "summaryOdometerPrice": "Venut el {{date}} amb {{odometer}} per {{price}}",
+    "restoreHint": "En restaurar-lo, el vehicle torna a estar actiu i s’esborren les dades de la venda. La lectura del comptaquilòmetres de la venda es conserva."
+  },
+  "handover": {
+    "open": "Paquet de lliurament",
+    "title": "Paquet de lliurament",
+    "hint": "Un únic fitxer ZIP amb l’historial de manteniment en PDF, un fitxer de dades que el comprador pot importar a torq i els documents que triïs.",
+    "documents": "Documents",
+    "selectAll": "Selecciona-ho tot",
+    "selectNone": "No en seleccionis cap",
+    "selection_one": "{{count}} document seleccionat, {{size}}",
+    "selection_other": "{{count}} documents seleccionats, {{size}}",
+    "selectionNone": "Cap document seleccionat. El paquet conté el PDF de l’historial i el fitxer de dades.",
+    "empty": "Aquest vehicle no té documents. El paquet només contindrà el PDF de l’historial i el fitxer de dades.",
+    "download": "Baixa el paquet"
   }
 }

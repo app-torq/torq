@@ -39,6 +39,8 @@
     "extraCostLabel": "Descripció",
     "extraCostHint": "p. ex. material de taller, taxa de gestió de residus",
     "category": "Categoria",
+    "itemName": "Nom",
+    "itemNamePlaceholder": "p. ex. Filtre d’oli",
     "brand": "Marca",
     "specification": "Especificació utilitzada",
     "quantity": "Quantitat",
@@ -67,7 +69,8 @@
     "remove": "Elimina l’element",
     "sameAsLast": "Igual que l’última vegada",
     "fromPlan": "Omplert a partir del pla de manteniment",
-    "undoFill": "Desfés"
+    "undoFill": "Desfés",
+    "nameTaken": "Un altre element d’aquesta categoria té aquest nom. Dona a cadascun el seu propi nom."
   },
   "filters": {
     "allVehicles": "Tots els vehicles",

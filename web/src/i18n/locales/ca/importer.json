@@ -1,5 +1,6 @@
 {
   "title": "Importa dades",
+  "subtitle": "Restaura una còpia de seguretat d’un vehicle de torq o importa registres de manteniment, reparacions, accessoris i repostatges d’un altre programa de seguiment.",
   "modes": {
     "torq": "Exportació JSON de torq",
     "lubelogger": "LubeLogger",
@@ -25,6 +26,11 @@
     "invalidJson": "El fitxer no conté JSON vàlid.",
     "emptyCsv": "El fitxer CSV no té cap fila de dades.",
     "noVehiclesInExport": "No s’ha trobat cap vehicle en aquesta exportació de Hammond."
+  },
+  "torq": {
+    "fileHint": "Una exportació JSON de torq o un paquet de lliurament (ZIP) de torq. En un paquet, el límit de 10 MB s’aplica al fitxer d’historial de dins.",
+    "zipNoHistory": "Aquest fitxer ZIP no conté cap fitxer d’historial de torq. Tria un paquet de lliurament de torq o l’exportació JSON.",
+    "zipUnreadable": "No s’ha pogut llegir el fitxer ZIP."
   },
   "targetVehicle": {
     "label": "Vehicle de destinació",
@@ -55,6 +61,12 @@
       "km": "Quilòmetres (km)",
       "mi": "Milles (mi)"
     },
+    "volumeUnit": "Les quantitats són en",
+    "volumeUnits": {
+      "l": "Litres (L)",
+      "gal_us": "Galons dels EUA",
+      "gal_uk": "Galons del Regne Unit"
+    },
     "defaultType": "Tipus de registre per defecte",
     "defaultTypes": {
       "service": "Quadern de manteniment",
@@ -76,7 +88,11 @@
     "brand": "Marca",
     "specification": "Especificació",
     "oemPartNumber": "Número de peça OEM",
-    "aftermarketPartNumber": "Número de peça de recanvi"
+    "aftermarketPartNumber": "Número de peça de recanvi",
+    "volume": "Quantitat",
+    "fullTank": "Dipòsit ple",
+    "partialFill": "Repostatge parcial",
+    "missedPrevious": "M’he deixat un repostatge abans d’aquest"
   },
   "preview": {
     "title": "Previsualització",
@@ -88,6 +104,7 @@
       "serviceLogs": "Entrades de manteniment",
       "repairs": "Reparacions completades",
       "accessories": "Accessoris",
+      "fillUps": "Repostatges",
       "attachmentsSkipped": "Adjunts no restaurats",
       "skippedFuel": "Registres de combustible omesos",
       "skippedCompliance": "Registres de conformitat omesos",
@@ -95,6 +112,12 @@
       "errors": "Errors de fila"
     },
     "odometerUpdate": "El comptaquilòmetres del vehicle s’actualitzarà a {{value}}",
+    "skippedExplanation": "Els registres de gestions (impostos, assegurança, matriculació, inspecció, peatges) i les despeses de combustible sense quantitat s’ometen expressament perquè torq se centra en el manteniment i les reparacions.",
+    "fuel": {
+      "noWrite": "No tens permís per afegir repostatges a aquest vehicle, així que s’ometen els registres de combustible.",
+      "loggingOff": "El registre de combustible està desactivat per a aquest vehicle i no tens permís per activar-lo, així que s’ometen els registres de combustible.",
+      "willEnable": "El registre de combustible està desactivat per a aquest vehicle. La importació l’activarà."
+    },
     "warnings": "Avisos"
   },
   "categories": {
@@ -119,6 +142,7 @@
       "service": "Manteniment",
       "repair": "Reparació",
       "accessory": "Accessori",
+      "fill_up": "Repostatge",
       "skip": "Omet"
     },
     "skipAllDuplicates": "Omet tots els duplicats",
@@ -143,7 +167,8 @@
     "title": "Importació completada",
     "summary": "S’han importat els teus registres.",
     "createdVehicle": "Vehicle creat",
-    "openVehicle": "Obre el vehicle"
+    "openVehicle": "Obre el vehicle",
+    "fuelLoggingEnabled": "S’ha activat el registre de combustible per a aquest vehicle."
   },
   "demoNotice": "Les importacions estan desactivades en mode demostració."
 }
