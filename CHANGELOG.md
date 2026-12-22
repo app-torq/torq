@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.37.0](https://github.com/app-torq/torq/compare/v1.36.0...v1.37.0) (2026-12-22)
+
+
+### Features
+
+* import fill-ups from LubeLogger, Hammond and torq JSON ([#250](https://github.com/app-torq/torq/issues/250)) ([3607bb2](https://github.com/app-torq/torq/commit/3607bb23c7f63b9d451f05bcc99dde52861751a5))
+* mark a vehicle as sold and hand over its history ([#251](https://github.com/app-torq/torq/issues/251)) ([55f9d11](https://github.com/app-torq/torq/commit/55f9d11a8e9b3577621e5a15733a66d00e463c6b))
+* name service items and log several of one category ([#227](https://github.com/app-torq/torq/issues/227)) ([d6f2589](https://github.com/app-torq/torq/commit/d6f2589c725ebc2324d4da00a0b2983722d66a64))
+* name service items and log several of one category ([#248](https://github.com/app-torq/torq/issues/248)) ([d6f2589](https://github.com/app-torq/torq/commit/d6f2589c725ebc2324d4da00a0b2983722d66a64))
+
 ## [1.36.0](https://github.com/app-torq/torq/compare/v1.35.1...v1.36.0) (2026-12-20)
 
 
