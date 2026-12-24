@@ -8,9 +8,9 @@ import { useErrorText } from '../../lib/errors'
 import { vehicleName, type CostReport, type DistanceUnit } from '../../lib/types'
 import { DISTANCE } from '../../lib/units'
 import { useSession } from '../../app/session'
-import { inputClass } from '../../components/Field'
+import { Checkbox, inputClass } from '../../components/Field'
 import { DateInput, isFilterDate } from '../../components/DateField'
-import { Card, ErrorBanner, Loading, PageHeader, Table } from '../../components/ui'
+import { Badge, Card, ErrorBanner, Loading, PageHeader, Table } from '../../components/ui'
 import { useVehicles } from '../vehicles/hooks'
 import { ReadingCharts } from './ReadingCharts'
 
@@ -38,18 +38,30 @@ function presetRange(p: Preset): { from: string; to: string } {
 }
 
 export function ReportsPage() {
-  const { t } = useTranslation('reports')
+  const { t } = useTranslation(['reports', 'vehicles'])
   const { user } = useSession()
   const fmt = useFormat()
   const errorText = useErrorText()
   const vehicles = useVehicles('all')
   const [vehicle, setVehicle] = useState('')
+  const [includeArchived, setIncludeArchived] = useState(true)
   const [preset, setPreset] = useState<Preset>('thisYear')
   const [custom, setCustom] = useState(presetRange('thisYear'))
   const range = preset === 'custom' ? custom : presetRange(preset)
-  const params = { vehicle_id: Number(vehicle) || undefined, from: range.from || undefined, to: range.to || undefined }
+  const params = {
+    vehicle_id: Number(vehicle) || undefined,
+    from: range.from || undefined,
+    to: range.to || undefined,
+    archived: includeArchived || vehicle ? undefined : 'false',
+  }
   const report = useQuery({ queryKey: queryKeys.costReport(params), queryFn: () => api.get<CostReport>('/reports/costs', params) })
   const vehicleById = new Map(vehicles.data?.items.map((v) => [v.id, v]))
+  const hasArchived = vehicles.data?.items.some((v) => v.archived) ?? false
+  const shown = vehicles.data?.items.filter((v) => includeArchived || !v.archived) ?? []
+  const toggleArchived = (include: boolean) => {
+    setIncludeArchived(include)
+    if (!include && vehicleById.get(Number(vehicle))?.archived) setVehicle('')
+  }
   const r = report.data
   const unit = vehicleById.get(Number(vehicle))?.odometer_unit ?? user.distance_unit
   // A vehicle tracked by hours only shows cost per operating hour instead of per distance.
@@ -65,7 +77,9 @@ export function ReportsPage() {
       <div className="flex flex-wrap items-end gap-2">
         <select aria-label={t('filters.vehicle')} className={`${inputClass} w-auto`} value={vehicle} onChange={(e) => { setVehicle(e.target.value) }}>
           <option value="">{t('filters.allVehicles')}</option>
-          {vehicles.data?.items.map((v) => <option key={v.id} value={v.id}>{vehicleName(v)}</option>)}
+          {shown.map((v) => (
+            <option key={v.id} value={v.id}>{v.archived ? t('filters.archivedVehicle', { name: vehicleName(v) }) : vehicleName(v)}</option>
+          ))}
         </select>
         <select aria-label={t('filters.range')} className={`${inputClass} w-auto`} value={preset} onChange={(e) => { setPreset(e.target.value as Preset) }}>
           {(['thisYear', 'lastYear', 'last12', 'all', 'custom'] as const).map((p) => <option key={p} value={p}>{t(`filters.presets.${p}`)}</option>)}
@@ -75,6 +89,12 @@ export function ReportsPage() {
             <DateInput aria-label={t('filters.from')} className="w-40" value={custom.from} onChange={(v) => { if (isFilterDate(v)) setCustom({ ...custom, from: v }) }} />
             <DateInput aria-label={t('filters.to')} className="w-40" value={custom.to} onChange={(v) => { if (isFilterDate(v)) setCustom({ ...custom, to: v }) }} />
           </>
+        )}
+        {hasArchived && (
+          // As tall as the selects, so the label is centred on them.
+          <div className="flex min-h-10 items-center">
+            <Checkbox label={t('filters.includeArchived')} checked={includeArchived} onChange={toggleArchived} />
+          </div>
         )}
       </div>
       {report.isPending && <Loading />}
@@ -145,7 +165,10 @@ export function ReportsPage() {
                     const veh = vehicleById.get(v.vehicle_id)
                     return (
                       <tr key={v.vehicle_id}>
-                        <td className="text-zinc-100">{veh ? vehicleName(veh) : ''}</td>
+                        <td className="text-zinc-100">
+                          {veh ? vehicleName(veh) : ''}
+                          {veh?.archived && <>{' '}<Badge>{veh.sale ? t('vehicles:soldBadge') : t('vehicles:archivedBadge')}</Badge></>}
+                        </td>
                         <td className="text-right tabular-nums">{fmt.money(v.by_source.routine_service_cents)}</td>
                         <td className="text-right tabular-nums">{fmt.money(v.by_source.self_repair_cents)}</td>
                         <td className="text-right tabular-nums">{fmt.money(v.by_source.accessories_cents ?? 0)}</td>
@@ -166,7 +189,7 @@ export function ReportsPage() {
         </>
       )}
       {/* Readings come from their own requests, so the charts don't wait for the cost report. */}
-      {vehicles.data && <ReadingCharts vehicles={vehicles.data.items} vehicleId={Number(vehicle)} range={range} unit={unit} />}
+      {vehicles.data && <ReadingCharts vehicles={shown} vehicleId={Number(vehicle)} range={range} unit={unit} />}
     </div>
   )
 }

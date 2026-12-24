@@ -9,6 +9,7 @@ import (
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/i18n"
 	"github.com/app-torq/torq/internal/reports"
+	"github.com/app-torq/torq/internal/vehicles"
 )
 
 type costsJSON struct {
@@ -49,9 +50,25 @@ func (s *Server) costReport(w http.ResponseWriter, r *http.Request) error {
 	if !vis.costs {
 		return apperr.Forbidden("auth.forbidden")
 	}
+	filter, err := archivedQuery(r, vehicles.All)
+	if err != nil {
+		return err
+	}
+	visible := visibleVehicles(r)
+	if vehicleID == 0 && filter != vehicles.All {
+		rows, err := s.vehicles.List(r.Context(), filter, visible)
+		if err != nil {
+			return err
+		}
+		// Never nil, which would mean all vehicles.
+		visible = make([]int64, 0, len(rows))
+		for _, v := range rows {
+			visible = append(visible, v.ID)
+		}
+	}
 	q := r.URL.Query()
 	src := reports.CostSources{Services: vis.serviceLogs, Repairs: vis.repairs, Accessories: vis.accessories, Tyres: vis.tyres, Fuel: vis.fuel}
-	rep, err := s.reports.CostReportFrom(r.Context(), vehicleID, q.Get("from"), q.Get("to"), visibleVehicles(r), src)
+	rep, err := s.reports.CostReportFrom(r.Context(), vehicleID, q.Get("from"), q.Get("to"), visible, src)
 	if err != nil {
 		return err
 	}
@@ -63,7 +80,7 @@ func (s *Server) costReport(w http.ResponseWriter, r *http.Request) error {
 		From string `json:"from"`
 		To   string `json:"to"`
 		costsJSON
-		ByVehicle []vehicleCosts `json:"by_vehicle,omitempty"`
+		ByVehicle []vehicleCosts `json:"by_vehicle,omitzero"`
 	}{From: rep.From, To: rep.To, costsJSON: toCostsJSON(rep.Costs)}
 	if vehicleID == 0 {
 		body.ByVehicle = []vehicleCosts{}

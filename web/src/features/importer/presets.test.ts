@@ -46,6 +46,8 @@ const CATEGORIES: ServiceCategory[] = [
   makeCat(13, null, 'Battery'),
   makeCat(14, 'brake_pads'),
   makeCat(15, 'brake_rotors'),
+  makeCat(17, 'v_belt'),
+  makeCat(18, 'drive_belt'),
 ]
 
 const OTHER_ID = 12
@@ -130,6 +132,24 @@ describe('parse utilities', () => {
     expect(matchCategory('Brake Pads/Rotors', CATEGORIES, OTHER_ID)).toBe(14)
     expect(matchCategory('Bremsbeläge/-scheiben', CATEGORIES, OTHER_ID)).toBe(14)
     expect(matchCategory('brake_pads_rotors', CATEGORIES, OTHER_ID)).toBe(14)
+  })
+
+  it('tells the V-belt from the timing belt and the motorcycle drive belt', () => {
+    for (const text of ['V-Belt/Serpentine Belt', 'Keilriemen/Keilrippenriemen', 'v_belt', 'V-belt', 'Keilriemen', 'serpentine belt', 'Keilrippenriemen erneuert', 'Replaced alternator belt']) {
+      expect(matchCategory(text, CATEGORIES, OTHER_ID), text).toBe(17)
+    }
+    for (const text of ['Timing belt', 'Timing belt and serpentine belt', 'Zahnriemen', 'Zahnriemen und Keilriemen']) {
+      expect(matchCategory(text, CATEGORIES, OTHER_ID), text).toBe(10)
+    }
+    expect(matchCategory('Drive belt', CATEGORIES, OTHER_ID)).toBe(18)
+    expect(matchCategory('Zahnriemen (Antrieb)', CATEGORIES, OTHER_ID)).toBe(18)
+  })
+
+  it("prefers the user's own V-belt category on an exact match", () => {
+    const cats = [...CATEGORIES, makeCat(19, null, 'V-belt'), makeCat(20, null, 'Keilriemen')]
+    expect(matchCategory('V-belt', cats, OTHER_ID)).toBe(19)
+    expect(matchCategory('Keilriemen', cats, OTHER_ID)).toBe(20)
+    expect(matchCategory('V-Belt/Serpentine Belt', cats, OTHER_ID)).toBe(17)
   })
 
   it('skips archived categories, custom ones included', () => {

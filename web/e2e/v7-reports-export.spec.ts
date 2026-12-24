@@ -16,7 +16,7 @@ test('V7: cost report, cost per km and exports', async ({ page }) => {
 
   await page.goto('/reports')
   const main = page.getByRole('main')
-  await main.getByLabel('Vehicle').selectOption({ label: 'Mercedes-Benz CLK 270 CDI' })
+  await main.getByLabel('Vehicle', { exact: true }).selectOption({ label: 'Mercedes-Benz CLK 270 CDI' })
   await main.getByLabel('Period').selectOption('custom')
   await main.getByLabel('From').fill('2026-01-01')
   await main.getByLabel('To').fill('2026-12-31')

@@ -1007,6 +1007,18 @@ corrected or deleted.
   chosen in `attachment_ids` and `library_document_ids` (comma-separated), one folder per section in the caller's
   language. An id that isn't in the caller's list answers `404 not_found`. Both need `history.export`.
 
+### V-belt category (API level 41)
+
+- **One more built-in category (#254):** `v_belt` (V-belt or serpentine belt) sorts right after `timing_belt_chain`,
+  applies to every vehicle type and defaults to 90,000 km or 72 months. `drive_belt` stays the motorcycle's
+  final-drive belt. Custom categories users created for the V-belt are unchanged.
+
+### Cost report without archived vehicles (API level 41)
+
+- **Archived filter (#257):** `GET /reports/costs` takes `archived`: `all` (default) covers every vehicle the caller
+  sees, `false` leaves archived (also sold) vehicles out and `true` covers only them. Totals, breakdowns, the distance
+  and `by_vehicle` follow it. With `vehicle_id` it is ignored; other values answer `400 request.malformed`.
+
 Errors are JSON with a dotted code and never prose, so each client translates them:
 
 ```json

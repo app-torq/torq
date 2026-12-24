@@ -305,6 +305,9 @@ const BUILTIN_LABELS: Record<string, readonly string[]> = {
   brake_pads: ['brake pads', 'bremsbeläge', 'brake pads/rotors', 'bremsbeläge/-scheiben', 'brake_pads_rotors'],
   brake_rotors: ['brake rotors', 'brake discs', 'bremsscheiben'],
   timing_belt_chain: ['timing belt/chain', 'zahnriemen/steuerkette'],
+  // No bare "v-belt"/"keilriemen": an exact label wins over a custom category of that name,
+  // which some users created before this one was built in. KEYWORD_RULES catches them.
+  v_belt: ['v-belt/serpentine belt', 'keilriemen/keilrippenriemen'],
   chain_maintenance: ['chain: clean, lube, adjust', 'kette: reinigen, schmieren, spannen'],
   chain_sprockets: ['chain and sprockets', 'kettensatz'],
   valve_clearance: ['valve clearance check', 'ventilspiel prüfen'],
@@ -343,7 +346,16 @@ const KEYWORD_RULES: readonly KeywordRule[] = [
   { builtinKey: 'coolant', tokens: ['coolant', 'antifreeze'], stems: ['kühlmittel', 'kühlflüssigkeit'] },
   { builtinKey: 'spark_glow_plugs', tokens: ['spark plug', 'spark plugs', 'glow plug', 'glow plugs', 'spark'], stems: ['zündkerz', 'glühkerz'] },
   { builtinKey: 'timing_belt_chain', tokens: ['timing belt', 'timing chain', 'cam belt', 'timing'], stems: ['zahnriemen', 'steuerkette'] },
-  { builtinKey: 'drive_belt', tokens: ['drive belt', 'serpentine belt'], stems: ['keilriemen', 'rippenriemen'] },
+  {
+    builtinKey: 'v_belt',
+    tokens: [
+      'v-belt', 'v-belts', 'v belt', 'v belts', 'vee belt', 'serpentine belt', 'ribbed belt', 'poly v belt', 'poly-v belt',
+      'auxiliary belt', 'accessory belt', 'alternator belt', 'fan belt',
+    ],
+    stems: ['keilriemen', 'rippenriemen'],
+  },
+  // The toothed final-drive belt of motorcycles, not the V-belt.
+  { builtinKey: 'drive_belt', tokens: ['drive belt'] },
   { builtinKey: 'brake_rotors', tokens: ['brake rotor', 'brake rotors', 'brake disc', 'brake discs', 'rotor', 'rotors'], stems: ['bremsscheibe'] },
   // Generic "brakes"/"Bremse" means pads, the part changed most often.
   { builtinKey: 'brake_pads', tokens: ['brake pad', 'brake pads', 'brakes', 'brake'], stems: ['bremsbelag', 'bremsbeläge', 'bremsklotz', 'bremsklötz', 'bremse'] },

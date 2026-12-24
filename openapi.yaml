@@ -5,7 +5,7 @@
 openapi: "3.1.0"
 info:
   title: torq API
-  version: "40"
+  version: "41"
   description: |-
     The REST API of torq, a self-hosted vehicle maintenance and DIY repair tracker. It is used by the web app and the torq mobile app.
 
@@ -9126,6 +9126,15 @@ paths:
           description: Latest date, YYYY-MM-DD.
           schema:
             type: string
+        - name: archived
+          in: query
+          description: "API level 41. Which vehicles the garage-wide report covers: all (default), false (without archived vehicles) or true (archived vehicles only). Ignored with vehicle_id."
+          schema:
+            type: string
+            enum:
+              - "false"
+              - "true"
+              - all
       responses:
         "200":
           description: Success.
@@ -16821,7 +16830,7 @@ components:
           type:
             - string
             - "null"
-          description: "Key of a built-in category (show its translated name), null for custom ones. Since API level 38 brake_pads and brake_rotors replace brake_pads_rotors, which is archived: items logged with it keep it."
+          description: "Key of a built-in category (show its translated name), null for custom ones. Since API level 38 brake_pads and brake_rotors replace brake_pads_rotors, which is archived: items logged with it keep it. v_belt (V-belt or serpentine belt) exists since API level 41."
         custom_name:
           type:
             - string
