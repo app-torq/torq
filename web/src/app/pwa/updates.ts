@@ -8,6 +8,11 @@
 
 const minInterval = 60_000
 
+interface InstallingWorker {
+  readonly state: string
+  addEventListener: (type: 'statechange', fn: () => void) => void
+}
+
 export interface UpdaterDeps {
   fetchVersion: () => Promise<string>
   reload: () => void
@@ -15,7 +20,10 @@ export interface UpdaterDeps {
   isDirty: () => boolean
   registration?: {
     update: () => Promise<unknown>
+    readonly active: unknown
+    readonly installing: InstallingWorker | null
     readonly waiting: { postMessage: (msg: unknown) => void } | null
+    addEventListener: (type: 'updatefound', fn: () => void) => void
   } | undefined
 }
 
@@ -33,6 +41,19 @@ export function createUpdater(deps: UpdaterDeps) {
     isPending = true
     for (const fn of subscribers) fn()
   }
+
+  // update() resolves while the new worker is still downloading, so its
+  // installation is watched as well. Without an active worker this is the
+  // first installation, not an update.
+  const watchInstalling = () => {
+    const worker = deps.registration?.installing
+    if (!worker || !deps.registration?.active) return
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'installed') setPending()
+    })
+  }
+  deps.registration?.addEventListener('updatefound', watchInstalling)
+  watchInstalling()
 
   const applyNow = () => {
     const waiting = deps.registration?.waiting
@@ -66,7 +87,9 @@ export function createUpdater(deps: UpdaterDeps) {
       try {
         const version = await deps.fetchVersion()
         if (baseline === undefined) baseline = version
-        else if (version !== baseline) setPending()
+        // While a new worker is downloading, a reload would only bring back the
+        // old app; watchInstalling flags the update once it is ready.
+        else if (version !== baseline && !deps.registration?.installing) setPending()
       } catch {
         // Server unreachable: nothing to compare.
       }

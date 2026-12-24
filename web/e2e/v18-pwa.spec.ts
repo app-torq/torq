@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs'
+import { createServer, request as httpRequest } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { expect, test, type Page } from '@playwright/test'
 import { apiPost, createVehicle, login } from './helpers'
 
@@ -88,4 +90,70 @@ test('V18d: an unreachable server shows the offline screen, and Try again recove
   await context.setOffline(false)
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('link', { name: 'Dashboard' }).first()).toBeVisible()
+})
+
+/**
+ * Passes everything on to torq. After upgrade() it serves a different service
+ * worker, as a new release does, and holds back the shell download that
+ * worker starts until finishDownload().
+ */
+async function upgradeProxy(target: string) {
+  const { hostname, port } = new URL(target)
+  let upgraded = false
+  let finishDownload = () => {}
+  const download = new Promise<void>((resolve) => { finishDownload = resolve })
+  const server = createServer((req, res) => {
+    const forward = () => {
+      const up = httpRequest({ hostname, port, path: req.url, method: req.method, headers: req.headers }, (r) => {
+        const changed = upgraded && req.url === '/sw.js'
+        const responseHeaders = { ...r.headers }
+        if (changed) delete responseHeaders['content-length']
+        res.writeHead(r.statusCode ?? 502, responseHeaders)
+        r.on('data', (chunk) => res.write(chunk))
+        r.on('end', () => res.end(changed ? '\n// next release\n' : undefined))
+      })
+      up.on('error', () => { res.destroy() })
+      req.pipe(up)
+    }
+    if (upgraded && req.url === '/index.html') void download.then(forward)
+    else forward()
+  })
+  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve) })
+  return {
+    url: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
+    upgrade: () => { upgraded = true },
+    finishDownload,
+    close: () => { server.closeAllConnections(); server.close() },
+  }
+}
+
+// #261: the update check ran while the new version was still downloading.
+test('V18e: a server upgrade is offered once its download finishes', async ({ browser, baseURL }) => {
+  const proxy = await upgradeProxy(baseURL ?? '')
+  const context = await browser.newContext({ baseURL: proxy.url })
+  try {
+    const page = await context.newPage()
+    await login(page)
+    await withWorker(page)
+    const banner = page.getByRole('button', { name: 'Reload now' })
+    await expect(page.getByRole('link', { name: 'Dashboard' }).first()).toBeVisible()
+    await expect(banner).toHaveCount(0)
+
+    proxy.upgrade()
+    await page.reload()
+    await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.installing != null)
+    // The check that runs at start has finished by the time the page is idle.
+    await expect(page.getByRole('link', { name: 'Dashboard' }).first()).toBeVisible()
+    await page.waitForTimeout(1000)
+    await expect(banner).toHaveCount(0)
+
+    proxy.finishDownload()
+    await expect(banner).toBeVisible()
+    await Promise.all([page.waitForEvent('load'), banner.click()])
+    await expect(page.getByRole('link', { name: 'Dashboard' }).first()).toBeVisible()
+    await expect(banner).toHaveCount(0)
+  } finally {
+    await context.close()
+    proxy.close()
+  }
 })
