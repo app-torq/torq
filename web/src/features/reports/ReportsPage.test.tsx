@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { vehiclePermissions } from '../../lib/permissions'
 import type { CostReport, HourMeterReading, OdometerReading, Vehicle } from '../../lib/types'
@@ -218,5 +218,68 @@ describe('ReportsPage reading charts', () => {
     mockApi({ odometer: [] })
     renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
     expect(await screen.findByText('No readings in this period.')).toBeInTheDocument()
+  })
+})
+
+describe('ReportsPage archived vehicles', () => {
+  const corrado: Vehicle = { ...golf, id: 5, model: 'Corrado', archived: true }
+  const line = report.by_vehicle?.[0]
+  const both: CostReport = { ...report, by_vehicle: line ? [line, { ...line, vehicle_id: 5 }] : [] }
+
+  /** Answers like the API: the archived vehicle is left out with archived=false. */
+  function mockGarage() {
+    const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = requestUrl(input)
+      if (url.includes('/odometer-readings')) return json({ items: readings, total: readings.length })
+      if (url.includes('/vehicles')) return json({ items: [golf, corrado], total: 2 })
+      return json(url.includes('archived=false') ? report : both)
+    })
+    return () => spy.mock.calls.map(([input]) => requestUrl(input)).filter((u) => u.includes('/reports/costs'))
+  }
+  const requestUrl = (input: RequestInfo | URL) => (typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+
+  it('has no checkbox without archived vehicles', async () => {
+    mockApi()
+    renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    await screen.findByRole('option', { name: 'Volkswagen Golf' })
+    expect(screen.queryByRole('checkbox', { name: 'Include archived vehicles' })).not.toBeInTheDocument()
+  })
+
+  it('includes and marks archived vehicles by default', async () => {
+    const costRequests = mockGarage()
+    renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    expect(await screen.findByRole('checkbox', { name: 'Include archived vehicles' })).toBeChecked()
+    expect(screen.getByRole('option', { name: 'Volkswagen Corrado (archived)' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Volkswagen Golf' })).toBeInTheDocument()
+    const row = await screen.findByRole('row', { name: /Volkswagen Corrado/ })
+    expect(within(row).getByText('Archived')).toBeInTheDocument()
+    expect(within(screen.getByRole('row', { name: /Volkswagen Golf/ })).queryByText('Archived')).not.toBeInTheDocument()
+    expect(within(await screen.findByRole('list', { name: 'Legend' })).getByText('Volkswagen Corrado')).toBeInTheDocument()
+    expect(costRequests()).toHaveLength(1)
+    expect(costRequests()[0]).not.toContain('archived')
+  })
+
+  it('leaves archived vehicles out when unchecked', async () => {
+    const costRequests = mockGarage()
+    renderWithApp(<MemoryRouter><ReportsPage /></MemoryRouter>)
+    const checkbox = await screen.findByRole('checkbox', { name: 'Include archived vehicles' })
+    const select = screen.getByLabelText('Vehicle')
+    fireEvent.change(select, { target: { value: '5' } })
+    expect(select).toHaveValue('5')
+
+    fireEvent.click(checkbox)
+    expect(checkbox).not.toBeChecked()
+    expect(select).toHaveValue('')
+    expect(screen.queryByRole('option', { name: /Corrado/ })).not.toBeInTheDocument()
+    expect(await screen.findByRole('row', { name: /Volkswagen Golf/ })).toBeInTheDocument()
+    expect(screen.queryByRole('row', { name: /Corrado/ })).not.toBeInTheDocument()
+    expect(within(await screen.findByRole('list', { name: 'Legend' })).queryByText('Volkswagen Corrado')).not.toBeInTheDocument()
+    expect(costRequests().at(-1)).toContain('archived=false')
+
+    // A single vehicle needs no filter.
+    fireEvent.change(select, { target: { value: '4' } })
+    await waitFor(() => { expect(costRequests().at(-1)).toContain('vehicle_id=4') })
+    expect(costRequests().at(-1)).not.toContain('archived')
   })
 })

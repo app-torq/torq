@@ -29,10 +29,11 @@ func categoryIDs(t *testing.T, c *client) map[string]int64 {
 		}
 	}
 	// 11 shared or car built-ins, 6 for motorcycles (migration 00019),
-	// fork service, rear shock service and tyres (00035), other (00039), and
-	// brake pads and brake rotors replacing the archived brake pads/rotors (00052).
-	if len(out) != 22 {
-		t.Fatalf("expected 22 built-in categories, got %d", len(out))
+	// fork service, rear shock service and tyres (00035), other (00039),
+	// brake pads and brake rotors replacing the archived brake pads/rotors (00052),
+	// and the V-belt (00058).
+	if len(out) != 23 {
+		t.Fatalf("expected 23 built-in categories, got %d", len(out))
 	}
 	return out
 }

@@ -4,6 +4,8 @@
   "filters": {
     "vehicle": "Fahrzeug",
     "allVehicles": "Alle Fahrzeuge",
+    "includeArchived": "Archivierte Fahrzeuge einbeziehen",
+    "archivedVehicle": "{{name}} (archiviert)",
     "range": "Zeitraum",
     "from": "Von",
     "to": "Bis",

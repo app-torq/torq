@@ -187,16 +187,26 @@ func (in vehicleInput) profile() vehicles.Profile {
 	return p
 }
 
-func (s *Server) listVehicles(w http.ResponseWriter, r *http.Request) error {
-	filter := vehicles.ActiveOnly
+// archivedQuery reads the archived query parameter (false, true or all); def
+// applies when it is absent or empty.
+func archivedQuery(r *http.Request, def vehicles.ArchiveFilter) (vehicles.ArchiveFilter, error) {
 	switch r.URL.Query().Get("archived") {
-	case "", "false":
+	case "":
+		return def, nil
+	case "false":
+		return vehicles.ActiveOnly, nil
 	case "true":
-		filter = vehicles.ArchivedOnly
+		return vehicles.ArchivedOnly, nil
 	case "all":
-		filter = vehicles.All
-	default:
-		return apperr.BadRequest("request.malformed")
+		return vehicles.All, nil
+	}
+	return def, apperr.BadRequest("request.malformed")
+}
+
+func (s *Server) listVehicles(w http.ResponseWriter, r *http.Request) error {
+	filter, err := archivedQuery(r, vehicles.ActiveOnly)
+	if err != nil {
+		return err
 	}
 	rows, err := s.vehicles.List(r.Context(), filter, visibleVehicles(r))
 	if err != nil {

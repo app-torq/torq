@@ -11,7 +11,7 @@ test('V47: distance chart on the Reports page', async ({ page }) => {
 
   await page.goto('/reports')
   const main = page.getByRole('main')
-  await main.getByLabel('Vehicle').selectOption({ label: 'Mercedes-Benz Chart test' })
+  await main.getByLabel('Vehicle', { exact: true }).selectOption({ label: 'Mercedes-Benz Chart test' })
   await main.getByLabel('Period').selectOption('all')
 
   const chart = main.getByRole('group', { name: 'Distance chart' })

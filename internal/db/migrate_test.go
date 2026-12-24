@@ -521,9 +521,9 @@ func TestMotorcyclesMigration(t *testing.T) {
 		}
 	}
 	// 17 after this migration, 3 more from 00035, 1 more from 00039, 2 more
-	// from 00052.
-	if len(types) != 23 {
-		t.Errorf("%d built-ins, want 23", len(types))
+	// from 00052, 1 more from 00058.
+	if len(types) != 24 {
+		t.Errorf("%d built-ins, want 24", len(types))
 	}
 
 	for _, stmt := range []string{
@@ -2739,7 +2739,8 @@ func TestBrakePadsRotorsMigration(t *testing.T) {
 	if err := d.Reader.QueryRowContext(ctx, `SELECT sort_order FROM service_categories WHERE id = 100`).Scan(&wipers); err != nil {
 		t.Fatal(err)
 	}
-	if wipers != 52 {
+	// Two places from 00052, one more from 00058.
+	if wipers != 53 {
 		t.Fatalf("custom category sort_order %d", wipers)
 	}
 
@@ -2772,6 +2773,79 @@ func TestBrakePadsRotorsMigration(t *testing.T) {
 	}
 	if itemCat != 10 || reminderCat != padsID || planCat != padsID {
 		t.Fatalf("item %d, reminder %d, plan item %d, brake pads %d", itemCat, reminderCat, planCat, padsID)
+	}
+}
+
+// TestVBeltMigration covers migration 00058: the V-belt sorts right behind the
+// timing belt, also in a reordered list, and a custom category stays as it is.
+func TestVBeltMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 57); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		// A reordered list: the timing belt moved to the top.
+		`UPDATE service_categories SET sort_order = sort_order + 1
+			WHERE sort_order < (SELECT sort_order FROM service_categories WHERE builtin_key = 'timing_belt_chain')`,
+		`UPDATE service_categories SET sort_order = 1 WHERE builtin_key = 'timing_belt_chain'`,
+		`INSERT INTO service_categories (id, custom_name, is_fluid, default_interval_km, sort_order) VALUES (100, 'V-belt', 0, 50000, 50)`,
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (1, 'VW', 'Golf', 100000, 'x', 'x')`,
+		`INSERT INTO reminders (id, vehicle_id, service_category_id, interval_km, start_date, start_odometer_km, state_changed_at, created_at, updated_at)
+			VALUES (4, 1, 100, 50000, '2026-01-01', 90000, 'x', 'x', 'x')`,
+	} {
+		if _, err := d.Writer.ExecContext(ctx, stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+
+	var keys string
+	if err := d.Reader.QueryRowContext(ctx, `SELECT group_concat(k, ',') FROM
+		(SELECT COALESCE(builtin_key, custom_name) AS k FROM service_categories ORDER BY sort_order, id LIMIT 3)`).Scan(&keys); err != nil {
+		t.Fatal(err)
+	}
+	if keys != "timing_belt_chain,v_belt,engine_oil" {
+		t.Fatalf("order %s", keys)
+	}
+
+	var fluid, km, months int64
+	var vehicleType, archived sql.NullString
+	if err := d.Reader.QueryRowContext(ctx, `SELECT is_fluid, default_interval_km, default_interval_months, vehicle_type, archived_at
+		FROM service_categories WHERE builtin_key = 'v_belt'`).Scan(&fluid, &km, &months, &vehicleType, &archived); err != nil {
+		t.Fatal(err)
+	}
+	if fluid != 0 || km != 90000 || months != 72 || vehicleType.Valid || archived.Valid {
+		t.Fatalf("v_belt: fluid %d, %d km, %d months, type %v, archived %v", fluid, km, months, vehicleType, archived)
+	}
+
+	var name string
+	var customKm, sortOrder, reminderCat int64
+	var customArchived sql.NullString
+	if err := d.Reader.QueryRowContext(ctx, `SELECT custom_name, default_interval_km, sort_order, archived_at FROM service_categories WHERE id = 100`).
+		Scan(&name, &customKm, &sortOrder, &customArchived); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Reader.QueryRowContext(ctx, `SELECT service_category_id FROM reminders WHERE id = 4`).Scan(&reminderCat); err != nil {
+		t.Fatal(err)
+	}
+	if name != "V-belt" || customKm != 50000 || sortOrder != 51 || customArchived.Valid || reminderCat != 100 {
+		t.Fatalf("custom category %q, %d km, sort_order %d, archived %v, reminder on %d", name, customKm, sortOrder, customArchived, reminderCat)
 	}
 }
 
