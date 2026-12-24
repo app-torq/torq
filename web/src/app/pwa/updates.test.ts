@@ -21,6 +21,33 @@ function setup(over: Partial<UpdaterDeps> = {}) {
   }
 }
 
+/** A registration whose new worker the test moves through its states. */
+function fakeRegistration({ active = true } = {}) {
+  const postMessage = vi.fn()
+  const target = new EventTarget()
+  const worker = Object.assign(new EventTarget(), { state: 'installing', postMessage })
+  const registration = {
+    active: active ? {} : null,
+    installing: null as typeof worker | null,
+    waiting: null as typeof worker | null,
+    update: vi.fn(() => Promise.resolve()),
+    addEventListener: (type: string, fn: () => void) => { target.addEventListener(type, fn) },
+  }
+  const setState = (state: string) => {
+    worker.state = state
+    registration.installing = null
+    registration.waiting = state === 'installed' ? worker : null
+    worker.dispatchEvent(new Event('statechange'))
+  }
+  return {
+    registration, postMessage, setState,
+    startInstall: () => {
+      registration.installing = worker
+      target.dispatchEvent(new Event('updatefound'))
+    },
+  }
+}
+
 describe('updater', () => {
   it('remembers the first version and flags a different one', async () => {
     const s = setup()
@@ -71,8 +98,9 @@ describe('updater', () => {
   })
 
   it('asks a waiting service worker to take over, then reloads when it does', async () => {
-    const postMessage = vi.fn()
-    const registration = { update: vi.fn(() => Promise.resolve()), waiting: { postMessage } }
+    const { registration, postMessage, startInstall, setState } = fakeRegistration()
+    startInstall()
+    setState('installed')
     const s = setup({ registration })
     await s.u.checkNow()
     expect(registration.update).toHaveBeenCalled()
@@ -82,6 +110,45 @@ describe('updater', () => {
     expect(s.deps.reload).not.toHaveBeenCalled()
     s.u.onControllerChange()
     expect(s.deps.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('flags a worker that finishes downloading after the check', async () => {
+    const { registration, startInstall, setState } = fakeRegistration()
+    const s = setup({ registration })
+    registration.update.mockImplementation(() => { startInstall(); return Promise.resolve() })
+    await s.u.checkNow()
+    expect(s.u.pending()).toBe(false)
+    setState('installed')
+    expect(s.u.pending()).toBe(true)
+  })
+
+  it('flags a worker that was already downloading when the app started', () => {
+    const { registration, startInstall, setState } = fakeRegistration()
+    startInstall()
+    const s = setup({ registration })
+    setState('installed')
+    expect(s.u.pending()).toBe(true)
+  })
+
+  it('does not take the first installation for an update', () => {
+    const { registration, startInstall, setState } = fakeRegistration({ active: false })
+    const s = setup({ registration })
+    startInstall()
+    setState('installed')
+    expect(s.u.pending()).toBe(false)
+  })
+
+  it('waits for a downloading worker before offering a new server version', async () => {
+    const { registration, startInstall, setState } = fakeRegistration()
+    const s = setup({ registration })
+    await s.u.checkNow()
+    s.setVersion('v2')
+    startInstall()
+    await s.u.checkNow({ force: true })
+    expect(s.u.pending()).toBe(false)
+    setState('redundant') // the download failed; the next check flags the version
+    await s.u.checkNow({ force: true })
+    expect(s.u.pending()).toBe(true)
   })
 
   it('flags an update another tab activated instead of reloading under the user', () => {
