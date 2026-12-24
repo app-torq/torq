@@ -98,12 +98,13 @@ test('V18d: an unreachable server shows the offline screen, and Try again recove
  * worker starts until finishDownload().
  */
 async function upgradeProxy(target: string) {
+  const { hostname, port } = new URL(target)
   let upgraded = false
   let finishDownload = () => {}
   const download = new Promise<void>((resolve) => { finishDownload = resolve })
   const server = createServer((req, res) => {
     const forward = () => {
-      const up = httpRequest(new URL(req.url ?? '/', target), { method: req.method, headers: req.headers }, (r) => {
+      const up = httpRequest({ hostname, port, path: req.url, method: req.method, headers: req.headers }, (r) => {
         const changed = upgraded && req.url === '/sw.js'
         const responseHeaders = { ...r.headers }
         if (changed) delete responseHeaders['content-length']
