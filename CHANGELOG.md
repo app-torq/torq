@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.1](https://github.com/app-torq/torq/compare/v1.37.0...v1.37.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* offer an app update that is still downloading during the check ([#263](https://github.com/app-torq/torq/issues/263)) ([8cda059](https://github.com/app-torq/torq/commit/8cda0599e921e68655a1f526a520cf2ac3d5b390)), closes [#261](https://github.com/app-torq/torq/issues/261)
+
 ## [1.37.0](https://github.com/app-torq/torq/compare/v1.36.0...v1.37.0) (2026-12-22)
 
 
