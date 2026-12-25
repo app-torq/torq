@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { matchPath, NavLink, Outlet, useLocation } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { LogOut, Menu, Plus, Search, X } from 'lucide-react'
@@ -9,7 +9,7 @@ import { IconButton } from '../components/Button'
 import { HomeLink } from '../components/Logo'
 import { LegalLinks } from '../components/LegalLinks'
 import { userCan } from '../lib/permissions'
-import { mainNav } from './nav'
+import { isLibraryReaderPath, mainNav } from './nav'
 import { quickActions } from './paletteActions'
 import { QuickActions, useAllowedQuickActions, useQuickActionsHotkey, type QuickActionsMode } from './QuickActions'
 import { VehicleSwitcher } from './VehicleSwitcher'
@@ -30,7 +30,7 @@ export function Layout() {
   const { allowed } = useAllowedQuickActions()
   const canCreate = quickActions.some((a) => a.creates === true && allowed(a))
   const location = useLocation()
-  const isLibraryReader = matchPath('/library/:id', location.pathname) !== null
+  const isLibraryReader = isLibraryReaderPath(location.pathname)
   // Leaving a page leaves its input behind, so a pending update can load now.
   useEffect(() => {
     markClean()

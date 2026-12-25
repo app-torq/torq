@@ -12,11 +12,13 @@ type NumberFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' |
   hint?: ReactNode
   optional?: boolean
   decimal?: boolean
+  /** Negative values are possible: phones' number keypads may have no minus key, so show the full keyboard. */
+  signed?: boolean
   highlighted?: boolean
 }
 
 /** Text input for locale-formatted numbers (accepts "6,5" or "6.5") with a metric unit suffix. */
-export function NumberField({ label, labelAside, value, onChange, unit, error, hint, optional, decimal = true, highlighted, className, ...rest }: NumberFieldProps) {
+export function NumberField({ label, labelAside, value, onChange, unit, error, hint, optional, decimal = true, signed, highlighted, className, ...rest }: NumberFieldProps) {
   return (
     <Field label={label} labelAside={labelAside} error={error} hint={hint} optional={optional ?? false} className={className ?? ''}>
       {(a) => (
@@ -25,7 +27,7 @@ export function NumberField({ label, labelAside, value, onChange, unit, error, h
             {...a}
             {...rest}
             type="text"
-            inputMode={decimal ? 'decimal' : 'numeric'}
+            inputMode={signed ? 'text' : decimal ? 'decimal' : 'numeric'}
             autoComplete="off"
             value={value}
             onChange={(e) => { onChange(e.target.value) }}

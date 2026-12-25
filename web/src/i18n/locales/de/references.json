@@ -1,0 +1,176 @@
+{
+  "tabs": {
+    "label": "Bereiche der Bibliothek",
+    "documents": "Dokumente",
+    "references": "Nachschlagen",
+    "converter": "Umrechner"
+  },
+  "converter": {
+    "title": "Einheitenumrechner",
+    "intro": "Rechne Einheiten um, die in Werkstatthandbüchern und auf Werkzeugen stehen.",
+    "type": "Was umgerechnet wird",
+    "types": {
+      "torque": "Drehmoment",
+      "volume": "Volumen",
+      "temperature": "Temperatur",
+      "distance": "Entfernung",
+      "pressure": "Druck",
+      "power": "Leistung"
+    },
+    "value": "Wert",
+    "from": "Von",
+    "to": "Nach",
+    "swap": "Einheiten tauschen",
+    "result": "Ergebnis",
+    "allUnits": "In allen Einheiten",
+    "usUnits": "Quart, Gallonen und Flüssigunzen sind US-Einheiten.",
+    "errors": {
+      "invalid": "Gib eine gültige Zahl ein.",
+      "negative": "Gib einen Wert ab 0 ein.",
+      "absoluteZero": "Das liegt unter dem absoluten Nullpunkt."
+    }
+  },
+  "lookup": {
+    "title": "Nachschlagen",
+    "intro": "Schlage Rädertausch, Werkzeuggrößen und Reifenkennzeichnungen nach.",
+    "topic": "Thema",
+    "topics": {
+      "rotation": "Rädertausch",
+      "sockets": "Schlüsselweiten",
+      "hexkeys": "Innensechskant",
+      "sidewall": "Reifenflanke"
+    }
+  },
+  "rotation": {
+    "drive": "Antrieb",
+    "drives": {
+      "fwd": "Vorderradantrieb",
+      "rwd": "Hinterradantrieb",
+      "awd": "Allradantrieb"
+    },
+    "tread": "Profil",
+    "treads": {
+      "nonDirectional": "Nicht laufrichtungsgebunden",
+      "directional": "Laufrichtungsgebunden"
+    },
+    "patterns": {
+      "forwardCross": "Nach vorne über Kreuz",
+      "rearwardCross": "Nach hinten über Kreuz",
+      "frontToBack": "Vorne und hinten tauschen"
+    },
+    "front": "Vorne",
+    "positions": {
+      "fl": "vorne links",
+      "fr": "vorne rechts",
+      "rl": "hinten links",
+      "rr": "hinten rechts"
+    },
+    "short": {
+      "fl": "VL",
+      "fr": "VR",
+      "rl": "HL",
+      "rr": "HR"
+    },
+    "move": "Von {{from}} nach {{to}}",
+    "notes": {
+      "manual": "Die Betriebsanleitung des Fahrzeugs hat Vorrang vor diesen Schemata.",
+      "staggered": "Räder mit unterschiedlichen Größen vorne und hinten lassen sich so nicht tauschen.",
+      "xPattern": "Manche Hersteller schreiben bei Allradantrieb stattdessen ein X-Schema vor: Die Reifen beider Achsen wechseln die Seite.",
+      "directional": "Der Pfeil auf der Reifenflanke muss in Fahrtrichtung zeigen."
+    }
+  },
+  "fasteners": {
+    "system": "Gewindesystem",
+    "systems": {
+      "metric": "Metrisch",
+      "inch": "Zoll"
+    },
+    "thread": "Gewinde"
+  },
+  "sockets": {
+    "caption": "Schlüsselweiten nach Gewinde",
+    "metric": {
+      "intro": "Schlüsselweiten in mm für Sechskantschrauben: ISO ist die aktuelle Norm, DIN die ältere, JIS der kleine Kopf an japanischen Fahrzeugen.",
+      "iso": "ISO",
+      "din": "DIN",
+      "jis": "JIS",
+      "highlight": "Hervorgehobene Größen: DIN weicht von ISO ab."
+    },
+    "inch": {
+      "intro": "Schlüsselweiten in Zoll für Sechskantschrauben und ihre Muttern.",
+      "bolt": "Schraube",
+      "nut": "Mutter",
+      "highlight": "Hervorgehobene Größen: Die Mutter braucht eine andere Schlüsselweite als die Schraube."
+    },
+    "notes": {
+      "thread": "Die Gewindegröße ist der Durchmesser des Gewindes, nicht des Kopfes.",
+      "measure": "Flanschschrauben und spezielle Fahrzeugschrauben haben oft einen anderen Kopf. Miss im Zweifel die Schlüsselweite nach."
+    }
+  },
+  "hexkeys": {
+    "caption": "Innensechskantschlüssel nach Gewinde und Schraubenart",
+    "metric": {
+      "intro": "Schlüsselgrößen in mm für Schrauben nach ISO 4762, 7380, 10642 und 4026."
+    },
+    "inch": {
+      "intro": "Schlüsselgrößen in Zoll für Schrauben nach ASME B18.3."
+    },
+    "columns": {
+      "cap": "Zylinder",
+      "button": "Linse",
+      "countersunk": "Senk",
+      "grub": "Stift"
+    },
+    "types": {
+      "cap": "Zylinder: Zylinderkopfschraube",
+      "button": "Linse: Linsenkopfschraube mit flachem, rundem Kopf",
+      "countersunk": "Senk: Senkkopfschraube, die bündig abschließt",
+      "grub": "Stift: Gewindestift (Madenschraube) ohne Kopf"
+    }
+  },
+  "sidewall": {
+    "size": "Reifengröße",
+    "sizeHint": "Die große Angabe auf der Reifenflanke. Tragfähigkeitsindex und Geschwindigkeitssymbol sind optional.",
+    "sizeUnknown": "Nicht erkannt. Gib die Größe so ein: {{example}}.",
+    "dot": "DOT-Nummer",
+    "dotHint": "Die vier Ziffern am Ende der DOT-Nummer oder die ganze Nummer. Drei Ziffern bedeuten, dass der Reifen vor 2000 hergestellt wurde.",
+    "dotUnknown": "Nicht erkannt. Gib Woche und Jahr so ein: {{example}}, oder die ganze DOT-Nummer.",
+    "produced": "Hergestellt in Woche {{week}} im Jahr {{year}}",
+    "parts": {
+      "type": "Reifenart",
+      "width": "Breite",
+      "aspect": "Querschnittsverhältnis",
+      "construction": "Bauart",
+      "rim": "Felgendurchmesser",
+      "load": "Tragfähigkeitsindex: höchste Last pro Reifen",
+      "speed": "Geschwindigkeitssymbol: Höchstgeschwindigkeit",
+      "extra": "Zusatzkennzeichnung"
+    },
+    "prefixes": {
+      "P": "Pkw (US-Größe)",
+      "LT": "Leicht-Lkw (US-Größe)",
+      "ST": "Anhänger",
+      "T": "Notrad"
+    },
+    "aspect": "Die Flanke ist {{percent}} % so hoch, wie der Reifen breit ist",
+    "constructions": {
+      "radial": "Radialreifen",
+      "diagonal": "Diagonalreifen",
+      "belted": "Diagonalgürtelreifen"
+    },
+    "runFlat": "mit Notlaufeigenschaften",
+    "above": "über {{speed}}",
+    "commercial": "Transporter oder Leicht-Lkw",
+    "loadDual": "{{single}} bei Einzelbereifung, {{twin}} bei Zwillingsbereifung",
+    "loadUnknown": "Tragfähigkeitsindex {{index}}, nicht in dieser Tabelle",
+    "extraLoad": "Verstärkt für höhere Last (Extra Load)",
+    "mudSnow": "Matsch und Schnee",
+    "motorcycle": "Motorrad",
+    "tubes": {
+      "TL": "Schlauchlos (tubeless)",
+      "TT": "Braucht einen Schlauch (tube type)"
+    },
+    "height": "Flankenhöhe",
+    "diameter": "Außendurchmesser"
+  }
+}

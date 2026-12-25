@@ -38,6 +38,7 @@ export const namespaces = [
   'search',
   'importer',
   'library',
+  'references',
   'tools',
 ] as const
 
