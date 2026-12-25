@@ -59,6 +59,11 @@ func Doc() catalog.SeedDoc {
 				DisplacementCC: i64(1170), PowerKW: i64(92), FuelType: str("petrol"), VehicleType: catalog.TypeMotorcycle},
 			{Make: "Ducati", Model: "Monster 821", YearFrom: i64(2014), Engine: "821 cm³ 82 kW",
 				DisplacementCC: i64(821), PowerKW: i64(82), FuelType: str("petrol"), VehicleType: catalog.TypeMotorcycle},
+			// Vans: versions without a generation, like motorcycles.
+			{Make: "Fiat", Model: "Ducato", YearFrom: i64(2006), YearTo: i64(2016), Engine: "2287 cm³ 96 kW",
+				DisplacementCC: i64(2287), PowerKW: i64(96), FuelType: str("diesel"), VehicleType: catalog.TypeVan},
+			{Make: "Fiat", Model: "Ducato", YearFrom: i64(2016), YearTo: i64(2021), Engine: "2287 cm³ 110 kW",
+				DisplacementCC: i64(2287), PowerKW: i64(110), FuelType: str("diesel"), VehicleType: catalog.TypeVan},
 		},
 	}
 }

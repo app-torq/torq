@@ -99,7 +99,7 @@ func (f *Fetcher) Update(ctx context.Context, d *db.DB, now time.Time) (catalog.
 		return catalog.Result{}, nil
 	}
 
-	agg, fuel, err := f.FetchRDW(ctx)
+	rdw, err := f.FetchRDW(ctx)
 	if err != nil {
 		return catalog.Result{}, err
 	}
@@ -110,7 +110,7 @@ func (f *Fetcher) Update(ctx context.Context, d *db.DB, now time.Time) (catalog.
 	defer func() { _ = body.Close() }()
 	doc, _, err := Build(Inputs{
 		FZ6: fz6, FZ6Stand: stand, Gor3a: io.LimitReader(body, maxGor3aBytes), Gor3aCommit: commit,
-		RDWAggregate: bytes.NewReader(agg), RDWFuel: bytes.NewReader(fuel),
+		RDWAggregate: bytes.NewReader(rdw.Motorcycles), RDWVans: bytes.NewReader(rdw.Vans), RDWFuel: bytes.NewReader(rdw.Fuel),
 		Retrieved: now.UTC().Format(time.DateOnly), GeneratedAt: now.UTC().Format(time.RFC3339),
 	})
 	if err != nil {
@@ -189,35 +189,30 @@ func (f *Fetcher) RDWUpdated(ctx context.Context) (string, error) {
 	return strconv.FormatInt(v.RowsUpdatedAt, 10), nil
 }
 
-// FetchRDW downloads the motorcycle aggregate and the fuel and power of its
-// sample registrations as CSV (research M2): about 2 aggregate pages and 50
-// small lookups, never the full register.
-func (f *Fetcher) FetchRDW(ctx context.Context) (aggregate, fuel []byte, err error) {
-	for offset := 0; ; offset += rdwPageRows {
-		page, err := f.read(ctx, f.soda(RDWVehiclesDataset, url.Values{
-			"$select": {RDWAggregateSelect}, "$where": {RDWAggregateWhere}, "$group": {RDWAggregateGroup},
-			"$order": {RDWAggregateGroup}, "$limit": {strconv.Itoa(rdwPageRows)}, "$offset": {strconv.Itoa(offset)},
-		}), maxRDWBytes)
-		if err != nil {
-			return nil, nil, err
-		}
-		aggregate = append(aggregate, page...)
-		rows, err := readRDWAggregate(bytes.NewReader(page))
-		if err != nil {
-			return nil, nil, err
-		}
-		if len(rows) < rdwPageRows {
-			break
-		}
-		if len(aggregate) > 4*maxRDWBytes {
-			return nil, nil, errors.New("catalog update: RDW aggregate unexpectedly large")
-		}
-	}
-	groups, err := readRDWAggregate(bytes.NewReader(aggregate))
+// RDWData are the CSV exports of the RDW open data one build needs.
+type RDWData struct {
+	Motorcycles []byte // aggregate of the motorcycles
+	Vans        []byte // aggregate of the vans
+	Fuel        []byte // fuel and power of the sample registrations of both
+}
+
+// FetchRDW downloads the motorcycle and van aggregates and the fuel and power
+// of their sample registrations as CSV (research M2): a few aggregate pages
+// and small lookups, one after another, never the full register.
+func (f *Fetcher) FetchRDW(ctx context.Context) (RDWData, error) {
+	var out RDWData
+	aggregate, groups, err := f.rdwAggregate(ctx, RDWAggregateSelect, RDWAggregateWhere, RDWAggregateGroup, readRDWAggregate)
 	if err != nil {
-		return nil, nil, err
+		return RDWData{}, err
 	}
-	samples := rdwSamples(prepareMotorcycles(groups, motorcycleRules, newReport()))
+	out.Motorcycles = aggregate
+	samples := rdwSamples(prepareMotorcycles(groups, motorcycleRules, newReport()), rdwMinGroupRegistrations)
+	aggregate, groups, err = f.rdwAggregate(ctx, RDWVanSelect, rdwVanWhere(vanModels), RDWVanGroup, readRDWVans)
+	if err != nil {
+		return RDWData{}, err
+	}
+	out.Vans = aggregate
+	samples = append(samples, rdwSamples(prepareVans(groups, vanModels, newReport()), vanMinGroupRegistrations)...)
 	for len(samples) > 0 {
 		n := min(rdwFuelBatch, len(samples))
 		quoted := make([]string, 0, n)
@@ -235,14 +230,42 @@ func (f *Fetcher) FetchRDW(ctx context.Context) (aggregate, fuel []byte, err err
 			"$limit": {strconv.Itoa(rdwPageRows)},
 		}), maxRDWBytes)
 		if err != nil {
+			return RDWData{}, err
+		}
+		out.Fuel = append(out.Fuel, page...)
+	}
+	if len(out.Fuel) == 0 {
+		return RDWData{}, errors.New("catalog update: no RDW fuel data")
+	}
+	return out, nil
+}
+
+// rdwAggregate reads every page of an aggregate query, as the concatenated
+// CSV pages and as parsed groups.
+func (f *Fetcher) rdwAggregate(ctx context.Context, sel, where, group string, parse func(io.Reader) ([]rdwGroup, error)) ([]byte, []rdwGroup, error) {
+	var aggregate []byte
+	var groups []rdwGroup
+	for offset := 0; ; offset += rdwPageRows {
+		page, err := f.read(ctx, f.soda(RDWVehiclesDataset, url.Values{
+			"$select": {sel}, "$where": {where}, "$group": {group},
+			"$order": {group}, "$limit": {strconv.Itoa(rdwPageRows)}, "$offset": {strconv.Itoa(offset)},
+		}), maxRDWBytes)
+		if err != nil {
 			return nil, nil, err
 		}
-		fuel = append(fuel, page...)
+		aggregate = append(aggregate, page...)
+		rows, err := parse(bytes.NewReader(page))
+		if err != nil {
+			return nil, nil, err
+		}
+		groups = append(groups, rows...)
+		if len(rows) < rdwPageRows {
+			return aggregate, groups, nil
+		}
+		if len(aggregate) > 4*maxRDWBytes {
+			return nil, nil, errors.New("catalog update: RDW aggregate unexpectedly large")
+		}
 	}
-	if len(fuel) == 0 {
-		return nil, nil, errors.New("catalog update: no RDW fuel data")
-	}
-	return aggregate, fuel, nil
 }
 
 // soda is the CSV export URL of an RDW dataset with query parameters.

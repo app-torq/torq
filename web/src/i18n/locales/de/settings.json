@@ -360,7 +360,7 @@
     "retrieved": "Abgerufen",
     "commit": "Quell-Commit",
     "modified": "torq hat diese Daten verändert (Namen vereinheitlicht, Quellen zusammengeführt). Details in NOTICE.md im Repository.",
-    "counts": "{{kba}} HSN/TSN-Einträge und {{vehicles}} Einträge zu Marke/Modell/Motor, davon {{motorcycles}} für Motorräder.",
+    "counts": "{{kba}} HSN/TSN-Einträge und {{vehicles}} Einträge zu Marke/Modell/Motor, davon {{motorcycles}} für Motorräder und {{vans}} für Transporter.",
     "derived": "Die zusammengeführte Katalogdatenbank wird unter der Open Database License (ODbL) 1.0 verbreitet.",
     "empty": "Es ist kein Fahrzeugkatalog geladen. Fahrzeuge können weiterhin manuell erfasst werden.",
     "catalogSource": "Katalog",
@@ -371,7 +371,7 @@
     "imported": "Importiert",
     "update": "Jetzt aktualisieren",
     "updating": "Wird aktualisiert…",
-    "updateHint": "Lädt die aktuelle KBA-FZ-6-Liste, die vehicle-makes-models-Daten und die RDW-Motorraddaten, baut den Katalog neu auf und ersetzt ihn in einem Schritt. Das dauert einige Minuten; die Suche funktioniert währenddessen weiter.",
+    "updateHint": "Lädt die aktuelle KBA-FZ-6-Liste, die vehicle-makes-models-Daten und die RDW-Daten zu Motorrädern und Transportern, baut den Katalog neu auf und ersetzt ihn in einem Schritt. Das dauert einige Minuten; die Suche funktioniert währenddessen weiter.",
     "updateDisabled": "Online-Aktualisierungen sind auf diesem Server abgeschaltet (TORQ_CATALOG_ONLINE_UPDATES=false).",
     "updateStates": {
       "running": "Aktualisierung läuft seit {{time}}.",

@@ -50,7 +50,7 @@ This creates the user `demo` / `password123` (as long as the instance has no use
 | `internal/httpapi` | HTTP handlers, routing, middleware |
 | `internal/store` | sqlc-generated queries (`queries/*.sql` is the source) |
 | `internal/db/migrations` | Forward-only SQL migrations, applied at startup |
-| `internal/catalog` | Vehicle catalog import and lookups; `catalogsync` builds it, `chassis.txt` maps chassis codes, `motorcycles.txt` corrects motorcycle names |
+| `internal/catalog` | Vehicle catalog import and lookups; `catalogsync` builds it, `chassis.txt` maps chassis codes, `motorcycles.txt` corrects motorcycle names, `vans.txt` lists the vans |
 | `internal/specfill` | Spec sheet auto-fill (Tavily + Gemini) |
 | `internal/notify` | Webhooks, presets and digests |
 | `web/src` | Frontend; translations in `web/src/i18n/locales/{en,de,ca}` |
@@ -87,14 +87,14 @@ Then run `make check` and `make test`, and open the app in the new language once
 
 ## Updating the bundled catalog
 
-Maintainers rebuild `internal/catalog/data/catalog_seed.json.gz` from downloaded source files. The RDW motorcycle data is a query result rather than a file, so it's downloaded in a separate step; the build itself stays offline:
+Maintainers rebuild `internal/catalog/data/catalog_seed.json.gz` from downloaded source files. The RDW motorcycle and van data is a query result rather than a file, so it's downloaded in a separate step; the build itself stays offline:
 
 ```bash
-go run ./cmd/catalog-sync --fetch-rdw ./rdw    # writes rdw-aggregate.csv and rdw-fuel.csv
+go run ./cmd/catalog-sync --fetch-rdw ./rdw    # writes rdw-aggregate.csv, rdw-vans.csv and rdw-fuel.csv
 make catalog FZ6=fz6_2024.xlsx GOR3A=all.json GOR3A_SHA=<commit> RDW=./rdw RETRIEVED=YYYY-MM-DD
 ```
 
-The report lists how many generations got a chassis code per make, the top motorcycle models of the main makes, and motorcycle names that look like type codes. Before adding a correction to `motorcycles.txt`, check the register: only merge names that share a type approval, or a code with its registered full name. Update [`NOTICE.md`](internal/catalog/data/NOTICE.md) and the README with the new retrieval date and commit.
+The report lists how many generations got a chassis code per make, the top motorcycle models of the main makes, motorcycle names that look like type codes, the van models, and the most registered commercial vehicles without a rule in `vans.txt`. Before adding a correction to `motorcycles.txt`, check the register: only merge names that share a type approval, or a code with its registered full name. RDW's light commercial vehicles also include pickups, off-roaders and body builders' names, so only trade names that match a rule in `vans.txt` become van models; add a rule only for names that are vans for certain. Update [`NOTICE.md`](internal/catalog/data/NOTICE.md) and the README with the new retrieval date and commit.
 
 ## Documentation
 

@@ -24,16 +24,20 @@ type Report struct {
 	// make/model key that passed the make threshold.
 	rdwDropped int
 	rdwModels  []rdwModelStat
+	// Vans: registrations per model, and per trade name no rule of vans.txt
+	// matches.
+	vanModels    []rdwModelStat
+	vanUnmatched map[[2]string]int64
 }
 
-// rdwModelStat is one motorcycle model with its registrations.
+// rdwModelStat is one motorcycle or van model with its registrations.
 type rdwModelStat struct {
 	Make, Model string
 	Count       int64
 }
 
 func newReport() *Report {
-	return &Report{unmapped: map[string]int64{}, unknownFuel: map[string]int{}, chassisHits: map[string][2]int{}}
+	return &Report{unmapped: map[string]int64{}, unknownFuel: map[string]int{}, chassisHits: map[string][2]int{}, vanUnmatched: map[[2]string]int64{}}
 }
 
 // chassis counts a source generation of a make chassis.txt covers.
@@ -91,6 +95,7 @@ func (r *Report) Print(w io.Writer, doc catalog.SeedDoc, size int) error {
 		fmt.Fprintf(&b, "  %-28s %d\n", n, r.unmapped[n])
 	}
 	r.printMotorcycles(&b, doc)
+	r.printVans(&b, doc)
 	_, err := io.WriteString(w, b.String())
 	return err
 }
@@ -104,9 +109,7 @@ var reportMakes = []string{"Harley-Davidson", "Honda", "Yamaha", "Suzuki", "Kawa
 var codeLikeRe = regexp.MustCompile(`^[A-Z]{1,3}\d{1,4}[A-Z]?$`)
 
 func (r *Report) printMotorcycles(b *strings.Builder, doc catalog.SeedDoc) {
-	models := slices.SortedFunc(slices.Values(r.rdwModels), func(x, y rdwModelStat) int {
-		return cmp.Or(cmp.Compare(y.Count, x.Count), cmp.Compare(x.Make, y.Make), cmp.Compare(x.Model, y.Model))
-	})
+	models := sortedStats(r.rdwModels)
 	fmt.Fprintf(b, "motorcycles: %d versions of %d models (%d left out by motorcycles.txt)\n",
 		doc.Counts.Motorcycles, len(models), r.rdwDropped)
 	for _, mk := range reportMakes {
@@ -126,4 +129,33 @@ func (r *Report) printMotorcycles(b *strings.Builder, doc catalog.SeedDoc) {
 			n++
 		}
 	}
+}
+
+func (r *Report) printVans(b *strings.Builder, doc catalog.SeedDoc) {
+	fmt.Fprintf(b, "vans: %d versions of %d models\n", doc.Counts.Vans, len(r.vanModels))
+	byMake := map[string][]string{}
+	for _, m := range sortedStats(r.vanModels) {
+		byMake[m.Make] = append(byMake[m.Make], fmt.Sprintf("%s (%d)", m.Model, m.Count))
+	}
+	for _, mk := range slices.Sorted(maps.Keys(byMake)) {
+		fmt.Fprintf(b, "  %-16s %s\n", mk, strings.Join(byMake[mk], ", "))
+	}
+	fmt.Fprintln(b, "most registered van trade names without a rule (extend vans.txt if any is a van):")
+	unmatched := make([]rdwModelStat, 0, len(r.vanUnmatched))
+	for k, n := range r.vanUnmatched {
+		unmatched = append(unmatched, rdwModelStat{Make: k[0], Model: k[1], Count: n})
+	}
+	for i, m := range sortedStats(unmatched) {
+		if i == 40 {
+			break
+		}
+		fmt.Fprintf(b, "  %-16s %-32s %d\n", m.Make, m.Model, m.Count)
+	}
+}
+
+// sortedStats returns the models, most registered first.
+func sortedStats(stats []rdwModelStat) []rdwModelStat {
+	return slices.SortedFunc(slices.Values(stats), func(x, y rdwModelStat) int {
+		return cmp.Or(cmp.Compare(y.Count, x.Count), cmp.Compare(x.Make, y.Make), cmp.Compare(x.Model, y.Model))
+	})
 }

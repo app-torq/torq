@@ -10,7 +10,6 @@ import (
 	"github.com/app-torq/torq/internal/reminders"
 	"github.com/app-torq/torq/internal/servicelog"
 	"github.com/app-torq/torq/internal/specfill"
-	"github.com/app-torq/torq/internal/store"
 )
 
 type planReminderJSON struct {
@@ -219,7 +218,7 @@ func (s *Server) autofillServicePlan(w http.ResponseWriter, r *http.Request) err
 		return err
 	}
 	defer leave()
-	rows, err := store.New(s.DB.Reader).ListCategories(r.Context(), store.ListCategoriesParams{VehicleType: v.VehicleType})
+	rows, err := s.servicelog.ListCategories(r.Context(), false, v.VehicleType)
 	if err != nil {
 		return err
 	}

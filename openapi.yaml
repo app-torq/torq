@@ -2166,7 +2166,7 @@ paths:
       parameters:
         - name: vehicle_type
           in: query
-          description: "car (default) or motorcycle. Only catalog entries of this vehicle type are returned."
+          description: "car (default), motorcycle or van (API level 41). Only catalog entries of this vehicle type are returned."
           schema:
             type: string
         - name: q
@@ -2204,7 +2204,7 @@ paths:
       parameters:
         - name: vehicle_type
           in: query
-          description: "car (default) or motorcycle. Only catalog entries of this vehicle type are returned."
+          description: "car (default), motorcycle or van (API level 41). Only catalog entries of this vehicle type are returned."
           schema:
             type: string
         - name: make
@@ -2257,7 +2257,7 @@ paths:
       parameters:
         - name: vehicle_type
           in: query
-          description: "car (default) or motorcycle. Only catalog entries of this vehicle type are returned."
+          description: "car (default), motorcycle or van (API level 41). Only catalog entries of this vehicle type are returned."
           schema:
             type: string
         - name: make
@@ -2316,7 +2316,7 @@ paths:
       parameters:
         - name: vehicle_type
           in: query
-          description: "car (default) or motorcycle. Only catalog entries of this vehicle type are returned."
+          description: "car (default), motorcycle or van (API level 41). Only catalog entries of this vehicle type are returned."
           schema:
             type: string
         - name: make
@@ -2333,7 +2333,7 @@ paths:
           required: true
         - name: generation
           in: query
-          description: "Generation. Required for cars; motorcycles have none (omit it or send it empty)."
+          description: "Generation. Required for cars; motorcycles and vans have none (omit it or send it empty)."
           schema:
             type: string
         - name: q
@@ -3555,7 +3555,7 @@ paths:
               - "false"
         - name: vehicle_type
           in: query
-          description: "car or motorcycle: only categories for all types and for this one. Omitted: every category."
+          description: "car, motorcycle or van (API level 41): only categories for all types and for this one; vans get those of car. Omitted: every category."
           schema:
             type: string
       responses:
@@ -12189,6 +12189,7 @@ components:
       required:
         - kba
         - motorcycles
+        - vans
         - vehicles
       properties:
         kba:
@@ -12196,6 +12197,9 @@ components:
         motorcycles:
           type: integer
           description: Motorcycle rows, included in vehicles.
+        vans:
+          type: integer
+          description: "Van rows, included in vehicles (API level 41)."
         vehicles:
           type: integer
     CatalogDataset:
@@ -12268,7 +12272,7 @@ components:
           type:
             - integer
             - "null"
-          description: "First year: of the generation for cars, of first registration of the version for motorcycles."
+          description: "First year: of the generation for cars, of first registration of the version for motorcycles and vans."
         year_to:
           type:
             - integer
@@ -13556,7 +13560,7 @@ components:
             - "null"
         vehicle_type:
           type: string
-          description: "car or motorcycle. More types may follow; treat unknown values like car."
+          description: "car, motorcycle or van (API level 41). More types may follow; treat unknown values like car."
         vin:
           type:
             - string
@@ -14954,7 +14958,7 @@ components:
             - "null"
         vehicle_type:
           type: string
-          description: car or motorcycle. More types may follow.
+          description: "car, motorcycle or van (API level 41). More types may follow; treat unknown values like car."
         vin:
           type:
             - string
@@ -16851,7 +16855,7 @@ components:
           type:
             - string
             - "null"
-          description: "car or motorcycle when the category only applies to that vehicle type; null for all types (always for custom categories)."
+          description: "car or motorcycle when the category only applies to that vehicle type; null for all types (always for custom categories). Categories of type car also apply to vans."
     ServiceCategoryInput:
       type: object
       properties:
@@ -17615,7 +17619,7 @@ components:
           type: string
         vehicle_type:
           type: string
-          description: "car or motorcycle. More types may follow; treat unknown values like car."
+          description: "car, motorcycle or van (API level 41). More types may follow; treat unknown values like car."
         vin:
           type:
             - string
@@ -17709,7 +17713,7 @@ components:
             - "null"
         vehicle_type:
           type: string
-          description: "car (default on create) or motorcycle. Omitted on update: unchanged."
+          description: "car (default on create), motorcycle or van (API level 41). Omitted on update: unchanged."
         vin:
           type:
             - string

@@ -28,11 +28,12 @@ export function useServiceItemDefaults(vehicleId: number | undefined, excludeLog
 
 /**
  * Whether a picker offers c for a vehicle of type (specs/006-motorcycles):
- * categories for all types always, type-specific built-ins only for their
- * type, everything while no vehicle is chosen.
+ * categories for all types always, motorcycle built-ins only for
+ * motorcycles, car built-ins for every other type (a van is serviced like a
+ * car), everything while no vehicle is chosen.
  */
 export function appliesTo(c: ServiceCategory, type: VehicleType | undefined): boolean {
-  return c.vehicle_type === null || type === undefined || c.vehicle_type === type
+  return c.vehicle_type === null || type === undefined || c.vehicle_type === type || (c.vehicle_type === 'car' && type !== 'motorcycle')
 }
 
 /** Display name: translated for built-ins, as entered for custom categories. */

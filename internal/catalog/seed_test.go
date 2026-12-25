@@ -35,10 +35,10 @@ func TestSeedImportsOnceAndReplacesOnChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !res.Imported || res.KBA != 4 || res.Vehicles != 11 {
+	if !res.Imported || res.KBA != 4 || res.Vehicles != 13 {
 		t.Fatalf("first import %+v", res)
 	}
-	if k, v := counts(t, d); k != 4 || v != 11 {
+	if k, v := counts(t, d); k != 4 || v != 13 {
 		t.Fatalf("rows %d %d", k, v)
 	}
 	// German names default to the English name when the seed omits them.
@@ -61,6 +61,11 @@ func TestSeedImportsOnceAndReplacesOnChange(t *testing.T) {
 	if meta.ImportedAt != "2026-10-31T12:00:00Z" || len(meta.SeedSha256) != 64 || !strings.Contains(meta.HeaderJson, `"id":"fixture"`) ||
 		strings.Contains(meta.HeaderJson, `"kba":[`) || meta.Source != catalog.SourceBundled || meta.BundledSha256 != meta.SeedSha256 {
 		t.Fatalf("meta %+v", meta)
+	}
+
+	// Vans are counted among the vehicles.
+	if m, err := catalog.LoadMeta(ctx, store.New(d.Reader)); err != nil || m.Header.Counts != (catalog.Counts{KBA: 4, Vehicles: 13, Motorcycles: 3, Vans: 2}) {
+		t.Fatalf("counts %+v %v", m.Header.Counts, err)
 	}
 
 	// Same bytes: no-op.
@@ -139,7 +144,7 @@ func TestSeedRejectsBadSeedAndKeepsCatalog(t *testing.T) {
 		}
 	}
 
-	if k, v := counts(t, d); k != 4 || v != 11 {
+	if k, v := counts(t, d); k != 4 || v != 13 {
 		t.Fatalf("previous catalog changed: %d %d", k, v)
 	}
 	if after, _ := store.New(d.Reader).GetCatalogMeta(ctx); after != before {

@@ -91,6 +91,7 @@
     "title": "Wartungskategorien",
     "intro": "Integrierte Kategorien werden automatisch übersetzt. Lege eigene für alles an, was du sonst regelmäßig wartest.",
     "builtin": "Integriert",
+    "carsAndVans": "Auto, Transporter",
     "custom": "Eigene",
     "add": "Kategorie hinzufügen",
     "name": "Name",

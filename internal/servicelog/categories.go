@@ -13,6 +13,7 @@ import (
 	"github.com/app-torq/torq/internal/apperr"
 	"github.com/app-torq/torq/internal/clock"
 	"github.com/app-torq/torq/internal/store"
+	"github.com/app-torq/torq/internal/vehicles"
 )
 
 // CategoryInput creates or updates a category. Built-in categories accept only
@@ -54,7 +55,7 @@ func (s *Service) ListCategories(ctx context.Context, includeArchived bool, vehi
 	if includeArchived {
 		inc = 1
 	}
-	return store.New(s.DB.Reader).ListCategories(ctx, store.ListCategoriesParams{IncludeArchived: inc, VehicleType: vehicleType})
+	return store.New(s.DB.Reader).ListCategories(ctx, store.ListCategoriesParams{IncludeArchived: inc, VehicleType: vehicles.CategoryType(vehicleType)})
 }
 
 func getCategory(ctx context.Context, q *store.Queries, id int64) (store.ServiceCategory, error) {
