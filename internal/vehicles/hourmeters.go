@@ -284,11 +284,13 @@ func (s *Service) RecordHoursReading(ctx context.Context, tx *sql.Tx, date, sour
 	return nil
 }
 
-// HoursReadings lists a meter's history, newest first.
-func (s *Service) HoursReadings(ctx context.Context, meterID int64, from, to string, includeDeleted bool) ([]store.ListHourMeterReadingsRow, error) {
+// HoursReadingsPage lists a page of a meter's history, newest first, and the
+// number of all matching readings; deleted readings only with includeDeleted
+// (#80).
+func (s *Service) HoursReadingsPage(ctx context.Context, meterID int64, from, to string, includeDeleted bool, limit, offset int64) ([]store.ListHourMeterReadingsRow, int64, error) {
 	q := store.New(s.DB.Reader)
 	if _, err := getMeter(ctx, q, meterID); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var fromArg, toArg any
 	if from != "" {
@@ -297,7 +299,12 @@ func (s *Service) HoursReadings(ctx context.Context, meterID int64, from, to str
 	if to != "" {
 		toArg = to
 	}
-	return q.ListHourMeterReadings(ctx, store.ListHourMeterReadingsParams{HourMeterID: meterID, IncludeDeleted: boolInt(includeDeleted), FromDate: fromArg, ToDate: toArg})
+	total, err := q.CountHourMeterReadings(ctx, store.CountHourMeterReadingsParams{HourMeterID: meterID, IncludeDeleted: boolInt(includeDeleted), FromDate: fromArg, ToDate: toArg})
+	if err != nil {
+		return nil, 0, err
+	}
+	rows, err := q.ListHourMeterReadings(ctx, store.ListHourMeterReadingsParams{HourMeterID: meterID, IncludeDeleted: boolInt(includeDeleted), FromDate: fromArg, ToDate: toArg, Limit: limit, Offset: offset})
+	return rows, total, err
 }
 
 // MetersFor returns the hour meters of the given vehicles, keyed by vehicle.

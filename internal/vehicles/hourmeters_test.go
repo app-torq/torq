@@ -95,7 +95,7 @@ func TestHoursQuickUpdateRules(t *testing.T) {
 	if _, err := s.QuickUpdateHours(ctx, m.ID, HoursUpdate{HoursTenths: 12000, ReadingDate: "2026-10-31"}); err == nil {
 		t.Fatal("future date accepted")
 	}
-	readings, err := s.HoursReadings(ctx, m.ID, "", "", false)
+	readings, _, err := s.HoursReadingsPage(ctx, m.ID, "", "", false, MaxUnpagedReadings, 0)
 	// Same-day readings are ordered by value, like odometer readings.
 	if err != nil || len(readings) != 3 || readings[0].HoursTenths != 12700 || readings[2].Source != SourceQuickUpdate {
 		t.Fatalf("readings %+v (%v)", readings, err)

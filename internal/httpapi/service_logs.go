@@ -228,7 +228,13 @@ func (in serviceLogInput) domain() (servicelog.Input, error) {
 
 // pagination parses limit/offset with contract defaults (50, max 200).
 func pagination(r *http.Request) (limit, offset int64, err error) {
-	limit, offset = 50, 0
+	return paginationWithDefault(r, 50)
+}
+
+// paginationWithDefault reads limit and offset like pagination, with its own
+// limit for requests that send none.
+func paginationWithDefault(r *http.Request, defaultLimit int64) (limit, offset int64, err error) {
+	limit = defaultLimit
 	q := r.URL.Query()
 	if v := q.Get("limit"); v != "" {
 		if limit, err = strconv.ParseInt(v, 10, 64); err != nil || limit < 1 || limit > 200 {

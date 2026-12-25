@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { Formatter } from '../../lib/format'
 import type { DistanceUnit, MeterReading, Vehicle } from '../../lib/types'
+import { kmIn } from '../../lib/units'
 
 /**
  * A vehicle's current reading for lists and headers: the odometer, the hours
@@ -25,4 +26,20 @@ export function entryReading(fmt: Formatter, unit: DistanceUnit, km: number | nu
   if (kmRecorded && km !== null) parts.push(fmt.distance(km, unit))
   for (const r of readings) parts.push(fmt.hours(r.hours))
   return parts.join(' · ')
+}
+
+/**
+ * The distance since the previous reading in the display unit, null without
+ * one or when the value went down. Both values are converted and rounded
+ * first, so it always matches the two readings on screen.
+ */
+export function distanceSince(km: number, previousKm: number | undefined, unit: DistanceUnit): number | null {
+  if (previousKm === undefined || km < previousKm) return null
+  return kmIn(km, unit) - kmIn(previousKm, unit)
+}
+
+/** Like distanceSince for hours, subtracted in tenths to avoid float noise. */
+export function hoursSince(hours: number, previousHours: number | undefined): number | null {
+  if (previousHours === undefined || hours < previousHours) return null
+  return (Math.round(hours * 10) - Math.round(previousHours * 10)) / 10
 }

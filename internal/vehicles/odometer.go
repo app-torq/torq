@@ -124,11 +124,23 @@ func (s *Service) setManualOdometer(ctx context.Context, q *store.Queries, cur s
 	return q.SetCurrentOdometer(ctx, store.SetCurrentOdometerParams{CurrentOdometerKm: km, UpdatedAt: now, ID: cur.ID})
 }
 
-// Readings lists a vehicle's odometer history, newest first; deleted readings
-// only with includeDeleted (#80).
-func (s *Service) Readings(ctx context.Context, vehicleID int64, from, to string, includeDeleted bool) ([]store.OdometerReading, error) {
+// MaxUnpagedReadings is how many readings a history returns when the caller
+// asks for no page size.
+const MaxUnpagedReadings = 500
+
+// Readings lists a vehicle's newest odometer readings, up to
+// MaxUnpagedReadings; see ReadingsPage.
+func (s *Service) Readings(ctx context.Context, vehicleID int64, from, to string, includeDeleted bool) ([]store.ListOdometerReadingsRow, error) {
+	rows, _, err := s.ReadingsPage(ctx, vehicleID, from, to, includeDeleted, MaxUnpagedReadings, 0)
+	return rows, err
+}
+
+// ReadingsPage lists a page of a vehicle's odometer history, newest first, and
+// the number of all matching readings; deleted readings only with
+// includeDeleted (#80).
+func (s *Service) ReadingsPage(ctx context.Context, vehicleID int64, from, to string, includeDeleted bool, limit, offset int64) ([]store.ListOdometerReadingsRow, int64, error) {
 	if _, err := s.Get(ctx, vehicleID); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var fromArg, toArg any
 	if from != "" {
@@ -137,5 +149,11 @@ func (s *Service) Readings(ctx context.Context, vehicleID int64, from, to string
 	if to != "" {
 		toArg = to
 	}
-	return store.New(s.DB.Reader).ListOdometerReadings(ctx, store.ListOdometerReadingsParams{VehicleID: vehicleID, IncludeDeleted: boolInt(includeDeleted), FromDate: fromArg, ToDate: toArg})
+	q := store.New(s.DB.Reader)
+	total, err := q.CountOdometerReadings(ctx, store.CountOdometerReadingsParams{VehicleID: vehicleID, IncludeDeleted: boolInt(includeDeleted), FromDate: fromArg, ToDate: toArg})
+	if err != nil {
+		return nil, 0, err
+	}
+	rows, err := q.ListOdometerReadings(ctx, store.ListOdometerReadingsParams{VehicleID: vehicleID, IncludeDeleted: boolInt(includeDeleted), FromDate: fromArg, ToDate: toArg, Limit: limit, Offset: offset})
+	return rows, total, err
 }

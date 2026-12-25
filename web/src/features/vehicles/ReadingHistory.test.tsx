@@ -12,6 +12,7 @@ const kind: ReadingKind = {
   unitLabel: 'km',
   decimal: false,
   format: (km) => `${String(km)} km`,
+  distance: (km, previous) => (previous === undefined || km < previous ? null : `${String(km - previous)} km`),
   toInput: (km) => String(km),
   parse: (text) => (/^\d+$/.test(text.trim()) ? Number(text) : null),
   current: 1520300,
@@ -50,6 +51,21 @@ describe('ReadingHistory', () => {
     expect(within(rowAt(2)).getByText('Checked at the MOT')).toBeInTheDocument()
     expect(within(rowAt(4)).getByText('Deleted')).toBeInTheDocument()
     expect(within(rowAt(4)).queryByRole('button')).toBeNull()
+  })
+
+  it('shows the distance since the reading before in its own cell', () => {
+    const withPrevious: HistoryRow[] = [
+      { id: 5, reading_date: '2026-10-05', value: 900, previous_value: 1350, source: 'quick_update' },
+      { id: 4, reading_date: '2026-10-04', value: 1350, previous_value: 1350, source: 'quick_update' },
+      { id: 3, reading_date: '2026-10-03', value: 1350, previous_value: 1000, source: 'quick_update' },
+      { id: 2, reading_date: '2026-10-02', value: 1200, previous_value: 1000, source: 'quick_update', deleted_at: '2026-10-02T10:00:00Z' },
+      { id: 1, reading_date: '2026-10-01', value: 1000, source: 'initial' },
+    ]
+    renderWithApp(<MemoryRouter><ReadingHistory rows={withPrevious} kind={kind} editable /></MemoryRouter>)
+    const distances = [0, 1, 2, 3, 4].map((i) => within(rowAt(i)).getAllByRole('cell')[2]?.textContent)
+    expect(distances).toEqual(['', '+0 km', '+350 km', '', ''])
+    expect(within(rowAt(2)).getByRole('cell', { name: '350 km since the reading before' })).toHaveAttribute('title', '350 km since the reading before')
+    expect(within(rowAt(2)).getByRole('cell', { name: '1350 km' })).toHaveTextContent(/^1350 km$/)
   })
 
   it('keeps a correction compact and shows the original value on request', async () => {

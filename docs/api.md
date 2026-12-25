@@ -1029,6 +1029,16 @@ corrected or deleted.
   sees, `false` leaves archived (also sold) vehicles out and `true` covers only them. Totals, breakdowns, the distance
   and `by_vehicle` follow it. With `vehicle_id` it is ignored; other values answer `400 request.malformed`.
 
+### Paged reading history (API level 41)
+
+- **Paging (#262):** `GET /vehicles/{id}/odometer-readings` and `GET /hour-meters/{id}/readings` take `limit` (1–200)
+  and `offset`. Without `limit` they answer with the 500 newest matching readings, as before. `total` now counts every
+  matching reading instead of stopping at 500.
+- **Previous value:** each reading has `previous_odometer_km` or `previous_hours`, the value of the reading before it,
+  even when that one is on another page or outside `from`/`to`. It is left out for the first reading and for deleted
+  ones, and can be higher than the reading's own value, e.g. after replacing the instrument cluster. To show the
+  distance in miles, convert and round both values first and then subtract, so it matches the values on screen.
+
 Errors are JSON with a dotted code and never prose, so each client translates them:
 
 ```json

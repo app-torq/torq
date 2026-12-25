@@ -54,16 +54,33 @@ RETURNING id;
 
 -- name: ListOdometerReadings :many
 -- Deleted readings only with include_deleted (mark_reading_corrections, #80).
-SELECT id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id, repair_log_id,
-       original_odometer_km, original_reading_date, corrected_at, deleted_at, note, fuel_fill_up_id,
-       condition_report_id, inspection_id
-FROM odometer_readings
+-- The previous value is the next older live reading's, whatever the filter and
+-- page; deleted readings have none (#262).
+SELECT r.id, r.vehicle_id, r.reading_date, r.odometer_km, r.source, r.created_at, r.service_log_id, r.repair_log_id,
+       r.original_odometer_km, r.original_reading_date, r.corrected_at, r.deleted_at, r.note, r.fuel_fill_up_id,
+       r.condition_report_id, r.inspection_id,
+       p.odometer_km AS previous_odometer_km
+FROM odometer_readings r
+LEFT JOIN odometer_readings p ON p.id = (
+    SELECT o.id FROM odometer_readings o
+    WHERE o.vehicle_id = r.vehicle_id AND o.deleted_at IS NULL AND r.deleted_at IS NULL
+      AND (o.reading_date, o.odometer_km, o.id) < (r.reading_date, r.odometer_km, r.id)
+    ORDER BY o.reading_date DESC, o.odometer_km DESC, o.id DESC
+    LIMIT 1
+)
+WHERE r.vehicle_id = sqlc.arg(vehicle_id)
+  AND (r.deleted_at IS NULL OR CAST(sqlc.arg(include_deleted) AS INTEGER) = 1)
+  AND (sqlc.narg(from_date) IS NULL OR r.reading_date >= sqlc.narg(from_date))
+  AND (sqlc.narg(to_date) IS NULL OR r.reading_date <= sqlc.narg(to_date))
+ORDER BY r.reading_date DESC, r.odometer_km DESC, r.id DESC
+LIMIT sqlc.arg(limit) OFFSET sqlc.arg(offset);
+
+-- name: CountOdometerReadings :one
+SELECT COUNT(*) FROM odometer_readings
 WHERE vehicle_id = sqlc.arg(vehicle_id)
   AND (deleted_at IS NULL OR CAST(sqlc.arg(include_deleted) AS INTEGER) = 1)
   AND (sqlc.narg(from_date) IS NULL OR reading_date >= sqlc.narg(from_date))
-  AND (sqlc.narg(to_date) IS NULL OR reading_date <= sqlc.narg(to_date))
-ORDER BY reading_date DESC, odometer_km DESC, id DESC
-LIMIT 500;
+  AND (sqlc.narg(to_date) IS NULL OR reading_date <= sqlc.narg(to_date));
 
 -- name: GetOdometerReading :one
 SELECT * FROM odometer_readings WHERE id = ? AND vehicle_id = ? AND deleted_at IS NULL;

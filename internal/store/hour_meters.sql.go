@@ -74,6 +74,33 @@ func (q *Queries) CountHourMeterEntryReadings(ctx context.Context, hourMeterID i
 	return i, err
 }
 
+const countHourMeterReadings = `-- name: CountHourMeterReadings :one
+SELECT COUNT(*) FROM hour_meter_readings
+WHERE hour_meter_id = ?1
+  AND (deleted_at IS NULL OR CAST(?2 AS INTEGER) = 1)
+  AND (?3 IS NULL OR reading_date >= ?3)
+  AND (?4 IS NULL OR reading_date <= ?4)
+`
+
+type CountHourMeterReadingsParams struct {
+	HourMeterID    int64
+	IncludeDeleted int64
+	FromDate       interface{}
+	ToDate         interface{}
+}
+
+func (q *Queries) CountHourMeterReadings(ctx context.Context, arg CountHourMeterReadingsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countHourMeterReadings,
+		arg.HourMeterID,
+		arg.IncludeDeleted,
+		arg.FromDate,
+		arg.ToDate,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countRemindersOnlyByHours = `-- name: CountRemindersOnlyByHours :one
 SELECT CAST(COUNT(*) AS INTEGER) FROM reminders
 WHERE hour_meter_id = ? AND interval_km IS NULL AND interval_months IS NULL AND interval_days IS NULL
@@ -263,15 +290,23 @@ func (q *Queries) ListAllHourMeters(ctx context.Context) ([]HourMeter, error) {
 }
 
 const listHourMeterReadings = `-- name: ListHourMeterReadings :many
-SELECT id, hour_meter_id, reading_date, hours_tenths, source, created_at, service_log_id, repair_log_id,
-       original_hours_tenths, original_reading_date, corrected_at, deleted_at, note
-FROM hour_meter_readings
-WHERE hour_meter_id = ?1
-  AND (deleted_at IS NULL OR CAST(?2 AS INTEGER) = 1)
-  AND (?3 IS NULL OR reading_date >= ?3)
-  AND (?4 IS NULL OR reading_date <= ?4)
-ORDER BY reading_date DESC, hours_tenths DESC, id DESC
-LIMIT 500
+SELECT r.id, r.hour_meter_id, r.reading_date, r.hours_tenths, r.source, r.created_at, r.service_log_id, r.repair_log_id,
+       r.original_hours_tenths, r.original_reading_date, r.corrected_at, r.deleted_at, r.note,
+       p.hours_tenths AS previous_hours_tenths
+FROM hour_meter_readings r
+LEFT JOIN hour_meter_readings p ON p.id = (
+    SELECT o.id FROM hour_meter_readings o
+    WHERE o.hour_meter_id = r.hour_meter_id AND o.deleted_at IS NULL AND r.deleted_at IS NULL
+      AND (o.reading_date, o.hours_tenths, o.id) < (r.reading_date, r.hours_tenths, r.id)
+    ORDER BY o.reading_date DESC, o.hours_tenths DESC, o.id DESC
+    LIMIT 1
+)
+WHERE r.hour_meter_id = ?1
+  AND (r.deleted_at IS NULL OR CAST(?2 AS INTEGER) = 1)
+  AND (?3 IS NULL OR r.reading_date >= ?3)
+  AND (?4 IS NULL OR r.reading_date <= ?4)
+ORDER BY r.reading_date DESC, r.hours_tenths DESC, r.id DESC
+LIMIT ?6 OFFSET ?5
 `
 
 type ListHourMeterReadingsParams struct {
@@ -279,6 +314,8 @@ type ListHourMeterReadingsParams struct {
 	IncludeDeleted int64
 	FromDate       interface{}
 	ToDate         interface{}
+	Offset         int64
+	Limit          int64
 }
 
 type ListHourMeterReadingsRow struct {
@@ -295,15 +332,20 @@ type ListHourMeterReadingsRow struct {
 	CorrectedAt         sql.NullString
 	DeletedAt           sql.NullString
 	Note                string
+	PreviousHoursTenths sql.NullInt64
 }
 
 // Deleted readings only with include_deleted (mark_reading_corrections, #80).
+// The previous value is the next older live reading's, whatever the filter and
+// page; deleted readings have none (#262).
 func (q *Queries) ListHourMeterReadings(ctx context.Context, arg ListHourMeterReadingsParams) ([]ListHourMeterReadingsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listHourMeterReadings,
 		arg.HourMeterID,
 		arg.IncludeDeleted,
 		arg.FromDate,
 		arg.ToDate,
+		arg.Offset,
+		arg.Limit,
 	)
 	if err != nil {
 		return nil, err
@@ -326,6 +368,7 @@ func (q *Queries) ListHourMeterReadings(ctx context.Context, arg ListHourMeterRe
 			&i.CorrectedAt,
 			&i.DeletedAt,
 			&i.Note,
+			&i.PreviousHoursTenths,
 		); err != nil {
 			return nil, err
 		}

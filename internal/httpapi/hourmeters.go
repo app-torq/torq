@@ -157,9 +157,11 @@ type hoursReadingJSON struct {
 	ID          int64   `json:"id"`
 	ReadingDate string  `json:"reading_date"`
 	Hours       float64 `json:"hours"`
-	Source      string  `json:"source"`
-	CreatedAt   string  `json:"created_at"`
-	Note        string  `json:"note,omitempty"`
+	// Value of the next older live reading (#262).
+	PreviousHours *float64 `json:"previous_hours,omitempty"`
+	Source        string   `json:"source"`
+	CreatedAt     string   `json:"created_at"`
+	Note          string   `json:"note,omitempty"`
 	readingLinks
 	// Shown only with mark_reading_corrections (#80).
 	OriginalHours *float64 `json:"original_hours,omitempty"`
@@ -172,11 +174,15 @@ func (s *Server) listHourMeterReadings(w http.ResponseWriter, r *http.Request) e
 		return err
 	}
 	q := r.URL.Query()
+	limit, offset, err := paginationWithDefault(r, vehicles.MaxUnpagedReadings)
+	if err != nil {
+		return err
+	}
 	mark, err := s.markReadingCorrections(r.Context())
 	if err != nil {
 		return err
 	}
-	rows, err := s.vehicles.HoursReadings(r.Context(), id, q.Get("from"), q.Get("to"), mark)
+	rows, total, err := s.vehicles.HoursReadingsPage(r.Context(), id, q.Get("from"), q.Get("to"), mark, limit, offset)
 	if err != nil {
 		return err
 	}
@@ -185,6 +191,10 @@ func (s *Server) listHourMeterReadings(w http.ResponseWriter, r *http.Request) e
 		it := hoursReadingJSON{
 			ID: row.ID, ReadingDate: row.ReadingDate, Hours: vehicles.TenthsToHours(row.HoursTenths), Source: row.Source, CreatedAt: row.CreatedAt, Note: shownNote(r, row.Note),
 			readingLinks: linksOf(row.ServiceLogID, row.RepairLogID),
+		}
+		if row.PreviousHoursTenths.Valid {
+			h := vehicles.TenthsToHours(row.PreviousHoursTenths.Int64)
+			it.PreviousHours = &h
 		}
 		if mark {
 			if row.OriginalHoursTenths.Valid {
@@ -195,7 +205,7 @@ func (s *Server) listHourMeterReadings(w http.ResponseWriter, r *http.Request) e
 		}
 		items = append(items, it)
 	}
-	writeJSON(w, http.StatusOK, newList(items, int64(len(items))))
+	writeJSON(w, http.StatusOK, newList(items, total))
 	return nil
 }
 

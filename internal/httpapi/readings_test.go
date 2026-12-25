@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"math"
 	"net/http"
 	"strings"
 	"testing"
@@ -241,4 +242,137 @@ func TestReadingNotesAndPreviousReading(t *testing.T) {
 	if len(hrs.Items) != 2 || hrs.Items[1].Hours != 2 || hrs.Items[1].Note != "New engine" {
 		t.Fatalf("hours note %+v", hrs.Items)
 	}
+}
+
+// readingHistory is one of the two reading histories, for tests that hold for
+// both: values are kilometres or tenths of an hour.
+type readingHistory struct {
+	c      *client
+	path   string
+	insert func(date string, value int64, deletedAt any)
+}
+
+// historyItem is an odometer or hour meter reading of a history response.
+type historyItem struct {
+	OdometerKm         int64    `json:"odometer_km"`
+	PreviousOdometerKm *int64   `json:"previous_odometer_km"`
+	Hours              float64  `json:"hours"`
+	PreviousHours      *float64 `json:"previous_hours"`
+	DeletedAt          *string  `json:"deleted_at"`
+}
+
+// list returns the history as "value<previous" ("-" without a previous value,
+// "x" in front of deleted readings) and the total.
+func (h readingHistory) list(query string) (string, int64) {
+	h.c.e.t.Helper()
+	var rs listResponse[historyItem]
+	h.c.call(http.MethodGet, h.path+query, nil, http.StatusOK, &rs)
+	out := make([]string, 0, len(rs.Items))
+	for _, it := range rs.Items {
+		value, previous := it.OdometerKm+int64(math.Round(it.Hours*10)), "-"
+		if it.PreviousOdometerKm != nil {
+			previous = itoa(*it.PreviousOdometerKm)
+		} else if it.PreviousHours != nil {
+			previous = itoa(int64(math.Round(*it.PreviousHours * 10)))
+		}
+		s := itoa(value) + "<" + previous
+		if it.DeletedAt != nil {
+			s = "x" + s
+		}
+		out = append(out, s)
+	}
+	return strings.Join(out, " "), rs.Total
+}
+
+// forBothHistories runs test on an odometer and on an hour meter history, each
+// starting with an initial reading of 1000 on 2026-10-30.
+func forBothHistories(t *testing.T, test func(t *testing.T, h readingHistory)) {
+	insertInto := func(t *testing.T, e *env, query string, id int64) func(string, int64, any) {
+		return func(date string, value int64, deletedAt any) {
+			t.Helper()
+			if _, err := e.db.Writer.Exec(query, id, date, value, deletedAt); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	t.Run("odometer", func(t *testing.T) {
+		e := newEnv(t)
+		c := e.admin()
+		v := createVehicle(t, c, 1000)
+		test(t, readingHistory{c: c, path: "/vehicles/" + itoa(v.ID) + "/odometer-readings", insert: insertInto(t, e,
+			`INSERT INTO odometer_readings (vehicle_id, reading_date, odometer_km, deleted_at, source, created_at) VALUES (?, ?, ?, ?, 'quick_update', '2026-10-30T00:00:00Z')`, v.ID)})
+	})
+	t.Run("hours", func(t *testing.T) {
+		e := newEnv(t)
+		c := e.admin()
+		v := createVehicle(t, c, 1000)
+		var meter struct {
+			HourMeter hourMeterJSON `json:"hour_meter"`
+		}
+		c.call(http.MethodPost, "/vehicles/"+itoa(v.ID)+"/hour-meters", map[string]any{"name": "Engine", "hours": 100}, http.StatusCreated, &meter)
+		test(t, readingHistory{c: c, path: "/hour-meters/" + itoa(meter.HourMeter.ID) + "/readings", insert: insertInto(t, e,
+			`INSERT INTO hour_meter_readings (hour_meter_id, reading_date, hours_tenths, deleted_at, source, created_at) VALUES (?, ?, ?, ?, 'quick_update', '2026-10-30T00:00:00Z')`, meter.HourMeter.ID)})
+	})
+}
+
+func TestReadingsPagingAndPreviousValue(t *testing.T) {
+	forBothHistories(t, func(t *testing.T, h readingHistory) {
+		h.insert("2026-01-01", 0, nil)
+		h.insert("2026-02-01", 100, nil)
+		h.insert("2026-03-01", 500, "2026-10-30T00:00:00Z")
+		// Same date: ordered by value, then id.
+		h.insert("2026-03-02", 300, nil)
+		h.insert("2026-03-02", 200, nil)
+		h.insert("2026-03-02", 200, nil)
+		// Lower than the reading before.
+		h.insert("2026-04-01", 50, nil)
+
+		check := func(query, want string, wantTotal int64) {
+			t.Helper()
+			if got, total := h.list(query); got != want || total != wantTotal {
+				t.Errorf("%q: got %s (total %d), want %s (total %d)", query, got, total, want, wantTotal)
+			}
+		}
+		check("", "1000<50 50<300 300<200 200<200 200<100 100<0 0<-", 7)
+		check("?limit=2", "1000<50 50<300", 7)
+		check("?limit=2&offset=2", "300<200 200<200", 7)
+		check("?limit=2&offset=6", "0<-", 7)
+		check("?limit=2&offset=7", "", 7)
+		check("?offset=5", "100<0 0<-", 7)
+		check("?from=2026-03-02&to=2026-04-01", "50<300 300<200 200<200 200<100", 4)
+		check("?from=2026-03-02&to=2026-04-01&limit=1&offset=3", "200<100", 4)
+
+		for _, q := range []string{"limit=0", "limit=201", "limit=x", "offset=-1", "offset=x"} {
+			if code := h.c.errorCode(http.MethodGet, h.path+"?"+q, nil, http.StatusBadRequest); code != "request.malformed" {
+				t.Errorf("%s: code %q", q, code)
+			}
+		}
+
+		// With marking on, deleted readings are listed and counted, but have no
+		// previous value and are nobody's previous reading.
+		h.c.call(http.MethodPatch, "/settings/instance", map[string]any{"mark_reading_corrections": true}, http.StatusOK, nil)
+		check("", "1000<50 50<300 300<200 200<200 200<100 x500<- 100<0 0<-", 8)
+		check("?limit=1&offset=5", "x500<-", 8)
+	})
+}
+
+func TestReadingsWithoutLimit(t *testing.T) {
+	forBothHistories(t, func(t *testing.T, h readingHistory) {
+		for i := range int64(504) {
+			h.insert("2026-01-01", i, nil)
+		}
+		count := func(query string) (int, int64) {
+			items, total := h.list(query)
+			return len(strings.Fields(items)), total
+		}
+		if n, total := count(""); n != 500 || total != 505 {
+			t.Fatalf("got %d items, total %d", n, total)
+		}
+		if n, total := count("?offset=500"); n != 5 || total != 505 {
+			t.Fatalf("offset: got %d items, total %d", n, total)
+		}
+		if items, _ := h.list("?limit=1&offset=499"); items != "5<4" {
+			t.Fatalf("boundary %s", items)
+		}
+	})
 }

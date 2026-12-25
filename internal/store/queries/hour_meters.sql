@@ -32,15 +32,32 @@ RETURNING id;
 
 -- name: ListHourMeterReadings :many
 -- Deleted readings only with include_deleted (mark_reading_corrections, #80).
-SELECT id, hour_meter_id, reading_date, hours_tenths, source, created_at, service_log_id, repair_log_id,
-       original_hours_tenths, original_reading_date, corrected_at, deleted_at, note
-FROM hour_meter_readings
+-- The previous value is the next older live reading's, whatever the filter and
+-- page; deleted readings have none (#262).
+SELECT r.id, r.hour_meter_id, r.reading_date, r.hours_tenths, r.source, r.created_at, r.service_log_id, r.repair_log_id,
+       r.original_hours_tenths, r.original_reading_date, r.corrected_at, r.deleted_at, r.note,
+       p.hours_tenths AS previous_hours_tenths
+FROM hour_meter_readings r
+LEFT JOIN hour_meter_readings p ON p.id = (
+    SELECT o.id FROM hour_meter_readings o
+    WHERE o.hour_meter_id = r.hour_meter_id AND o.deleted_at IS NULL AND r.deleted_at IS NULL
+      AND (o.reading_date, o.hours_tenths, o.id) < (r.reading_date, r.hours_tenths, r.id)
+    ORDER BY o.reading_date DESC, o.hours_tenths DESC, o.id DESC
+    LIMIT 1
+)
+WHERE r.hour_meter_id = sqlc.arg(hour_meter_id)
+  AND (r.deleted_at IS NULL OR CAST(sqlc.arg(include_deleted) AS INTEGER) = 1)
+  AND (sqlc.narg(from_date) IS NULL OR r.reading_date >= sqlc.narg(from_date))
+  AND (sqlc.narg(to_date) IS NULL OR r.reading_date <= sqlc.narg(to_date))
+ORDER BY r.reading_date DESC, r.hours_tenths DESC, r.id DESC
+LIMIT sqlc.arg(limit) OFFSET sqlc.arg(offset);
+
+-- name: CountHourMeterReadings :one
+SELECT COUNT(*) FROM hour_meter_readings
 WHERE hour_meter_id = sqlc.arg(hour_meter_id)
   AND (deleted_at IS NULL OR CAST(sqlc.arg(include_deleted) AS INTEGER) = 1)
   AND (sqlc.narg(from_date) IS NULL OR reading_date >= sqlc.narg(from_date))
-  AND (sqlc.narg(to_date) IS NULL OR reading_date <= sqlc.narg(to_date))
-ORDER BY reading_date DESC, hours_tenths DESC, id DESC
-LIMIT 500;
+  AND (sqlc.narg(to_date) IS NULL OR reading_date <= sqlc.narg(to_date));
 
 -- name: ListServiceLogMeterReadings :many
 SELECT service_log_id, hour_meter_id, hours_tenths FROM hour_meter_readings

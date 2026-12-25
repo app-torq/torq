@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router'
 import { VehicleOverview } from '../features/vehicles/VehicleOverview'
+import { HourReadingsPage, OdometerReadingsPage } from '../features/vehicles/ReadingsPage'
 import { SpecSheetPage } from '../features/vehicles/SpecSheet'
 import { useVehicleContext } from '../features/vehicles/VehicleDetailLayout'
 import { ServiceLogListPage } from '../features/service-log/ServiceLogListPage'
@@ -38,6 +39,8 @@ function VehicleRemindersTab() {
 /** Tabs under /vehicles/:id (see features/vehicles/tabs.ts). */
 export const vehicleChildRoutes: RouteObject[] = [
   { index: true, element: <VehicleOverview /> },
+  { path: 'readings', element: <OdometerReadingsPage /> },
+  { path: 'readings/hours/:meterId', element: <HourReadingsPage /> },
   { path: 'specs', element: <SpecSheetPage /> },
   { path: 'service', element: <RequirePermission permission="service_logs.view"><VehicleServiceTab /></RequirePermission> },
   { path: 'fuel', element: <RequirePermission permission="fuel.view"><FuelPage /></RequirePermission> },

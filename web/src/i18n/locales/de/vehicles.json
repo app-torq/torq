@@ -292,7 +292,17 @@
     "belowPreviousTitle": "Niedriger als der Stand davor?",
     "openFillUp": "Tankvorgang im Tab Kraftstoff öffnen, um diese Ablesung zu ändern",
     "openConditionReport": "Zustandsbericht öffnen, um diese Ablesung zu ändern",
-    "openInspection": "Prüfung öffnen, um diese Ablesung zu ändern"
+    "openInspection": "Prüfung öffnen, um diese Ablesung zu ändern",
+    "notePlaceholderUpdate": "z. B. Vor dem Ölwechsel abgelesen",
+    "distance": "+{{distance}}",
+    "distanceTitle": "{{distance}} seit der Ablesung davor",
+    "showAll": "Alle Ablesungen anzeigen ({{total}})",
+    "odometerTitle": "Kilometerstände",
+    "hoursTitle": "{{name}}: Ablesungen",
+    "count_one": "{{total}} Ablesung",
+    "count_other": "{{total}} Ablesungen",
+    "empty": "Noch keine Ablesungen.",
+    "emptyFiltered": "Keine Ablesungen in diesem Zeitraum."
   },
   "fuelLogging": {
     "label": "Kraftstofferfassung",

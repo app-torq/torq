@@ -21,6 +21,8 @@ export interface HistoryRow {
   id: number
   reading_date: string
   value: number
+  /** The value of the reading before, for the distance since then. */
+  previous_value?: number | undefined
   source: ReadingSource
   service_log_id?: number
   repair_log_id?: number
@@ -44,6 +46,8 @@ export interface ReadingKind {
   unitLabel: string
   decimal: boolean
   format: (value: number) => string
+  /** Formatted difference to the reading before; null without one or when the value went down. */
+  distance: (value: number, previous: number | undefined) => string | null
   toInput: (value: number) => string
   /** The value for the typed text: unchanged text keeps the stored value; null when it doesn't parse. */
   parse: (text: string, initial: number) => number | null
@@ -55,30 +59,47 @@ type Previous = { value: number; date: string }
 
 type Pending = { kind: 'decrease' | 'jump'; previous?: Previous; send: () => void }
 
-/** A reading's note, e.g. why it is lower than the one before (#80). */
-export function ReadingNoteField({ value, onChange, error }: { value: string; onChange: (v: string) => void; error?: string | undefined }) {
+/**
+ * A reading's note, e.g. why it is lower than the one before (#80). With
+ * inQuickUpdate it is part of the quick update form, so Enter submits (#262).
+ */
+export function ReadingNoteField({ value, onChange, error, inQuickUpdate = false }: { value: string; onChange: (v: string) => void; error?: string | undefined; inQuickUpdate?: boolean }) {
   const { t } = useTranslation('vehicles')
   return (
     <TextField
       label={t('readings.note')}
       value={value}
       onChange={onChange}
-      placeholder={t('readings.notePlaceholder')}
+      placeholder={inQuickUpdate ? t('readings.notePlaceholderUpdate') : t('readings.notePlaceholder')}
+      className={inQuickUpdate ? 'basis-full' : ''}
       maxLength={200}
       error={error}
       optional
-      // Enter would submit the quick update form behind the dialog.
-      onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }}
+      // In a dialog, Enter would submit the quick update form behind it.
+      onKeyDown={(e) => { if (e.key === 'Enter' && !inQuickUpdate) e.preventDefault() }}
     />
+  )
+}
+
+/** Below the latest readings on an overview card: opens the page with all of them (#262). */
+export function AllReadingsLink({ to, total }: { to: string; total: number }) {
+  const { t } = useTranslation('vehicles')
+  const fmt = useFormat()
+  if (total === 0) return null
+  return (
+    <p className="mt-2 text-sm">
+      <Link to={to} className="focus-ring rounded text-sky-300 hover:underline">{t('readings.showAll', { total: fmt.number(total) })}</Link>
+    </p>
   )
 }
 
 /**
  * A reading history with corrections (#80): readings of the initial value, a
  * manual update or a completed reminder can be corrected or deleted; readings
- * of a service entry or project link to that record.
+ * of a service entry or project link to that record. It scrolls in a box unless
+ * full. In a narrow container each reading takes two lines.
  */
-export function ReadingHistory({ rows, kind, editable }: { rows: HistoryRow[]; kind: ReadingKind; editable: boolean }) {
+export function ReadingHistory({ rows, kind, editable, full = false }: { rows: HistoryRow[]; kind: ReadingKind; editable: boolean; full?: boolean }) {
   const { t } = useTranslation('vehicles')
   const fmt = useFormat()
   const [editing, setEditing] = useState<HistoryRow | null>(null)
@@ -106,9 +127,10 @@ export function ReadingHistory({ rows, kind, editable }: { rows: HistoryRow[]; k
   }
   return (
     <>
-      <div className="max-h-72 overflow-y-auto">
+      <div className={`@container ${full ? '' : 'max-h-72 overflow-y-auto'}`}>
+        <div className="[&_table]:min-w-0 @max-lg:[&_table]:block">
         <Table>
-          <tbody>
+          <tbody className="@max-lg:block">
             {rows.map((r) => {
               const deleted = r.deleted_at !== undefined
               const link = recordLink(r)
@@ -117,12 +139,17 @@ export function ReadingHistory({ rows, kind, editable }: { rows: HistoryRow[]; k
               const corrected = r.corrected_at !== undefined
               const expanded = corrected && open.has(r.id)
               const note = r.note ?? ''
+              const distance = deleted ? null : kind.distance(r.value, r.previous_value)
+              const distanceTitle = distance === null ? undefined : t('readings.distanceTitle', { distance })
               return (
                 <Fragment key={r.id}>
-                <tr>
-                  <td className={`tabular-nums ${deleted ? 'text-zinc-500 line-through' : 'text-zinc-400'}`}>{fmt.date(r.reading_date)}</td>
-                  <td className={`tabular-nums ${deleted ? 'text-zinc-500 line-through' : 'text-zinc-100'}`}>{kind.format(r.value)}</td>
-                  <td className="text-zinc-400">
+                <tr className="@max-lg:grid @max-lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5.25rem]">
+                  <td className={`whitespace-nowrap tabular-nums @max-lg:px-2! @max-lg:pb-0! ${deleted ? 'text-zinc-500 line-through' : 'text-zinc-400'}`}>{fmt.date(r.reading_date)}</td>
+                  <td className={`whitespace-nowrap tabular-nums @max-lg:px-2! @max-lg:pb-0! ${deleted ? 'text-zinc-500 line-through' : 'text-zinc-100'}`}>{kind.format(r.value)}</td>
+                  <td className="whitespace-nowrap tabular-nums text-zinc-400 @max-lg:col-start-2 @max-lg:row-start-2 @max-lg:border-t-0! @max-lg:px-2! @max-lg:pt-0!" title={distanceTitle} aria-label={distanceTitle}>
+                    {distance !== null && t('readings.distance', { distance })}
+                  </td>
+                  <td className="text-zinc-400 @max-lg:col-start-1 @max-lg:row-start-2 @max-lg:border-t-0! @max-lg:px-2! @max-lg:pt-0!">
                     <span className="flex flex-wrap items-center gap-1.5">
                       {t(`odometer.sources.${r.source}`)}
                       {deleted && <Badge tone="red">{t('readings.deleted')}</Badge>}
@@ -135,7 +162,7 @@ export function ReadingHistory({ rows, kind, editable }: { rows: HistoryRow[]; k
                       {note !== '' && <MessageSquareText size={13} className="text-zinc-500" aria-hidden />}
                     </span>
                   </td>
-                  <td className="w-0 whitespace-nowrap text-right">
+                  <td className="w-0 whitespace-nowrap text-right @max-lg:col-start-3 @max-lg:row-span-2 @max-lg:row-start-1 @max-lg:w-auto @max-lg:px-2!">
                     {!deleted && linkTo && (
                       <Link
                         to={linkTo}
@@ -159,8 +186,8 @@ export function ReadingHistory({ rows, kind, editable }: { rows: HistoryRow[]; k
                   </td>
                 </tr>
                 {(expanded || note !== '') && (
-                  <tr>
-                    <td colSpan={4} className="border-t-0! pt-0! text-xs text-zinc-400">
+                  <tr className="@max-lg:block">
+                    <td colSpan={5} className="border-t-0! pt-0! text-xs text-zinc-400 @max-lg:block @max-lg:px-2!">
                       {/* No intrinsic width, so a long note wraps instead of widening the table. */}
                       <div className="space-y-0.5 [contain:inline-size]">
                         {expanded && (
@@ -182,6 +209,7 @@ export function ReadingHistory({ rows, kind, editable }: { rows: HistoryRow[]; k
             })}
           </tbody>
         </Table>
+        </div>
       </div>
       {editing && <EditReadingDialog row={editing} kind={kind} onClose={() => { setEditing(null) }} />}
       {deleting && <DeleteReadingDialog row={deleting} kind={kind} onClose={() => { setDeleting(null) }} />}

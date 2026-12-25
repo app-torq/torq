@@ -292,7 +292,17 @@
     "belowPreviousTitle": "Lower than the reading before?",
     "openFillUp": "Open the fill-up in the Fuel tab to change this reading",
     "openConditionReport": "Open the condition report to change this reading",
-    "openInspection": "Open the inspection to change this reading"
+    "openInspection": "Open the inspection to change this reading",
+    "notePlaceholderUpdate": "e.g. Read before the oil change",
+    "distance": "+{{distance}}",
+    "distanceTitle": "{{distance}} since the reading before",
+    "showAll": "Show all readings ({{total}})",
+    "odometerTitle": "Odometer readings",
+    "hoursTitle": "{{name}}: readings",
+    "count_one": "{{total}} reading",
+    "count_other": "{{total}} readings",
+    "empty": "No readings yet.",
+    "emptyFiltered": "No readings in this period."
   },
   "fuelLogging": {
     "label": "Fuel logging",
