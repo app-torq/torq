@@ -235,15 +235,15 @@ describe('QuickActions search palette', () => {
 
   it('shows loading state while initial search is fetching', async () => {
     const user = userEvent.setup()
+    // Created up front: "Loading…" can show before the request starts, so the mock may not have been called yet.
     let resolveSearch!: (value: SearchResponse) => void
+    const pendingSearch = new Promise<SearchResponse>((resolve) => {
+      resolveSearch = resolve
+    })
 
     vi.spyOn(api, 'get').mockImplementation((path) => {
       if (path === '/vehicles') return Promise.resolve({ items: [sampleVehicle], total: 1 })
-      if (path === '/search') {
-        return new Promise<SearchResponse>((resolve) => {
-          resolveSearch = resolve
-        })
-      }
+      if (path === '/search') return pendingSearch
       return Promise.resolve({})
     })
 
