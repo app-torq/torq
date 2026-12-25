@@ -202,7 +202,7 @@ func TestCorrectHoursReading(t *testing.T) {
 	if _, err := s.QuickUpdateHours(ctx, m.ID, HoursUpdate{HoursTenths: 12000, ConfirmLargeJump: true}); err != nil {
 		t.Fatal(err)
 	}
-	rs, _ := s.HoursReadings(ctx, m.ID, "", "", false)
+	rs, _, _ := s.HoursReadingsPage(ctx, m.ID, "", "", false, MaxUnpagedReadings, 0)
 	if _, err := s.CorrectHoursReading(ctx, m.ID, rs[0].ID, ReadingCorrection{Value: ptr[int64](1200)}); conflictCode(t, err) != "hour_meter.decrease_requires_confirmation" {
 		t.Fatalf("decrease: %v", err)
 	}

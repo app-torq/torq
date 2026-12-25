@@ -2989,6 +2989,16 @@ paths:
           description: Latest date, YYYY-MM-DD.
           schema:
             type: string
+        - name: limit
+          in: query
+          description: "API level 41. Page size, 1–200. Omitted: the 500 newest matching readings."
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          description: "API level 41. Items to skip, newest first (default 0); also applies without limit."
+          schema:
+            type: integer
       responses:
         "200":
           description: Success.
@@ -3006,7 +3016,7 @@ paths:
                       $ref: "#/components/schemas/OdometerReading"
                   total:
                     type: integer
-                    description: Number of matching items, independent of limit and offset.
+                    description: "Number of matching items, independent of limit and offset. Before API level 41 at most 500."
         default:
           $ref: "#/components/responses/Error"
   "/vehicles/{id}/hour-meters":
@@ -3136,6 +3146,16 @@ paths:
           description: Latest date, YYYY-MM-DD.
           schema:
             type: string
+        - name: limit
+          in: query
+          description: "API level 41. Page size, 1–200. Omitted: the 500 newest matching readings."
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          description: "API level 41. Items to skip, newest first (default 0); also applies without limit."
+          schema:
+            type: integer
       responses:
         "200":
           description: Success.
@@ -3153,7 +3173,7 @@ paths:
                       $ref: "#/components/schemas/HourMeterReading"
                   total:
                     type: integer
-                    description: Number of matching items (at most 500).
+                    description: "Number of matching items, independent of limit and offset. Before API level 41 at most 500."
         default:
           $ref: "#/components/responses/Error"
     post:
@@ -13594,6 +13614,9 @@ components:
           type: string
         hours:
           type: number
+        previous_hours:
+          type: number
+          description: "API level 41. Value of the next older reading that is not deleted, even outside the requested page or date range; may be higher than hours. Left out for the first reading and for deleted ones."
         id:
           type: integer
         reading_date:
@@ -14685,6 +14708,9 @@ components:
           type: integer
         odometer_km:
           type: integer
+        previous_odometer_km:
+          type: integer
+          description: "API level 41. Value of the next older reading that is not deleted, even outside the requested page or date range; may be higher than odometer_km. Left out for the first reading and for deleted ones."
         reading_date:
           type: string
         source:

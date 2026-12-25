@@ -425,8 +425,10 @@ type readingJSON struct {
 	ID          int64  `json:"id"`
 	ReadingDate string `json:"reading_date"`
 	OdometerKm  int64  `json:"odometer_km"`
-	Source      string `json:"source"`
-	Note        string `json:"note,omitempty"`
+	// Value of the next older live reading (#262).
+	PreviousOdometerKm *int64 `json:"previous_odometer_km,omitempty"`
+	Source             string `json:"source"`
+	Note               string `json:"note,omitempty"`
 	readingLinks
 	// Shown only with mark_reading_corrections (#80).
 	OriginalOdometerKm *int64 `json:"original_odometer_km,omitempty"`
@@ -439,11 +441,15 @@ func (s *Server) listOdometerReadings(w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 	q := r.URL.Query()
+	limit, offset, err := paginationWithDefault(r, vehicles.MaxUnpagedReadings)
+	if err != nil {
+		return err
+	}
 	mark, err := s.markReadingCorrections(r.Context())
 	if err != nil {
 		return err
 	}
-	rows, err := s.vehicles.Readings(r.Context(), id, q.Get("from"), q.Get("to"), mark)
+	rows, total, err := s.vehicles.ReadingsPage(r.Context(), id, q.Get("from"), q.Get("to"), mark, limit, offset)
 	if err != nil {
 		return err
 	}
@@ -451,6 +457,7 @@ func (s *Server) listOdometerReadings(w http.ResponseWriter, r *http.Request) er
 	for _, row := range rows {
 		it := readingJSON{ID: row.ID, ReadingDate: row.ReadingDate, OdometerKm: row.OdometerKm, Source: row.Source, Note: shownNote(r, row.Note),
 			readingLinks: linksOf(row.ServiceLogID, row.RepairLogID)}
+		it.PreviousOdometerKm = intPtr(row.PreviousOdometerKm)
 		it.FuelFillUpID = intPtr(row.FuelFillUpID)
 		it.ConditionReportID = intPtr(row.ConditionReportID)
 		it.InspectionID = intPtr(row.InspectionID)
@@ -460,6 +467,6 @@ func (s *Server) listOdometerReadings(w http.ResponseWriter, r *http.Request) er
 		}
 		items = append(items, it)
 	}
-	writeJSON(w, http.StatusOK, newList(items, int64(len(items))))
+	writeJSON(w, http.StatusOK, newList(items, total))
 	return nil
 }

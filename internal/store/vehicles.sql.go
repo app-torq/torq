@@ -49,6 +49,33 @@ func (q *Queries) CorrectOdometerReading(ctx context.Context, arg CorrectOdomete
 	return err
 }
 
+const countOdometerReadings = `-- name: CountOdometerReadings :one
+SELECT COUNT(*) FROM odometer_readings
+WHERE vehicle_id = ?1
+  AND (deleted_at IS NULL OR CAST(?2 AS INTEGER) = 1)
+  AND (?3 IS NULL OR reading_date >= ?3)
+  AND (?4 IS NULL OR reading_date <= ?4)
+`
+
+type CountOdometerReadingsParams struct {
+	VehicleID      int64
+	IncludeDeleted int64
+	FromDate       interface{}
+	ToDate         interface{}
+}
+
+func (q *Queries) CountOdometerReadings(ctx context.Context, arg CountOdometerReadingsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countOdometerReadings,
+		arg.VehicleID,
+		arg.IncludeDeleted,
+		arg.FromDate,
+		arg.ToDate,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createSpecEntry = `-- name: CreateSpecEntry :one
 INSERT INTO vehicle_spec_entries (vehicle_id, label, value, sort_order, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?)
@@ -433,16 +460,24 @@ func (q *Queries) ListLiveOdometerReadings(ctx context.Context, vehicleID int64)
 }
 
 const listOdometerReadings = `-- name: ListOdometerReadings :many
-SELECT id, vehicle_id, reading_date, odometer_km, source, created_at, service_log_id, repair_log_id,
-       original_odometer_km, original_reading_date, corrected_at, deleted_at, note, fuel_fill_up_id,
-       condition_report_id, inspection_id
-FROM odometer_readings
-WHERE vehicle_id = ?1
-  AND (deleted_at IS NULL OR CAST(?2 AS INTEGER) = 1)
-  AND (?3 IS NULL OR reading_date >= ?3)
-  AND (?4 IS NULL OR reading_date <= ?4)
-ORDER BY reading_date DESC, odometer_km DESC, id DESC
-LIMIT 500
+SELECT r.id, r.vehicle_id, r.reading_date, r.odometer_km, r.source, r.created_at, r.service_log_id, r.repair_log_id,
+       r.original_odometer_km, r.original_reading_date, r.corrected_at, r.deleted_at, r.note, r.fuel_fill_up_id,
+       r.condition_report_id, r.inspection_id,
+       p.odometer_km AS previous_odometer_km
+FROM odometer_readings r
+LEFT JOIN odometer_readings p ON p.id = (
+    SELECT o.id FROM odometer_readings o
+    WHERE o.vehicle_id = r.vehicle_id AND o.deleted_at IS NULL AND r.deleted_at IS NULL
+      AND (o.reading_date, o.odometer_km, o.id) < (r.reading_date, r.odometer_km, r.id)
+    ORDER BY o.reading_date DESC, o.odometer_km DESC, o.id DESC
+    LIMIT 1
+)
+WHERE r.vehicle_id = ?1
+  AND (r.deleted_at IS NULL OR CAST(?2 AS INTEGER) = 1)
+  AND (?3 IS NULL OR r.reading_date >= ?3)
+  AND (?4 IS NULL OR r.reading_date <= ?4)
+ORDER BY r.reading_date DESC, r.odometer_km DESC, r.id DESC
+LIMIT ?6 OFFSET ?5
 `
 
 type ListOdometerReadingsParams struct {
@@ -450,23 +485,49 @@ type ListOdometerReadingsParams struct {
 	IncludeDeleted int64
 	FromDate       interface{}
 	ToDate         interface{}
+	Offset         int64
+	Limit          int64
+}
+
+type ListOdometerReadingsRow struct {
+	ID                  int64
+	VehicleID           int64
+	ReadingDate         string
+	OdometerKm          int64
+	Source              string
+	CreatedAt           string
+	ServiceLogID        sql.NullInt64
+	RepairLogID         sql.NullInt64
+	OriginalOdometerKm  sql.NullInt64
+	OriginalReadingDate sql.NullString
+	CorrectedAt         sql.NullString
+	DeletedAt           sql.NullString
+	Note                string
+	FuelFillUpID        sql.NullInt64
+	ConditionReportID   sql.NullInt64
+	InspectionID        sql.NullInt64
+	PreviousOdometerKm  sql.NullInt64
 }
 
 // Deleted readings only with include_deleted (mark_reading_corrections, #80).
-func (q *Queries) ListOdometerReadings(ctx context.Context, arg ListOdometerReadingsParams) ([]OdometerReading, error) {
+// The previous value is the next older live reading's, whatever the filter and
+// page; deleted readings have none (#262).
+func (q *Queries) ListOdometerReadings(ctx context.Context, arg ListOdometerReadingsParams) ([]ListOdometerReadingsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listOdometerReadings,
 		arg.VehicleID,
 		arg.IncludeDeleted,
 		arg.FromDate,
 		arg.ToDate,
+		arg.Offset,
+		arg.Limit,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []OdometerReading{}
+	items := []ListOdometerReadingsRow{}
 	for rows.Next() {
-		var i OdometerReading
+		var i ListOdometerReadingsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.VehicleID,
@@ -484,6 +545,7 @@ func (q *Queries) ListOdometerReadings(ctx context.Context, arg ListOdometerRead
 			&i.FuelFillUpID,
 			&i.ConditionReportID,
 			&i.InspectionID,
+			&i.PreviousOdometerKm,
 		); err != nil {
 			return nil, err
 		}

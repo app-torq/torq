@@ -6,14 +6,13 @@ import { Archive, ArchiveRestore, BadgeCheck, Package, Pencil, Trash2, Upload } 
 import { api } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
 import { useFormat } from '../../lib/useFormat'
-import { distanceField, powerW, readDistance } from '../../lib/format'
+import { powerW } from '../../lib/format'
 import { useErrorText } from '../../lib/errors'
 import { canOn, useCan, useIsAdmin } from '../../lib/permissions'
 import { knownVehicleType, vehicleName, type ListResponse, type OdometerReading } from '../../lib/types'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/Dialog'
 import { Card, DefinitionList, ErrorBanner, Notice } from '../../components/ui'
-import { useSession } from '../../app/session'
 import { invalidateOdometerDependents } from './hooks'
 import { OdometerQuickUpdate } from './OdometerQuickUpdate'
 import { VehicleQrCard } from './VehicleQrCard'
@@ -21,7 +20,8 @@ import { VehicleAccessCard } from './VehicleAccessCard'
 import { SharedWithCard } from './SharedWithCard'
 import { AddHourMeter, HourMeterCard } from './HourMeterCard'
 import { useVehicleContext } from './VehicleDetailLayout'
-import { ReadingHistory, type ReadingKind } from './ReadingHistory'
+import { AllReadingsLink, ReadingHistory } from './ReadingHistory'
+import { LATEST_READINGS, odometerRow, useOdometerKind } from './readingKinds'
 import { MarkSoldDialog } from './MarkSoldDialog'
 import { HandoverDialog } from './HandoverDialog'
 
@@ -29,7 +29,6 @@ export function VehicleOverview() {
   const v = useVehicleContext()
   const { t } = useTranslation('vehicles')
   const fmt = useFormat()
-  const { user } = useSession()
   const qc = useQueryClient()
   const navigate = useNavigate()
   const errorText = useErrorText()
@@ -45,8 +44,8 @@ export function VehicleOverview() {
   const sale = v.sale ?? null
 
   const readings = useQuery({
-    queryKey: queryKeys.odometerReadings(v.id),
-    queryFn: () => api.get<ListResponse<OdometerReading>>(`/vehicles/${v.id}/odometer-readings`),
+    queryKey: queryKeys.odometerReadingsRange(v.id, LATEST_READINGS),
+    queryFn: () => api.get<ListResponse<OdometerReading>>(`/vehicles/${v.id}/odometer-readings`, LATEST_READINGS),
     enabled: v.has_odometer,
   })
 
@@ -63,18 +62,7 @@ export function VehicleOverview() {
     },
   })
 
-  const odometerKind: ReadingKind = {
-    path: `/vehicles/${v.id}/odometer-readings`,
-    field: 'odometer_km',
-    codePrefix: 'odometer',
-    unitLabel: t(`common:units.${v.odometer_unit}`),
-    decimal: false,
-    format: (km) => fmt.distance(km, v.odometer_unit),
-    toInput: (km) => distanceField(km, v.odometer_unit, user.number_format).text,
-    parse: (text, km) => readDistance(text, distanceField(km, v.odometer_unit, user.number_format), v.odometer_unit, user.number_format),
-    current: v.current_odometer_km,
-  }
-
+  const odometerKind = useOdometerKind(v)
   const none = t('common:state.none')
   // "Sold on 18 Dec 2026 at 142,300 km for €6,500"; parts the sale doesn't have are left out.
   const saleText = sale
@@ -134,11 +122,10 @@ export function VehicleOverview() {
             <h3 className="mb-2 text-xs uppercase tracking-wide text-zinc-400">{t('odometer.history')}</h3>
             {readings.isError && <ErrorBanner message={errorText(readings.error)} />}
             {readings.data && (
-              <ReadingHistory
-                rows={readings.data.items.map((r) => ({ ...r, value: r.odometer_km, original_value: r.original_odometer_km }))}
-                kind={odometerKind}
-                editable={!v.archived && canEdit}
-              />
+              <>
+                <ReadingHistory rows={readings.data.items.map(odometerRow)} kind={odometerKind} editable={!v.archived && canEdit} />
+                <AllReadingsLink to={`/vehicles/${v.id}/readings`} total={readings.data.total} />
+              </>
             )}
           </div>
         </div>

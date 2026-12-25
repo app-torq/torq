@@ -35,14 +35,14 @@ export function HoursQuickUpdate({ meter, onDone, compact, autoFocus }: Props) {
   const [localError, setLocalError] = useState<string | undefined>()
   const [pending, setPending] = useState<Pending | null>(null)
   const seesNotes = useCan('notes.view')
-  // Offered when the value goes down, e.g. after replacing the instrument cluster (#80).
+  // Offered once a value is typed (#262) and when it goes down, e.g. after replacing the instrument cluster (#80).
   const [note, setNote] = useState('')
 
   const update = useMutation({
-    mutationFn: (p: { hours: number; confirmDecrease: boolean; confirmJump: boolean; note?: string }) =>
+    mutationFn: (p: { hours: number; confirmDecrease: boolean; confirmJump: boolean }) =>
       api.post<{ vehicle: Vehicle }>(`/hour-meters/${meter.id}/readings`, {
         hours: p.hours,
-        ...(p.note ? { note: p.note } : {}),
+        ...(note.trim() !== '' ? { note: note.trim() } : {}),
         confirm_decrease: p.confirmDecrease,
         confirm_large_jump: p.confirmJump,
       }),
@@ -58,6 +58,9 @@ export function HoursQuickUpdate({ meter, onDone, compact, autoFocus }: Props) {
         setPending({ hours: vars.hours, kind: 'decrease', confirmDecrease: true, confirmJump: vars.confirmJump })
       } else if (isApiError(err, 'hour_meter.large_jump_requires_confirmation')) {
         setPending({ hours: vars.hours, kind: 'jump', confirmDecrease: vars.confirmDecrease, confirmJump: true })
+      } else {
+        // The jump dialog has no fields: close it, so the error shows in the form.
+        setPending((cur) => (cur?.kind === 'jump' ? null : cur))
       }
     },
   })
@@ -75,11 +78,11 @@ export function HoursQuickUpdate({ meter, onDone, compact, autoFocus }: Props) {
 
   const needsConfirm = update.error && (isApiError(update.error, 'hour_meter.decrease_requires_confirmation') || isApiError(update.error, 'hour_meter.large_jump_requires_confirmation'))
   const fe = fieldErrors(update.error)
-  const serverError = update.isError && !needsConfirm ? (fe.hours ?? errorText(update.error)) : undefined
+  const serverError = update.isError && !needsConfirm ? (fe.hours ?? (fe.note ? undefined : errorText(update.error))) : undefined
   const vars = { current: fmt.hours(meter.current_hours), next: pending ? fmt.hours(pending.hours) : '' }
 
   return (
-    <form onSubmit={submit} className={`flex items-end gap-2 ${compact ? '' : 'flex-wrap'}`} noValidate>
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-2" noValidate>
       <NumberField
         label={t('hours.newValue', { name: meter.name })}
         value={value}
@@ -94,19 +97,21 @@ export function HoursQuickUpdate({ meter, onDone, compact, autoFocus }: Props) {
         <Timer size={16} />
         {!compact && t('hours.update')}
       </Button>
+      {/* The dialog for a lower value has its own note field with the same text. */}
+      {seesNotes && value.trim() !== '' && pending?.kind !== 'decrease' && <ReadingNoteField inQuickUpdate value={note} onChange={setNote} error={fe.note} />}
       <ConfirmDialog
         open={pending !== null}
         title={pending?.kind === 'decrease' ? t('hours.decreaseTitle') : t('hours.jumpTitle')}
         body={pending?.kind === 'decrease' ? (
           <div className="space-y-4">
             <p>{t('hours.decreaseBody', vars)}</p>
-            {seesNotes && <ReadingNoteField value={note} onChange={setNote} />}
+            {seesNotes && <ReadingNoteField value={note} onChange={setNote} error={fe.note} />}
           </div>
         ) : t('hours.jumpBody', vars)}
         confirmLabel={t('common:actions.confirm')}
         danger={pending?.kind === 'decrease'}
         busy={update.isPending}
-        onConfirm={() => { if (pending) update.mutate({ hours: pending.hours, confirmDecrease: pending.confirmDecrease, confirmJump: pending.confirmJump, note: note.trim() }) }}
+        onConfirm={() => { if (pending) update.mutate({ hours: pending.hours, confirmDecrease: pending.confirmDecrease, confirmJump: pending.confirmJump }) }}
         onClose={() => { setPending(null); update.reset() }}
       />
     </form>

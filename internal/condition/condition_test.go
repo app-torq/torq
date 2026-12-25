@@ -46,13 +46,13 @@ func fields(t *testing.T, err error) map[string]string {
 	return e.Fields
 }
 
-func reportReadings(t *testing.T, s *Service, ctx context.Context, vid int64) []store.OdometerReading {
+func reportReadings(t *testing.T, s *Service, ctx context.Context, vid int64) []store.ListOdometerReadingsRow {
 	t.Helper()
 	rs, err := s.Vehicles.Readings(ctx, vid, "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out []store.OdometerReading
+	var out []store.ListOdometerReadingsRow
 	for _, r := range rs {
 		if r.Source == vehicles.SourceConditionReport {
 			out = append(out, r)

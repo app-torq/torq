@@ -19,12 +19,13 @@ export const queryKeys = {
   vehicles: ['vehicles'] as const,
   vehicleList: (archived: string) => ['vehicles', 'list', archived] as const,
   vehicle: (id: number) => ['vehicles', 'detail', id] as const,
-  odometerReadings: (id: number) => ['vehicles', 'readings', id] as const,
   handoverDocuments: (vehicleId: number) => ['vehicles', vehicleId, 'handover-documents'] as const,
-  hourReadings: (meterId: number) => ['vehicles', 'hour-readings', meterId] as const,
-  /** Under odometerReadings: a reading change refreshes the Reports charts too. */
+  /** Under vehicles: a reading change refreshes the histories and the Reports charts. */
   odometerReadingsRange: (id: number, params: object) => ['vehicles', 'readings', id, params] as const,
   hourReadingsRange: (meterId: number, params: object) => ['vehicles', 'hour-readings', meterId, params] as const,
+  /** The page with every reading, an infinite query, so it never shares a key with the ranges. */
+  odometerReadingPages: (id: number, filter: object) => ['vehicles', 'readings', id, 'pages', filter] as const,
+  hourReadingPages: (meterId: number, filter: object) => ['vehicles', 'hour-readings', meterId, 'pages', filter] as const,
   specs: (vehicleId: number) => ['specs', vehicleId] as const,
   categories: ['service-categories'] as const,
   serviceLogs: ['service-logs'] as const,

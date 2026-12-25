@@ -640,6 +640,8 @@ export interface OdometerReading extends ReadingTrail {
   reading_date: string
   odometer_km: number
   source: ReadingSource
+  /** The next older reading that isn't deleted; absent for the first and for deleted ones (API level 41). */
+  previous_odometer_km?: number
   /** Shown with notes.view (#80). */
   note?: string
   original_odometer_km?: number
@@ -1047,6 +1049,8 @@ export interface HourMeterReading extends ReadingTrail {
   reading_date: string
   hours: number
   source: ReadingSource
+  /** The next older reading that isn't deleted; absent for the first and for deleted ones (API level 41). */
+  previous_hours?: number
   created_at: string
   /** Shown with notes.view (#80). */
   note?: string

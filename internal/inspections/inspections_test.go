@@ -299,13 +299,13 @@ func TestTrackingOffRefusesWrites(t *testing.T) {
 	}
 }
 
-func inspectionReadings(t *testing.T, f *fixture) []store.OdometerReading {
+func inspectionReadings(t *testing.T, f *fixture) []store.ListOdometerReadingsRow {
 	t.Helper()
 	rs, err := f.s.Vehicles.Readings(f.ctx, f.vid, "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out []store.OdometerReading
+	var out []store.ListOdometerReadingsRow
 	for _, r := range rs {
 		if r.Source == vehicles.SourceInspection {
 			out = append(out, r)

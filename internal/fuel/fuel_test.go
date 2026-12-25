@@ -58,13 +58,13 @@ func odometer(t *testing.T, s *Service, ctx context.Context, vid int64) int64 {
 	return v.CurrentOdometerKm
 }
 
-func fuelReadings(t *testing.T, s *Service, ctx context.Context, vid int64) []store.OdometerReading {
+func fuelReadings(t *testing.T, s *Service, ctx context.Context, vid int64) []store.ListOdometerReadingsRow {
 	t.Helper()
 	rs, err := s.Vehicles.Readings(ctx, vid, "", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var out []store.OdometerReading
+	var out []store.ListOdometerReadingsRow
 	for _, r := range rs {
 		if r.Source == vehicles.SourceFuelFillUp {
 			out = append(out, r)

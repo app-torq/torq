@@ -36,15 +36,15 @@ export function OdometerQuickUpdate({ vehicle, onDone, compact, autoFocus }: Pro
   const [localError, setLocalError] = useState<string | undefined>()
   const [pending, setPending] = useState<Pending | null>(null)
   const seesNotes = useCan('notes.view')
-  // Offered when the value goes down, e.g. after replacing the instrument cluster (#80).
+  // Offered once a value is typed (#262) and when it goes down, e.g. after replacing the instrument cluster (#80).
   const [note, setNote] = useState('')
   const unit = vehicle.odometer_unit
 
   const update = useMutation({
-    mutationFn: (p: { km: number; confirmDecrease: boolean; confirmJump: boolean; note?: string }) =>
+    mutationFn: (p: { km: number; confirmDecrease: boolean; confirmJump: boolean }) =>
       api.post<{ vehicle: Vehicle }>(`/vehicles/${vehicle.id}/odometer`, {
         odometer_km: p.km,
-        ...(p.note ? { note: p.note } : {}),
+        ...(note.trim() !== '' ? { note: note.trim() } : {}),
         confirm_decrease: p.confirmDecrease,
         confirm_large_jump: p.confirmJump,
       }),
@@ -60,6 +60,9 @@ export function OdometerQuickUpdate({ vehicle, onDone, compact, autoFocus }: Pro
         setPending({ km: vars.km, kind: 'decrease', confirmDecrease: true, confirmJump: vars.confirmJump })
       } else if (isApiError(err, 'odometer.large_jump_requires_confirmation')) {
         setPending({ km: vars.km, kind: 'jump', confirmDecrease: vars.confirmDecrease, confirmJump: true })
+      } else {
+        // The jump dialog has no fields: close it, so the error shows in the form.
+        setPending((cur) => (cur?.kind === 'jump' ? null : cur))
       }
     },
   })
@@ -77,11 +80,11 @@ export function OdometerQuickUpdate({ vehicle, onDone, compact, autoFocus }: Pro
 
   const needsConfirm = update.error && (isApiError(update.error, 'odometer.decrease_requires_confirmation') || isApiError(update.error, 'odometer.large_jump_requires_confirmation'))
   const fe = fieldErrors(update.error)
-  const serverError = update.isError && !needsConfirm ? (fe.odometer_km ?? errorText(update.error)) : undefined
+  const serverError = update.isError && !needsConfirm ? (fe.odometer_km ?? (fe.note ? undefined : errorText(update.error))) : undefined
   const vars = { current: fmt.distance(vehicle.current_odometer_km, unit), next: pending ? fmt.distance(pending.km, unit) : '' }
 
   return (
-    <form onSubmit={submit} className={`flex items-end gap-2 ${compact ? '' : 'flex-wrap'}`} noValidate>
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-2" noValidate>
       <NumberField
         label={t('odometer.newValue')}
         value={value}
@@ -97,19 +100,21 @@ export function OdometerQuickUpdate({ vehicle, onDone, compact, autoFocus }: Pro
         <Gauge size={16} />
         {!compact && t('odometer.update')}
       </Button>
+      {/* The dialog for a lower value has its own note field with the same text. */}
+      {seesNotes && value.trim() !== '' && pending?.kind !== 'decrease' && <ReadingNoteField inQuickUpdate value={note} onChange={setNote} error={fe.note} />}
       <ConfirmDialog
         open={pending !== null}
         title={pending?.kind === 'decrease' ? t('odometer.decreaseTitle') : t('odometer.jumpTitle')}
         body={pending?.kind === 'decrease' ? (
           <div className="space-y-4">
             <p>{t('odometer.decreaseBody', vars)}</p>
-            {seesNotes && <ReadingNoteField value={note} onChange={setNote} />}
+            {seesNotes && <ReadingNoteField value={note} onChange={setNote} error={fe.note} />}
           </div>
         ) : t('odometer.jumpBody', vars)}
         confirmLabel={t('common:actions.confirm')}
         danger={pending?.kind === 'decrease'}
         busy={update.isPending}
-        onConfirm={() => { if (pending) update.mutate({ km: pending.km, confirmDecrease: pending.confirmDecrease, confirmJump: pending.confirmJump, note: note.trim() }) }}
+        onConfirm={() => { if (pending) update.mutate({ km: pending.km, confirmDecrease: pending.confirmDecrease, confirmJump: pending.confirmJump }) }}
         onClose={() => { setPending(null); update.reset() }}
       />
     </form>

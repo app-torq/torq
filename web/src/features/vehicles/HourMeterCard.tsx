@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { api, isApiError } from '../../lib/api'
 import { queryKeys } from '../../lib/queryKeys'
-import { hoursToInput, parseHours } from '../../lib/format'
+import { parseHours } from '../../lib/format'
 import { useFormat } from '../../lib/useFormat'
 import { fieldErrors, useErrorText } from '../../lib/errors'
 import type { HourMeter, HourMeterReading, ListResponse, Vehicle } from '../../lib/types'
@@ -17,20 +17,20 @@ import { ConfirmDialog, Dialog } from '../../components/Dialog'
 import { Card, ErrorBanner } from '../../components/ui'
 import { invalidateOdometerDependents } from './hooks'
 import { HoursQuickUpdate } from './HoursQuickUpdate'
-import { ReadingHistory, type ReadingKind } from './ReadingHistory'
+import { AllReadingsLink, ReadingHistory } from './ReadingHistory'
+import { LATEST_READINGS, hoursRow, useHoursKind } from './readingKinds'
 
 /** An hour meter with quick update, reading history, rename and remove. */
 export function HourMeterCard({ vehicle, meter }: { vehicle: Vehicle; meter: HourMeter }) {
   const { t } = useTranslation('vehicles')
-  const { user } = useSession()
   const fmt = useFormat()
   const qc = useQueryClient()
   const errorText = useErrorText()
   const [renaming, setRenaming] = useState(false)
   const [removing, setRemoving] = useState(false)
   const readings = useQuery({
-    queryKey: queryKeys.hourReadings(meter.id),
-    queryFn: () => api.get<ListResponse<HourMeterReading>>(`/hour-meters/${meter.id}/readings`),
+    queryKey: queryKeys.hourReadingsRange(meter.id, LATEST_READINGS),
+    queryFn: () => api.get<ListResponse<HourMeterReading>>(`/hour-meters/${meter.id}/readings`, LATEST_READINGS),
   })
   const remove = useMutation({
     mutationFn: () => api.del(`/hour-meters/${meter.id}`),
@@ -41,20 +41,7 @@ export function HourMeterCard({ vehicle, meter }: { vehicle: Vehicle; meter: Hou
   })
   const inUse = remove.error && isApiError(remove.error, 'hour_meter.in_use')
   const canEdit = canOn(vehicle, 'vehicles.edit')
-  const hoursKind: ReadingKind = {
-    path: `/hour-meters/${meter.id}/readings`,
-    field: 'hours',
-    codePrefix: 'hour_meter',
-    unitLabel: t('common:units.h'),
-    decimal: true,
-    format: (h) => fmt.hours(h),
-    toInput: (h) => hoursToInput(h, user.number_format),
-    parse: (text, h) => {
-      if (text.trim() === hoursToInput(h, user.number_format).trim()) return h
-      return parseHours(text, user.number_format) ?? null
-    },
-    current: meter.current_hours,
-  }
+  const hoursKind = useHoursKind(meter)
   const removeError = remove.isError ? (inUse ? t('hours.inUse') : errorText(remove.error)) : undefined
   return (
     <Card
@@ -79,11 +66,10 @@ export function HourMeterCard({ vehicle, meter }: { vehicle: Vehicle; meter: Hou
           <h3 className="mb-2 text-xs uppercase tracking-wide text-zinc-400">{t('odometer.history')}</h3>
           {readings.isError && <ErrorBanner message={errorText(readings.error)} />}
           {readings.data && (
-            <ReadingHistory
-              rows={readings.data.items.map((r) => ({ ...r, value: r.hours, original_value: r.original_hours }))}
-              kind={hoursKind}
-              editable={!vehicle.archived && canEdit}
-            />
+            <>
+              <ReadingHistory rows={readings.data.items.map(hoursRow)} kind={hoursKind} editable={!vehicle.archived && canEdit} />
+              <AllReadingsLink to={`/vehicles/${vehicle.id}/readings/hours/${meter.id}`} total={readings.data.total} />
+            </>
           )}
         </div>
       </div>
