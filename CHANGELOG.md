@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.38.0](https://github.com/app-torq/torq/compare/v1.37.1...v1.38.0) (2026-12-25)
+
+
+### Features
+
+* add a V-belt category and an archived filter for reports ([#265](https://github.com/app-torq/torq/issues/265)) ([18d8080](https://github.com/app-torq/torq/commit/18d80803b8abcd4643b25a17fe3064f901f6e9e8))
+* add van as a vehicle type ([#267](https://github.com/app-torq/torq/issues/267)) ([52e9dde](https://github.com/app-torq/torq/commit/52e9ddea093a96d063b969a8cb57bd82f1ef299c))
+* odometer history with notes, distances and a full view ([#268](https://github.com/app-torq/torq/issues/268)) ([7d60db9](https://github.com/app-torq/torq/commit/7d60db94c370fcf84dcdad4fd2ef4fb76b8de889))
+* quick references and unit converter in the library ([#269](https://github.com/app-torq/torq/issues/269)) ([92bd04c](https://github.com/app-torq/torq/commit/92bd04c9c529a8d20c4b0e482cbe3c7b6543f319))
+
 ## [1.37.1](https://github.com/app-torq/torq/compare/v1.37.0...v1.37.1) (2026-12-24)
 
 
