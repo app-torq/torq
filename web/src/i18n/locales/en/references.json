@@ -1,0 +1,176 @@
+{
+  "tabs": {
+    "label": "Library sections",
+    "documents": "Documents",
+    "references": "References",
+    "converter": "Converter"
+  },
+  "converter": {
+    "title": "Unit converter",
+    "intro": "Convert the units found in workshop manuals and on tools.",
+    "type": "What to convert",
+    "types": {
+      "torque": "Torque",
+      "volume": "Volume",
+      "temperature": "Temperature",
+      "distance": "Distance",
+      "pressure": "Pressure",
+      "power": "Power"
+    },
+    "value": "Value",
+    "from": "From",
+    "to": "To",
+    "swap": "Swap units",
+    "result": "Result",
+    "allUnits": "In all units",
+    "usUnits": "Quarts, gallons and fluid ounces are US units.",
+    "errors": {
+      "invalid": "Enter a valid number.",
+      "negative": "Enter a value of 0 or more.",
+      "absoluteZero": "This is below absolute zero."
+    }
+  },
+  "lookup": {
+    "title": "Quick references",
+    "intro": "Look up tyre rotation, tool sizes and tyre markings.",
+    "topic": "Topic",
+    "topics": {
+      "rotation": "Tyre rotation",
+      "sockets": "Sockets",
+      "hexkeys": "Hex keys",
+      "sidewall": "Tyre sidewall"
+    }
+  },
+  "rotation": {
+    "drive": "Driven wheels",
+    "drives": {
+      "fwd": "FWD",
+      "rwd": "RWD",
+      "awd": "AWD/4WD"
+    },
+    "tread": "Tread",
+    "treads": {
+      "nonDirectional": "Non-directional",
+      "directional": "Directional"
+    },
+    "patterns": {
+      "forwardCross": "Forward cross",
+      "rearwardCross": "Rearward cross",
+      "frontToBack": "Front to back"
+    },
+    "front": "Front",
+    "positions": {
+      "fl": "front left",
+      "fr": "front right",
+      "rl": "rear left",
+      "rr": "rear right"
+    },
+    "short": {
+      "fl": "FL",
+      "fr": "FR",
+      "rl": "RL",
+      "rr": "RR"
+    },
+    "move": "From {{from}} to {{to}}",
+    "notes": {
+      "manual": "The vehicle's owner's manual takes precedence over these patterns.",
+      "staggered": "Tyres of different sizes front and rear can't be rotated this way.",
+      "xPattern": "Some manufacturers specify an X-pattern for all-wheel drive instead: the tyres of both axles change sides.",
+      "directional": "The arrow on the sidewall must point in the direction of travel."
+    }
+  },
+  "fasteners": {
+    "system": "Thread system",
+    "systems": {
+      "metric": "Metric",
+      "inch": "Inch"
+    },
+    "thread": "Thread"
+  },
+  "sockets": {
+    "caption": "Spanner and socket sizes by thread",
+    "metric": {
+      "intro": "Spanner and socket sizes in mm for hex bolts: ISO is the current standard, DIN the older one, JIS the small head on Japanese vehicles.",
+      "iso": "ISO",
+      "din": "DIN",
+      "jis": "JIS",
+      "highlight": "Highlighted sizes: DIN differs from ISO."
+    },
+    "inch": {
+      "intro": "Spanner and socket sizes in inches for hex bolts and their nuts.",
+      "bolt": "Bolt",
+      "nut": "Nut",
+      "highlight": "Highlighted sizes: the nut needs a different size than the bolt."
+    },
+    "notes": {
+      "thread": "The thread size is the diameter of the thread, not of the head.",
+      "measure": "Flange bolts and special car bolts often have a different head. When unsure, measure across the flats."
+    }
+  },
+  "hexkeys": {
+    "caption": "Hex key sizes by thread and screw type",
+    "metric": {
+      "intro": "Hex key sizes in mm for ISO 4762, 7380, 10642 and 4026 screws."
+    },
+    "inch": {
+      "intro": "Hex key sizes in inches for ASME B18.3 screws."
+    },
+    "columns": {
+      "cap": "Cap",
+      "button": "Button",
+      "countersunk": "Csk",
+      "grub": "Grub"
+    },
+    "types": {
+      "cap": "Cap: cap head screw with a cylindrical head",
+      "button": "Button: button head screw with a low, rounded head",
+      "countersunk": "Csk: countersunk screw that sits flush",
+      "grub": "Grub: grub or set screw without a head"
+    }
+  },
+  "sidewall": {
+    "size": "Tyre size",
+    "sizeHint": "The large marking on the sidewall. Load index and speed symbol are optional.",
+    "sizeUnknown": "Not recognised. Enter the size like {{example}}.",
+    "dot": "DOT code",
+    "dotHint": "The four digits at the end of the DOT code, or the full code. A three-digit code means the tyre was made before 2000.",
+    "dotUnknown": "Not recognised. Enter the week and year like {{example}}, or the full DOT code.",
+    "produced": "Made in week {{week}} of {{year}}",
+    "parts": {
+      "type": "Tyre type",
+      "width": "Width",
+      "aspect": "Aspect ratio",
+      "construction": "Construction",
+      "rim": "Rim diameter",
+      "load": "Load index: maximum load per tyre",
+      "speed": "Speed symbol: maximum speed",
+      "extra": "Additional marking"
+    },
+    "prefixes": {
+      "P": "Passenger car (US size)",
+      "LT": "Light truck (US size)",
+      "ST": "Trailer",
+      "T": "Temporary spare"
+    },
+    "aspect": "The sidewall is {{percent}}% as high as the tyre is wide",
+    "constructions": {
+      "radial": "Radial",
+      "diagonal": "Diagonal (cross-ply)",
+      "belted": "Bias-belted"
+    },
+    "runFlat": "run-flat",
+    "above": "over {{speed}}",
+    "commercial": "Commercial (van or light truck)",
+    "loadDual": "{{single}} as a single tyre, {{twin}} as a twin tyre",
+    "loadUnknown": "load index {{index}}, not in this table",
+    "extraLoad": "Reinforced for a higher load (extra load)",
+    "mudSnow": "Mud and snow",
+    "motorcycle": "Motorcycle",
+    "tubes": {
+      "TL": "Tubeless",
+      "TT": "Needs an inner tube (tube type)"
+    },
+    "height": "Sidewall height",
+    "diameter": "Overall diameter"
+  }
+}

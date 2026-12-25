@@ -19,6 +19,7 @@ import { HighlightExcerpt, libraryHitPath } from '../search/highlight'
 import { useVehicles } from '../vehicles/hooks'
 import { EditDocumentDialog, UploadDialog, useLibraryTargets } from './DocumentDialogs'
 import { useLibraryDocuments, useLibrarySearch, useReindex } from './hooks'
+import { LibraryTabs } from './LibraryTabs'
 import { StatusBadge } from './StatusBadge'
 import { WebdavImportDialog } from './WebdavImportDialog'
 
@@ -148,6 +149,7 @@ export function LibraryPage() {
   return (
     <div>
       <PageHeader title={t('title')} subtitle={t('intro')} actions={actions} />
+      <LibraryTabs />
       <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,16rem)_auto_minmax(0,1fr)]">
         <select aria-label={t('filter.label')} className={inputClass} value={filter} onChange={(e) => { setFilter(e.target.value) }}>
           <option value="all">{t('filter.all')}</option>

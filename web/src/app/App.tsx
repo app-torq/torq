@@ -51,6 +51,8 @@ import { LabelPrintPage as ToolLabelPrintPage } from '../features/tools/LabelPri
 
 // The library loads on first use; the viewer brings pdf.js, which loads only when a document is opened.
 const LibraryPage = lazy(() => import('../features/library/LibraryPage').then((m) => ({ default: m.LibraryPage })))
+const ConverterPage = lazy(() => import('../features/library/ConverterPage').then((m) => ({ default: m.ConverterPage })))
+const ReferencesPage = lazy(() => import('../features/library/ReferencesPage').then((m) => ({ default: m.ReferencesPage })))
 const DocumentViewer = lazy(() => import('../features/library/DocumentViewer').then((m) => ({ default: m.DocumentViewer })))
 
 const queryClient = new QueryClient({
@@ -89,6 +91,8 @@ const router = createBrowserRouter([
       { path: 'accessories', element: <RequirePermission permission="accessories.view"><AccessoryListPage /></RequirePermission> },
       { path: 'reports', element: <RequirePermission permission="reports.view"><RequirePermission permission="costs.view"><ReportsPage /></RequirePermission></RequirePermission> },
       { path: 'library', element: <RequirePermission permission="library.view"><Suspense fallback={<Loading />}><LibraryPage /></Suspense></RequirePermission> },
+      { path: 'library/references', element: <RequirePermission permission="library.view"><Suspense fallback={<Loading />}><ReferencesPage /></Suspense></RequirePermission> },
+      { path: 'library/converter', element: <RequirePermission permission="library.view"><Suspense fallback={<Loading />}><ConverterPage /></Suspense></RequirePermission> },
       { path: 'library/:id', element: <RequirePermission permission="library.view"><Suspense fallback={<Loading />}><DocumentViewer /></Suspense></RequirePermission> },
       { path: 'tools', element: <RequirePermission permission="tools.view"><ToolsPage /></RequirePermission> },
       { path: 'tools/locations/:id', element: <RequirePermission permission="tools.view"><ToolLocationPage /></RequirePermission> },

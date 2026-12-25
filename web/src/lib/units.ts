@@ -21,7 +21,7 @@ export const FUEL_ECONOMY_UNITS: readonly FuelEconomyUnit[] = ['l_per_100km', 'k
 export type FuelVolumeUnit = 'l' | 'gal'
 
 /** Keys under common:units. */
-export type UnitKey = 'km' | 'mi' | 'l' | 'ml' | 'qt' | 'gal' | 'fl_oz' | 'nm' | 'lbft' | 'bar' | 'psi' | 'kpa' | 'cc' | 'ci' | 'kw' | 'ps' | 'hp' | 'h' | 'min' | 'mm' | 'cm' | 'm' | 'in' | 'ft' | 'l_per_100km' | 'km_per_l' | 'mpg' | 'kmh' | 'mph'
+export type UnitKey = 'km' | 'mi' | 'l' | 'ml' | 'qt' | 'gal' | 'fl_oz' | 'nm' | 'lbft' | 'lbin' | 'kgfcm' | 'c' | 'f' | 'bar' | 'psi' | 'kpa' | 'cc' | 'ci' | 'kw' | 'ps' | 'hp' | 'h' | 'min' | 'mm' | 'cm' | 'm' | 'in' | 'ft' | 'l_per_100km' | 'km_per_l' | 'mpg' | 'kmh' | 'mph' | 'kg' | 'lb'
 
 /** A display unit: how many stored metric units one of it is, and its decimals. */
 export interface UnitSpec {

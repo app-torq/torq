@@ -65,6 +65,10 @@
     "fl_oz": "fl oz",
     "nm": "Nm",
     "lbft": "lb-ft",
+    "lbin": "lb-in",
+    "kgfcm": "kgf·cm",
+    "c": "°C",
+    "f": "°F",
     "bar": "bar",
     "psi": "psi",
     "kpa": "kPa",
@@ -82,7 +86,9 @@
     "km_per_l": "km/L",
     "mpg": "mpg",
     "kmh": "km/h",
-    "mph": "mph"
+    "mph": "mph",
+    "kg": "kg",
+    "lb": "lb"
   },
   "state": {
     "loading": "Lädt…",

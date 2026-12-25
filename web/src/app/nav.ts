@@ -48,3 +48,8 @@ export const settingsNav: SettingsNavItem[] = [
   { to: '/settings/instance', labelKey: 'nav.instance', adminOnly: true },
   { to: '/settings/about', labelKey: 'nav.about' },
 ]
+
+/** Whether a path is a library document's reader (/library/12), not a section like /library/converter. */
+export function isLibraryReaderPath(pathname: string): boolean {
+  return /^\/library\/\d+\/?$/.test(pathname)
+}
