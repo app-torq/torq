@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
-import { OUTLINE_VIEWS, OutlineShapes, VehicleOutline, outlineViewBox, type OutlineType } from './outlines'
-
-const types: OutlineType[] = ['car', 'motorcycle']
+import { VEHICLE_TYPES } from '../../lib/types'
+import { OUTLINE_VIEWS, OutlineShapes, VehicleOutline, outlineViewBox } from './outlines'
 
 describe('vehicle outlines', () => {
   it('lists the five views in map order', () => {
     expect(OUTLINE_VIEWS).toEqual(['top', 'left', 'right', 'front', 'rear'])
   })
 
-  for (const type of types) {
+  for (const type of VEHICLE_TYPES) {
     for (const view of OUTLINE_VIEWS) {
       it(`draws the ${type} ${view} view in its viewBox`, () => {
         const { container } = render(<VehicleOutline type={type} view={view} className="w-full" />)
@@ -27,6 +26,13 @@ describe('vehicle outlines', () => {
   it('mirrors the left side for the right side', () => {
     const { container } = render(<VehicleOutline type="car" view="right" />)
     expect(container.querySelector('g[transform]')?.getAttribute('transform')).toBe('translate(400 0) scale(-1 1)')
+  })
+
+  it('draws the sliding door only on the right side of a van', () => {
+    const right = render(<VehicleOutline type="van" view="right" />).container
+    expect(right.querySelector('g[transform] [data-part="sliding-door"]')).not.toBeNull()
+    const left = render(<VehicleOutline type="van" view="left" />).container
+    expect(left.querySelector('[data-part="sliding-door"]')).toBeNull()
   })
 
   it('falls back to the car for unknown vehicle types', () => {

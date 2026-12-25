@@ -6,7 +6,7 @@ import i18n, { browserLang } from '../../i18n'
 import { API_BASE, api, isApiError } from '../../lib/api'
 import { createFormatter, powerW, type UnitKey } from '../../lib/format'
 import { queryKeys } from '../../lib/queryKeys'
-import type { PublicVehicleRecord } from '../../lib/types'
+import { knownVehicleType, type PublicVehicleRecord } from '../../lib/types'
 import { Badge, Loading } from '../../components/ui'
 import { TorqLogo } from '../../components/Logo'
 import { LegalLinks } from '../../components/LegalLinks'
@@ -94,7 +94,7 @@ function Record({ record, pdfUrl }: { record: PublicVehicleRecord; pdfUrl: strin
   const lines = specLines(record.specs, motorcycle, fmt, t, v.fuel_type)
   const spareDetails = record.spare_wheel ? spareWheelDetails(record.spare_wheel, unit, fmt, t) : ''
   const profile = [
-    [t('vehicles:fields.vehicleType'), t(`vehicles:vehicleType.${motorcycle ? 'motorcycle' : 'car'}`)],
+    [t('vehicles:fields.vehicleType'), t(`vehicles:vehicleType.${knownVehicleType(v.vehicle_type)}`)],
     [t('vehicles:fields.modelYear'), v.model_year ?? none],
     [t('vehicles:fields.chassisCode'), v.chassis_code || none],
     [t('vehicles:fields.engineCode'), v.engine_code || none],

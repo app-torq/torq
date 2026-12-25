@@ -9,7 +9,7 @@ import { useFormat } from '../../lib/useFormat'
 import { distanceField, powerW, readDistance } from '../../lib/format'
 import { useErrorText } from '../../lib/errors'
 import { canOn, useCan, useIsAdmin } from '../../lib/permissions'
-import { vehicleName, type ListResponse, type OdometerReading } from '../../lib/types'
+import { knownVehicleType, vehicleName, type ListResponse, type OdometerReading } from '../../lib/types'
 import { Button } from '../../components/Button'
 import { ConfirmDialog } from '../../components/Dialog'
 import { Card, DefinitionList, ErrorBanner, Notice } from '../../components/ui'
@@ -107,7 +107,7 @@ export function VehicleOverview() {
       >
         <DefinitionList
           items={[
-            { label: t('fields.vehicleType'), value: t(`vehicleType.${v.vehicle_type === 'motorcycle' ? 'motorcycle' : 'car'}`) },
+            { label: t('fields.vehicleType'), value: t(`vehicleType.${knownVehicleType(v.vehicle_type)}`) },
             { label: t('fields.make'), value: v.make },
             { label: t('fields.model'), value: v.model },
             { label: t('fields.chassisCode'), value: v.chassis_code || none },

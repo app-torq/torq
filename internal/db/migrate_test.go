@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"io/fs"
 	"strconv"
 	"strings"
@@ -527,9 +528,7 @@ func TestMotorcyclesMigration(t *testing.T) {
 	}
 
 	for _, stmt := range []string{
-		"UPDATE vehicles SET vehicle_type = 'truck'",
 		"UPDATE service_categories SET vehicle_type = 'truck'",
-		"INSERT INTO catalog_vehicles (make, make_key, model, model_key, generation, generation_key, engine, engine_key, vehicle_type) VALUES ('a', 'a', 'b', 'b', '', '', 'c', 'c', 'truck')",
 		"UPDATE vehicle_specs SET final_drive = 'cardan'",
 		"UPDATE vehicle_specs SET chain_links = 10",
 		"UPDATE vehicle_specs SET valve_clearance_intake_min_mm = 0",
@@ -538,10 +537,8 @@ func TestMotorcyclesMigration(t *testing.T) {
 			t.Errorf("CHECK accepted %s", stmt)
 		}
 	}
-	// The catalog row above fails only because of its type.
-	if _, err := d.Writer.ExecContext(ctx, "INSERT INTO catalog_vehicles (make, make_key, model, model_key, generation, generation_key, engine, engine_key, vehicle_type) VALUES ('a', 'a', 'b', 'b', '', '', 'c', 'c', 'motorcycle')"); err != nil {
-		t.Fatal(err)
-	}
+	// Since 00059 vehicles and catalog_vehicles leave their types to the
+	// application (TestVansMigration).
 }
 
 // TestVehicleSharesMigration covers migration 00020: no vehicle is shared
@@ -3050,5 +3047,184 @@ func TestServiceItemNamesMigration(t *testing.T) {
 	}
 	if err := exec(`INSERT INTO service_log_items (service_log_id, category_id, name, cost_type, sort_order) VALUES (1, 1, 'Oil filter', 'parts', 2)`); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestVansMigration covers migration 00059: vehicles is rebuilt without
+// losing a row, column or child row, the type is no longer listed in a CHECK,
+// and the catalog starts empty so the bundled seed is imported again.
+func TestVansMigration(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	sub, err := fs.Sub(migrationsFS, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := goose.NewProvider(goose.DialectSQLite3, d.Writer, sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 58); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string) error {
+		_, err := d.Writer.ExecContext(ctx, q)
+		return err
+	}
+	for _, stmt := range []string{
+		`INSERT INTO users (id, username, display_name, role, created_at, updated_at) VALUES (1, 'max', 'Max', 'admin', 'x', 'x')`,
+		`INSERT INTO vehicles (id, make, model, chassis_code, model_year, engine_code, vin, license_plate, current_odometer_km, archived_at, created_by,
+			created_at, updated_at, hsn, tsn, displacement_cc, power_kw, fuel_type, odometer_unit, power_w, displacement_unit, power_unit, has_odometer,
+			vehicle_type, fuel_logging, inspection_tracking, sold_on, sold_odometer_km, sale_price_cents)
+			VALUES (7, 'Yamaha', 'MT-07', 'RM04', 2017, 'M402E', 'JYARM041000000001', 'MZ-12', 12000, 'a', 1, 'c', 'u', '7102', 'ABC', 689, 55, 'petrol',
+			'mi', 55200, 'cc', 'ps', 0, 'motorcycle', 1, 1, '2026-05-01', 11900, 450000)`,
+		`INSERT INTO vehicles (id, make, model, current_odometer_km, created_at, updated_at) VALUES (9, 'VW', 'Golf', 100000, 'x', 'x')`,
+		`INSERT INTO vehicle_specs (vehicle_id, engine_oil_spec, updated_at) VALUES (7, '10W-40', 'x')`,
+		`INSERT INTO vehicle_access (user_id, vehicle_id, level, created_at) VALUES (1, 7, 'edit', 'x')`,
+		`INSERT INTO vehicle_shares (vehicle_id, token, token_sha256, created_at) VALUES (9, 't', x'01', 'x')`,
+		`INSERT INTO hour_meters (id, vehicle_id, name, current_hours_tenths, created_at, updated_at) VALUES (1, 7, 'Engine', 100, 'x', 'x')`,
+		`INSERT INTO service_logs (id, vehicle_id, service_date, odometer_km, created_at, updated_at) VALUES (1, 9, '2026-10-01', 100000, 'x', 'x')`,
+		`INSERT INTO service_log_items (id, service_log_id, category_id, cost_type, sort_order) VALUES (1, 1, 1, 'fluids', 1)`,
+		`INSERT INTO service_plan_items (vehicle_id, service_category_id, interval_km, sort_order, created_at, updated_at) VALUES (9, 1, 15000, 1, 'x', 'x')`,
+		`INSERT INTO reminders (id, vehicle_id, service_category_id, interval_km, start_date, start_odometer_km, state_changed_at, created_at, updated_at)
+			VALUES (4, 9, 1, 15000, '2026-01-01', 90000, 'x', 'x', 'x')`,
+		`INSERT INTO odometer_readings (vehicle_id, reading_date, odometer_km, source, created_at, service_log_id) VALUES (9, '2026-10-01', 100000, 'service_log', 'x', 1)`,
+		`INSERT INTO repair_logs (id, vehicle_id, title, created_at, updated_at) VALUES (1, 7, 'Clutch', 'x', 'x')`,
+		`INSERT INTO tyre_sets (id, vehicle_id, name, season, created_at, updated_at) VALUES (1, 9, 'Winter', 'winter', 'x', 'x')`,
+		`INSERT INTO fuel_fill_ups (vehicle_id, fill_date, volume_ml, created_at, updated_at) VALUES (9, '2026-10-01', 40000, 'x', 'x')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, purpose, vehicle_id, created_at) VALUES (1, 'k1', 'a.png', 'image/png', 1, 'avatar', 7, 'x')`,
+		`INSERT INTO attachments (id, storage_key, original_name, mime_type, size_bytes, service_log_id, created_at) VALUES (2, 'k2', 'b.pdf', 'application/pdf', 1, 1, 'x')`,
+		`INSERT INTO catalog_vehicles (make, make_key, model, model_key, generation, generation_key, engine, engine_key) VALUES ('a', 'a', 'b', 'b', '', '', 'c', 'c')`,
+		`UPDATE catalog_meta SET seed_sha256 = 's', bundled_sha256 = 'b' WHERE id = 1`,
+	} {
+		if err := exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+
+	// dump returns every row of a query as text.
+	dump := func(query string) string {
+		t.Helper()
+		rows, err := d.Reader.QueryContext(ctx, query)
+		if err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+		defer func() { _ = rows.Close() }()
+		cols, err := rows.Columns()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := strings.Join(cols, ",")
+		for rows.Next() {
+			vals := make([]any, len(cols))
+			for i := range vals {
+				vals[i] = new(any)
+			}
+			if err := rows.Scan(vals...); err != nil {
+				t.Fatal(err)
+			}
+			for _, v := range vals {
+				out += fmt.Sprintf("|%v", *v.(*any))
+			}
+			out += "\n"
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	tables := strings.Split(dump(`SELECT group_concat(name, '|') AS names FROM sqlite_master WHERE type = 'table'
+		AND name NOT LIKE 'catalog%' AND name NOT LIKE 'goose%' AND name NOT LIKE 'sqlite%' AND sql NOT LIKE '%VIRTUAL%'`), "|")[1:]
+	snapshot := func() map[string]string {
+		out := map[string]string{}
+		for _, name := range tables {
+			name = strings.TrimSpace(name)
+			out[name] = dump(`SELECT * FROM "` + name + `" ORDER BY 1, 2`)
+		}
+		for _, name := range []string{"vehicles", "catalog_vehicles"} {
+			out["columns of "+name] = dump(`SELECT cid, name, type, "notnull", dflt_value, pk FROM pragma_table_info('` + name + `')`)
+			out["indexes of "+name] = dump(`SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = '` + name + `' ORDER BY name`)
+			out["foreign keys of "+name] = dump(`SELECT * FROM pragma_foreign_key_list('` + name + `')`)
+		}
+		return out
+	}
+	before := snapshot()
+	if !strings.Contains(before["vehicles"], "MT-07") || !strings.Contains(before["indexes of catalog_vehicles"], "catalog_vehicles_type") {
+		t.Fatalf("snapshot misses rows: %v", before)
+	}
+
+	if err := Migrate(ctx, d, dir); err != nil {
+		t.Fatal(err)
+	}
+	after := snapshot()
+	for name, want := range before {
+		if after[name] != want {
+			t.Errorf("%s changed:\n%s\nwas\n%s", name, after[name], want)
+		}
+	}
+	if got := dump("SELECT * FROM pragma_foreign_key_check"); strings.Contains(got, "|") {
+		t.Errorf("foreign key violations: %s", got)
+	}
+	if got := dump("SELECT count(*) FROM catalog_vehicles"); got != "count(*)|0\n" {
+		t.Errorf("catalog rows %q", got)
+	}
+	if got := dump("SELECT seed_sha256, bundled_sha256 FROM catalog_meta"); got != "seed_sha256,bundled_sha256||\n" {
+		t.Errorf("catalog meta %q", got)
+	}
+
+	// The application validates the type; the other CHECKs still apply.
+	for _, stmt := range []string{
+		"UPDATE vehicles SET vehicle_type = 'van' WHERE id = 9",
+		"INSERT INTO catalog_vehicles (make, make_key, model, model_key, generation, generation_key, engine, engine_key, vehicle_type) VALUES ('a', 'a', 'b', 'b', '', '', 'c', 'c', 'van')",
+	} {
+		if err := exec(stmt); err != nil {
+			t.Errorf("%s: %v", stmt, err)
+		}
+	}
+	for _, stmt := range []string{
+		"UPDATE vehicles SET vehicle_type = ''",
+		"UPDATE vehicles SET make = ''",
+		"UPDATE vehicles SET vin = ''",
+		"UPDATE vehicles SET license_plate = '12345678901234567'",
+		"UPDATE vehicles SET current_odometer_km = -1",
+		"UPDATE vehicles SET hsn = '12a4'",
+		"UPDATE vehicles SET tsn = 'ab'",
+		"UPDATE vehicles SET displacement_cc = 0",
+		"UPDATE vehicles SET power_kw = 0",
+		"UPDATE vehicles SET fuel_type = 'coal'",
+		"UPDATE vehicles SET odometer_unit = 'm'",
+		"UPDATE vehicles SET power_w = 0",
+		"UPDATE vehicles SET displacement_unit = 'x'",
+		"UPDATE vehicles SET power_unit = 'x'",
+		"UPDATE vehicles SET has_odometer = 2",
+		"UPDATE vehicles SET fuel_logging = 2",
+		"UPDATE vehicles SET inspection_tracking = 2",
+		"UPDATE vehicles SET sold_odometer_km = -1",
+		"UPDATE vehicles SET sale_price_cents = -1",
+		"UPDATE catalog_vehicles SET vehicle_type = ''",
+		"UPDATE catalog_vehicles SET fuel_type = 'coal'",
+	} {
+		if err := exec(stmt); err == nil {
+			t.Errorf("CHECK accepted %s", stmt)
+		}
+	}
+
+	// Children still follow the rebuilt table.
+	if err := exec("DELETE FROM vehicles WHERE id = 9"); err != nil {
+		t.Fatal(err)
+	}
+	if got := dump("SELECT (SELECT count(*) FROM service_logs) + (SELECT count(*) FROM reminders) + (SELECT count(*) FROM vehicle_shares) AS n"); got != "n|0\n" {
+		t.Errorf("children of a deleted vehicle: %q", got)
+	}
+	if err := exec("DELETE FROM users WHERE id = 1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := dump("SELECT created_by FROM vehicles WHERE id = 7"); got != "created_by|<nil>\n" {
+		t.Errorf("created_by after deleting the user: %q", got)
 	}
 }

@@ -43,6 +43,8 @@ ORDER BY substr(generation_key, 1, length(p.q)) <> p.q AND substr(generation_de_
 LIMIT 25;
 
 -- name: CatalogEngines :many
+-- Popular vans and motorcycles have more than 50 versions; all of them should
+-- show without typing.
 SELECT CAST(MIN(engine) AS TEXT) AS name, CAST(MIN(engine_code) AS TEXT) AS engine_code,
        displacement_cc, power_kw, fuel_type,
        CAST(COALESCE(MIN(year_from), 0) AS INTEGER) AS year_from,
@@ -54,7 +56,7 @@ WHERE vehicle_type = sqlc.arg(vehicle_type) AND make_key = sqlc.arg(make_key) AN
 GROUP BY engine_key, displacement_cc, power_kw, fuel_type
 ORDER BY substr(engine_key, 1, length(p.q)) <> p.q,
          name COLLATE NOCASE, power_kw
-LIMIT 25;
+LIMIT 100;
 
 -- name: GetCatalogMeta :one
 SELECT * FROM catalog_meta WHERE id = 1;

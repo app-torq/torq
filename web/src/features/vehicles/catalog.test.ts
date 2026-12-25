@@ -18,6 +18,12 @@ describe('versionLabel', () => {
       .toBe('50 ci · 110 hp · 2014–2020')
   })
 
+  it('names the fuel type when given', () => {
+    const fmt = createFormatter(prefs, units)
+    expect(nbsp(versionLabel(monster, fmt, 'Petrol'))).toBe('821 cm³ · 82 kW · Petrol · 2014–2020')
+    expect(nbsp(versionLabel({ ...monster, displacement_cc: null }, fmt, 'Electric'))).toBe('82 kW · Electric · 2014–2020')
+  })
+
   it('leaves out what a version lacks', () => {
     const electric = { ...monster, displacement_cc: null, year_to: null }
     expect(nbsp(versionLabel(electric, createFormatter(prefs, units)))).toBe('82 kW · 2014–')

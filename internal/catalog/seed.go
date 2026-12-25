@@ -22,8 +22,8 @@ import (
 
 // SeedSchema identifies the seed document format (data-model §5). v2 added
 // German names, chassis-code generations and body tokens; v3 added
-// motorcycles (vehicle_type) from the RDW open data.
-const SeedSchema = "torq.catalog-seed/v3"
+// motorcycles (vehicle_type) from the RDW open data; v4 added vans.
+const SeedSchema = "torq.catalog-seed/v4"
 
 // Catalog sources recorded in catalog_meta.source.
 const (
@@ -66,6 +66,8 @@ type Counts struct {
 	Vehicles int `json:"vehicles"`
 	// Motorcycles counts the motorcycle rows among Vehicles.
 	Motorcycles int `json:"motorcycles"`
+	// Vans counts the van rows among Vehicles.
+	Vans int `json:"vans"`
 }
 
 // Header is the seed metadata stored in catalog_meta.header_json.
@@ -113,8 +115,8 @@ type VehicleRow struct {
 	DisplacementCC *int64  `json:"displacement_cc,omitempty"`
 	PowerKW        *int64  `json:"power_kw,omitempty"`
 	FuelType       *string `json:"fuel_type,omitempty"`
-	// VehicleType is TypeMotorcycle for motorcycles and empty for cars.
-	// Motorcycles have no generations: their engines are versions
+	// VehicleType is TypeMotorcycle or TypeVan and empty for cars.
+	// Motorcycles and vans have no generations: their engines are versions
 	// (displacement, power, years of first registration).
 	VehicleType string `json:"vehicle_type,omitempty"`
 }
@@ -231,8 +233,11 @@ func DecodeSeed(seed []byte) (SeedDoc, error) {
 func (doc SeedDoc) count() Counts {
 	c := Counts{KBA: len(doc.KBA), Vehicles: len(doc.Vehicles)}
 	for _, r := range doc.Vehicles {
-		if r.VehicleType == TypeMotorcycle {
+		switch r.VehicleType {
+		case TypeMotorcycle:
 			c.Motorcycles++
+		case TypeVan:
+			c.Vans++
 		}
 	}
 	return c
@@ -287,7 +292,7 @@ func (r VehicleRow) validate() error {
 	if r.Body != "" && !slices.Contains(Bodies, r.Body) {
 		return fmt.Errorf("body %q", r.Body)
 	}
-	if r.VehicleType != "" && r.VehicleType != TypeMotorcycle {
+	if r.VehicleType != "" && r.VehicleType != TypeMotorcycle && r.VehicleType != TypeVan {
 		return fmt.Errorf("vehicle_type %q", r.VehicleType)
 	}
 	return validateTech(r.DisplacementCC, r.PowerKW, r.FuelType)

@@ -130,6 +130,7 @@
   "pdf.fuel.other": "Sonstiges",
   "pdf.vehicle_type.car": "Auto",
   "pdf.vehicle_type.motorcycle": "Motorrad",
+  "pdf.vehicle_type.van": "Transporter",
   "pdf.hours_named": "{name}: {hours}",
   "pdf.specs.group.engineOil": "Motoröl",
   "pdf.specs.group.forkOil": "Gabelöl",

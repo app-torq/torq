@@ -233,11 +233,12 @@ func Layout(in PDFInput) Document {
 	}
 	doc.PhotoAlt = t("pdf.alt.photo", "vehicle", photoVehicle)
 	add := func(b Block) { doc.Blocks = append(doc.Blocks, b) }
-	motorcycle := v.VehicleType == "motorcycle"
+	vehicleType := cmp.Or(v.VehicleType, "car")
+	motorcycle := vehicleType == "motorcycle"
 
 	// Vehicle profile.
 	add(Block{Kind: BlockHeading, Text: t("pdf.history.profile")})
-	rows := [][2]string{{t("pdf.field.vehicleType"), t("pdf.vehicle_type." + map[bool]string{true: "motorcycle", false: "car"}[motorcycle])},
+	rows := [][2]string{{t("pdf.field.vehicleType"), t("pdf.vehicle_type." + vehicleType)},
 		{t("pdf.field.chassisCode"), or(v.ChassisCode)}, {t("pdf.field.engineCode"), or(v.EngineCode)}}
 	disp := none
 	if v.DisplacementCC != nil {

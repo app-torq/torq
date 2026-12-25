@@ -80,4 +80,14 @@ func (idx modelIndex) modelFor(make, tradeName string) (model names, matched boo
 	return same(rest), false
 }
 
+// modelFor asks the indexes in order; the first match wins.
+func modelFor(idx []modelIndex, make, tradeName string) (model names, matched bool) {
+	for _, i := range idx {
+		if model, matched = i.modelFor(make, tradeName); matched {
+			break
+		}
+	}
+	return model, matched
+}
+
 func (idx modelIndex) String() string { return fmt.Sprintf("%d makes", len(idx)) }

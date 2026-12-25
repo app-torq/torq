@@ -1,10 +1,8 @@
 import type { ReactNode, SVGProps } from 'react'
+import { knownVehicleType, type VehicleType } from '../../lib/types'
 
 /** The five views of the damage map, in the order the map shows them. */
 export type OutlineView = 'top' | 'left' | 'right' | 'front' | 'rear'
-
-/** Vehicle types that have their own outline. */
-export type OutlineType = 'car' | 'motorcycle'
 
 export const OUTLINE_VIEWS: OutlineView[] = ['top', 'left', 'right', 'front', 'rear']
 
@@ -14,7 +12,8 @@ interface Size {
 }
 
 // Hand-drawn line art (specs/034-damage-map research R3). Side views are drawn
-// with the front to the left (the left side); the right side is the mirror image.
+// with the front to the left (the left side); the right side is the mirror image
+// (the van's has its sliding door on top of that).
 // The top view also has the front to the left. Strokes use currentColor so the
 // outlines follow the theme.
 
@@ -173,6 +172,158 @@ function CarRear() {
   )
 }
 
+// ---- Van -----------------------------------------------------------------
+
+const van: Record<OutlineView, Size> = {
+  top: { width: 440, height: 200 },
+  left: { width: 440, height: 220 },
+  right: { width: 440, height: 220 },
+  front: { width: 200, height: 230 },
+  rear: { width: 200, height: 230 },
+}
+
+function VanWheel({ cx }: { cx: number }) {
+  return (
+    <>
+      <C cx={cx} cy={180} r={28} />
+      <C cx={cx} cy={180} r={17} {...detail} />
+      <C cx={cx} cy={180} r={5} {...detail} />
+    </>
+  )
+}
+
+/** What both sides of a van share, front to the left; children draw the cargo area's side. */
+function VanSide({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <Ground y={208} from={6} to={434} />
+      {/* body with a short bonnet, front to the left, with both wheel arches */}
+      <P d="M14 178L10 158Q8 138 14 124Q18 112 32 106L78 90L122 26Q130 13 146 13L416 12Q428 12 429 24L432 150V178H386A34 34 0 0 0 318 178H116A34 34 0 0 0 48 178Z" />
+      {/* cab window, door and handle */}
+      <P d="M118 88V62L136 36Q139 32 145 32H172V88Z" {...glass} />
+      <P d="M94 94V138Q114 146 120 170H180V22" {...detail} />
+      <P d="M158 104H172" {...detail} />
+      {/* mirror */}
+      <R x={99} y={64} width={12} height={26} rx={4} />
+      {/* headlight, tail light, bumper lines */}
+      <P d="M16 121L46 107L54 113Q42 127 14 131Z" />
+      <P d="M430 96H422V142H431.5" />
+      <P d="M10 154L48 156M390 156H432" {...detail} />
+      <VanWheel cx={82} />
+      <VanWheel cx={352} />
+      {children}
+    </>
+  )
+}
+
+function VanLeft() {
+  return (
+    <VanSide>
+      {/* closed cargo area: pressed panels, crease, fuel flap */}
+      <R x={192} y={32} width={104} height={56} rx={6} {...detail} />
+      <R x={308} y={32} width={106} height={56} rx={6} {...detail} />
+      <P d="M302 22V144M188 104H414M126 158H312" {...detail} />
+      <R x={190} y={114} width={18} height={18} rx={3} />
+    </VanSide>
+  )
+}
+
+function VanRight() {
+  return (
+    <Mirror width={van.right.width}>
+      <VanSide>
+        {/* sliding door with handle, and its rail along the rear quarter */}
+        <g data-part="sliding-door">
+          <P d="M186 24H296V170H186Z" />
+          <P d="M196 104H212" />
+          <R x={296} y={98} width={118} height={6} rx={2} />
+        </g>
+        <R x={198} y={34} width={86} height={54} rx={6} {...detail} />
+        <R x={308} y={32} width={106} height={56} rx={6} {...detail} />
+        <P d="M186 158H296" {...detail} />
+      </VanSide>
+    </Mirror>
+  )
+}
+
+function VanTop() {
+  return (
+    <>
+      {/* wheels peeking out beside the body */}
+      <R x={56} y={13} width={52} height={8} rx={3} />
+      <R x={56} y={179} width={52} height={8} rx={3} />
+      <R x={326} y={11} width={52} height={8} rx={3} />
+      <R x={326} y={181} width={52} height={8} rx={3} />
+      {/* body seen from above, front to the left */}
+      <P d="M110 22L40 30Q14 36 10 68V132Q14 164 40 170L110 178H422Q432 178 432 168V32Q432 22 422 22Z" />
+      {/* windscreen, roof with cross ribs */}
+      <P d="M80 36Q68 100 80 164L128 154Q120 100 128 46Z" {...glass} />
+      <P d="M138 32H416Q422 32 422 38V162Q422 168 416 168H138Q126 100 138 32Z" />
+      <P d="M180 44V156M224 44V156M268 44V156M312 44V156M356 44V156M400 44V156" {...detail} />
+      {/* bonnet creases, seam of the rear doors */}
+      <P d="M20 66Q44 56 72 54M20 134Q44 144 72 146M422 100H432" {...detail} />
+      {/* mirrors */}
+      <P d="M118 22L113 5H126L131 22M118 178L113 195H126L131 178" />
+      {/* headlights */}
+      <P d="M17 58Q24 42 46 37M17 142Q24 158 46 163" {...detail} />
+    </>
+  )
+}
+
+/** The van's silhouette seen from the front or the rear. */
+function VanEnd({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <Ground y={220} from={4} to={196} />
+      {/* tyres below the body */}
+      <R x={28} y={196} width={24} height={24} rx={3} />
+      <R x={148} y={196} width={24} height={24} rx={3} />
+      <P d="M20 196Q16 160 18 124L28 34Q30 18 46 17Q100 13 154 17Q170 18 172 34L182 124Q184 160 180 196Z" />
+      <Pair width={200}>
+        {/* mirror */}
+        <R x={3} y={76} width={12} height={32} rx={4} />
+        <P d="M15 98H20.5" />
+      </Pair>
+      {children}
+    </>
+  )
+}
+
+function VanFront() {
+  return (
+    <VanEnd>
+      <P d="M31 104L42 40Q100 33 158 40L169 104Q100 114 31 104Z" {...glass} />
+      {/* bonnet, headlights, grille, plate, bumper */}
+      <P d="M32 114Q38 130 60 140H140Q162 130 168 114" {...detail} />
+      <Pair width={200}>
+        <P d="M22 126L52 142L50 158L21 150Z" />
+      </Pair>
+      <R x={62} y={146} width={76} height={18} rx={4} />
+      <P d="M19 172H181" {...detail} />
+      <R x={78} y={178} width={44} height={11} rx={1.5} {...detail} />
+    </VanEnd>
+  )
+}
+
+function VanRear() {
+  return (
+    <VanEnd>
+      {/* barn doors with windows, hinges and handle */}
+      <P d="M41 30H159L166 100V176H34V100Z" />
+      <P d="M100 30V176" />
+      <Pair width={200}>
+        <P d="M50 42H91V88H46Z" {...glass} />
+        <P d="M36 78H43M34 156H41" {...detail} />
+        {/* tail light */}
+        <R x={22} y={106} width={8} height={48} rx={1.5} />
+      </Pair>
+      <P d="M107 108V124" />
+      <R x={46} y={126} width={42} height={12} rx={1.5} {...detail} />
+      <P d="M19 182H181" {...detail} />
+    </VanEnd>
+  )
+}
+
 // ---- Motorcycle ----------------------------------------------------------
 
 const motorcycle: Record<OutlineView, Size> = {
@@ -318,65 +469,53 @@ function MotorcycleRear() {
   )
 }
 
-function resolveType(type: string): OutlineType {
-  return type === 'motorcycle' ? 'motorcycle' : 'car'
+// ---- All types -----------------------------------------------------------
+
+const sizes: Record<VehicleType, Record<OutlineView, Size>> = { car, van, motorcycle }
+
+const drawings: Record<VehicleType, Record<OutlineView, ReactNode>> = {
+  car: {
+    top: <CarTop />,
+    left: <CarSide />,
+    right: <Mirror width={car.right.width}><CarSide /></Mirror>,
+    front: <CarFront />,
+    rear: <CarRear />,
+  },
+  van: {
+    top: <VanTop />,
+    left: <VanLeft />,
+    right: <VanRight />,
+    front: <VanFront />,
+    rear: <VanRear />,
+  },
+  motorcycle: {
+    top: <MotorcycleTop />,
+    left: <MotorcycleSide />,
+    right: <Mirror width={motorcycle.right.width}><MotorcycleSide /></Mirror>,
+    front: <MotorcycleFront />,
+    rear: <MotorcycleRear />,
+  },
 }
 
 /** The size of a view's drawing; marks are placed at x·width, y·height. Unknown types use the car. */
 export function outlineViewBox(type: string, view: OutlineView): Size {
-  return resolveType(type) === 'motorcycle' ? motorcycle[view] : car[view]
-}
-
-function shapes(type: OutlineType, view: OutlineView): ReactNode {
-  if (type === 'motorcycle') {
-    switch (view) {
-      case 'top':
-        return <MotorcycleTop />
-      case 'left':
-        return <MotorcycleSide />
-      case 'right':
-        return (
-          <Mirror width={motorcycle.right.width}>
-            <MotorcycleSide />
-          </Mirror>
-        )
-      case 'front':
-        return <MotorcycleFront />
-      case 'rear':
-        return <MotorcycleRear />
-    }
-  }
-  switch (view) {
-    case 'top':
-      return <CarTop />
-    case 'left':
-      return <CarSide />
-    case 'right':
-      return (
-        <Mirror width={car.right.width}>
-          <CarSide />
-        </Mirror>
-      )
-    case 'front':
-      return <CarFront />
-    case 'rear':
-      return <CarRear />
-  }
+  return sizes[knownVehicleType(type)][view]
 }
 
 /** The outline of a vehicle type in one view as an SVG group, for use inside an `<svg>` with `outlineViewBox`. */
 export function OutlineShapes({ type, view }: { type: string; view: OutlineView }) {
+  const known = knownVehicleType(type)
   return (
     <g
       aria-hidden="true"
-      data-outline={`${resolveType(type)}-${view}`}
+      data-outline={`${known}-${view}`}
       fill="none"
       stroke="currentColor"
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {shapes(resolveType(type), view)}
+      {drawings[known][view]}
     </g>
   )
 }

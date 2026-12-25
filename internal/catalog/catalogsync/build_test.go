@@ -143,7 +143,8 @@ func fixtures(t *testing.T) Inputs {
 	t.Helper()
 	return Inputs{
 		FZ6: xlsx(t, fz6Rows), FZ6Stand: "2024-01-01", Gor3a: strings.NewReader(gor3aFixture), Gor3aCommit: "0123abc",
-		RDWAggregate: strings.NewReader(rdwAggregateCSV), RDWFuel: strings.NewReader(rdwFuelCSV),
+		RDWAggregate: strings.NewReader(rdwAggregateCSV), RDWVans: strings.NewReader(rdwVansCSV),
+		RDWFuel:   strings.NewReader(rdwFuelCSV + rdwVanFuelRows),
 		Retrieved: "2026-10-31",
 	}
 }
@@ -169,7 +170,7 @@ func TestBuildFromFZ6AndGor3a(t *testing.T) {
 	// engines removed.
 	var mb []catalog.VehicleRow
 	for _, v := range doc.Vehicles {
-		if v.Make == "Mercedes-Benz" {
+		if v.Make == "Mercedes-Benz" && v.VehicleType == "" {
 			mb = append(mb, v)
 		}
 	}
@@ -207,8 +208,11 @@ func TestBuildFromFZ6AndGor3a(t *testing.T) {
 	if got := kbaVariants(doc, "9902", "ABC"); len(got) != 1 || got[0].Make != "Volkswagen" || got[0].Model != "Golf" || got[0].ModelDE != "" {
 		t.Errorf("lower-case TSN / VW %+v", got)
 	}
-	if got := kbaVariants(doc, "9902", "ABD"); len(got) != 1 || got[0].Model != "TRANSPORTER" || got[0].Match != "none" {
+	if got := kbaVariants(doc, "9908", "AAA"); len(got) != 1 || got[0].Model != "PASSAT" || got[0].Match != "none" {
 		t.Errorf("unmatched model %+v", got)
+	}
+	if got := kbaVariants(doc, "9902", "ABD"); len(got) != 1 || got[0].Model != "Transporter" || got[0].Match != "unique" {
+		t.Errorf("van model %+v", got)
 	}
 	if got := kbaVariants(doc, "9903", "AAA"); len(got) != 1 || got[0].Model != "3 Series" || got[0].ModelDE != "3er" {
 		t.Errorf("BMW series rule %+v", got)
@@ -233,11 +237,17 @@ func TestBuildFromFZ6AndGor3a(t *testing.T) {
 	}
 
 	// Motorcycles from RDW: counted, typed, and after the cars.
-	motorcycles := 0
+	motorcycles, vans := 0, 0
 	for _, v := range doc.Vehicles {
-		if v.VehicleType == catalog.TypeMotorcycle {
+		switch v.VehicleType {
+		case catalog.TypeMotorcycle:
 			motorcycles++
+		case catalog.TypeVan:
+			vans++
 		}
+	}
+	if vans == 0 || doc.Counts.Vans != vans {
+		t.Errorf("vans %d, counted %d", vans, doc.Counts.Vans)
 	}
 	if motorcycles == 0 || doc.Counts.Motorcycles != motorcycles {
 		t.Errorf("motorcycles %d, counted %d", motorcycles, doc.Counts.Motorcycles)
@@ -256,7 +266,8 @@ func TestBuildFromFZ6AndGor3a(t *testing.T) {
 	}
 	if r := out.String(); !strings.Contains(r, "SCHMITZ CARGOBULL") || !strings.Contains(r, "KBA model match:") ||
 		!strings.Contains(r, "Mercedes-Benz    2 of 2") || !strings.Contains(r, "Ducati           Monster 821 (448)") ||
-		!strings.Contains(r, "motorcycles: ") {
+		!strings.Contains(r, "motorcycles: ") || !strings.Contains(r, "Fiat             Ducato (130)") ||
+		!strings.Contains(r, "Volkswagen       AMAROK                           900") {
 		t.Errorf("report:\n%s", r)
 	}
 

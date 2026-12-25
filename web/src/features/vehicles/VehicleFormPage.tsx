@@ -8,7 +8,7 @@ import { metricField, metricToInput, parseDistance, parseHours, powerW, readMetr
 import { DISPLACEMENT, POWER, type DisplacementUnit, type DistanceUnit, type PowerUnit, type UnitSpec } from '../../lib/units'
 import { vinWarning } from '../../lib/vin'
 import { fieldErrors, useErrorText } from '../../lib/errors'
-import { FUEL_TYPES, VEHICLE_TYPES, type CatalogEngine, type CatalogGeneration, type CatalogModel, type KbaVariant, type NumberFormat, type User, type Vehicle, type VehicleType } from '../../lib/types'
+import { FUEL_TYPES, VEHICLE_TYPES, knownVehicleType, type CatalogEngine, type CatalogGeneration, type CatalogModel, type KbaVariant, type NumberFormat, type User, type Vehicle, type VehicleType } from '../../lib/types'
 import { useSession } from '../../app/session'
 import { Forbidden } from '../../app/RequireAdmin'
 import { canOn, useCan } from '../../lib/permissions'
@@ -20,7 +20,7 @@ import { useVehicle } from './hooks'
 import { AvatarUpload } from './AvatarUpload'
 import { HsnTsnQuickFill } from './HsnTsnQuickFill'
 import { useAutoFill } from './useAutoFill'
-import { useCatalogEngines, useCatalogGenerations, useCatalogMakes, useCatalogModels, versionLabel, yearRange as years } from './catalog'
+import { hasVersions, useCatalogEngines, useCatalogGenerations, useCatalogMakes, useCatalogModels, versionLabel, yearRange as years } from './catalog'
 import { CreatableCombobox } from '../../components/CreatableCombobox'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
 import { useFormat } from '../../lib/useFormat'
@@ -105,7 +105,7 @@ function initialValues(user: User, v?: Vehicle): VehicleFormValues {
   const powerUnit = v?.power_unit ?? ''
   const text = valueText(specsFor(user, displacementUnit, powerUnit), user.number_format)
   return {
-    vehicleType: v?.vehicle_type === 'motorcycle' ? 'motorcycle' : 'car',
+    vehicleType: knownVehicleType(v?.vehicle_type),
     make: v?.make ?? '',
     model: v?.model ?? '',
     chassis: v?.chassis_code ?? '',
@@ -216,15 +216,15 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
   const [focused, setFocused] = useState<TaxonomyField | null>(null)
   const focus = (field: TaxonomyField) => (on: boolean) => { setFocused((f) => (on ? field : f === field ? null : f)) }
   const q = useDebouncedValue(values, 120)
-  // Motorcycles have no catalog generations: the chassis code stays free
+  // Vans and motorcycles have no catalog generations: the chassis code stays free
   // text and the step after Model lists versions (specs/006-motorcycles).
   const vt = values.vehicleType
-  const motorcycle = vt === 'motorcycle'
+  const versions = hasVersions(vt)
   const makes = useCatalogMakes(vt, q.make, focused === 'make')
   const models = useCatalogModels(vt, values.make, q.model, focused === 'model')
   const modelsAll = useCatalogModels(vt, values.make, '', focused === 'model')
-  const gens = useCatalogGenerations(vt, values.make, values.model, q.chassis, focused === 'chassis' && !motorcycle)
-  const gensAll = useCatalogGenerations(vt, values.make, values.model, '', focused === 'chassis' && !motorcycle)
+  const gens = useCatalogGenerations(vt, values.make, values.model, q.chassis, focused === 'chassis' && !versions)
+  const gensAll = useCatalogGenerations(vt, values.make, values.model, '', focused === 'chassis' && !versions)
   const engines = useCatalogEngines(vt, values.make, values.model, values.chassis, q.trim, focused === 'trim')
   const enginesAll = useCatalogEngines(vt, values.make, values.model, values.chassis, '', focused === 'trim')
 
@@ -234,8 +234,10 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
     const cleared = Object.fromEntries(dependants[field].map((f) => [f, '']))
     setValues((prev) => ({ ...prev, ...cleared }))
   }
+  const engineText = (e: CatalogEngine) =>
+    versions ? versionLabel(e, fmt, vt === 'van' && e.fuel_type ? t(`fuel.${e.fuel_type}`) : null) : e.name
   const pickEngine = (e: CatalogEngine) => {
-    setValues((prev) => ({ ...prev, trim: prev.vehicleType === 'motorcycle' ? versionLabel(e, fmt) : e.name }))
+    setValues((prev) => ({ ...prev, trim: engineText(e) }))
     fill({
       ...(e.engine_code ? { engine: e.engine_code } : {}),
       ...(e.power_kw != null ? { power: text.power(e.power_kw * 1000) } : {}),
@@ -391,29 +393,29 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
               onSelect={(g: CatalogGeneration) => { set('chassis')(g.name) }}
               onCommit={commit('chassis')}
               onFocusChange={focus('chassis')}
-              items={motorcycle ? undefined : gens.data}
+              items={versions ? undefined : gens.data}
               itemText={(g) => g.name}
               renderItem={generationLabel}
-              catalogAvailable={!motorcycle && (gensAll.data?.length ?? 0) > 0}
+              catalogAvailable={!versions && (gensAll.data?.length ?? 0) > 0}
               loading={gens.isFetching}
               error={fe.chassis_code}
-              hint={motorcycle ? t('fields.frameCodeHint') : t('fields.chassisCodeHint')}
+              hint={vt === 'motorcycle' ? t('fields.frameCodeHint') : t('fields.chassisCodeHint')}
               highlighted={hi('chassis')}
               optional
             />
             <CreatableCombobox
-              label={motorcycle ? t('fields.version') : t('fields.engineTrim')}
+              label={versions ? t('fields.version') : t('fields.engineTrim')}
               value={values.trim}
               onChange={set('trim')}
               onSelect={pickEngine}
               onCommit={commit('trim')}
               onFocusChange={focus('trim')}
               items={engines.data}
-              itemText={(e) => (motorcycle ? versionLabel(e, fmt) : e.name)}
-              renderItem={motorcycle ? (e) => versionLabel(e, fmt) : engineLabel}
+              itemText={engineText}
+              renderItem={versions ? engineText : engineLabel}
               catalogAvailable={(enginesAll.data?.length ?? 0) > 0}
               loading={engines.isFetching}
-              hint={motorcycle ? t('fields.versionHint') : t('fields.engineTrimHint')}
+              hint={vt === 'van' ? t('fields.vanVersionHint') : versions ? t('fields.versionHint') : t('fields.engineTrimHint')}
               optional
             />
             <TextField label={t('fields.engineCode')} value={values.engine} onChange={set('engine')} error={fe.engine_code} hint={t('fields.engineCodeHint')} highlighted={hi('engine')} optional />

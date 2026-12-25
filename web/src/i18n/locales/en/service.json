@@ -91,6 +91,7 @@
     "title": "Service categories",
     "intro": "Built-in categories are translated automatically. Add custom ones for anything else you service routinely.",
     "builtin": "Built-in",
+    "carsAndVans": "Car, van",
     "custom": "Custom",
     "add": "Add category",
     "name": "Name",

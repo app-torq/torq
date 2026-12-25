@@ -22,7 +22,7 @@ import (
 )
 
 type options struct {
-	fz6, fz6Stand, gor3a, gor3aCommit, sv42, sv42Consent, rdwAgg, rdwFuel, retrieved, out string
+	fz6, fz6Stand, gor3a, gor3aCommit, sv42, sv42Consent, rdwAgg, rdwVans, rdwFuel, retrieved, out string
 }
 
 func main() {
@@ -34,10 +34,11 @@ func main() {
 	flag.StringVar(&o.sv42, "sv42-text", "", "optional: KBA SV 4.2 as `pdftotext -layout` text")
 	flag.StringVar(&o.sv42Consent, "sv42-consent", "", `"yes" confirms written KBA consent to redistribute SV 4.2 data`)
 	flag.StringVar(&o.rdwAgg, "rdw-aggregate", "", "RDW motorcycle aggregate (.csv, from --fetch-rdw)")
+	flag.StringVar(&o.rdwVans, "rdw-vans", "", "RDW van aggregate (.csv, from --fetch-rdw)")
 	flag.StringVar(&o.rdwFuel, "rdw-fuel", "", "RDW fuel and power of the sample registrations (.csv, from --fetch-rdw)")
 	flag.StringVar(&o.retrieved, "retrieved", "", "retrieval date of the source files (YYYY-MM-DD)")
 	flag.StringVar(&o.out, "out", "", "output seed path (.json.gz)")
-	fetchRDW := flag.String("fetch-rdw", "", "only download the RDW data into `dir` (rdw-aggregate.csv, rdw-fuel.csv) and exit")
+	fetchRDW := flag.String("fetch-rdw", "", "only download the RDW data into `dir` (rdw-aggregate.csv, rdw-vans.csv, rdw-fuel.csv) and exit")
 	flag.Parse()
 	if *fetchRDW != "" {
 		if err := fetch(*fetchRDW); err != nil {
@@ -53,8 +54,8 @@ func main() {
 }
 
 func run(o options, stdout io.Writer) error {
-	if o.fz6 == "" || o.gor3a == "" || o.gor3aCommit == "" || o.rdwAgg == "" || o.rdwFuel == "" || o.retrieved == "" || o.out == "" {
-		return errors.New("--fz6-xlsx, --gor3a-json, --gor3a-commit, --rdw-aggregate, --rdw-fuel, --retrieved and --out are required")
+	if o.fz6 == "" || o.gor3a == "" || o.gor3aCommit == "" || o.rdwAgg == "" || o.rdwVans == "" || o.rdwFuel == "" || o.retrieved == "" || o.out == "" {
+		return errors.New("--fz6-xlsx, --gor3a-json, --gor3a-commit, --rdw-aggregate, --rdw-vans, --rdw-fuel, --retrieved and --out are required")
 	}
 	if o.sv42 != "" && o.sv42Consent != "yes" {
 		return errors.New(`SV 4.2 is "all rights reserved"; pass --sv42-consent=yes only with written KBA consent`)
@@ -73,6 +74,11 @@ func run(o options, stdout io.Writer) error {
 		return err
 	}
 	defer func() { _ = rdwAgg.Close() }()
+	rdwVans, err := os.Open(o.rdwVans)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rdwVans.Close() }()
 	rdwFuel, err := os.Open(o.rdwFuel)
 	if err != nil {
 		return err
@@ -80,7 +86,7 @@ func run(o options, stdout io.Writer) error {
 	defer func() { _ = rdwFuel.Close() }()
 	in := catalogsync.Inputs{
 		FZ6: fz6, FZ6Stand: o.fz6Stand, Gor3a: gor3a, Gor3aCommit: o.gor3aCommit,
-		RDWAggregate: rdwAgg, RDWFuel: rdwFuel,
+		RDWAggregate: rdwAgg, RDWVans: rdwVans, RDWFuel: rdwFuel,
 		Retrieved: o.retrieved, SV42Consent: o.sv42Consent == "yes",
 	}
 	if o.sv42 != "" {
@@ -107,15 +113,20 @@ func run(o options, stdout io.Writer) error {
 
 // fetch downloads the RDW data with the same queries as the online update.
 func fetch(dir string) error {
-	agg, fuel, err := catalogsync.NewFetcher("torq-catalog-sync").FetchRDW(context.Background())
+	rdw, err := catalogsync.NewFetcher("torq-catalog-sync").FetchRDW(context.Background())
 	if err != nil {
 		return err
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // maintainer download directory
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "rdw-aggregate.csv"), agg, 0o644); err != nil { //nolint:gosec // downloaded open data
-		return err
+	for _, f := range []struct {
+		name string
+		data []byte
+	}{{"rdw-aggregate.csv", rdw.Motorcycles}, {"rdw-vans.csv", rdw.Vans}, {"rdw-fuel.csv", rdw.Fuel}} {
+		if err := os.WriteFile(filepath.Join(dir, f.name), f.data, 0o644); err != nil { //nolint:gosec // downloaded open data
+			return err
+		}
 	}
-	return os.WriteFile(filepath.Join(dir, "rdw-fuel.csv"), fuel, 0o644) //nolint:gosec // downloaded open data
+	return nil
 }

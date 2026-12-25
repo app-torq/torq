@@ -14,11 +14,11 @@ this database only.
 - **Publisher**: © Kraftfahrt-Bundesamt, Flensburg
 - **Dataset**: FZ 6.1, stand 1 January 2024 (published April 2024)
 - **URI**: https://www.kba.de/DE/Statistik/Fahrzeuge/Bestand/ListeHerstellerTypSchluesselnummern/typschluesselnummern_node.html
-- **Retrieved**: 2026-11-23
+- **Retrieved**: 2026-12-25
 - **License**: Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0),
   https://www.govdata.de/dl-de/by-2-0. The license is stated in the workbook's "Impressum" sheet under
   "Nutzungsbedingungen".
-- **Attribution**: Datenquelle: Kraftfahrt-Bundesamt, FZ 6, 2026-11-23; Datenlizenz by-2-0; Daten geändert
+- **Attribution**: Datenquelle: Kraftfahrt-Bundesamt, FZ 6, 2026-12-25; Datenlizenz by-2-0; Daten geändert
 - **Transformations** (the data was changed):
   - Kept only manufacturers mapped to a passenger-car or motorcycle make in
     `internal/catalog/catalogsync/makes.go`. This drops trailers, tractors and commercial-only manufacturers.
@@ -26,8 +26,8 @@ this database only.
     `Mercedes-Benz`, and `BAYER.MOT.WERKE-BMW` became `BMW`.
   - Split combined trade names (`C 220 CDI;CLC 220 CDI`) into one variant per name, and dropped purely
     numeric segments.
-  - Matched a trade name to a model from source 2 (cars) or source 3 (motorcycles) only when exactly one
-    model matches its leading word.
+  - Matched a trade name to a model from source 2 (cars) or source 3 (motorcycles, then vans) only when
+    exactly one model matches its leading words.
   - Dropped the vehicle stock counts.
 
 ## 2. gor3a/vehicle-makes-models
@@ -35,7 +35,7 @@ this database only.
 - **Publisher**: the vehicle-makes-models project, https://github.com/gor3a/vehicle-makes-models. The data
   was compiled from publicly available information on autoevolution.com (https://www.autoevolution.com).
 - **Dataset**: `data/json/all.json` at commit `ee99776470a45214bf524cdfe22e5dbf4bd67f93` (2026-09-25)
-- **Retrieved**: 2026-11-23
+- **Retrieved**: 2026-12-25
 - **License**: Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/. This is
   the data license in `LICENSE-DATA`; the project's code is MIT.
 - **Attribution**: Contains data from vehicle-makes-models (https://github.com/gor3a/vehicle-makes-models)
@@ -63,10 +63,10 @@ this database only.
   https://opendata.rdw.nl/Voertuigen/Open-Data-RDW-Gekentekende_voertuigen/m9d7-ebf2) and
   `Gekentekende_voertuigen_brandstof` (fuel and power per registration,
   https://opendata.rdw.nl/Voertuigen/Open-Data-RDW-Gekentekende_voertuigen_brandstof/8ys7-d773)
-- **Retrieved**: 2026-11-23, through the public CSV exports (no key, no account)
+- **Retrieved**: 2026-12-25, through the public CSV exports (no key, no account)
 - **License**: Public Domain, as marked by RDW on both datasets
-- **Attribution**: Bron: RDW Open Data (Gekentekende_voertuigen, Gekentekende_voertuigen_brandstof), 2026-11-23
-- **Transformations** (the data was changed; `internal/catalog/catalogsync/rdw.go`):
+- **Attribution**: Bron: RDW Open Data (Gekentekende_voertuigen, Gekentekende_voertuigen_brandstof), 2026-12-25
+- **Transformations for motorcycles** (the data was changed; `internal/catalog/catalogsync/rdw.go`):
   - Used only vehicles of the kind "Motorfiets" (motorcycles, including scooters above moped class). Read
     an aggregate grouped by make, trade name, displacement and power-to-mass ratio, with the first and
     last date of first registration, the number of vehicles and one sample registration per group. No
@@ -83,6 +83,21 @@ this database only.
     names and suffix variants that share a type approval, and fixes of truncated names).
   - Merged groups into versions by make, model, displacement, power and fuel, with the years of first
     registration of all their vehicles.
+  - Dropped all other columns.
+- **Transformations for vans** (the data was changed; `internal/catalog/catalogsync/vans.go`):
+  - Used only vehicles of the kind "Bedrijfsauto" (commercial vehicles) in the European category N1, of the
+    makes in `internal/catalog/catalogsync/vans.txt`. Read an aggregate grouped by make, trade name,
+    displacement, power-to-mass ratio and year of first registration, with the number of vehicles and one
+    sample registration per group. No registration numbers are part of the catalog.
+  - Kept only trade names that match a rule in `vans.txt`, which maps them to a model name (for example
+    `906 KA 35 SPRINTER 313CDI` to `Sprinter`). This drops pickups, off-roaders, trucks and body builders'
+    names. Normalized make names (`CITROEN` became `Citroën`) and added German model names ("V-Klasse").
+  - Left out models with fewer than 50 vehicles, and groups with fewer than 5 vehicles from the versions.
+  - Read the exact power (kW, rounded; the electric motor's net peak power for electric vans) and fuel of each
+    group's sample registration from the fuel dataset.
+  - Merged groups into versions by make, model, displacement, power and fuel, with the years of first
+    registration of all their vehicles. Left out versions with neither displacement nor power, unless a model
+    has no other.
   - Dropped all other columns.
 
 ## Not bundled: KBA SV 4.2

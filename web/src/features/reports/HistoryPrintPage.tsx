@@ -8,7 +8,7 @@ import { queryKeys } from '../../lib/queryKeys'
 import { useFormat } from '../../lib/useFormat'
 import { powerW } from '../../lib/format'
 import { useErrorText } from '../../lib/errors'
-import type { EmailResult, VehicleHistory } from '../../lib/types'
+import { knownVehicleType, type EmailResult, type VehicleHistory } from '../../lib/types'
 import { Button } from '../../components/Button'
 import { Checkbox } from '../../components/Field'
 import { ErrorBanner, Loading, Notice } from '../../components/ui'
@@ -164,7 +164,7 @@ export function HistoryPrintPage() {
             <h2 className="mb-2 text-base font-semibold">{t('history.profile')}</h2>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
               {[
-                [t('vehicles:fields.vehicleType'), t(`vehicles:vehicleType.${motorcycle ? 'motorcycle' : 'car'}`)],
+                [t('vehicles:fields.vehicleType'), t(`vehicles:vehicleType.${knownVehicleType(h.vehicle.vehicle_type)}`)],
                 [t('vehicles:fields.chassisCode'), h.vehicle.chassis_code || none],
                 [t('vehicles:fields.engineCode'), h.vehicle.engine_code || none],
                 [t('vehicles:fields.displacement'), h.vehicle.displacement_cc != null ? fmt.displacement(h.vehicle.displacement_cc, h.vehicle.displacement_unit) : none],

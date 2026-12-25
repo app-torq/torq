@@ -464,8 +464,13 @@ export const FUEL_TYPES = ['diesel', 'petrol', 'hybrid', 'electric', 'lpg', 'cng
 export type FuelType = (typeof FUEL_TYPES)[number]
 
 /** Vehicle types; the API may add more, which the app treats like a car. */
-export type VehicleType = 'car' | 'motorcycle'
-export const VEHICLE_TYPES: readonly VehicleType[] = ['car', 'motorcycle']
+export type VehicleType = 'car' | 'van' | 'motorcycle'
+export const VEHICLE_TYPES: readonly VehicleType[] = ['car', 'van', 'motorcycle']
+
+/** The type to show for a vehicle: a type this app doesn't know yet counts as a car. */
+export function knownVehicleType(type: string | undefined): VehicleType {
+  return VEHICLE_TYPES.find((known) => known === type) ?? 'car'
+}
 
 export interface Vehicle {
   id: number
@@ -573,7 +578,7 @@ export interface CatalogEngine {
   displacement_cc: number | null
   power_kw: number | null
   fuel_type: FuelType | null
-  /** Generation years for cars; years of first registration of a motorcycle version. */
+  /** Generation years for cars; years of first registration of a van or motorcycle version. */
   year_from: number | null
   year_to: number | null
 }
@@ -610,7 +615,7 @@ export interface CatalogMeta {
   /** Bundled with this release, or fetched by an online update. */
   source: 'bundled' | 'online'
   datasets: CatalogDataset[]
-  counts: { kba: number; vehicles: number; motorcycles: number }
+  counts: { kba: number; vehicles: number; motorcycles: number; vans?: number }
   update: CatalogUpdate
 }
 
@@ -794,7 +799,7 @@ export interface ServiceCategory {
   default_interval_km: number | null
   default_interval_months: number | null
   archived: boolean
-  /** Set when a built-in only applies to one vehicle type; null for all types and for custom categories. */
+  /** Set when a built-in only applies to one vehicle type ('car' includes vans); null for all types and for custom categories. */
   vehicle_type: VehicleType | null
 }
 

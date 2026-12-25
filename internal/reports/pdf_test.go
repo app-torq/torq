@@ -176,6 +176,15 @@ func TestLayoutMotorcycleAndHours(t *testing.T) {
 		}
 	}
 
+	// A van is labelled as one and keeps the car's lug torque.
+	h = sampleHistory()
+	h.Vehicle.VehicleType = "van"
+	h.Specs["final_drive"] = p("chain")
+	text = Layout(input(h)).Text()
+	if !strings.Contains(text, "Vehicle type\nVan\n") || !strings.Contains(text, "Wheel lug torque") || strings.Contains(text, "Final drive") {
+		t.Errorf("van profile:\n%s", text)
+	}
+
 	h = sampleHistory()
 	h.Vehicle.HasOdometer = false
 	h.Vehicle.HourMeters = []HistoryHourMeter{{ID: 1, Name: "Engine", CurrentHours: 1250.4}}

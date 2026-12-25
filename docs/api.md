@@ -130,18 +130,18 @@ Operating hours are sent as numbers in hours with at most one decimal (`1250.4`)
 
 ### Vehicle types (API level 8)
 
-- `vehicle_type` on vehicles is `car` or `motorcycle`; more types may follow, so treat unknown values like
-  `car`. It defaults to `car` on create, and a `PATCH` without it keeps the stored type.
+- `vehicle_type` on vehicles is `car`, `motorcycle` or `van` (API level 41); more types may follow, so treat
+  unknown values like `car`. It defaults to `car` on create, and a `PATCH` without it keeps the stored type.
 - The catalog cascade takes `vehicle_type` (`car` when omitted, so older clients see what they always saw).
-  Motorcycles have no generations: call `GET /catalog/engines?vehicle_type=motorcycle&make=…&model=…`
+  Motorcycles and vans have no generations: call `GET /catalog/engines?vehicle_type=motorcycle&make=…&model=…`
   without `generation` to list a model's versions, each with its displacement, power and years of first
   registration (`year_from`, `year_to`). `GET /catalog/kba` is not filtered.
 - The spec sheet has a nested `motorcycle` object (final drive, sprockets, chain, fork oil per fork leg in
   mL, valve clearance ranges in mm). It is stored for every vehicle type. **`PUT /vehicles/{id}/specs`
   without `motorcycle` keeps the stored motorcycle values**; send the object only when you show those
   fields, and then send all of them.
-- Service categories carry `vehicle_type` (`car`, `motorcycle`, or `null` for all types), and
-  `GET /service-categories?vehicle_type=…` lists those that apply to a type. The list of `builtin_key`
+- Service categories carry `vehicle_type` (`car`, `motorcycle`, or `null` for all types; those of `car` also
+  apply to vans), and `GET /service-categories?vehicle_type=…` lists those that apply to a type. The list of `builtin_key`
   values grows with new built-ins (`chain_maintenance`, `chain_sprockets`, `valve_clearance`, `fork_oil`,
   `final_drive_oil`, `drive_belt`); show an unknown key through your generic fallback.
 
@@ -1012,6 +1012,16 @@ corrected or deleted.
 - **One more built-in category (#254):** `v_belt` (V-belt or serpentine belt) sorts right after `timing_belt_chain`,
   applies to every vehicle type and defaults to 90,000 km or 72 months. `drive_belt` stays the motorcycle's
   final-drive belt. Custom categories users created for the V-belt are unchanged.
+
+### Vans (API level 41)
+
+- **Vehicle type `van` (#259):** vehicles, share links and the history export can carry `vehicle_type` `van`. Vans
+  use the fields, tyres and damage outlines of cars; clients that treat unknown types like `car` need no change.
+- `GET /service-categories?vehicle_type=van` lists what `car` lists. No category carries `van` itself: show those
+  of `car` for vans too.
+- The catalog cascade takes `vehicle_type=van`. As for motorcycles there are no generations: call
+  `GET /catalog/engines` without `generation`. `counts.vans` in `GET /catalog/meta` is the number of van rows,
+  included in `vehicles`. Without `vehicle_type` the cascade still answers with cars.
 
 ### Cost report without archived vehicles (API level 41)
 

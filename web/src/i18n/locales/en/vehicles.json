@@ -5,7 +5,7 @@
   "edit": "Edit vehicle",
   "import": "Import",
   "importRecords": "Import records",
-  "empty": "No vehicles yet. Add your first car to get started.",
+  "empty": "No vehicles yet. Add your first one to get started.",
   "filter": {
     "active": "Active",
     "archived": "Archived",
@@ -45,6 +45,7 @@
     "vehicleType": "Vehicle type",
     "version": "Version",
     "versionHint": "Pick a version to fill in displacement and power.",
+    "vanVersionHint": "Pick a version to fill in displacement, power and fuel type.",
     "frameCodeHint": "Frame code, e.g. RC46"
   },
   "tabs": {
@@ -189,6 +190,7 @@
   },
   "vehicleType": {
     "car": "Car",
+    "van": "Van",
     "motorcycle": "Motorcycle"
   },
   "qr": {

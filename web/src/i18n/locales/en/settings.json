@@ -360,7 +360,7 @@
     "retrieved": "Retrieved",
     "commit": "Source commit",
     "modified": "torq modified this data (normalized names, merged sources). See NOTICE.md in the repository for details.",
-    "counts": "{{kba}} HSN/TSN entries and {{vehicles}} make/model/engine entries, {{motorcycles}} of them for motorcycles.",
+    "counts": "{{kba}} HSN/TSN entries and {{vehicles}} make/model/engine entries, {{motorcycles}} of them for motorcycles and {{vans}} for vans.",
     "derived": "The combined catalog database is distributed under the Open Database License (ODbL) 1.0.",
     "empty": "No vehicle catalog is loaded. Vehicles can still be entered manually.",
     "catalogSource": "Catalog",
@@ -371,7 +371,7 @@
     "imported": "Imported",
     "update": "Update now",
     "updating": "Updating…",
-    "updateHint": "Downloads the current KBA FZ 6 list, the vehicle-makes-models data and the RDW motorcycle data, rebuilds the catalog and replaces it in one step. This takes a few minutes; lookups keep working meanwhile.",
+    "updateHint": "Downloads the current KBA FZ 6 list, the vehicle-makes-models data and the RDW motorcycle and van data, rebuilds the catalog and replaces it in one step. This takes a few minutes; lookups keep working meanwhile.",
     "updateDisabled": "Online updates are turned off on this server (TORQ_CATALOG_ONLINE_UPDATES=false).",
     "updateStates": {
       "running": "Update running since {{time}}.",

@@ -18,7 +18,15 @@ func KBA(ctx context.Context, q *store.Queries, hsn, tsn string) ([]store.Catalo
 const (
 	TypeCar        = "car"
 	TypeMotorcycle = "motorcycle"
+	TypeVan        = "van"
 )
+
+// HasGenerations reports whether catalog rows of a vehicle type have
+// generations. Motorcycles and vans have none: their versions hang off the
+// empty generation.
+func HasGenerations(vehicleType string) bool {
+	return VehicleType(vehicleType) == TypeCar
+}
 
 // VehicleType returns the catalog vehicle type for a request value: "" means
 // car, so clients that don't send a type get today's answers.
@@ -57,8 +65,8 @@ func Generations(ctx context.Context, q *store.Queries, vehicleType, make, model
 	})
 }
 
-// Engines suggests engines of make + model + generation. Motorcycles have no
-// generations: their versions are the engines of the empty generation.
+// Engines suggests engines of make + model + generation. Types without
+// generations have their versions as the engines of the empty generation.
 func Engines(ctx context.Context, q *store.Queries, vehicleType, make, model, generation, query string) ([]store.CatalogEnginesRow, error) {
 	return q.CatalogEngines(ctx, store.CatalogEnginesParams{
 		VehicleType: VehicleType(vehicleType), MakeKey: Key(make), ModelKey: Key(model), GenerationKey: Key(generation), Q: Key(query),

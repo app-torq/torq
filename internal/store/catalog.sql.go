@@ -22,7 +22,7 @@ WHERE vehicle_type = ?2 AND make_key = ?3 AND (model_key = ?4 OR model_de_key = 
 GROUP BY engine_key, displacement_cc, power_kw, fuel_type
 ORDER BY substr(engine_key, 1, length(p.q)) <> p.q,
          name COLLATE NOCASE, power_kw
-LIMIT 25
+LIMIT 100
 `
 
 type CatalogEnginesParams struct {
@@ -43,6 +43,8 @@ type CatalogEnginesRow struct {
 	YearTo         int64
 }
 
+// Popular vans and motorcycles have more than 50 versions; all of them should
+// show without typing.
 func (q *Queries) CatalogEngines(ctx context.Context, arg CatalogEnginesParams) ([]CatalogEnginesRow, error) {
 	rows, err := q.db.QueryContext(ctx, catalogEngines,
 		arg.Q,

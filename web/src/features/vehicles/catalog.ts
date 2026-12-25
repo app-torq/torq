@@ -34,6 +34,9 @@ export function kbaLookupOptions(hsn: string, tsn: string, lang: Locale) {
 
 // The cascade is filtered by vehicle type (specs/006-motorcycles).
 
+/** Whether the catalog lists versions right below the model, without generations: vans and motorcycles. */
+export const hasVersions = (type: VehicleType) => type !== 'car'
+
 export function useCatalogMakes(type: VehicleType, q: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.catalogList('makes', [type], q),
@@ -63,13 +66,13 @@ export function useCatalogGenerations(type: VehicleType, make: string, model: st
   })
 }
 
-/** Engines of a car generation, or the versions of a motorcycle model (which has no generations). */
+/** Engines of a car generation, or the versions of a van or motorcycle model (which have no generations). */
 export function useCatalogEngines(type: VehicleType, make: string, model: string, generation: string, q: string, enabled = true) {
-  const gen = type === 'motorcycle' ? '' : generation
+  const gen = hasVersions(type) ? '' : generation
   return useQuery({
     queryKey: queryKeys.catalogList('engines', [type, make, model, gen], q),
     queryFn: () => api.get<Items<CatalogEngine>>('/catalog/engines', { vehicle_type: type, make, model, generation: gen, q }).then((r) => r.items),
-    enabled: enabled && make.trim() !== '' && model.trim() !== '' && (type === 'motorcycle' || gen.trim() !== ''),
+    enabled: enabled && make.trim() !== '' && model.trim() !== '' && (hasVersions(type) || gen.trim() !== ''),
     ...forever,
   })
 }
@@ -78,11 +81,15 @@ export function useCatalogEngines(type: VehicleType, make: string, model: string
 export const yearRange = (from: number | null, to: number | null) =>
   from == null ? '' : to == null ? `${String(from)}–` : from === to ? String(from) : `${String(from)}–${String(to)}`
 
-/** A motorcycle version in the user's units: "821 cm³ · 82 kW · 2014–2020". */
-export function versionLabel(e: CatalogEngine, fmt: Formatter): string {
+/**
+ * A version in the user's units: "821 cm³ · 82 kW · 2014–2020". With fuel, the
+ * translated fuel type, it tells diesel, petrol and electric vans apart.
+ */
+export function versionLabel(e: CatalogEngine, fmt: Formatter, fuel?: string | null): string {
   return [
     e.displacement_cc != null ? fmt.displacement(e.displacement_cc) : null,
     e.power_kw != null ? fmt.powerShort(e.power_kw * 1000) : null,
+    fuel,
     yearRange(e.year_from, e.year_to) || null,
   ].filter(Boolean).join(' · ') || e.name
 }

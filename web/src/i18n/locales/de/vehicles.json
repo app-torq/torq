@@ -5,7 +5,7 @@
   "edit": "Fahrzeug bearbeiten",
   "import": "Importieren",
   "importRecords": "Einträge importieren",
-  "empty": "Noch keine Fahrzeuge. Lege dein erstes Auto an.",
+  "empty": "Noch keine Fahrzeuge. Lege dein erstes an.",
   "filter": {
     "active": "Aktiv",
     "archived": "Archiviert",
@@ -45,6 +45,7 @@
     "vehicleType": "Fahrzeugart",
     "version": "Version",
     "versionHint": "Wähle eine Version, um Hubraum und Leistung einzutragen.",
+    "vanVersionHint": "Wähle eine Version, um Hubraum, Leistung und Kraftstoff einzutragen.",
     "frameCodeHint": "Rahmencode, z. B. RC46"
   },
   "tabs": {
@@ -189,6 +190,7 @@
   },
   "vehicleType": {
     "car": "Auto",
+    "van": "Transporter",
     "motorcycle": "Motorrad"
   },
   "qr": {

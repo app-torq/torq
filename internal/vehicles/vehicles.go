@@ -29,15 +29,25 @@ var (
 // FuelTypes are the stored fuel_type values; the UI translates them.
 var FuelTypes = []string{"diesel", "petrol", "hybrid", "electric", "lpg", "cng", "other"}
 
-// Vehicle types. The catalog uses the same values (catalog.TypeCar and
-// catalog.TypeMotorcycle).
+// Vehicle types. The catalog uses the same values (catalog.TypeCar and so on).
+// A van behaves like a car everywhere outside the catalog.
 const (
 	TypeCar        = "car"
 	TypeMotorcycle = "motorcycle"
+	TypeVan        = "van"
 )
 
 // Types are the stored vehicle_type values; more may follow.
-var Types = []string{TypeCar, TypeMotorcycle}
+var Types = []string{TypeCar, TypeMotorcycle, TypeVan}
+
+// CategoryType returns the vehicle type whose service categories apply to a
+// vehicle of vehicleType: vans use the ones of cars.
+func CategoryType(vehicleType string) string {
+	if vehicleType == TypeVan {
+		return TypeCar
+	}
+	return vehicleType
+}
 
 // OdometerUnits are the units a vehicle's odometer can read in. Distances are
 // always stored in km; the unit only decides how they are shown and entered.

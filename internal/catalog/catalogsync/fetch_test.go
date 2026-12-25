@@ -49,6 +49,14 @@ func upstream(t *testing.T, fail, rdwFail *bool) *Fetcher {
 	})
 	mux.HandleFunc("GET /rdw/resource/m9d7-ebf2.csv", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
+		if q.Get("$group") == RDWVanGroup {
+			if q.Get("$select") != RDWVanSelect || q.Get("$order") != RDWVanGroup || !strings.Contains(q.Get("$where"), "'VOLKSWAGEN','MERCEDES-BENZ',") {
+				http.Error(w, "bad van query", http.StatusBadRequest)
+				return
+			}
+			_, _ = w.Write([]byte(rdwVansCSV))
+			return
+		}
 		if q.Get("$where") != RDWAggregateWhere || q.Get("$group") != RDWAggregateGroup {
 			http.Error(w, "bad query", http.StatusBadRequest)
 			return
@@ -68,7 +76,12 @@ func upstream(t *testing.T, fail, rdwFail *bool) *Fetcher {
 			http.Error(w, "bad query", http.StatusBadRequest)
 			return
 		}
-		_, _ = w.Write([]byte(rdwFuelCSV))
+		// The samples of vans and motorcycles are looked up together.
+		if q := r.URL.Query().Get("$where"); !strings.Contains(q, "'07MNGR'") || !strings.Contains(q, "'V1AAAA'") {
+			http.Error(w, "samples missing", http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write([]byte(rdwFuelCSV + rdwVanFuelRows))
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -104,6 +117,9 @@ func TestFetcherUpdate(t *testing.T) {
 	makes, err := catalog.Makes(ctx, store.New(d.Reader), catalog.TypeMotorcycle, "duc")
 	if err != nil || len(makes) != 1 || makes[0] != "Ducati" {
 		t.Fatalf("motorcycle makes after update: %v %v", makes, err)
+	}
+	if models, err := catalog.Models(ctx, store.New(d.Reader), catalog.TypeVan, "fiat", "", "en"); err != nil || len(models) != 1 || models[0].Name != "Ducato" {
+		t.Fatalf("van models after update: %+v %v", models, err)
 	}
 	meta, err := catalog.LoadMeta(ctx, store.New(d.Reader))
 	if err != nil {

@@ -1,0 +1,211 @@
+# Van models of the RDW open data (light commercial vehicles, N1). The data
+# mixes vans with pickups, off-roaders and body builders' names, so only the
+# trade names matched here become catalog models. One rule per line:
+#
+#   Make | words of the trade name | display model
+#
+# The makes also select what is downloaded; spell them like the car catalog.
+# Trade names are split into words at everything but letters and digits
+# ("E-BERLINGO" is E BERLINGO), upper case, without a leading make. A rule
+# matches when its words appear next to each other; "*" at the end of a word
+# matches any ending, "^" before the first word only matches the start of the
+# name. The rule with the most words wins, then the longest one, then the
+# first. "-" as the model leaves the names out. The build report lists the
+# most registered names without a rule: add the ones that are vans for
+# certain, never guess.
+
+Volkswagen | TRANSPORTER | Transporter
+Volkswagen | CADDY | Caddy
+Volkswagen | CRAFTER | Crafter
+Volkswagen | ID BUZZ | ID. Buzz
+Volkswagen | LT | LT
+Volkswagen | LT28* | LT
+Volkswagen | LT31* | LT
+Volkswagen | LT32* | LT
+Volkswagen | LT35* | LT
+Volkswagen | LT40* | LT
+Volkswagen | LT45* | LT
+Volkswagen | LT46* | LT
+Volkswagen | CARAVELLE | Caravelle
+Volkswagen | MULTIVAN | Multivan
+Volkswagen | CALIFORNIA | California
+
+Mercedes-Benz | SPRINTER | Sprinter
+# Type numbers used as trade names: 901 to 906 are the Sprinter
+Mercedes-Benz | ^901 | Sprinter
+Mercedes-Benz | ^902 | Sprinter
+Mercedes-Benz | ^903 | Sprinter
+Mercedes-Benz | ^904 | Sprinter
+Mercedes-Benz | ^905 | Sprinter
+Mercedes-Benz | ^906 | Sprinter
+Mercedes-Benz | ESPRINTER | eSprinter
+Mercedes-Benz | VITO | Vito
+Mercedes-Benz | EVITO | eVito
+Mercedes-Benz | E VITO | eVito
+Mercedes-Benz | CITAN | Citan
+Mercedes-Benz | ECITAN | eCitan
+Mercedes-Benz | E CITAN | eCitan
+Mercedes-Benz | V KLASSE | V-Class
+Mercedes-Benz | EQV | EQV
+Mercedes-Benz | VIANO | Viano
+Mercedes-Benz | VANEO | Vaneo
+Mercedes-Benz | MB 100* | MB 100
+Mercedes-Benz | MB100* | MB 100
+
+# Electric Transits are registered under the same names
+Ford | TRANSIT | Transit
+Ford | TRANSIT CUSTOM | Transit Custom
+Ford | TRANSIT CONNECT | Transit Connect
+Ford | TRANSIT COURIER | Transit Courier
+Ford | TOURNEO CUSTOM | Tourneo Custom
+Ford | TOURNEO CONNECT | Tourneo Connect
+Ford | TOURNEO COURIER | Tourneo Courier
+Ford | ^COURIER | Courier
+Ford | ECONOLINE | Econoline
+
+Renault | TRAFIC | Trafic
+Renault | MASTER | Master
+Renault | KANGOO | Kangoo
+Renault | KANGOO EXPRESS | Kangoo
+Renault | KANGO EXPRESS | Kangoo
+Renault | EXPRESS | Express
+Renault | MASCOTT* | Mascott
+Renault | ESTAFETTE | Estafette
+
+Peugeot | PARTNER | Partner
+Peugeot | E PARTNER | e-Partner
+Peugeot | EXPERT | Expert
+Peugeot | BOXER | Boxer
+Peugeot | E BOXER | e-Boxer
+Peugeot | BIPPER | Bipper
+Peugeot | J5 | J5
+Peugeot | J 5 | J5
+Peugeot | J7* | J7
+Peugeot | J9* | J9
+# Type numbers used as trade names: 280 and 290 are the J5, 230 and 244 the
+# Boxer
+Peugeot | ^280* | J5
+Peugeot | ^290* | J5
+Peugeot | ^230* | Boxer
+Peugeot | ^244* | Boxer
+
+Opel | VIVARO | Vivaro
+Opel | MOVANO | Movano
+Opel | COMBO | Combo
+
+Fiat | DUCATO | Ducato
+# Type numbers used as trade names
+Fiat | ^230* | Ducato
+Fiat | ^244* | Ducato
+Fiat | ^280* | Ducato
+Fiat | ^290* | Ducato
+Fiat | ^X244* | Ducato
+Fiat | ^X 244* | Ducato
+Fiat | DOBLO | Doblò
+Fiat | E DOBLO | E-Doblò
+Fiat | SCUDO | Scudo
+Fiat | E SCUDO | E-Scudo
+Fiat | FIORINO | Fiorino
+Fiat | TALENTO | Talento
+
+Citroën | BERLINGO | Berlingo
+Citroën | E BERLINGO | ë-Berlingo
+Citroën | JUMPY | Jumpy
+Citroën | JUMPER | Jumper
+Citroën | E JUMPER | ë-Jumper
+Citroën | NEMO | Nemo
+Citroën | C15* | C15
+Citroën | C 15 | C15
+Citroën | C25* | C25
+Citroën | C 25 | C25
+Citroën | HY* | HY
+Citroën | ACADIANE | Acadiane
+# Type numbers used as trade names: 280 and 290 are the C25, 230 and 244 the
+# Jumper
+Citroën | ^280* | C25
+Citroën | ^290* | C25
+Citroën | ^230* | Jumper
+Citroën | ^244* | Jumper
+
+Toyota | PROACE | Proace
+Toyota | PROACE CITY | Proace City
+Toyota | PROACE MAX | Proace Max
+Toyota | HIACE | HiAce
+Toyota | HI ACE | HiAce
+Toyota | LITEACE | LiteAce
+Toyota | LITE ACE | LiteAce
+
+Iveco | DAILY | Daily
+# Weight and power codes used as trade names ("35S16", "35-10.1", "40C/35")
+Iveco | ^29* | Daily
+Iveco | ^30* | Daily
+Iveco | ^33* | Daily
+Iveco | ^35* | Daily
+Iveco | ^38* | Daily
+Iveco | ^40* | Daily
+Iveco | ^45* | Daily
+Iveco | ^49* | Daily
+Iveco | ^50* | Daily
+Iveco | ^59* | Daily
+Iveco | ^65* | Daily
+Iveco | ^70* | Daily
+Iveco | EJOLLY | eJolly
+Iveco | ESUPERJOLLY | eSuperJolly
+
+Nissan | NV200 | NV200
+Nissan | E NV200 | e-NV200
+Nissan | NV250 | NV250
+Nissan | NV300 | NV300
+Nissan | NV400 | NV400
+Nissan | PRIMASTAR | Primastar
+Nissan | INTERSTAR | Interstar
+Nissan | INTERSTAR E | Interstar-e
+Nissan | TOWNSTAR | Townstar
+Nissan | KUBISTAR | Kubistar
+Nissan | VANETTE | Vanette
+
+MAN | TGE | TGE
+MAN | ETGE | TGE
+
+Dacia | DOKKER | Dokker
+
+Hyundai | H 1 | H-1
+Hyundai | H200 | H-1
+Hyundai | H 200 | H-1
+Hyundai | H200 PICKUP | -
+Hyundai | H350 | H350
+Hyundai | STARIA | Staria
+Hyundai | H100 | H100
+Hyundai | H 100 | H100
+
+Maxus | DELIVER 9 | Deliver 9
+Maxus | V80 | V80
+Maxus | EV80 | EV80
+Maxus | EDELIVER 3 | eDeliver 3
+Maxus | EDELIVER 5 | eDeliver 5
+Maxus | EDELIVER 7 | eDeliver 7
+Maxus | EDELIVER 9 | eDeliver 9
+Maxus | E DELIVER 3 | eDeliver 3
+Maxus | E DELIVER 5 | eDeliver 5
+Maxus | E DELIVER 7 | eDeliver 7
+Maxus | E DELIVER 9 | eDeliver 9
+Maxus | EDELIVER3 | eDeliver 3
+Maxus | EDELIVER7 | eDeliver 7
+Maxus | EDELIVER9 | eDeliver 9
+
+Kia | PV5* | PV5
+Kia | PREGIO | Pregio
+Kia | BESTA | Besta
+
+Chevrolet | CHEVY VAN | Chevy Van
+Chevrolet | EXPRESS | Express
+Chevrolet | G20 | Chevy Van
+
+Dodge | RAM VAN | Ram Van
+
+Mitsubishi | L300 | L300
+Mitsubishi | L 300 | L300
+Mitsubishi | L400 | L400
+
+Suzuki | CARRY | Carry
+Suzuki | SUPER CARRY | Super Carry

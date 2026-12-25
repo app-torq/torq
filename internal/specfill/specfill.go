@@ -58,8 +58,8 @@ func (e *APIError) Error() string {
 }
 
 // Vehicle is what the lookup knows about the vehicle; empty fields are
-// omitted. VehicleType ("car" or "motorcycle", empty means car) decides
-// which fields are looked up and what is searched for.
+// omitted. VehicleType ("car", "motorcycle" or "van", empty means car)
+// decides which fields are looked up and what is searched for.
 type Vehicle struct {
 	Make, Model, ChassisCode, EngineCode, FuelType, HSN, TSN string
 	ModelYear, DisplacementCC, PowerKW                       int64

@@ -35,27 +35,27 @@ const rdwAggregateCSV = `"merk","handelsbenaming","cilinderinhoud","vermogen_mas
 "ZUNDAPP","KS 50","49","0.03","19700101","19800101","40","92AAAA"
 `
 
-const rdwFuelCSV = `"kenteken","brandstof_omschrijving","nettomaximumvermogen"
-"07MNGR","Benzine","82.00"
-"02MRLH","Benzine","82.00"
-"03MVDJ","Benzine","35.00"
-"11AAAA","Benzine","55.00"
-"12AAAA","Benzine","125.00"
-"13AAAA","Benzine","59.00"
-"21AAAA","Benzine","74.00"
-"22AAAA","Benzine","129.00"
-"23AAAA","Benzine",""
-"31AAAA","Benzine","59.00"
-"32AAAA","Benzine","59.00"
-"33AAAA","Benzine","49.00"
-"41AAAA","Benzine","92.00"
-"33MBDB","Benzine","81.00"
-"51AAAA","Benzine","70.00"
-"52AAAA","Benzine","70.00"
-"53AAAA","Benzine","80.00"
-"81AAAA","Elektriciteit","82.00"
-"91AAAA","Benzine","2.00"
-"92AAAA","Benzine","2.00"
+const rdwFuelCSV = `"kenteken","brandstof_omschrijving","nettomaximumvermogen","netto_max_vermogen_elektrisch"
+"07MNGR","Benzine","82.00",""
+"02MRLH","Benzine","82.00",""
+"03MVDJ","Benzine","35.00",""
+"11AAAA","Benzine","55.00",""
+"12AAAA","Benzine","125.00",""
+"13AAAA","Benzine","59.00",""
+"21AAAA","Benzine","74.00",""
+"22AAAA","Benzine","129.00",""
+"23AAAA","Benzine","",""
+"31AAAA","Benzine","59.00",""
+"32AAAA","Benzine","59.00",""
+"33AAAA","Benzine","49.00",""
+"41AAAA","Benzine","92.00",""
+"33MBDB","Benzine","81.00",""
+"51AAAA","Benzine","70.00",""
+"52AAAA","Benzine","70.00",""
+"53AAAA","Benzine","80.00",""
+"81AAAA","Elektriciteit","82.00",""
+"91AAAA","Benzine","2.00",""
+"92AAAA","Benzine","2.00",""
 `
 
 const testOverrides = `
@@ -172,7 +172,7 @@ func TestRDWVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Samples: one per group with at least two registrations, no duplicates.
-	s := rdwSamples(cands)
+	s := rdwSamples(cands, rdwMinGroupRegistrations)
 	if !slices.IsSorted(s) || slices.Contains(s, "61AAAA") || !slices.Contains(s, "03MVDJ") {
 		t.Fatalf("samples %v", s)
 	}

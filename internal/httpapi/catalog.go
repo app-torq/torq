@@ -116,7 +116,7 @@ func (s *Server) catalogQueries() *store.Queries { return store.New(s.DB.Reader)
 // so older clients get the answers they always got.
 func catalogType(r *http.Request) (string, error) {
 	t := catalog.VehicleType(r.URL.Query().Get("vehicle_type"))
-	if t != catalog.TypeCar && t != catalog.TypeMotorcycle {
+	if t != catalog.TypeCar && t != catalog.TypeMotorcycle && t != catalog.TypeVan {
 		var v apperr.Validation
 		v.Add("vehicle_type", "validation.invalid_choice")
 		return "", v.Err()
@@ -223,9 +223,10 @@ func (s *Server) getCatalogEngines(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
-	// Motorcycles have no generations; their versions hang off the empty one.
+	// Motorcycles and vans have no generations; their versions hang off the
+	// empty one.
 	required := []string{"make", "model", "generation"}
-	if vt == catalog.TypeMotorcycle {
+	if !catalog.HasGenerations(vt) {
 		required = required[:2]
 	}
 	if err := requireParams(r, required...); err != nil {

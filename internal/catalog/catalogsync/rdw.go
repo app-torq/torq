@@ -23,6 +23,7 @@ import (
 // name, displacement and power-to-mass ratio, and the exact power and fuel of
 // one sample registration per group from the fuel dataset (research M2).
 // Both are read as CSV: RDW's JSON output has invalid escapes in some names.
+// Vans come from the same datasets; vans.go has their query and rules.
 
 // Thresholds of the clean-up (research M4).
 const (
@@ -52,6 +53,7 @@ type rdwFuel struct {
 type rdwCandidate struct {
 	rdwGroup
 	MakeName, ModelName string // display names
+	ModelDE             string // German name, empty when the same
 	makeKey, modelKey   string
 }
 
@@ -64,7 +66,7 @@ const (
 		"min(datum_eerste_toelating) as y0,max(datum_eerste_toelating) as y1,count(*) as n,min(kenteken) as k"
 	RDWAggregateWhere = "voertuigsoort='Motorfiets'"
 	RDWAggregateGroup = "merk,handelsbenaming,cilinderinhoud,vermogen_massarijklaar"
-	RDWFuelSelect     = "kenteken,brandstof_omschrijving,nettomaximumvermogen"
+	RDWFuelSelect     = "kenteken,brandstof_omschrijving,nettomaximumvermogen,netto_max_vermogen_elektrisch"
 )
 
 // readCSV reads a SODA CSV export into maps keyed by column name; want lists
@@ -103,7 +105,13 @@ func readCSV(r io.Reader, want ...string) ([]map[string]string, error) {
 // readRDWAggregate parses the aggregate export; it may be several pages
 // concatenated, each with its header.
 func readRDWAggregate(r io.Reader) ([]rdwGroup, error) {
-	rows, err := readCSV(r, "merk", "handelsbenaming", "cilinderinhoud", "vermogen_massarijklaar", "y0", "y1", "n", "k")
+	return readRDWGroups(r, "y0", "y1")
+}
+
+// readRDWGroups parses an aggregate export whose first and last date of first
+// registration are in the columns from and to.
+func readRDWGroups(r io.Reader, from, to string) ([]rdwGroup, error) {
+	rows, err := readCSV(r, "merk", "handelsbenaming", "cilinderinhoud", "vermogen_massarijklaar", from, to, "n", "k")
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +125,7 @@ func readRDWAggregate(r io.Reader) ([]rdwGroup, error) {
 			continue
 		}
 		g := rdwGroup{Make: row["merk"], TradeName: row["handelsbenaming"], Ratio: row["vermogen_massarijklaar"],
-			FromYear: rdwYear(row["y0"]), ToYear: rdwYear(row["y1"]), Count: n, Sample: row["k"]}
+			FromYear: rdwYear(row[from]), ToYear: rdwYear(row[to]), Count: n, Sample: row["k"]}
 		if cc, err := strconv.ParseInt(row["cilinderinhoud"], 10, 64); err == nil && cc > 0 && cc <= 20000 {
 			g.CC = &cc
 		}
@@ -126,7 +134,7 @@ func readRDWAggregate(r io.Reader) ([]rdwGroup, error) {
 	return out, nil
 }
 
-// rdwYear takes the year of a YYYYMMDD date; 0 when unknown.
+// rdwYear takes the year of a YYYYMMDD or ISO date; 0 when unknown.
 func rdwYear(s string) int64 {
 	if len(s) < 4 {
 		return 0
@@ -143,13 +151,15 @@ var rdwFuelTypes = map[string]string{
 }
 
 // readRDWFuel parses the fuel export. A registration with petrol and
-// electricity is a hybrid; its power is the larger value.
+// electricity is a hybrid; its power is the larger value. Vehicles that are
+// only electric have their peak power in a column of their own.
 func readRDWFuel(r io.Reader) (map[string]rdwFuel, error) {
-	rows, err := readCSV(r, "kenteken", "brandstof_omschrijving", "nettomaximumvermogen")
+	rows, err := readCSV(r, "kenteken", "brandstof_omschrijving", "nettomaximumvermogen", "netto_max_vermogen_elektrisch")
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]rdwFuel{}
+	motors := map[string]*int64{}
 	for _, row := range rows {
 		k := row["kenteken"]
 		if k == "" || k == "kenteken" {
@@ -163,15 +173,31 @@ func readRDWFuel(r io.Reader) (map[string]rdwFuel, error) {
 		case cur.Fuel != fuel && (cur.Fuel == "electric" || fuel == "electric"):
 			cur.Fuel = "hybrid"
 		}
-		if f, err := strconv.ParseFloat(row["nettomaximumvermogen"], 64); err == nil && f >= 1 && f <= 2000 {
-			kw := int64(math.Round(f))
-			if cur.KW == nil || kw > *cur.KW {
-				cur.KW = &kw
-			}
+		if kw := rdwPower(row["nettomaximumvermogen"]); kw != nil && (cur.KW == nil || *kw > *cur.KW) {
+			cur.KW = kw
+		}
+		if kw := rdwPower(row["netto_max_vermogen_elektrisch"]); kw != nil {
+			motors[k] = kw
 		}
 		out[k] = cur
 	}
+	for k, kw := range motors {
+		if cur := out[k]; cur.Fuel == "electric" && cur.KW == nil {
+			cur.KW = kw
+			out[k] = cur
+		}
+	}
 	return out, nil
+}
+
+// rdwPower parses a power in kW, rounded; nil when missing or implausible.
+func rdwPower(s string) *int64 {
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil || f < 1 || f > 2000 {
+		return nil
+	}
+	kw := int64(math.Round(f))
+	return &kw
 }
 
 // --- Make and model clean-up -------------------------------------------------
@@ -371,12 +397,12 @@ func mostCommon(m map[string]int64) string {
 }
 
 // rdwSamples lists the sample registrations whose power and fuel the build
-// needs: one per group with at least rdwMinGroupRegistrations vehicles.
-func rdwSamples(cands []rdwCandidate) []string {
+// needs: one per group with at least minGroup vehicles.
+func rdwSamples(cands []rdwCandidate, minGroup int64) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, c := range cands {
-		if c.Count >= rdwMinGroupRegistrations && c.Sample != "" && !seen[c.Sample] {
+		if c.Count >= minGroup && c.Sample != "" && !seen[c.Sample] {
 			seen[c.Sample] = true
 			out = append(out, c.Sample)
 		}
@@ -385,10 +411,15 @@ func rdwSamples(cands []rdwCandidate) []string {
 	return out
 }
 
-// buildMotorcycles merges the candidate groups into versions: one row per
-// make, model, displacement, power and fuel, with the years of first
-// registration of all its groups (research M5).
+// buildMotorcycles merges the motorcycle groups into versions.
 func buildMotorcycles(cands []rdwCandidate, fuel map[string]rdwFuel) []catalog.VehicleRow {
+	return buildVersions(cands, fuel, catalog.TypeMotorcycle, rdwMinGroupRegistrations)
+}
+
+// buildVersions merges the candidate groups with at least minGroup vehicles
+// into versions: one row per make, model, displacement, power and fuel, with
+// the years of first registration of all its groups (research M5).
+func buildVersions(cands []rdwCandidate, fuel map[string]rdwFuel, vehicleType string, minGroup int64) []catalog.VehicleRow {
 	type versionKey struct {
 		makeKey, modelKey string
 		cc, kw            int64
@@ -401,14 +432,14 @@ func buildMotorcycles(cands []rdwCandidate, fuel map[string]rdwFuel) []catalog.V
 	versions := map[versionKey]*version{}
 	var order []versionKey
 	for _, c := range cands {
-		if c.Count < rdwMinGroupRegistrations {
+		if c.Count < minGroup {
 			continue
 		}
 		f := fuel[c.Sample]
 		k := versionKey{makeKey: c.makeKey, modelKey: c.modelKey, cc: ptrOr(c.CC), kw: ptrOr(f.KW), fuel: f.Fuel}
 		v, ok := versions[k]
 		if !ok {
-			row := catalog.VehicleRow{Make: c.MakeName, Model: c.ModelName, VehicleType: catalog.TypeMotorcycle,
+			row := catalog.VehicleRow{Make: c.MakeName, Model: c.ModelName, ModelDE: c.ModelDE, VehicleType: vehicleType,
 				DisplacementCC: c.CC, PowerKW: f.KW}
 			if f.Fuel != "" {
 				fuelType := f.Fuel

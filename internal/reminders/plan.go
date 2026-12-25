@@ -130,7 +130,7 @@ func categoryReminders(rows []store.Reminder) map[int64]store.Reminder {
 }
 
 func categoryApplies(c store.ServiceCategory, vehicleType string) bool {
-	return !c.ArchivedAt.Valid && (!c.VehicleType.Valid || c.VehicleType.String == vehicleType)
+	return !c.ArchivedAt.Valid && (!c.VehicleType.Valid || c.VehicleType.String == vehicles.CategoryType(vehicleType))
 }
 
 // Plan returns the vehicle's service plan in plan order.
