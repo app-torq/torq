@@ -1,0 +1,176 @@
+{
+  "tabs": {
+    "label": "Seccions de la biblioteca",
+    "documents": "Documents",
+    "references": "Referències",
+    "converter": "Convertidor"
+  },
+  "converter": {
+    "title": "Convertidor d’unitats",
+    "intro": "Converteix les unitats que apareixen als manuals de taller i a les eines.",
+    "type": "Què vols convertir",
+    "types": {
+      "torque": "Parell de collada",
+      "volume": "Volum",
+      "temperature": "Temperatura",
+      "distance": "Distància",
+      "pressure": "Pressió",
+      "power": "Potència"
+    },
+    "value": "Valor",
+    "from": "De",
+    "to": "A",
+    "swap": "Intercanvia les unitats",
+    "result": "Resultat",
+    "allUnits": "En totes les unitats",
+    "usUnits": "Els quarts, els galons i les unces líquides són unitats dels EUA.",
+    "errors": {
+      "invalid": "Introdueix un nombre vàlid.",
+      "negative": "Introdueix un valor igual o superior a 0.",
+      "absoluteZero": "Aquest valor és inferior al zero absolut."
+    }
+  },
+  "lookup": {
+    "title": "Referències ràpides",
+    "intro": "Consulta la rotació dels pneumàtics, les mides de les eines i els marcatges dels pneumàtics.",
+    "topic": "Tema",
+    "topics": {
+      "rotation": "Rotació dels pneumàtics",
+      "sockets": "Claus de got",
+      "hexkeys": "Claus Allen",
+      "sidewall": "Flanc del pneumàtic"
+    }
+  },
+  "rotation": {
+    "drive": "Rodes motrius",
+    "drives": {
+      "fwd": "Davanteres (FWD)",
+      "rwd": "Posteriors (RWD)",
+      "awd": "Totes (AWD/4WD)"
+    },
+    "tread": "Dibuix",
+    "treads": {
+      "nonDirectional": "No direccional",
+      "directional": "Direccional"
+    },
+    "patterns": {
+      "forwardCross": "Encreuament cap endavant",
+      "rearwardCross": "Encreuament cap enrere",
+      "frontToBack": "De davant a darrere"
+    },
+    "front": "Davant",
+    "positions": {
+      "fl": "davanter esquerre",
+      "fr": "davanter dret",
+      "rl": "posterior esquerre",
+      "rr": "posterior dret"
+    },
+    "short": {
+      "fl": "DE",
+      "fr": "DD",
+      "rl": "PE",
+      "rr": "PD"
+    },
+    "move": "Del {{from}} al {{to}}",
+    "notes": {
+      "manual": "El manual d’usuari del vehicle té prioritat sobre aquests esquemes.",
+      "staggered": "Els pneumàtics de mides diferents davant i darrere no es poden rotar d’aquesta manera.",
+      "xPattern": "Per a la tracció integral, alguns fabricants especifiquen un esquema en X: els pneumàtics de tots dos eixos canvien de costat.",
+      "directional": "La fletxa del flanc ha d’apuntar en el sentit de la marxa."
+    }
+  },
+  "fasteners": {
+    "system": "Sistema de rosca",
+    "systems": {
+      "metric": "Mètric",
+      "inch": "Polzades"
+    },
+    "thread": "Rosca"
+  },
+  "sockets": {
+    "caption": "Mides de claus fixes i de got segons la rosca",
+    "metric": {
+      "intro": "Mides de claus fixes i de got en mm per a cargols hexagonals: ISO és la norma actual, DIN l’antiga i JIS la del cap petit dels vehicles japonesos.",
+      "iso": "ISO",
+      "din": "DIN",
+      "jis": "JIS",
+      "highlight": "Mides destacades: DIN difereix d’ISO."
+    },
+    "inch": {
+      "intro": "Mides de claus fixes i de got en polzades per a cargols hexagonals i les seves femelles.",
+      "bolt": "Cargol",
+      "nut": "Femella",
+      "highlight": "Mides destacades: la femella necessita una mida diferent de la del cargol."
+    },
+    "notes": {
+      "thread": "La mida de la rosca és el diàmetre de la rosca, no el del cap.",
+      "measure": "Els cargols amb brida i els cargols especials d’automoció sovint tenen un cap diferent. En cas de dubte, mesura la distància entre cares."
+    }
+  },
+  "hexkeys": {
+    "caption": "Mides de claus Allen segons la rosca i el tipus de cargol",
+    "metric": {
+      "intro": "Mides de claus Allen en mm per a cargols ISO 4762, 7380, 10642 i 4026."
+    },
+    "inch": {
+      "intro": "Mides de claus Allen en polzades per a cargols ASME B18.3."
+    },
+    "columns": {
+      "cap": "Cilíndric",
+      "button": "Bombat",
+      "countersunk": "Aixam.",
+      "grub": "Presoner"
+    },
+    "types": {
+      "cap": "Cilíndric: cargol de cap cilíndric",
+      "button": "Bombat: cargol de cap baix i arrodonit",
+      "countersunk": "Aixam.: cargol de cap aixamfranat que queda enrasat",
+      "grub": "Presoner: cargol sense cap"
+    }
+  },
+  "sidewall": {
+    "size": "Mida del pneumàtic",
+    "sizeHint": "El marcatge gran del flanc. L’índex de càrrega i el símbol de velocitat són opcionals.",
+    "sizeUnknown": "No s’ha reconegut. Introdueix la mida com {{example}}.",
+    "dot": "Codi DOT",
+    "dotHint": "Els quatre dígits del final del codi DOT, o el codi complet. Un codi de tres dígits indica que el pneumàtic es va fabricar abans del 2000.",
+    "dotUnknown": "No s’ha reconegut. Introdueix la setmana i l’any com {{example}}, o el codi DOT complet.",
+    "produced": "Fabricat la setmana {{week}} del {{year}}",
+    "parts": {
+      "type": "Tipus de pneumàtic",
+      "width": "Amplada",
+      "aspect": "Relació d’aspecte",
+      "construction": "Construcció",
+      "rim": "Diàmetre de la llanta",
+      "load": "Índex de càrrega: càrrega màxima per pneumàtic",
+      "speed": "Símbol de velocitat: velocitat màxima",
+      "extra": "Marcatge addicional"
+    },
+    "prefixes": {
+      "P": "Turisme (mida dels EUA)",
+      "LT": "Camió lleuger (mida dels EUA)",
+      "ST": "Remolc",
+      "T": "Roda de recanvi d’emergència"
+    },
+    "aspect": "L’altura del flanc és el {{percent}}% de l’amplada del pneumàtic",
+    "constructions": {
+      "radial": "Radial",
+      "diagonal": "Diagonal",
+      "belted": "Diagonal cinturat"
+    },
+    "runFlat": "antipunxada (run-flat)",
+    "above": "més de {{speed}}",
+    "commercial": "Comercial (furgoneta o camió lleuger)",
+    "loadDual": "{{single}} en muntatge simple, {{twin}} en muntatge doble",
+    "loadUnknown": "índex de càrrega {{index}}, no inclòs en aquesta taula",
+    "extraLoad": "Reforçat per a una càrrega superior (extra load)",
+    "mudSnow": "Fang i neu",
+    "motorcycle": "Motocicleta",
+    "tubes": {
+      "TL": "Sense cambra (tubeless)",
+      "TT": "Necessita cambra d’aire (tube type)"
+    },
+    "height": "Altura del flanc",
+    "diameter": "Diàmetre total"
+  }
+}

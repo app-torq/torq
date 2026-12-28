@@ -4,6 +4,8 @@
   "filters": {
     "vehicle": "Vehicle",
     "allVehicles": "Tots els vehicles",
+    "includeArchived": "Inclou els vehicles arxivats",
+    "archivedVehicle": "{{name}} (arxivat)",
     "range": "Període",
     "from": "Des de",
     "to": "Fins a",

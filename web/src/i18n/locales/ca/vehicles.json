@@ -45,6 +45,7 @@
     "vehicleType": "Tipus de vehicle",
     "version": "Versió",
     "versionHint": "Tria una versió per omplir la cilindrada i la potència.",
+    "vanVersionHint": "Tria una versió per omplir la cilindrada, la potència i el tipus de combustible.",
     "frameCodeHint": "Codi de bastidor, p. ex. RC46"
   },
   "tabs": {
@@ -189,6 +190,7 @@
   },
   "vehicleType": {
     "car": "Cotxe",
+    "van": "Furgoneta",
     "motorcycle": "Motocicleta"
   },
   "qr": {
@@ -290,7 +292,17 @@
     "belowPreviousTitle": "Inferior a la lectura anterior?",
     "openFillUp": "Obre el repostatge a la pestanya Combustible per canviar aquesta lectura",
     "openConditionReport": "Obre l’informe d’estat per canviar aquesta lectura",
-    "openInspection": "Obre la inspecció per canviar aquesta lectura"
+    "openInspection": "Obre la inspecció per canviar aquesta lectura",
+    "notePlaceholderUpdate": "p. ex. Llegit abans del canvi d’oli",
+    "distance": "+{{distance}}",
+    "distanceTitle": "{{distance}} des de la lectura anterior",
+    "showAll": "Mostra totes les lectures ({{total}})",
+    "odometerTitle": "Lectures del comptaquilòmetres",
+    "hoursTitle": "{{name}}: lectures",
+    "count_one": "{{total}} lectura",
+    "count_other": "{{total}} lectures",
+    "empty": "Encara no hi ha lectures.",
+    "emptyFiltered": "No hi ha lectures en aquest període."
   },
   "fuelLogging": {
     "label": "Registre de combustible",
