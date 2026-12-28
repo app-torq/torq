@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.38.1](https://github.com/app-torq/torq/compare/v1.38.0...v1.38.1) (2026-12-28)
+
+
+### Miscellaneous Chores
+
+* add new Catalan translations ([#277](https://github.com/app-torq/torq/issues/277)) ([432d895](https://github.com/app-torq/torq/commit/432d895b3a294812620c24e85ead7795b6afe5bd))
+
 ## [1.38.0](https://github.com/app-torq/torq/compare/v1.37.1...v1.38.0) (2026-12-27)
 
 
